@@ -23,7 +23,7 @@ from mipwright.model import Fill, Geometry, Grid, ModelDescription
 from mipwright.plugins import GROUPS
 from mipwright.recipe import Operation, parse
 from mipwright.recipe.operations import BUILTIN
-from mipwright.run import Plugins, RunFile
+from mipwright.run import Outcome, OutputDone, OutputFile, Plugins, RunFile, run
 from mipwright.spec import tables
 from mipwright.spec.compile import Claim, compile_variable
 from mipwright.units import Correction
@@ -169,6 +169,8 @@ def test_python_interfaces_and_kit():
         for n, f in inspect.getmembers(conformance, inspect.isfunction)
         if f.__module__ == "mipwright.conformance" and not n.startswith("_")
     }
+    taken |= {*inspect.signature(run).parameters}
+    taken |= {*names(OutputDone), *names(Outcome), *names(OutputFile)}
     assert taken - words(text) == set()
     assert set(LAYERS) - words(text) == set()
 

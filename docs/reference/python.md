@@ -1,7 +1,7 @@
 # Python
 
-What a plugin provides, and what its tests call. Everything else in the package is internal and
-may change.
+What a plugin provides, what its tests call, and how a script runs a run file. Everything else in the
+package is internal and may change.
 
 ## Entry points
 
@@ -154,3 +154,58 @@ someone who knows the model to read.
 | `sign_review(model, recipes)` | whose sign CMIP fixes (`positive`) | never: check the signs once, by hand |
 | `factor_review(model, recipes, directory, year)` | with an input whose units say only `1` | the description gives `units` |
 | `time_review(model, recipes, directory, year)` | with an input whose time method is assumed | the stream gives `time_method` |
+
+## Running from a script
+
+From `mipwright.run`. The [command line](cli.md) does the same; a script is for when you want to do something
+with each output as soon as it is finished.
+
+```python
+from pathlib import Path
+
+from mipwright.run import RunFile, run
+
+
+def finished(one):
+    print(one)  # the line `mipwright run` prints
+    if one.outcome.error is None:
+        for file in one.outcome.files:
+            print("  ", file.path)
+
+
+if __name__ == "__main__":
+    outcomes = run(RunFile.load(Path("run.yaml")), finished=finished, jobs=2)
+```
+
+A script that uses `jobs` needs the `if __name__ == "__main__":`, because each new process imports the script.
+
+`run(runfile, ...)` returns a list with one `Outcome` for each output, in the order of `select`. An output that
+fails raises nothing: its outcome has the error. The other arguments:
+
+| Name | Meaning |
+|---|---|
+| `found` | a set of plugins to use in place of the installed ones. Not possible with more than one of `jobs`. |
+| `progress` | a function that gets the name of each output when it is started, and a message if the [history](../using/records.md#what-happened-in-each-run) can't be written |
+| `finished` | a function that gets an `OutputDone` when an output is finished |
+| `jobs`, `missing` | the same as [`--jobs` and `--missing`](cli.md#options) |
+
+`progress` and `finished` are never called at the same time, also with `jobs`. The next output waits for them,
+so keep them short.
+
+`OutputDone` has:
+
+| Name | Meaning |
+|---|---|
+| `outcome` | the `Outcome` |
+| `seconds` | how long it took |
+| `done`, `total` | how many outputs are finished now, and how many the run has |
+
+`Outcome` has:
+
+| Name | Meaning |
+|---|---|
+| `branded` | the output's name |
+| `files` | its files, in the order of time. Each has a `path`, `kept` (it was there already) and a `summary` (mean, minimum and maximum). |
+| `error` | the [`MipwrightError`](#mipwrighterror) that stopped it, or `None`. Files that were finished before it are in `files`. |
+| `warnings` | what may be wrong with what was written |
+| `units` | the units of the summaries |
