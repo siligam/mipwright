@@ -165,13 +165,35 @@ def test_a_run_that_was_stopped(tmp_path, monkeypatch):
 
     monkeypatch.setattr(run_module, "_one", interrupted)
     with pytest.raises(KeyboardInterrupt):
-        run(RunFile.load(runfile(tmp_path, select=[TAS])))
+        run(RunFile.load(runfile(tmp_path, select=[TAS, RSUT])))
     [(state, [why])] = states(tmp_path, select=[TAS]).values()
+    assert state == "missing" and why.endswith("while it was writing this")
+    [(state, [why])] = states(tmp_path, select=[RSUT]).values()
     assert state == "missing" and why.endswith("was stopped before it")
     [history] = (tmp_path / "cmorized" / "records" / "runs").iterdir()
     history.write_text(json.dumps({**json.loads(history.read_text()), "ended": None}))
-    [(_, [why])] = states(tmp_path, select=[TAS]).values()
-    assert why.endswith("is still going, or it was killed")
+    [(state, [why])] = states(tmp_path, select=[RSUT]).values()
+    assert state == "missing" and why.endswith("is still going, or it was killed")
+    [(state, [why])] = states(tmp_path, select=[TAS]).values()
+    assert state == "running" and why.endswith("unless the run was killed since")
+
+
+def test_while_a_run_is_going(tmp_path):
+    outdata(tmp_path)
+    seen = []
+
+    def look(_):
+        now = status(RunFile.load(runfile(tmp_path, select=[TAS, RSUT])))
+        seen.append([o.state for o in now.outputs])
+        assert not now.ok or seen[-1] == ["done", "done"]
+
+    run(RunFile.load(runfile(tmp_path, select=[TAS, RSUT])), progress=look, finished=look)
+    assert seen == [
+        ["running", "missing"],
+        ["done", "missing"],
+        ["done", "running"],
+        ["done", "done"],
+    ]
 
 
 def test_a_history_nobody_can_read_and_one_of_another_run_file_say_nothing(tmp_path):

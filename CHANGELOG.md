@@ -23,6 +23,10 @@ it with, or write a new `output.version`.
   file, or was refused when it was far too long. `run --missing` goes on after the last finished file.
 - A run made longer keeps the files of the shorter one with `run --missing`, where an output is several files
   and their years stay the same.
+- `mipwright run` prints a line when each output is finished: how many are, whether it worked, and how long it
+  took. Before, a failure was only shown at the end. In Python, `run(..., finished=...)` gets the same.
+- `mipwright status` has a new state, `running`, for an output a run is working on. It is also in `--json`, and
+  the history of runs has it as a `status`.
 - In `mipwright status --json` and in the history of runs, `files` (a list) replaces `file`. In Python,
   `Outcome` and `OutputStatus` have `files` too.
 

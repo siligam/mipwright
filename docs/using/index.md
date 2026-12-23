@@ -72,7 +72,7 @@ After that, these help:
 
 | Command | When you want to |
 |---|---|
-| [`mipwright status`](records.md#how-far-is-it) | see which outputs are done, out of date, failed or missing |
+| [`mipwright status`](records.md#how-far-is-it) | see which outputs are done, running, out of date, failed or missing |
 | [`mipwright run --missing`](records.md#after-a-failure) | write the rest after a failure, or the new years when the model has run on |
 | [`mipwright compare`](records.md#what-changed-between-two-versions) | see what changed between two versions of the outputs |
 | [`mipwright versions`](run-file.md#tables-and-vocabulary-versions) | use other CMIP7 tables or another vocabulary |

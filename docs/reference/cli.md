@@ -9,7 +9,7 @@ usage: mipwright [-h] [--version] {plugins,run,diagnose,status,compare,versions,
 |---|---|---|---|
 | `mipwright diagnose RUNFILE` | runs every stage of every selected output against the input | nothing | no |
 | `mipwright run RUNFILE` | writes the selected outputs, each with a run record | below `output.root` | no |
-| `mipwright status RUNFILE` | says which selected outputs are done, out of date, failed or missing | nothing | no |
+| `mipwright status RUNFILE` | says which selected outputs are done, running, out of date, failed or missing | nothing | no |
 | `mipwright compare OLD NEW` | says which outputs differ between two versions, and by how much; each is given by its records folder, `<root>/records/<version>` | nothing | no |
 | `mipwright plugins` | lists the installed plugins, by group | nothing | no |
 | `mipwright grids` | lists the grid labels CMIP7 has registered | nothing | no |
@@ -44,9 +44,9 @@ tables in the package.
 One failing output doesn't stop the others. `run` writes what it can, then reports every
 failure.
 
-The report goes to standard output. Progress (`... atmos.tas.tavg-h2m-hxy-u.mon.glb`) and errors
-that stop the whole command go to standard error, so `mipwright diagnose run.yaml > report.txt`
-keeps only the report.
+The report goes to standard output. Progress (`... atmos.tas.tavg-h2m-hxy-u.mon.glb`, and for `run` a line
+when each output is finished) and errors that stop the whole command go to standard error, so
+`mipwright diagnose run.yaml > report.txt` keeps only the report.
 
 ## The JSON reports
 
@@ -79,7 +79,7 @@ Each stage has:
 | `note` | says so if nothing was written in this version, but in others; else `null` |
 | `outputs` | a list: `branded`, `state`, `files` (a list, empty if none is there) and `why` (a list of lines) of each output |
 
-`state` is `done`, `out of date`, `failed` or `missing` ([what they mean](../using/records.md#how-far-is-it)).
+`state` is `done`, `running`, `out of date`, `failed` or `missing` ([what they mean](../using/records.md#how-far-is-it)).
 
 `mipwright compare --json`:
 

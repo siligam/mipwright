@@ -39,7 +39,8 @@ def main(argv: list[str] | None = None) -> int:
         "diagnose", help="every stage of every selected output against the input; writes nothing"
     )
     status_cmd = sub.add_parser(
-        "status", help="which outputs of a run file are done, out of date, failed or missing"
+        "status",
+        help="which outputs of a run file are done, running, out of date, failed or missing",
     )
     compare_cmd = sub.add_parser(
         "compare", help="which outputs differ between two versions, and by how much"
@@ -137,6 +138,7 @@ def main(argv: list[str] | None = None) -> int:
             outcomes = run(
                 runfile,
                 progress=lambda b: print(f"... {b}", file=sys.stderr),
+                finished=lambda one: print(one, file=sys.stderr),
                 jobs=args.jobs,
                 missing=args.missing,
             )

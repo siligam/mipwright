@@ -1,9 +1,11 @@
-"""How far a run file is: which outputs are done, out of date, failed or missing (ADR 0036).
+"""How far a run file is: which outputs are done, running, out of date, failed or missing
+(ADRs 0036 and 0043).
 
 What is there decides: an output is ``done`` if its file is there and ``mipwright run --missing``
 would keep it, and ``out of date`` if this run would make it differently. A long run has several
 files, and is done when all of them are. If there is no file, or not every one, the
-history of the runs says why: it ``failed``, or it is ``missing``, because no run got to it.
+history of the runs says why: it is ``running``, it ``failed``, or it is ``missing``, because no run
+got to it. A run that was killed can't say so, and what it was writing stays ``running``.
 
 Nothing is computed and no model output is opened, so this takes seconds. Whether an output that is
 not there would work now is ``diagnose``'s question.
@@ -19,7 +21,7 @@ from pathlib import Path
 from typing import Any, Literal, get_args
 
 from mipwright.errors import reported
-from mipwright.history import last_said
+from mipwright.history import duration, last_said, seconds_since
 from mipwright.run import (
     Plugins,
     RunFile,
@@ -35,7 +37,7 @@ from mipwright.run import (
 )
 from mipwright.write import changed_attributes, path, time_ranges, years_in_name
 
-State = Literal["done", "out of date", "failed", "missing"]
+State = Literal["done", "running", "out of date", "failed", "missing"]
 STATES: tuple[State, ...] = get_args(State)
 _FILE_TIME = re.compile(r"_(\d+)-(\d+)\.nc$")
 
@@ -229,6 +231,13 @@ def _not_there(branded: str, said: Mapping[str, Any] | None) -> OutputStatus:
             return OutputStatus(
                 branded, "missing", why=(f"it was there at {said['at']}, and is gone",)
             )
+        case "running" if said["ended"]:
+            why = (f"the run was stopped at {said['ended']} while it was writing this",)
+            return OutputStatus(branded, "missing", why=why)
+        case "running":
+            ago = duration(seconds_since(said["at"]))
+            why = (f"started {ago} ago, at {said['at']}, unless the run was killed since",)
+            return OutputStatus(branded, "running", why=why)
     how = "was stopped before it" if said["ended"] else "is still going, or it was killed"
     return OutputStatus(branded, "missing", why=(f"the run started at {said['started']} {how}",))
 

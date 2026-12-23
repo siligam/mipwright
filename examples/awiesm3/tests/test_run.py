@@ -33,6 +33,7 @@ from mipwright.diagnose import diagnose
 from mipwright.errors import MipwrightError
 from mipwright.recipe import timemean
 from mipwright.run import (
+    OutputDone,
     Plugins,
     RunFile,
     compile_spec,
@@ -147,7 +148,13 @@ def test_outputs_side_by_side_are_the_ones_written_one_by_one(tmp_path, capsys):
     assert main(["run", str(path), "--jobs", "2"]) == 1
     said = capsys.readouterr()
     assert said.out.strip() == report(one).replace(f"{tmp_path}/one/", f"{tmp_path}/two/")
-    assert sorted(said.err.split()) == sorted(["...", *ATMOS] + ["..."] * (len(ATMOS) - 1))
+    lines = said.err.splitlines()
+    assert sorted(line for line in lines if line.startswith("...")) == [
+        f"... {branded}" for branded in sorted(ATMOS)
+    ]
+    counts = [line.split()[0] for line in lines if line.startswith("[")]
+    assert counts == [f"[{n}/{len(ATMOS)}]" for n in range(1, len(ATMOS) + 1)]
+    assert len(lines) == 2 * len(ATMOS)
     for o in one:
         if o.path is not None:
             other = tmp_path / "two" / o.path.relative_to(tmp_path / "one")
@@ -387,8 +394,43 @@ def test_an_interrupted_run_says_what_it_did_not_reach(tmp_path, monkeypatch):
     [history] = histories(tmp_path)
     assert [o["status"] for o in history["outputs"].values()] == [
         "written",
+        "running",
         "not reached",
-        "not reached",
+    ]
+    assert history["ended"] is not None
+
+
+@pytest.mark.parametrize("jobs", [1, 2])
+def test_each_output_is_told_when_it_starts_and_when_it_is_finished(tmp_path, jobs):
+    outdata(tmp_path, skip={("tsr", 1851)})
+    said: list[Any] = []
+    rf = RunFile.load(runfile(tmp_path, select=[TAS, RSUT, TA]))
+    outcomes = run(rf, progress=said.append, finished=said.append, jobs=jobs)
+    done = [one for one in said if isinstance(one, OutputDone)]
+    assert sorted(one for one in said if isinstance(one, str)) == sorted([TAS, RSUT, TA])
+    assert [(one.done, one.total) for one in done] == [(1, 3), (2, 3), (3, 3)]
+    assert {one.outcome.branded: one.outcome for one in done} == {o.branded: o for o in outcomes}
+    for one in done:
+        assert said.index(one.outcome.branded) < said.index(one) and one.seconds > 0
+    [failed] = [str(one) for one in done if one.outcome.error]
+    assert failed.startswith("[") and f"/3] FAIL {RSUT}  " in failed
+    assert failed.endswith(" s  [model] 1 input file(s) missing")
+
+
+def test_the_history_says_which_output_is_running(tmp_path):
+    outdata(tmp_path)
+    seen = []
+
+    def look(_):
+        [history] = histories(tmp_path)
+        seen.append([o["status"] for o in history["outputs"].values()])
+
+    run(RunFile.load(runfile(tmp_path, select=[TAS, RSUT])), progress=look, finished=look)
+    assert seen == [
+        ["running", "not reached"],
+        ["written", "not reached"],
+        ["written", "running"],
+        ["written", "written"],
     ]
 
 
