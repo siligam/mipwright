@@ -53,6 +53,9 @@ findings, `KNOWN`, and it is empty. The only accepted ones are the two on latitu
 ([ADR 0021](../adr/0021-regions.md)). Fix the cause, and add a check to mipwright that would have
 caught it.
 
+**Code and documentation change together.** A pull request that changes what people see also changes
+every page and picture that shows it. [Keeping the docs in step](docs.md) says which ones.
+
 **Warnings are errors in the tests.** Fix the cause instead of silencing it.
 
 Every public class and function has a docstring, and public types have an example in it that runs

@@ -108,6 +108,15 @@ Write the activity the message names, or check that `experiment_id` is the one y
 
 Delete the `parent` section, often left over from a copied run file.
 
+**A run file from before version 0.1.0:**
+
+```text
+  - identity.nominal_resolution: belongs to each grid; say it in the model description (grids.<name>.nominal_resolution) and remove it here
+```
+
+Delete the line. If the model description doesn't have the grid's resolution yet, add it there
+([ADR 0031](../adr/0031-nominal-resolution-belongs-to-the-grid.md)).
+
 The `identity` stage of each output then builds its path and global attributes and checks those
 too. See [The run file](run-file.md).
 
