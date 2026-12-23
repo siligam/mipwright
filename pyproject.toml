@@ -76,6 +76,8 @@ pythonpath = ["tests", "examples/awiesm3/tests"]
 addopts = ["--strict-markers", "--import-mode=importlib", "--doctest-modules"]
 doctest_optionflags = ["ELLIPSIS"]
 filterwarnings = ["error"]
+# A full run writes 4 GB, and pytest would keep the last three runs: enough to fill /tmp.
+tmp_path_retention_policy = "failed"
 
 [tool.ruff]
 line-length = 100
