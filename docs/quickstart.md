@@ -57,9 +57,14 @@ from the model's variables:
 
 ```yaml title="recipes.yaml"
 # CMIP7 output: how it is made from the model's variables
-atmos.tas.tavg-h2m-hxy-u.mon.glb: "`2t`"
-atmos.rsut.tavg-u-hxy-u.mon.glb: deaccumulate(tisr - tsr)
+atmos.tas.tavg-h2m-hxy-u.mon.glb: "`2t`" # (1)!
+atmos.rsut.tavg-u-hxy-u.mon.glb: deaccumulate(tisr - tsr) # (2)!
 ```
+
+1.  A recipe is a formula, and in a formula `2t` would look like a number. The backticks say it is a
+    name. The quotes are for YAML, where a value can't start with a backtick.
+2.  On the left is CMIP7's name for the output: realm, variable, branding, frequency and region. On
+    the right, `tisr` and `tsr` are plain words, so they need no backticks.
 
 CMIP's `tas` is simply the model's `2t`. `rsut`, the sunlight sent back to space, is what came in
 minus what stayed. The model adds up its sunlight over every hour, in J m-2, and
@@ -91,6 +96,22 @@ not checked: the written file (diagnose writes nothing)
 
 `diagnose` goes through every stage with the real files and writes nothing. Two times `ok`: both
 outputs can be written.
+
+??? note "What each stage asks"
+
+    | stage | the question |
+    |---|---|
+    | `recipe` | Does the model have these variables, and which files are they in? |
+    | `spec` | What does CMIP7 ask for under this name? |
+    | `identity` | Whose data is it, and what will the file be called? |
+    | `files` | Is every file there, for every year? |
+    | `read` | Can the files be read, and are their units clear? |
+    | `years` | Does the data cover the run from its first day to its last? |
+    | `time` | Was the input sampled the way the output needs, as a mean or a snapshot? |
+    | `units` | Do the recipe's units convert to CMIP's? |
+    | `finish` | With CMIP's names and axes on it, does the result pass every check? |
+
+    [Reading a diagnose report](using/diagnose.md) has more.
 
 ### Now break it
 
