@@ -37,7 +37,7 @@ def test_done_failed_and_never_asked_for(tmp_path):
     [written, failed] = run(RunFile.load(runfile(tmp_path, select=[TAS, RSUT])))
     now = status(RunFile.load(runfile(tmp_path, select=[TAS, RSUT, TA])))
     tas, rsut, ta = now.outputs
-    assert (tas.state, tas.file, tas.why) == ("done", written.path, ())
+    assert (tas.state, tas.files, tas.why) == ("done", (written.path,), ())
     assert rsut.state == "failed" and list(rsut.why[1:]) == str(failed.error).splitlines()
     assert ta.state == "missing" and ta.why == ("no run of this file was asked for it",)
     assert str(now).splitlines()[0].endswith(": 1 of 3 done, 1 failed, 1 missing")

@@ -77,7 +77,7 @@ Each stage has:
 | `run_file`, `version` | the run file's path, the version that was looked at |
 | `ok` | true when every output is done |
 | `note` | says so if nothing was written in this version, but in others; else `null` |
-| `outputs` | a list: `branded`, `state`, `file` (or `null`) and `why` (a list of lines) of each output |
+| `outputs` | a list: `branded`, `state`, `files` (a list, empty if none is there) and `why` (a list of lines) of each output |
 
 `state` is `done`, `out of date`, `failed` or `missing` ([what they mean](../using/records.md#how-far-is-it)).
 

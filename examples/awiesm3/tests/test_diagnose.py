@@ -294,5 +294,5 @@ def test_a_run_too_long_for_one_file_fails_its_finish_stage(tmp_path, monkeypatc
     d = diagnose(runs)
     assert not d.ok and "24 time steps are too many" in d[TAS]["finish"].problems[0]
     (outcome,) = run(runs)
-    assert outcome.error is not None and "split input.years" in str(outcome.error)
+    assert outcome.error is not None and "with input.months" in str(outcome.error)
     assert not list((tmp_path / "cmorized").rglob("*.nc*"))

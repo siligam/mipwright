@@ -82,6 +82,7 @@ The data must cover this span, and what lies outside it is cut.
 | `version` | no | The version directory, like `v20261222`. Default: today's date (UTC). |
 
 A file that exists is never overwritten, and none is written next to one with some of the same years.
+A long run becomes [several files](../using/records.md#a-long-run-becomes-several-files).
 
 ## `cmip`
 

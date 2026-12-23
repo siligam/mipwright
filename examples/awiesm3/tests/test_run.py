@@ -361,7 +361,7 @@ def test_the_history_has_every_output_of_a_run_with_its_failure(tmp_path, jobs):
     )
     outputs = history["outputs"]
     assert list(outputs) == [TAS, RSUT]
-    assert (outputs[TAS]["status"], outputs[TAS]["file"]) == ("written", str(written.path))
+    assert (outputs[TAS]["status"], outputs[TAS]["files"]) == ("written", [str(written.path)])
     assert (outputs[RSUT]["status"], outputs[RSUT]["error"]) == ("failed", str(failed.error))
 
 
@@ -378,10 +378,10 @@ def test_an_interrupted_run_says_what_it_did_not_reach(tmp_path, monkeypatch):
     outdata(tmp_path)
     real = run_module._one
 
-    def interrupted(runfile, model, found, branded, missing):
+    def interrupted(runfile, model, found, branded, missing, there):
         if branded == RSUT:
             raise KeyboardInterrupt
-        return real(runfile, model, found, branded, missing)
+        return real(runfile, model, found, branded, missing, there)
 
     monkeypatch.setattr(run_module, "_one", interrupted)
     with pytest.raises(KeyboardInterrupt):

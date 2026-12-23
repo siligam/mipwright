@@ -49,6 +49,7 @@ from mipwright.run import (
     find_files,
     finish_output,
     needs,
+    output_files,
     over_time_summary,
     read_inputs,
     start_assumption,
@@ -60,11 +61,10 @@ from mipwright.units import to_cf
 from mipwright.write import (
     TRACKING_PREFIX,
     GridIdentity,
-    chunks,
     global_attributes,
     overlapping,
     path,
-    time_range,
+    split,
 )
 
 Status = Literal["ok", "failed", "skipped"]
@@ -261,12 +261,9 @@ def _stages(runfile: RunFile, model: Any, found: Plugins, branded: str) -> list[
 
 
 def _finished(found: Plugins, need: Needs, data: xr.Dataset, spec: Any, timing: Timing) -> Finished:
-    """The finished output; ``run`` can write it only if its file name's time range exists and
-    its chunks are not too large."""
+    """The finished output; ``run`` can write it only if it can be split into files."""
     finished = finish_output(found, need, data, spec, timing)
-    time_range(finished.dataset, spec.frequency)
-    var = finished.dataset[spec.out_name]
-    chunks(var.shape, var.dtype.itemsize)
+    split(finished.dataset, spec.out_name, spec.frequency)
     return finished
 
 
@@ -372,18 +369,18 @@ def _time_notes(timing: Timing) -> list[str]:
 
 def _output_notes(runfile: RunFile, need: Needs, spec: Any, ds: xr.Dataset) -> list[str]:
     grid = GridIdentity(need.grid.label, need.grid.nominal_resolution, need.grid.description)
-    target = runfile.output_root / path(
-        spec,
-        runfile.identity,
-        grid,
-        time_range=time_range(ds, spec.frequency),
-        version=runfile.version,
-    )
-    notes = [f"would write {target}"]
-    if target.exists():
-        notes.append("that file exists: run refuses to overwrite it")
+    targets = list(output_files(runfile, spec, grid, ds))
+    if len(targets) == 1:
+        notes = [f"would write {targets[0]}"]
+        exist = ["that file exists: run refuses to overwrite it"]
+    else:
+        notes = [f"would write {len(targets)} files, {targets[0]} to {targets[-1].name}"]
+        exist = [f"{t.name} exists: run refuses to overwrite it" for t in targets if t.exists()]
+    if any(t.exists() for t in targets):
+        notes += exist
+    others = {file: None for target in targets for file in overlapping(target)}
     notes += [
         f"{file.name} has some of the same time: run refuses to write both in one version"
-        for file in overlapping(target)
+        for file in others
     ]
     return notes

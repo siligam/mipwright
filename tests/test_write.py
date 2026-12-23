@@ -1,7 +1,7 @@
 import errno
 import os
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import cast
 
@@ -12,6 +12,7 @@ import xarray as xr
 from helpers import LEVELS_HPA, canonical_data
 
 from mipwright import plugins
+from mipwright import write as write_module
 from mipwright.errors import MipwrightError
 from mipwright.finish import finish
 from mipwright.kinds import AxisKind
@@ -24,6 +25,7 @@ from mipwright.write import (
     file_problems,
     global_attributes,
     path,
+    split,
     time_range,
     write,
 )
@@ -277,9 +279,9 @@ def test_never_more_than_64_chunks_so_the_index_stays_before_the_data():
 
 
 def test_a_run_too_long_for_one_file_is_refused_before_computing():
-    # daily CORE3 levels: netCDF still takes 6592 steps (103 per chunk), not one more
+    # CORE3 levels: netCDF still takes 6592 steps (103 per chunk), not one more
     assert chunks((6592, 47, 220509), 4) == (103, 47, 220509)
-    with pytest.raises(MipwrightError, match=r"at most 6592 steps fit, so split input\.years"):
+    with pytest.raises(MipwrightError, match=r"at most 6592 steps fit\. A year is not split"):
         chunks((6593, 47, 220509), 4)
 
 
@@ -470,3 +472,39 @@ def test_an_output_folder_that_cant_be_made(tmp_path):
     with pytest.raises(MipwrightError, match="can't make the output folder") as err:
         written(tmp_path)
     assert err.value.layer == "edge"
+
+
+def steps(freq, start, end, **kwargs):
+    time = xr.date_range(start, end, freq=freq, **kwargs)
+    return xr.Dataset({"x": (("time", "i"), np.zeros((len(time), 2), "float32"))}, {"time": time})
+
+
+def pieces(ds, frequency, limit, monkeypatch):
+    monkeypatch.setattr(write_module, "MAX_FILE_BYTES", limit)
+    return [time_range(p, frequency) for p in split(ds, "x", frequency)]
+
+
+def test_a_long_run_is_cut_at_the_calendars_blocks(monkeypatch):
+    monthly = steps("MS", "1855-01-01", "1882-12-01")
+    year = 12 * 2 * 4
+    assert pieces(monthly, "mon", 28 * year, monkeypatch) == ["185501-188212"]
+    ten = ["185501-185912", "186001-186912", "187001-187912", "188001-188212"]
+    assert pieces(monthly, "mon", 10 * year, monkeypatch) == ten
+    assert pieces(monthly, "mon", 19 * year, monkeypatch) == ten  # 20 years don't fit
+    assert len(pieces(monthly, "mon", 1, monkeypatch)) == 28  # never less than a year
+
+
+@pytest.mark.parametrize("calendar", ["standard", "360_day"])
+def test_a_stamp_just_before_midnight_goes_where_its_name_says(monkeypatch, calendar):
+    """File names round to the minute, so the cut has to as well."""
+    ds = steps("6h", "1850-01-01", "1851-12-30", calendar=calendar, use_cftime=True)
+    ds["time"] = ds["time"] - timedelta(seconds=1)
+    names = pieces(ds, "6hr", 1500 * 2 * 4, monkeypatch)
+    assert [n[:12] for n in names] == ["185001010000", "185101010000"]
+
+
+def test_a_year_too_large_for_one_file_is_refused(monkeypatch):
+    monkeypatch.setattr(write_module, "MAX_CHUNK_BYTES", 8)
+    ds = steps("D", "1850-01-01", "1851-12-31")
+    with pytest.raises(MipwrightError, match=r"A year is not split .* input\.months"):
+        pieces(ds, "day", 1, monkeypatch)
