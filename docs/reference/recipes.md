@@ -33,7 +33,7 @@ Five parts, joined by dots: `realm.variable.branding.frequency.region`.
 |---|---|---|
 | variable | `NPPn` | a key of `variables` in the [model description](model-description.md) |
 | variable from one stream | `` `NPPn@fesom_day` `` | always in backticks; only for a variable in several streams |
-| grid field | `cell_area` | one of the grid's `fields`: alone for a fixed output, or together with variables, like `x * cell_area` |
+| grid field | `cell_area` | one of the grid's `fields`, usable alone or with variables on that grid |
 | name that isn't a plain word | `` `2t` `` | in backticks |
 | number | `12.01`, `1e-3` | has no units |
 | arithmetic | `+` `-` `*` `/`, `-x`, `( )` | nothing else: no `**`, no comparisons |
@@ -41,6 +41,11 @@ Five parts, joined by dots: `realm.variable.branding.frequency.region`.
 
 All inputs of one recipe must be on one grid. The result must be a field: a bare number is
 refused.
+
+For example, `NPPn * cell_area` weights each value of `NPPn` by its cell's area.
+A recipe using only grid fields, such as `level_area * level_thickness`, does not read a model
+stream. The frequency `fx` is required for a result without a time dimension, not for using grid
+fields. See [ADR 0011](../adr/0011-grid-fields-for-fixed-fields.md).
 
 ### Units
 
@@ -54,6 +59,8 @@ refused.
 At the end, the result is converted to the units CMIP asks for, or the recipe is refused.
 
 ### Which stream an input is read from
+
+Grid fields come from their grid, not a stream. For a model variable:
 
 1. The one it names: `` `NPPn@fesom_day` ``.
 2. Its only stream.
