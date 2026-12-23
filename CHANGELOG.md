@@ -13,6 +13,8 @@ it with, or write a new `output.version`.
 ## Not released yet
 
 - `mipwright compare` says which outputs differ between two versions, and by how much.
+- A new operation for recipes, `global_mean(x, area)`. `ssh - global_mean(ssh, cell_area)` gives `zos` the
+  global mean of zero that CMIP7 wants.
 
 ## 0.1.0 (2026-12-23)
 

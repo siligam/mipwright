@@ -19,6 +19,7 @@ from xios_files import (
     CELL_AREA,
     INTERFACES,
     PLEV19,
+    fesom,
     mesh_diag,
     nod_area,
     write,
@@ -30,6 +31,7 @@ from mipwright import run as run_module
 from mipwright.cli import main
 from mipwright.diagnose import diagnose
 from mipwright.errors import MipwrightError
+from mipwright.model import Quantity
 from mipwright.recipe import timemean
 from mipwright.run import (
     Plugins,
@@ -696,6 +698,32 @@ def test_monthly_thickness_and_mass_come_from_hnode(tmp_path):
     np.testing.assert_allclose(mass["masscello"].values, 1030 * thickness["thkcello"].values)
     assert mass["masscello"].attrs["units"] == "kg m-2"
     assert np.isnan(thickness["thkcello"].values[0, :, 1]).all()  # a missing node stays missing
+
+
+def test_zos_with_the_global_mean_taken_out_by_the_mesh_cell_area(tmp_path):
+    """A recipe with a model variable and a grid field. AWI-ESM3's description has no sea surface
+    height yet, so the test adds one."""
+    mesh = mesh_diag(tmp_path / "core3")
+    model = awiesm3.model()
+    grids = {**model.grids, "core3": replace(model.grids["core3"], path=str(mesh))}
+    variables = {**model.variables, "ssh": Quantity("ssh", ("fesom_mon",))}
+    model = replace(model, grids=grids, variables=variables)
+    found = replace(Plugins.installed(), models={"awiesm3-lr": model})
+    directory = tmp_path / "outdata" / "fesom"
+    directory.mkdir(parents=True)
+    height = np.array([0.5, 1.0, -0.5, 0.25, 2.0, -1.0])
+    for year in (1850, 1851):
+        ds = fesom("ssh", "m", year=year, levels=False, value=height)
+        ds.to_netcdf(directory / f"ssh.fesom.{year}.nc")
+    zos = "ocean.zos.tavg-u-hxy-sea.mon.glb"
+    path = runfile(tmp_path, select=[zos])
+    (tmp_path / "recipes.yaml").write_text(f"{zos}: ssh - global_mean(ssh, cell_area)\n")
+    [outcome] = run(RunFile.load(path), found)
+    assert outcome.error is None and outcome.path is not None
+    want = height - np.average(height, weights=np.arange(1, 7))  # cell n is n + 1 times as large
+    with xr.open_dataset(outcome.path) as ds:
+        assert ds["zos"].dims[0] == "time" and ds.sizes["time"] == 24
+        np.testing.assert_allclose(ds["zos"].values, np.tile(want, (24, 1)), rtol=1e-6)
 
 
 def with_grids(tmp_path, grids, select=(SICONC,)):
