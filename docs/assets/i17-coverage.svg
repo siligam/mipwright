@@ -1,22 +1,22 @@
 <svg class="mw" viewBox="0 0 960 236" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="i17-title i17-desc">
 <title id="i17-title">The 1969 outputs of the CMIP7 data request</title>
-<desc id="i17-desc">can be written: 892; table not included: 697; another axis or region: 196; model levels: 173; frequency without a file name: 11.</desc>
-<g><title>can be written: 892 of 1969 outputs (45 %)</title><rect x="20" y="8" width="920" height="40" fill="transparent"/>
+<desc id="i17-desc">can be written: 897; table not included: 697; another axis or region: 191; model levels: 173; frequency without a file name: 11.</desc>
+<g><title>can be written: 897 of 1969 outputs (46 %)</title><rect x="20" y="8" width="920" height="40" fill="transparent"/>
 <text x="246" y="33" text-anchor="end">can be written</text>
 <path class="bar-ok" d="M260,14 h596.0 a4,4 0 0 1 4,4 v20 a4,4 0 0 1 -4,4 h-596.0 z"/>
-<text class="h" x="870.0" y="33">892</text></g>
+<text class="h" x="870.0" y="33">897</text></g>
 <g><title>table not included: 697 of 1969 outputs (35 %)</title><rect x="20" y="52" width="920" height="40" fill="transparent"/>
 <text x="246" y="77" text-anchor="end">table not included</text>
-<path class="bar-run" d="M260,58 h464.8 a4,4 0 0 1 4,4 v20 a4,4 0 0 1 -4,4 h-464.8 z"/>
-<text class="h" x="738.8" y="77">697</text></g>
-<g><title>another axis or region: 196 of 1969 outputs (10 %)</title><rect x="20" y="96" width="920" height="40" fill="transparent"/>
+<path class="bar-run" d="M260,58 h462.2 a4,4 0 0 1 4,4 v20 a4,4 0 0 1 -4,4 h-462.2 z"/>
+<text class="h" x="736.2" y="77">697</text></g>
+<g><title>another axis or region: 191 of 1969 outputs (10 %)</title><rect x="20" y="96" width="920" height="40" fill="transparent"/>
 <text x="246" y="121" text-anchor="end">another axis or region</text>
-<path class="bar-run" d="M260,102 h127.8 a4,4 0 0 1 4,4 v20 a4,4 0 0 1 -4,4 h-127.8 z"/>
-<text class="h" x="401.8" y="121">196</text></g>
+<path class="bar-run" d="M260,102 h123.8 a4,4 0 0 1 4,4 v20 a4,4 0 0 1 -4,4 h-123.8 z"/>
+<text class="h" x="397.8" y="121">191</text></g>
 <g><title>model levels: 173 of 1969 outputs (9 %)</title><rect x="20" y="140" width="920" height="40" fill="transparent"/>
 <text x="246" y="165" text-anchor="end">model levels</text>
-<path class="bar-run" d="M260,146 h112.4 a4,4 0 0 1 4,4 v20 a4,4 0 0 1 -4,4 h-112.4 z"/>
-<text class="h" x="386.4" y="165">173</text></g>
+<path class="bar-run" d="M260,146 h111.7 a4,4 0 0 1 4,4 v20 a4,4 0 0 1 -4,4 h-111.7 z"/>
+<text class="h" x="385.7" y="165">173</text></g>
 <g><title>frequency without a file name: 11 of 1969 outputs (1 %)</title><rect x="20" y="184" width="920" height="40" fill="transparent"/>
 <text x="246" y="209" text-anchor="end">frequency without a file name</text>
 <path class="bar-run" d="M260,190 h3.4 a4,4 0 0 1 4,4 v20 a4,4 0 0 1 -4,4 h-3.4 z"/>

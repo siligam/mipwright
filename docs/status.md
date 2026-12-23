@@ -5,11 +5,11 @@ mipwright is an early version: names and file formats can still change. The
 
 ## What it has written
 
-113 outputs, from the real output of AWI-ESM3:
+118 outputs, from the real output of AWI-ESM3:
 
 | Outputs | Which |
 |---|---|
-| 15 atmosphere, daily or monthly | near-surface temperature with its daily extremes, temperature on pressure levels, reflected sunlight; near-surface wind speed, with its daily maximum, and humidity |
+| 20 atmosphere, daily or monthly | near-surface temperature with its daily extremes and their monthly means, temperature on pressure levels, reflected sunlight; near-surface wind speed, with its daily maximum and the monthly mean of it, and humidity |
 | 68 atmosphere, every 1, 3 or 6 hours | temperature, wind, humidity, pressure, precipitation, clouds, radiation and heat fluxes at the surface; temperature, wind, humidity and height on pressure levels |
 | 22 ocean biogeochemistry | 10 monthly and 12 daily |
 | 6 ocean | cell area, volume, thickness and mass |
@@ -20,7 +20,7 @@ a latitude band ([ADR 0021](adr/0021-regions.md)).
 
 ## What it can describe
 
-The CMIP7 data request (v1.2.2.6) has 1969 outputs. For 892 of them, mipwright knows every axis
+The CMIP7 data request (v1.2.2.6) has 1969 outputs. For 897 of them, mipwright knows every axis
 and can write the file, if a model provides the input. For the others something is missing, and
 `diagnose` says what.
 
@@ -33,11 +33,11 @@ numbers are counted by a test, not by hand.</figcaption>
 | Outputs | What is missing |
 |---|---|
 | 697 | **The table.** Only the tables for atmosphere, ocean, ocean biogeochemistry and sea ice come with mipwright. Land has 264 outputs, aerosol 197, land ice 151 and atmospheric chemistry 85. Some of these would also need a new axis. |
-| 196 | **Another axis or region.** Zonal means and ocean basins, single sites, lines across a strait, satellite-like cloud diagnostics, climatologies, hemisphere sums, Antarctica and Greenland. |
+| 191 | **Another axis or region.** Zonal means and ocean basins, single sites, lines across a strait, satellite-like cloud diagnostics, climatologies, hemisphere sums, Antarctica and Greenland. |
 | 173 | **Model levels.** The atmosphere's own hybrid levels need their coefficients in the file, and there is no axis kind for that yet. |
 | 11 | **A file name for the frequency.** Ocean outputs every ten years. The axes are known, but mipwright doesn't yet name such files; `diagnose` says so in its finish stage. |
 
-"Can describe" isn't "has written". Most of the 892 have never been tried with a real model.
+"Can describe" isn't "has written". Most of the 897 have never been tried with a real model.
 
 ## What it refuses on purpose
 

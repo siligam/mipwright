@@ -950,8 +950,10 @@ def check_frequency(found: Plugins, need: Needs, data: xr.Dataset, spec: Variabl
     step length are left alone.
 
     The mean of daily maxima has the time axis, units and input method of a monthly maximum, so no
-    later check would tell them apart.
+    later check would tell them apart. An output made of daily values also needs steps of one day
+    (``check_daily``).
     """
+    check_daily(need, data, spec)
     frequency = spec.frequency
     method = timemethod.last_method(spec.cell_methods)
     maker = {"maximum": "time_max", "minimum": "time_min", "mean": "time_mean", None: "time_mean"}
@@ -1005,6 +1007,25 @@ def check_frequency(found: Plugins, need: Needs, data: xr.Dataset, spec: Variabl
             f"{need.branded}: the output is {frequency}, its input comes less often and can't "
             "make it; read a stream at the output's frequency or finer",
             tuple(coarser),
+        )
+
+
+def check_daily(need: Needs, data: xr.Dataset, spec: VariableSpec) -> None:
+    """The mean of daily maxima (``time: maximum within days time: mean over days``) needs inputs
+    whose steps are days. The mean of hourly maxima is lower, a monthly maximum is higher, and both
+    have the right units, input method and time axis (ADR 0041)."""
+    daily = timemethod.of_daily_values(spec.cell_methods)
+    if daily is None or canonical.TIME_BOUNDS not in data:
+        return
+    edges = as_seconds(np.asarray(data[canonical.TIME_BOUNDS].values))
+    days = (edges[:, 1] - edges[:, 0]) / 86400.0
+    bad = days[np.abs(days - 1) > 1e-6]
+    if bad.size:
+        raise MipwrightError(
+            "recipe",
+            f"{need.branded}: the output is made of the {daily} of each day "
+            f"({spec.cell_methods!r}), and the input's steps are not days, e.g. {bad[0]:.4g} days; "
+            f"read a daily stream of time method {daily}",
         )
 
 

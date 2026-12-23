@@ -55,6 +55,14 @@ def findings(path, variable: str) -> dict[str, list[str]]:
     return found
 
 
+# The monthly means of daily extremes (ADR 0041).
+DAILY_EXTREMES = [
+    "atmos.sfcWind.tmaxavg-h10m-hxy-u.mon.glb",
+    "atmos.tas.tmaxavg-h2m-hxy-u.mon.glb",
+    "atmos.tas.tminavg-h2m-hxy-u.mon.glb",
+]
+
+
 @pytest.fixture(scope="module")
 def checked(tmp_path_factory) -> dict[str, dict[str, list[str]]]:
     """Run every output for 1850 once; the checker's findings per output, by table entry
@@ -75,9 +83,10 @@ def checked(tmp_path_factory) -> dict[str, dict[str, list[str]]]:
         write_native(directory, name, year=1850, **G235)
     write_native(directory, "sfcWindmax", "m s-1", year=1850, value=12.0, **G235)
     years = {"directory": "outdata", "years": [1850, 1850]}
-    path = runfile(base, input=years, select=[*ATMOS, "atmos.sfcWind.tmax-h10m-hxy-u.day.glb"])
+    select = [*ATMOS, "atmos.sfcWind.tmax-h10m-hxy-u.day.glb", *DAILY_EXTREMES]
+    path = runfile(base, input=years, select=select)
     outcomes = run(RunFile.load(path))
-    assert [o.error for o in outcomes] == [None] * 6
+    assert [o.error for o in outcomes] == [None] * 9
     return {entry(o.branded): findings(o.path, o.branded.split(".")[1]) for o in outcomes}
 
 
@@ -92,10 +101,13 @@ def entry(branded: str) -> str:
     [
         "rsut_tavg-u-hxy-u",
         "sfcWind_tmax-h10m-hxy-u",
+        "sfcWind_tmaxavg-h10m-hxy-u",
         "ta_tavg-p19-hxy-air",
         "tas_tavg-h2m-hxy-u",
         "tas_tmax-h2m-hxy-u",
+        "tas_tmaxavg-h2m-hxy-u",
         "tas_tmin-h2m-hxy-u",
+        "tas_tminavg-h2m-hxy-u",
     ],
 )
 def test_only_known_findings(checked, variable):

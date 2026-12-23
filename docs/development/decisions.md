@@ -67,3 +67,4 @@ accepted, so an early one may describe something a later one extends.
 | [36](../adr/0036-status-reads-no-model-output.md) | The status of a run file is found without reading model output |
 | [37](../adr/0037-comparing-two-versions.md) | Two versions are compared file by file, without a tolerance |
 | [40](../adr/0040-a-long-run-as-several-files.md) | A long run is written as several files, cut between years |
+| [41](../adr/0041-monthly-means-of-daily-extremes.md) | Monthly means of daily extremes have climatology bounds and need daily input |

@@ -65,6 +65,7 @@ axis to a daily one, so it is refused.
 **`time_max(x)`** and **`time_min(x)`** take the highest or lowest value of each period instead. They need
 input that holds maxima or minima already: the strongest gust of a month comes from the strongest gust of
 each hour, `time_max(wsg10)`. From hourly means the result would be too low, so that is refused.
+The mean of daily maxima is another output (`tmaxavg`), and its recipe is `time_mean(tasmax)`.
 
 **`surface_layer(x)`** takes the uppermost layer of data on depth levels, as it is: no
 interpolation to a depth, no integral. It is for the ocean's surface outputs (branding `ols`),

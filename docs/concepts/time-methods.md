@@ -35,11 +35,14 @@ be right in both cases, and nobody would notice from the file. So each output ha
 `time_max` takes only input that the model wrote as maxima, and `time_min` only minima
 ([ADR 0039](../adr/0039-extremes-over-time.md)).
 
-!!! note "Monthly means of daily maxima"
+**The mean of daily maxima** is an output of its own (`tmaxavg`, `time: maximum within days time: mean
+over days`): the typical hot day. It is `time_mean` of daily maxima, and the input's steps must be days.
+The mean of hourly maxima would be too low, and nothing in the file would show it, so it is refused
+([ADR 0041](../adr/0041-monthly-means-of-daily-extremes.md)):
 
-    CMIP7 also asks for the typical hot day, as its own output (`tmaxavg`, `time: maximum within
-    days time: mean over days`). It would be `time_mean` of daily maxima, but mipwright can't
-    write these outputs yet: no [axis kind](axis-kinds.md) takes their time axis.
+```text
+[recipe] atmos.sfcWind.tmaxavg-h10m-hxy-u.mon.glb: the output is made of the maximum of each day ('area: mean time: maximum within days time: mean over days'), and the input's steps are not days, e.g. 0.04167 days; read a daily stream of time method maximum
+```
 
 ## Who says how it was sampled
 

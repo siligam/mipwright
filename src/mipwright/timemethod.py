@@ -31,6 +31,7 @@ ATTR = "time_method"
 ASSUMED = "mean"
 
 _TIME_WORD = re.compile(r"\btime: (\w+)")
+_WITHIN_DAYS = re.compile(r"\btime: (\w+) within days time: \w+ over days")
 
 
 @dataclass(frozen=True)
@@ -96,6 +97,19 @@ def last_method(cell_methods: str) -> str | None:
     'maximum'
     """
     return (_TIME_WORD.findall(cell_methods) or [None])[-1]
+
+
+def of_daily_values(cell_methods: str) -> str | None:
+    """The daily value an output is made of (``maximum`` for the mean of daily maxima), None for an
+    output that isn't made of daily values.
+
+    >>> of_daily_values("area: mean time: maximum within days time: mean over days")
+    'maximum'
+    >>> of_daily_values("area: mean time: maximum") is None
+    True
+    """
+    match = _WITHIN_DAYS.search(cell_methods)
+    return match.group(1) if match else None
 
 
 def assumption(name: str, method: Method) -> str:

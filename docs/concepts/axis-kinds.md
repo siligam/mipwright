@@ -37,6 +37,11 @@ grid says what that is for this model (`levels: {olevel: depth_coord}`).
 Both went through the same code. Only the list of kinds is different, and nobody wrote that list:
 it follows from the output's name and the grid.
 
+The monthly mean of daily maxima (`tmaxavg`) is the one place where `time` writes something else. CF
+counts it as a climatology, because it is taken within days and then over days. So `time` has the
+attribute `climatology` instead of `bounds`, and the bounds are called `climatology_bnds`. Their values
+are those of any month ([ADR 0041](../adr/0041-monthly-means-of-daily-extremes.md)).
+
 ## What a kind won't make up
 
 On a regular grid, bounds halfway between the points are a safe choice, so `regular_xy` writes

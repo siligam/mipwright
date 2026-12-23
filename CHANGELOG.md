@@ -17,6 +17,8 @@ it with, or write a new `output.version`.
   global mean of zero that CMIP7 wants.
 - New operations `time_max(x)` and `time_min(x)`: the maximum or minimum of a month from hourly or daily ones.
   The input has to hold maxima or minima already.
+- Monthly means of daily maxima and minima can be written: `tas` (`tmaxavg`, `tminavg`) and `sfcWind`
+  (`tmaxavg`). The recipe is `time_mean(tasmax)`, from daily maxima.
 - An output of more than 8 GB, uncompressed, is written as several files, cut between years. Before, it was one
   file, or was refused when it was far too long. `run --missing` goes on after the last finished file.
 - In `mipwright status --json` and in the history of runs, `files` (a list) replaces `file`. In Python,
