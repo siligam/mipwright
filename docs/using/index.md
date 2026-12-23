@@ -30,6 +30,13 @@ mipwright --version
 `v0.1.0` is the version. Keep to one version for a set of outputs: files made by another one count as
 [out of date](records.md#after-a-failure).
 
+!!! note "These pages are ahead of v0.1.0"
+
+    They describe `main`. Not in v0.1.0 are `mipwright compare`, the operations `global_mean`, `time_max` and
+    `time_min`, the monthly means of daily extremes, and long runs as several files
+    ([changelog](https://github.com/siligam/mipwright/blob/main/CHANGELOG.md)). To use them, put the hash of a
+    commit on `main` in place of `v0.1.0`, the same one in both lines.
+
 The CMOR tables mipwright is tested with are part of the package. Two things are not: the CMIP7
 vocabulary, and the data request's descriptions, which become each file's `comment`. Install them
 once. This needs network:
@@ -66,7 +73,7 @@ After that, these help:
 | Command | When you want to |
 |---|---|
 | [`mipwright status`](records.md#how-far-is-it) | see which outputs are done, out of date, failed or missing |
-| [`mipwright run --missing`](records.md#after-a-failure) | write the rest after a failure |
+| [`mipwright run --missing`](records.md#after-a-failure) | write the rest after a failure, or the new years when the model has run on |
 | [`mipwright compare`](records.md#what-changed-between-two-versions) | see what changed between two versions of the outputs |
 | [`mipwright versions`](run-file.md#tables-and-vocabulary-versions) | use other CMIP7 tables or another vocabulary |
 | [`mipwright grids`](../plugin/model.md) | find the CMIP7 label of a grid, for a model description |
