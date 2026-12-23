@@ -2,7 +2,7 @@
 
 A YAML file in the model's package, usually `model.yaml`. A small but complete one:
 
-```yaml
+```yaml title="model.yaml"
 name: mymodel
 calendar: noleap
 reader: mymodel

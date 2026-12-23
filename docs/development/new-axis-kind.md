@@ -71,7 +71,7 @@ A check isn't there to repeat `finish`. Ask what a file would look like if `fini
 
 ## 4. Register it
 
-```toml
+```toml title="pyproject.toml"
 [project.entry-points."mipwright.kinds"]
 pressure = "mipwright.kinds.pressure:KIND"
 ```

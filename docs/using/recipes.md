@@ -3,7 +3,7 @@
 A recipe says how one CMIP7 output is made from the model's variables. It is one line in
 `recipes.yaml`: the output's branded name, then an expression.
 
-```yaml
+```yaml title="recipes.yaml"
 atmos.tas.tavg-h2m-hxy-u.mon.glb: "`2t`"
 atmos.rsut.tavg-u-hxy-u.mon.glb: deaccumulate(tisr - tsr)
 ocnBgchem.phyc.tavg-ol-hxy-sea.mon.glb: PhyC + DiaC
@@ -82,7 +82,7 @@ the mean already contains extrapolated values ([ADR 0025](../adr/0025-below-the-
 step. Its main use is to take that mean out. CMIP7 wants `zos`, the sea surface height, with a global
 mean of zero, and many models write it with another one:
 
-```yaml
+```yaml title="recipes.yaml"
 ocean.zos.tavg-u-hxy-sea.mon.glb: ssh - global_mean(ssh, cell_area)
 ```
 
@@ -186,7 +186,7 @@ With `time_mean(a_ice)`, the time stage says what the mean will be made of:
 You can also average on purpose when a coarser stream exists. To build monthly net primary
 production from the daily files rather than the monthly ones, name the stream:
 
-```yaml
+```yaml title="recipes.yaml"
 ocnBgchem.intpp.tavg-u-hxy-sea.mon.glb: time_mean(`NPPn@fesom_day` + `NPPd@fesom_day`)
 ```
 

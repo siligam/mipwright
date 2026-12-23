@@ -19,7 +19,7 @@ Three files say everything about this output, and each comes from a different pe
 The **model description** (`model.yaml`, in the model's plugin) says that OpenIFS writes `2t` in
 a stream of monthly files, on a grid that XIOS remapped to a regular latitude-longitude grid:
 
-```yaml
+```yaml title="model.yaml"
 grids:
   oifs_remapped:
     provider: in_file      # the grid is in the files themselves
@@ -39,13 +39,13 @@ variables:
 The **recipe** (`recipes.yaml`) says that CMIP's `tas` is the model's `2t`. The backticks are
 there because `2t` doesn't start with a letter:
 
-```yaml
+```yaml title="recipes.yaml"
 atmos.tas.tavg-h2m-hxy-u.mon.glb: "`2t`"
 ```
 
 The **run file** (`run.yaml`) says who made the data, where it is and which years to write:
 
-```yaml
+```yaml title="run.yaml"
 model: awiesm3-lr
 recipes: recipes.yaml
 identity:

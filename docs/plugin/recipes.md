@@ -3,7 +3,7 @@
 `recipes.yaml` maps each CMIP7 output, by its branded name, to an expression over the model's
 variables. A few of AWI-ESM3's:
 
-```yaml
+```yaml title="recipes.yaml"
 atmos.tas.tavg-h2m-hxy-u.mon.glb: "`2t`"
 atmos.rsut.tavg-u-hxy-u.mon.glb: deaccumulate(tisr - tsr)
 ocnBgchem.fgco2.tavg-u-hxy-sea.mon.glb: scale(CO2f, factor=12.011, units="g mol-1")
