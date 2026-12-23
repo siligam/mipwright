@@ -44,7 +44,7 @@ numbers are counted by a test, not by hand.</figcaption>
 - **Interpolation.** Pressure levels are picked from the data, and must be there.
 - **A grid without a CMIP7 label.** Register the grid first.
 - **Cell corners, layer bounds or time intervals that nobody provides.**
-- **Overwriting a file.**
+- **Overwriting a file**, or writing a second one with some of the same years.
 
 ## What it can't do yet, though the output is described
 

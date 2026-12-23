@@ -60,6 +60,11 @@ _TIME_RANGE = {
 }
 
 
+_FILE_RANGE = re.compile(r"(?P<output>.+)_(?P<first>\d+)-(?P<last>\d+)\.nc")
+"""A file name with its time range: both ends have the same digits for one frequency, so they
+compare as text."""
+
+
 @dataclass(frozen=True)
 class Parent:
     """The parent run. ``activity_id``, ``experiment_id`` and ``mip_era`` come from the
@@ -384,6 +389,8 @@ def write(
     )
     if target.exists() and not overwrite:
         raise _exists(target)
+    if found := overlapping(target):
+        raise _overlaps(target, found)
     if wrong := vocab.check("nominal_resolution", grid.nominal_resolution, f"grid {grid.label}"):
         raise MipwrightError("edge", wrong[0])  # before anything is computed
     out = ds.copy()
@@ -416,6 +423,8 @@ def write(
             raise MipwrightError(
                 "edge", f"{target.name}: the written file fails its checks", tuple(problems)
             )
+        if found := overlapping(target):  # another run may have written one since the first look
+            raise _overlaps(target, found)
         _place(temporary, target, overwrite=overwrite)
         placed = True
         _discard(temporary)
@@ -440,6 +449,34 @@ def _discard(temporary: Path) -> None:
 
 def _exists(target: Path) -> MipwrightError:
     return MipwrightError("edge", f"{target} exists; refusing to overwrite it")
+
+
+def overlapping(target: Path) -> list[Path]:
+    """The files of the same output next to ``target`` that have some of its time range under
+    another name: 185001-185112 is part of 185001-186012. Names say it, so none is opened."""
+    if (own := _FILE_RANGE.fullmatch(target.name)) is None or not target.parent.is_dir():
+        return []  # a fixed field has no time range
+    found = []
+    for file in sorted(target.parent.iterdir()):
+        other = _FILE_RANGE.fullmatch(file.name)
+        if (
+            other is not None
+            and file.name != target.name
+            and other["output"] == own["output"]
+            and other["first"] <= own["last"]
+            and own["first"] <= other["last"]
+        ):
+            found.append(file)
+    return found
+
+
+def _overlaps(target: Path, found: Sequence[Path]) -> MipwrightError:
+    return MipwrightError(
+        "edge",
+        f"{target} covers time that other files of this output already have; remove them, or "
+        "write a new version",
+        tuple(file.name for file in found),
+    )
 
 
 def _place(temporary: Path, target: Path, *, overwrite: bool) -> None:

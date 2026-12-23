@@ -419,6 +419,14 @@ Shorter files are also kinder to their readers: to get one day, they unpack a wh
 ```
 
 Remove the file, or write a new version ([Files and records](records.md#nothing-is-overwritten)).
+
+```text
+[edge] .../tas_tavg-h2m-hxy-u_mon_glb_g271_AWI-ESM3-5-2-cc-LR_esm-hist_r1i1p1f1_185001-186012.nc covers time that other files of this output already have; remove them, or write a new version
+  - tas_tavg-h2m-hxy-u_mon_glb_g271_AWI-ESM3-5-2-cc-LR_esm-hist_r1i1p1f1_185001-185112.nc
+```
+
+Often this is a short test run in the same version. Give test runs an `output.root` of their own.
+
 A written file that fails its checks on disk is removed, and the error lists every failed check.
 
 ```text

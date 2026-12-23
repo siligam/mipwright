@@ -62,6 +62,7 @@ from mipwright.write import (
     GridIdentity,
     chunks,
     global_attributes,
+    overlapping,
     path,
     time_range,
 )
@@ -381,4 +382,8 @@ def _output_notes(runfile: RunFile, need: Needs, spec: Any, ds: xr.Dataset) -> l
     notes = [f"would write {target}"]
     if target.exists():
         notes.append("that file exists: run refuses to overwrite it")
+    notes += [
+        f"{file.name} has some of the same time: run refuses to write both in one version"
+        for file in overlapping(target)
+    ]
     return notes

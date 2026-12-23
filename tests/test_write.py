@@ -218,6 +218,44 @@ def test_existing_files_are_not_overwritten(tmp_path):
         write(ds, spec, ident(), GRID, KINDS, root=tmp_path, version="v20261220", now=NOW)
 
 
+@pytest.mark.parametrize(
+    ("there", "refused"),
+    [
+        ("185001-185001", True),  # a short test run left there
+        ("184901-185006", True),
+        ("184001-189912", True),
+        ("185101-185112", False),  # the next year
+        ("184901-184912", False),
+    ],
+)
+def test_files_with_overlapping_time_are_not_put_in_one_version(tmp_path, there, refused):
+    spec, ds = finished("atmos.tas.tavg-h2m-hxy-u.mon.glb")
+
+    def again():
+        return write(ds, spec, ident(), GRID, KINDS, root=tmp_path, version="v20261220", now=NOW)
+
+    first = again()
+    own = first.stem.rsplit("_", 1)[1]
+    assert own.startswith("185001-1850")
+    other = first.rename(first.with_name(first.name.replace(own, there)))
+    if not refused:
+        assert again() == first
+        return
+    with pytest.raises(
+        MipwrightError, match="already have; remove them, or write a new version"
+    ) as e:
+        again()
+    assert e.value.problems == (other.name,)
+    assert [p.name for p in first.parent.iterdir()] == [other.name]
+
+
+def test_another_output_next_to_it_is_no_overlap(tmp_path):
+    spec, ds = finished("atmos.tas.tavg-h2m-hxy-u.mon.glb")
+    first = write(ds, spec, ident(), GRID, KINDS, root=tmp_path, version="v20261220", now=NOW)
+    first.rename(first.with_name(first.name.replace("tas_", "xtas_")))
+    write(ds, spec, ident(), GRID, KINDS, root=tmp_path, version="v20261220", now=NOW)
+
+
 def test_a_file_that_fails_its_checks_is_not_kept(tmp_path):
     spec, ds = finished("atmos.tas.tavg-h2m-hxy-u.mon.glb")
     ds["tas"].attrs["units"] = "degC"
