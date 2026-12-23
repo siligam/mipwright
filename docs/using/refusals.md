@@ -11,14 +11,16 @@ The messages below are real. Long paths are shortened to `...`.
 
 The recipe is parsed against the model's variables and the known operations. No file is opened.
 
-**A name the model doesn't have.** A close match is suggested, otherwise all names are listed:
+### A name the model doesn't have
+
+A close match is suggested, otherwise all names are listed:
 
 ```text
 [recipe] 'NPPn + NNPd': 1 problem
   - no input 'NNPd'; did you mean 'NPPd'?
 ```
 
-**An operation that doesn't exist, or syntax a recipe doesn't allow:**
+### An operation or syntax a recipe doesn't have
 
 ```text
 [recipe] 'max(`2t`)': 1 problem
@@ -31,7 +33,7 @@ A recipe is one expression of names, numbers, `+ - * /` and operations
 ([ADR 0004](../adr/0004-recipes-are-expressions.md)). An operation a model needs can be added
 by a plugin.
 
-**Units that can't be added:**
+### Units that can't be added
 
 ```text
 [recipe] 'tisr + `2t`': 1 problem
@@ -41,7 +43,7 @@ by a plugin.
 Usually a wrong variable. Units come from the inputs and each operation
 ([ADR 0008](../adr/0008-operation-units-and-accumulation.md)).
 
-**Part of a recipe inside `time_mean`, part outside:**
+### Part of a recipe inside `time_mean`, part outside
 
 ```text
 [recipe] 'time_mean(NPPn) + NPPd': 1 problem
@@ -50,7 +52,7 @@ Usually a wrong variable. Units come from the inputs and each operation
 
 Write `time_mean(NPPn + NPPd)` ([ADR 0017](../adr/0017-time-mean-in-recipes.md)).
 
-**No stream to read from:**
+### No stream to read from
 
 ```text
 [recipe] NPPn: in streams fesom_mon (mon), fesom_day (day), none at the output's frequency yr; name one in the recipe, in backticks: `NPPn@fesom_mon`
@@ -91,7 +93,12 @@ Names are checked against the CMIP7 vocabularies:
   - identity.institution_id: 'AWl' is not a CMIP7 institution
 ```
 
-**An activity that isn't the experiment's.** Each experiment belongs to one activity
+The `identity` stage of each output then builds its path and global attributes and checks those
+too. See [The run file](run-file.md).
+
+### An activity that isn't the experiment's
+
+Each experiment belongs to one activity
 ([ADR 0023](../adr/0023-rules-taken-from-cmor.md)):
 
 ```text
@@ -100,7 +107,7 @@ Names are checked against the CMIP7 vocabularies:
 
 Write the activity the message names, or check that `experiment_id` is the one you ran.
 
-**A parent for an experiment that has none:**
+### A parent for an experiment that has none
 
 ```text
   - identity.parent: piControl-spinup has no parent in CMIP7; remove it
@@ -108,7 +115,7 @@ Write the activity the message names, or check that `experiment_id` is the one y
 
 Delete the `parent` section, often left over from a copied run file.
 
-**A run file from before version 0.1.0:**
+### A run file from before version 0.1.0
 
 ```text
   - identity.nominal_resolution: belongs to each grid; say it in the model description (grids.<name>.nominal_resolution) and remove it here
@@ -117,9 +124,6 @@ Delete the `parent` section, often left over from a copied run file.
 Delete the line. If the model description doesn't have the grid's resolution yet, add it there
 ([ADR 0031](../adr/0031-nominal-resolution-belongs-to-the-grid.md)).
 
-The `identity` stage of each output then builds its path and global attributes and checks those
-too. See [The run file](run-file.md).
-
 ### Vocabulary and tables
 
 The run file's `cmip` section, or its absence, decides which CMOR tables and which CMIP7
@@ -127,7 +131,9 @@ vocabulary the run uses ([ADR 0024](../adr/0024-choosing-table-and-vocabulary-ve
 is settled while the file is loaded, before the identity, which can only be checked against a
 vocabulary. If one of the two can't be used, neither is chosen and the run stops.
 
-**The vocabulary and the descriptions aren't installed.** This is what a new setup sees when
+#### The vocabulary and the descriptions aren't installed
+
+This is what a new setup sees when
 `versions install` was skipped:
 
 ```text
@@ -145,14 +151,18 @@ replaced by another one:
   - cmip.vocabulary: cmip7 vocabulary 2.5.99 is not installed; run: mipwright versions install 2.5.99
 ```
 
-**The tables aren't installed.** Only one release comes with mipwright. Any other has to be
+#### The tables aren't installed
+
+Only one release comes with mipwright. Any other has to be
 installed once:
 
 ```text
   - cmip.tables: tables DR-1.2.2.5-v1.0.1 are not installed; run: mipwright versions install DR-1.2.2.5-v1.0.1
 ```
 
-**The installed tables were changed.** mipwright compares them with their checksums whenever a run
+#### The installed tables were changed
+
+mipwright compares them with their checksums whenever a run
 uses them, so an edited or incomplete copy can't slip into your files:
 
 ```text
@@ -161,8 +171,9 @@ uses them, so an edited or incomplete copy can't slip into your files:
 
 The command puts the release back as it was published.
 
-**The vocabulary is installed without its universe**, the second database each vocabulary is
-built with:
+#### The vocabulary is installed without its universe
+
+The universe is the second database each vocabulary is built with:
 
 ```text
   - cmip.vocabulary: cmip7 vocabulary 2.5.12 is installed without its universe (3.4.15); run: mipwright versions install 2.5.12
@@ -170,8 +181,9 @@ built with:
 
 The same command fetches the part that is missing.
 
-**Something `cmip` can't say:** an unknown key, or `latest` or anything else that isn't a full
-version.
+#### Something `cmip` can't say
+
+An unknown key, or `latest` or anything else that isn't a full version:
 
 ```text
   - cmip.universe: unknown key (known: tables, vocabulary)
@@ -182,7 +194,9 @@ version.
 The universe follows from the vocabulary, so there is nothing to set for it. For the newest
 tables and vocabulary, run [`mipwright versions update`](run-file.md#tables-and-vocabulary-versions).
 
-**Tables this mipwright can't read.** This one comes from `versions install`, not from a run:
+#### Tables this mipwright can't read
+
+This one comes from `versions install`, not from a run:
 
 ```console
 $ mipwright versions install DR-1.2.2.3-v1.0.5
@@ -195,7 +209,9 @@ Releases before `DR-1.2.2.3-v1.0.6` are laid out differently, and mipwright woul
 Nothing is installed. Use that release or a later one. If a later one is refused, it needs a
 newer mipwright.
 
-**A second version in one process.** The command line loads one run file, so you only meet
+#### A second version in one process
+
+The command line loads one run file, so you only meet
 this when you drive mipwright from Python and load run files that name different versions:
 
 ```text
@@ -233,7 +249,7 @@ declaration in its description, with a reason. A correction names the units it e
 When a new model version writes something else, the correction no longer matches and is
 refused, so it can be checked ([ADR 0006](../adr/0006-units.md)).
 
-**A calendar the model description doesn't expect:**
+### A calendar the model description doesn't expect
 
 ```text
   read     failed
@@ -244,7 +260,7 @@ One of the two is wrong. Find out which calendar the model ran with. If it's the
 files, correct `calendar` in the model description. If the files name it wrongly, the reader has
 to set the right one.
 
-**The run file doesn't say where a grid's files are:**
+### The run file doesn't say where a grid's files are
 
 ```text
   read     failed
@@ -282,7 +298,9 @@ say so ([`assumed_start`](records.md#assumptions-in-the-open)):
 How each input was sampled in time must fit what the output asks for
 ([ADR 0015](../adr/0015-time-methods.md)).
 
-**A mean from snapshots.** A `tavg` output can't be made from instantaneous samples
+### A mean from snapshots
+
+A `tavg` output can't be made from instantaneous samples
 ([ADR 0022](../adr/0022-no-means-from-point-samples.md)):
 
 ```text
@@ -291,7 +309,9 @@ How each input was sampled in time must fit what the output asks for
     2t: point (file)
 ```
 
-**Snapshots with time bounds.** Bounds mean each value stands for an interval, which a snapshot
+### Snapshots with time bounds
+
+Bounds mean each value stands for an interval, which a snapshot
 doesn't:
 
 ```text
@@ -302,10 +322,14 @@ doesn't:
 
 Either the method or the reader is wrong. Both are for the plugin's author.
 
-**The file and the model description disagree** on the method (`the file says time method
-'maximum', the model description 'mean'`). One of them is wrong, and only a person can say which.
+### The file and the model description disagree
 
-**An input at another frequency than the output.** Daily input for a monthly output needs
+They name different time methods (`the file says time method 'maximum', the model description
+'mean'`). One of them is wrong, and only a person can say which.
+
+### An input at another frequency than the output
+
+Daily input for a monthly output needs
 `time_mean`, and the refusal writes the recipe for you:
 
 ```text
@@ -316,7 +340,9 @@ Either the method or the reader is wrong. Both are for the plugin's author.
 
 Monthly input can't make a daily output at all; read a stream at the output's frequency.
 
-**The wrong operation over time.** `time_mean` makes means, `time_max` maxima and `time_min` minima. A
+### The wrong operation over time
+
+`time_mean` makes means, `time_max` maxima and `time_min` minima. A
 monthly maximum from daily maxima needs `time_max`:
 
 ```text
@@ -335,11 +361,15 @@ other numbers:
 No operation makes a snapshot from finer input. Have the model write it at the output's frequency
 ([Time methods](../concepts/time-methods.md)).
 
-**Time steps that don't fit the stream.** A stream declared monthly whose steps aren't a month
+### Time steps that don't fit the stream
+
+A stream declared monthly whose steps aren't a month
 long is refused, with how many steps are off and by how much. Usually a stream pointing at the
 wrong files.
 
-**A time mean over a gap.** `time_mean`, `time_max` and `time_min` refuse a period their input doesn't
+### A time mean over a gap
+
+`time_mean`, `time_max` and `time_min` refuse a period their input doesn't
 cover from start to end, and list the first ones:
 
 ```text
@@ -368,11 +398,11 @@ names an axis (`regular_xy.bounds`, `time.bounds`) or the variable (`variable.at
 fix is usually in what the model description or the reader say about that axis. For a region, a band
 with no cell in it is refused here too ([ADR 0021](../adr/0021-regions.md)).
 
-Three of these checks are for things CMOR would refuse or quietly correct
+The first three below are for things CMOR would refuse or quietly correct
 ([ADR 0023](../adr/0023-rules-taken-from-cmor.md)). The values come from the model's files as the
 reader passes them on, so the fix is in the files or the reader.
 
-**A calendar CMIP doesn't take:**
+### A calendar CMIP doesn't take
 
 ```text
   finish   failed
@@ -383,7 +413,7 @@ reader passes them on, so the fix is in the files or the reader.
 The calendar is a fact about the model run. If the files name it wrongly, the reader has to set
 the right one.
 
-**Longitude cells that cover more than a circle:**
+### Longitude cells that cover more than a circle
 
 ```text
   finish   failed
@@ -394,7 +424,7 @@ the right one.
 The cells are made from the longitudes of the data, so look at those: unevenly spaced longitudes
 can do this.
 
-**A time that isn't in the middle of its bounds:**
+### A time that isn't in the middle of its bounds
 
 ```text
   finish   failed
@@ -405,9 +435,7 @@ can do this.
 mipwright doesn't move the time there itself, because this often means wrong bounds or a stamp
 at the end of the interval, and only the reader knows which.
 
-One more is about regular grids that don't go all the way round.
-
-**A region across 0° E:**
+### A region across 0° E
 
 ```text
   finish   failed
@@ -419,7 +447,9 @@ Longitudes are written from 0 to 360, so such a region falls into two pieces, on
 the axis. The cells at the gap would get bounds that reach across it. mipwright can't write this
 region on a regular grid yet.
 
-**A year too large for one file.** A long run is written as
+### A year too large for one file
+
+A long run is written as
 [several files](records.md#a-long-run-becomes-several-files), but a year is never split. The official
 checker wants the index of a file's chunks before the data, which holds for up to 64 chunks, so a
 large year gets large ones. netCDF stores chunks of at most 4.3 GB. Hourly output on all of CORE3's
@@ -431,11 +461,15 @@ levels is too much:
 
 ## write (run only)
 
+### The file is already there
+
 ```text
 [edge] .../tas_tavg-h2m-hxy-u_mon_glb_g271_AWI-ESM3-5-2-cc-LR_esm-hist_r1i1p1f1_185001-185112.nc exists; refusing to overwrite it
 ```
 
 Remove the file, or write a new version ([Files and records](records.md#nothing-is-overwritten)).
+
+### Other files cover the same time
 
 ```text
 [edge] .../tas_tavg-h2m-hxy-u_mon_glb_g271_AWI-ESM3-5-2-cc-LR_esm-hist_r1i1p1f1_185001-186012.nc covers time that other files of this output already have; remove them, or write a new version
@@ -443,6 +477,8 @@ Remove the file, or write a new version ([Files and records](records.md#nothing-
 ```
 
 Often this is a short test run in the same version. Give test runs an `output.root` of their own.
+
+### The file can't be written, or fails its checks
 
 A written file that fails its checks on disk is removed, and the error lists every failed check.
 
