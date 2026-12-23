@@ -4,6 +4,7 @@ status page and its picture, and the list of decisions.
 
 The pages are written by hand, so nothing else would notice a new key missing from them."""
 
+import ast
 import inspect
 import re
 from collections import Counter
@@ -171,6 +172,33 @@ def test_python_interfaces_and_kit():
     }
     assert taken - words(text) == set()
     assert set(LAYERS) - words(text) == set()
+
+
+def test_what_the_example_plugin_uses_is_on_the_page():
+    """The page says that everything else is internal, and people start from the example."""
+    known = words(page("python"))
+    used = set()
+    for file in sorted((PAGES.parents[1] / "examples" / "awiesm3" / "src").rglob("*.py")):
+        tree = ast.parse(file.read_text(encoding="utf-8"))
+        modules = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                used |= {a.name for a in node.names if a.name.split(".")[0] == "mipwright"}
+            elif isinstance(node, ast.ImportFrom) and node.module == "mipwright":
+                modules |= {a.asname or a.name for a in node.names}
+                used |= {f"mipwright.{a.name}" for a in node.names}
+            elif isinstance(node, ast.ImportFrom) and (node.module or "").startswith("mipwright."):
+                used |= {str(node.module), *(a.name for a in node.names)}
+        used |= {
+            node.attr
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name)
+            and node.value.id in modules
+        }
+    assert {"mipwright.canonical", "TIME", "resolve"} <= used
+    known |= {name.removesuffix(".from_yaml") for name in known}
+    assert used - known == set()
 
 
 def missing(branded: str, kinds: Mapping[str, Claim]) -> str:

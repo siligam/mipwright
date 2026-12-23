@@ -51,7 +51,7 @@ import netCDF4
 import numpy as np
 import xarray as xr
 
-from mipwright import canonical, timemethod
+from mipwright import canonical
 from mipwright.errors import MipwrightError
 from mipwright.model import Geometry, ModelVariable, by_file_name, year_files
 from mipwright.units import resolve
@@ -130,7 +130,7 @@ def to_canonical(raw: xr.Dataset, variable: ModelVariable) -> xr.Dataset:
     if variable.mask:
         attrs["mask"] = variable.mask
     if method:
-        attrs[timemethod.ATTR] = method
+        attrs["time_method"] = method
     ds[name].attrs = attrs
     for coord in (canonical.LAT, canonical.LON, canonical.TIME, *canonical.VERTICES):
         if coord in ds.variables:
