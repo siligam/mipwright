@@ -28,6 +28,7 @@ atmos.vas.tpt-h10m-hxy-u.1hr.glb: "`10v@oifs_1h_pt`"
 atmos.ua.tpt-h100m-hxy-u.1hr.glb: "`100u`"
 atmos.va.tpt-h100m-hxy-u.1hr.glb: "`100v`"
 atmos.wsg.tmax-h10m-hxy-u.1hr.glb: wsg10
+atmos.wsg.tmax-h10m-hxy-u.mon.glb: time_max(wsg10)
 atmos.bldep.tavg-u-hxy-u.1hr.glb: blh
 atmos.pr.tavg-u-hxy-u.1hr.glb: pr
 atmos.clt.tavg-u-hxy-u.1hr.30S-90S: clt
@@ -138,6 +139,9 @@ ocean.masscello.ti-ol-hxy-sea.fx.glb: scale(cell_thickness, factor=1030, units="
 # cells; = cell_thickness, checked 2026-12-21), but it would follow the free surface under zstar.
 ocean.thkcello.tavg-ol-hxy-sea.mon.glb: hnode
 ocean.masscello.tavg-ol-hxy-sea.mon.glb: scale(hnode, factor=1030, units="kg m-3")
+# CMIP7 wants a global mean of zero in every step (ADR 0038).
+ocean.zos.tavg-u-hxy-sea.day.glb: ssh - global_mean(ssh, cell_area)
+ocean.zos.tavg-u-hxy-sea.mon.glb: time_mean(ssh - global_mean(ssh, cell_area))
 # Sea ice from FESOM: a fraction (a_ice) to percent.
 seaIce.siconc.tavg-u-hxy-u.day.glb: a_ice
 seaIce.siconc.tavg-u-hxy-u.mon.glb: time_mean(a_ice)
