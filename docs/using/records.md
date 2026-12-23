@@ -65,6 +65,33 @@ years, from 1852 on, are fine.
 To write again, remove the old file, or write a new version: the version directory
 (`v20261220`) is `output.version` in the run file, and defaults to the day of the run.
 
+## After a failure
+
+A run can stop halfway: the time limit, a full disk, one input file that wasn't there. Every output that
+got its name is complete. Once the cause is gone, write the rest:
+
+```console
+$ mipwright run run.yaml --missing
+kept atmos.tas.tavg-h2m-hxy-u.mon.glb -> .../tas_tavg-h2m-hxy-u_mon_glb_g271_AWI-ESM3-5-2-cc-LR_esm-hist_r1i1p1f1_185001-185112.nc
+ok   atmos.rsut.tavg-u-hxy-u.mon.glb -> .../rsut_tavg-u-hxy-u_mon_glb_g271_AWI-ESM3-5-2-cc-LR_esm-hist_r1i1p1f1_185001-185112.nc
+```
+
+Set `output.version` in the run file for this. Its default is today's date, so tomorrow's run would start
+again in a new folder.
+
+A file is only kept if this run would make it the same way. `--missing` compares its
+[record](#the-run-record) with the one it would write now: recipe, input files, code, model description,
+tables and vocabulary. It also compares the file's global attributes, and looks whether an input file
+or a file of the grid changed after the output was started. If anything differs, the output fails and
+says what:
+
+```text
+[edge] .../tas_tavg-h2m-hxy-u_mon_glb_g271_AWI-ESM3-5-2-cc-LR_esm-hist_r1i1p1f1_185001-185112.nc is there, but this run would make it differently; write a new version, or remove the file
+  - recipe: was '`2t`', now '`2t` * 1.0'
+```
+
+After a change to the code, write a new version. The old one stays next to it, so you can compare the two.
+
 ## The run record
 
 Next to the outputs, in `<root>/records/<version>/`, each file gets a record with the same name
@@ -122,6 +149,7 @@ time:
     "time.frequency": "pass",
     "scalar.value": "pass"
   },
+  "started": "2026-12-21T23:03:05Z",
   "written": "2026-12-21T23:03:17Z"
 }
 ```

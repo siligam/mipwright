@@ -71,7 +71,7 @@ from mipwright.recipe.timemean import Periods
 from mipwright.spec import VariableSpec, tables, vocab
 from mipwright.spec.compile import compile_variable
 from mipwright.units import Conversion, Unit, conversion, scale_assumption, to_cf
-from mipwright.write import GridIdentity, Identity, write
+from mipwright.write import GridIdentity, Identity, changed_attributes, path, time_range, write
 
 
 @dataclass(frozen=True)
@@ -287,12 +287,14 @@ class Plugins:
 @dataclass(frozen=True)
 class Outcome:
     """One output: its file and record, or the error that stopped it. ``warnings`` say what may be
-    wrong with a file that was written (``averaging_order``)."""
+    wrong with a file that was written (``averaging_order``). ``kept``: the file was there already
+    (``run`` with ``missing``)."""
 
     branded: str
     path: Path | None = None
     error: MipwrightError | None = None
     warnings: tuple[str, ...] = ()
+    kept: bool = False
 
 
 def model_description(found: object, name: str) -> ModelDescription:
@@ -333,12 +335,16 @@ def run(
     progress: Callable[[str], None] = lambda _: None,
     *,
     jobs: int = 1,
+    missing: bool = False,
 ) -> list[Outcome]:
     """Run every selected output of ``runfile``; nothing raised for one output's failure.
 
     With ``jobs`` over 1, that many outputs at a time, each in a process of its own (ADR 0029).
     Those processes look the installed plugins up themselves, so ``found`` can't be given then. They
     import the script that calls this, which so needs its ``if __name__ == "__main__":``.
+
+    With ``missing``, an output whose file is there is kept, if this run would write the same
+    (ADR 0033); without it, or if anything differs, it fails.
     """
     if jobs < 1:
         raise MipwrightError("edge", f"jobs: {jobs}, expected 1 or more")
@@ -347,18 +353,20 @@ def run(
     found = found or Plugins.installed()
     model = chosen_model(runfile, found)
     if min(jobs, len(runfile.select)) > 1:
-        return _side_by_side(runfile, jobs, progress)
+        return _side_by_side(runfile, jobs, progress, missing)
     outcomes = []
     for branded in runfile.select:
         progress(branded)
         try:
-            outcomes.append(_one(runfile, model, found, branded))
+            outcomes.append(_one(runfile, model, found, branded, missing))
         except Exception as err:  # a damaged file or a plugin's bug stops one output, not all
             outcomes.append(Outcome(branded, error=reported(err)))
     return outcomes
 
 
-def _side_by_side(runfile: RunFile, jobs: int, progress: Callable[[str], None]) -> list[Outcome]:
+def _side_by_side(
+    runfile: RunFile, jobs: int, progress: Callable[[str], None], missing: bool
+) -> list[Outcome]:
     """The outcomes in the order of ``select``. Each lane has a worker process of its own and
     takes the next output when it is free: a process that dies (out of memory) fails the output
     it was writing and no other, and its lane goes on with a new one."""
@@ -379,7 +387,7 @@ def _side_by_side(runfile: RunFile, jobs: int, progress: Callable[[str], None]) 
             while (branded := following()) is not None:
                 worker = worker or _worker()
                 try:
-                    done[branded] = worker.submit(_alone, runfile, branded).result()
+                    done[branded] = worker.submit(_alone, runfile, branded, missing).result()
                 except BrokenProcessPool:
                     done[branded] = Outcome(branded, error=_died(jobs))
                     worker.shutdown()
@@ -417,9 +425,9 @@ def _use_versions(tag: str, vocabulary: str) -> None:
     vocab.use(vocabulary)
 
 
-def _alone(runfile: RunFile, branded: str) -> Outcome:
+def _alone(runfile: RunFile, branded: str, missing: bool) -> Outcome:
     """One output, in a worker process."""
-    (outcome,) = run(replace(runfile, select=(branded,)))
+    (outcome,) = run(replace(runfile, select=(branded,)), missing=missing)
     return outcome
 
 
@@ -1024,7 +1032,99 @@ def model_facts(model: ModelDescription, need: Needs) -> str:
     return fingerprint.of_text(repr((model.calendar, need.variables, need.fields, grid)))
 
 
-def _one(runfile: RunFile, model: ModelDescription, found: Plugins, branded: str) -> Outcome:
+def changed_since(old: Mapping[str, Any], new: Mapping[str, Any]) -> list[str]:
+    """How the record this run would write differs from the one that is there, as far as it says
+    how the file was made. The same source under another commit is no difference.
+
+    >>> changed_since({"recipe": "-thb_t", "written": "1"}, {"recipe": "thb_t", "written": "2"})
+    ["recipe: was '-thb_t', now 'thb_t'"]
+    >>> changed_since({}, {"model_facts": "sha256:1"})
+    ['model_facts: not in the old record']
+    """
+    then, now = (_how_made(json.loads(json.dumps(record))) for record in (old, new))
+    problems = []
+    for key in sorted(then.keys() | now.keys()):
+        if key not in then:
+            problems.append(f"{key}: not in the old record")
+        elif key not in now:
+            problems.append(f"{key}: was {then[key]!r}, now nothing")
+        elif isinstance(then[key], list) and isinstance(now[key], list) and then[key] != now[key]:
+            gone = [v for v in then[key] if v not in now[key]]
+            new_ones = [v for v in now[key] if v not in then[key]]
+            problems.append(
+                f"{key}: another list, {len(gone)} no longer there and {len(new_ones)} new"
+                + (f", such as {(new_ones or gone)[0]}" if gone or new_ones else "")
+            )
+        elif then[key] != now[key]:
+            problems.append(f"{key}: was {then[key]!r}, now {now[key]!r}")
+    return problems
+
+
+def _how_made(record: Mapping[str, Any]) -> dict[str, Any]:
+    """The record without what differs from run to run, its sections as ``inputs.2t.units``."""
+    flat: dict[str, Any] = {}
+
+    def add(prefix: str, value: Any) -> None:
+        if isinstance(value, dict):
+            for key, inner in value.items():
+                add(f"{prefix}.{key}" if prefix else key, inner)
+        else:
+            flat[prefix] = value
+
+    own = ("run_file", "output", "started", "written")
+    add("", {k: v for k, v in record.items() if k not in own})
+    return {k: v for k, v in flat.items() if not (k.startswith("code.") and k.endswith(".commit"))}
+
+
+def _newer(paths: Sequence[Path], started: str) -> list[str]:
+    """The files changed after ``started``, the time in a record: one that changed while the
+    output was made may have been read before. Of a folder (a mesh), the files in it."""
+    then = datetime.fromisoformat(started).timestamp()
+    return [
+        f"{file}: changed after the output was started"
+        for path in paths
+        for file in (sorted(path.iterdir()) if path.is_dir() else [path])
+        if file.is_file() and int(file.stat().st_mtime) > then
+    ]
+
+
+def _keep(
+    target: Path,
+    record_file: Path,
+    record: Mapping[str, Any],
+    inputs: Sequence[Path],
+    changed: Callable[[], list[str]],
+) -> None:
+    """Whether ``target``, which is there, can stay: raises with everything that has changed since
+    (ADR 0033). ``changed`` compares the file's own attributes."""
+    try:
+        old = json.loads(record_file.read_text(encoding="utf-8"))
+        if not isinstance(old, dict):
+            raise ValueError("not a record")
+        problems = changed_since(old, record) + _newer(inputs, old["started"])
+    except (OSError, ValueError, KeyError, TypeError) as err:
+        raise MipwrightError(
+            "edge",
+            f"{target} is there without a record that can be read, so nobody can say how it was "
+            f"made; remove it, or write a new version ({type(err).__name__}: {err})",
+        ) from err
+    try:
+        problems += changed()
+    except (OSError, ValueError) as err:
+        problems.append(f"the file can't be read: {err}")
+    if problems:
+        raise MipwrightError(
+            "edge",
+            f"{target} is there, but this run would make it differently; write a new version, "
+            "or remove the file",
+            tuple(problems),
+        )
+
+
+def _one(
+    runfile: RunFile, model: ModelDescription, found: Plugins, branded: str, missing: bool = False
+) -> Outcome:
+    started = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     need = needs(runfile.recipes, model, found, branded)
     spec = compile_spec(found, need)
     by_variable = find_files(runfile, model, found, need)
@@ -1076,6 +1176,7 @@ def _one(runfile: RunFile, model: ModelDescription, found: Plugins, branded: str
         **({"averaging_order": list(timing.warnings)} if timing.warnings else {}),
         **({"time_mean": mean} if (mean := time_mean_summary(timing.periods)) else {}),
         "checks": {r.name: r.status for r in finished.results},
+        "started": started,
         "written": "",
     }
     # by version, as the files are: another version of an output has the same file name
@@ -1084,28 +1185,46 @@ def _one(runfile: RunFile, model: ModelDescription, found: Plugins, branded: str
         records.mkdir(parents=True, exist_ok=True)
     except OSError as err:
         raise MipwrightError("edge", f"can't make the records folder: {err}") from err
+    grid_said = GridIdentity(grid.label, grid.nominal_resolution, grid.description)
+    if missing:
+        target = runfile.output_root / path(
+            spec,
+            runfile.identity,
+            grid_said,
+            time_range=time_range(finished.dataset, spec.frequency),
+            version=runfile.version,
+        )
+        if target.exists():
+            _keep(
+                target,
+                records / f"{target.stem}.json",
+                record,
+                [*_distinct(by_variable), *([Path(grid.path)] if grid.path else [])],
+                lambda: changed_attributes(target, spec, runfile.identity, grid_said),
+            )
+            return Outcome(branded, path=target, warnings=timing.warnings, kept=True)
     json.dumps(record)  # an output must not be there without its record: fail before writing it
-    path = write(
+    written = write(
         finished.dataset,
         spec,
         runfile.identity,
-        GridIdentity(grid.label, grid.nominal_resolution, grid.description),
+        grid_said,
         found.kinds,
         root=runfile.output_root,
         version=runfile.version,
     )
-    record["output"] = str(path)
+    record["output"] = str(written)
     record["written"] = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     try:
-        _write_record(records / f"{path.stem}.json", record)
+        _write_record(records / f"{written.stem}.json", record)
     except BaseException as err:  # an interrupt too: no output without its record
-        path.unlink(missing_ok=True)
+        written.unlink(missing_ok=True)
         if isinstance(err, OSError):
             raise MipwrightError(
-                "edge", f"can't write the run record, so {path.name} was removed again: {err}"
+                "edge", f"can't write the run record, so {written.name} was removed again: {err}"
             ) from err
         raise
-    return Outcome(branded, path=path, warnings=timing.warnings)
+    return Outcome(branded, path=written, warnings=timing.warnings)
 
 
 def _write_record(file: Path, record: Mapping[str, Any]) -> None:
@@ -1140,9 +1259,11 @@ def _grid_only(geometry: Geometry, fields: Sequence[str]) -> xr.Dataset:
 
 
 def report(outcomes: Sequence[Outcome]) -> str:
-    """One line per output, then each output's warnings and each failure in full."""
+    """One line per output (``kept``: it was there already), then each output's warnings and
+    each failure in full."""
     lines = [
-        f"{'ok  ' if o.error is None else 'FAIL'} {o.branded}" + (f" -> {o.path}" if o.path else "")
+        f"{'FAIL' if o.error is not None else 'kept' if o.kept else 'ok  '} {o.branded}"
+        + (f" -> {o.path}" if o.path else "")
         for o in outcomes
     ]
     for o in outcomes:

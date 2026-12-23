@@ -451,6 +451,23 @@ def _exists(target: Path) -> MipwrightError:
     return MipwrightError("edge", f"{target} exists; refusing to overwrite it")
 
 
+def changed_attributes(
+    file: Path, spec: VariableSpec, identity: Identity, grid: GridIdentity
+) -> list[str]:
+    """What the written ``file`` says about itself that ``write`` would now say otherwise, apart
+    from its own id and date."""
+    now = global_attributes(
+        spec, identity, grid, tracking_id=TRACKING_PREFIX, creation_date=datetime.now(UTC)
+    )
+    with xr.open_dataset(file, engine="netcdf4", decode_times=False) as ds:
+        then = {k: v.item() if isinstance(v, np.generic) else v for k, v in ds.attrs.items()}
+        return [
+            f"{name}: was {then.get(name)!r}, now {now.get(name)!r}"
+            for name in sorted((now.keys() | then.keys()) - {"tracking_id", "creation_date"})
+            if name not in now or name not in then or now[name] != then[name]
+        ]
+
+
 def overlapping(target: Path) -> list[Path]:
     """The files of the same output next to ``target`` that have some of its time range under
     another name: 185001-185112 is part of 185001-186012. Names say it, so none is opened."""

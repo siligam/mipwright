@@ -59,3 +59,4 @@ accepted, so an early one may describe something a later one extends.
 | [28](../adr/0028-bounds-of-a-layer.md) | A value that stands for a layer is written with its bounds |
 | [29](../adr/0029-outputs-side-by-side.md) | Outputs run side by side, a process each |
 | [32](../adr/0032-the-record-says-which-code.md) | The run record says which code made the file |
+| [33](../adr/0033-continuing-a-run.md) | A run continues only with files it would make the same way |

@@ -4,6 +4,7 @@ import errno
 import json
 import os
 from dataclasses import replace
+from datetime import UTC, datetime
 from importlib.resources import files
 from typing import Any, cast
 
@@ -282,6 +283,147 @@ def test_thickness_and_mass_come_from_the_mesh(tmp_path):
     assert thickness["thkcello"].attrs["units"] == "m"
     np.testing.assert_allclose(mass["masscello"].values, 1030 * expected)
     assert mass["masscello"].attrs["units"] == "kg m-2"
+
+
+def cmorized(tmp_path):
+    """The written files with their time stamps on disk."""
+    return {p.name: p.stat().st_mtime_ns for p in (tmp_path / "cmorized").rglob("*.nc")}
+
+
+@pytest.mark.parametrize("jobs", [1, 2])
+def test_missing_writes_what_is_missing_and_keeps_the_rest(tmp_path, jobs):
+    outdata(tmp_path, skip={("tsr", 1851)})
+    rf = RunFile.load(runfile(tmp_path, select=[TAS, RSUT]))
+    first = {o.branded: o for o in run(rf)}
+    assert first[TAS].error is None and first[RSUT].error is not None
+    before = cmorized(tmp_path)
+
+    write(tmp_path / "outdata", "tsr", "J m-2", year=1851, value=3600.0 * 300)
+    again = {o.branded: o for o in run(rf, jobs=jobs, missing=True)}
+    assert all(o.error is None for o in again.values())
+    assert again[TAS].kept and again[TAS].path == first[TAS].path
+    assert not again[RSUT].kept and again[RSUT].path is not None
+    assert cmorized(tmp_path).items() >= before.items()
+    lines = report(list(again.values())).splitlines()
+    assert {line[:4] for line in lines} == {"kept", "ok  "}
+
+
+def written_once(tmp_path):
+    """A run file whose output is written, and what ``run(..., missing=True)`` then finds wrong."""
+    outdata(tmp_path)
+    [outcome] = run(RunFile.load(runfile(tmp_path, select=[TAS])))
+    assert outcome.error is None
+
+    def again(found=None, **changes):
+        before = cmorized(tmp_path)
+        rf = RunFile.load(runfile(tmp_path, select=[TAS], **changes))
+        [outcome] = run(rf, found, missing=True)
+        assert cmorized(tmp_path) == before
+        return outcome.error.problems if outcome.error else ()
+
+    return again
+
+
+def test_missing_refuses_a_file_made_from_another_recipe(tmp_path):
+    again = written_once(tmp_path)
+    (tmp_path / "other.yaml").write_text(yaml.safe_dump({TAS: "`2t` * 1.0"}))
+    assert again() == ()
+    assert again(recipes="other.yaml") == ("recipe: was '`2t`', now '`2t` * 1.0'",)
+
+
+def test_missing_says_shortly_that_the_input_files_are_others():
+    old = {"inputs": {"2t": {"files": ["a_1850.nc", "a_1851.nc"]}}}
+    new = {"inputs": {"2t": {"files": ["b_1850.nc", "a_1851.nc"]}}}
+    assert run_module.changed_since(old, new) == [
+        "inputs.2t.files: another list, 1 no longer there and 1 new, such as b_1850.nc"
+    ]
+
+
+def test_missing_refuses_a_file_made_by_other_code(tmp_path, monkeypatch):
+    again = written_once(tmp_path)
+    real = run_module.fingerprint.of_package
+
+    def another_commit(name):
+        return {**real(name), "commit": "0123456789ab"}
+
+    def corrected(name):
+        return {**real(name), **({"source": "sha256:new"} if name == "awiesm3" else {})}
+
+    monkeypatch.setattr(run_module.fingerprint, "of_package", another_commit)
+    assert again() == ()  # the same source
+    monkeypatch.setattr(run_module.fingerprint, "of_package", corrected)
+    [problem] = again()
+    assert problem.startswith("code.awiesm3.source: was 'sha256:")
+
+
+def test_missing_refuses_a_file_when_the_model_description_changed(tmp_path):
+    again = written_once(tmp_path)
+    found = Plugins.installed()
+    model = model_description(found.models["awiesm3-lr"], "awiesm3-lr")
+    grid = replace(model.grids["oifs_remapped"], nominal_resolution="250 km")
+    changed = replace(model, grids={**model.grids, "oifs_remapped": grid})
+    problems = again(replace(found, models={**found.models, "awiesm3-lr": changed}))
+    assert [p.split(":")[0] for p in problems] == ["model_facts", "nominal_resolution"]
+
+
+def test_missing_refuses_a_file_with_another_identity(tmp_path):
+    again = written_once(tmp_path)
+    parent = {**cast("dict[str, Any]", IDENTITY["parent"]), "branch_time_in_parent": 0}
+    assert again(identity={**IDENTITY, "parent": parent}) == (
+        "branch_time_in_parent: was 1826.0, now 0.0",
+    )
+
+
+def test_missing_refuses_a_file_older_than_its_input(tmp_path):
+    again = written_once(tmp_path)
+    [file] = (tmp_path / "outdata").rglob("*_2t_1851*.nc")
+    later = file.stat().st_mtime + 60
+    os.utime(file, (later, later))
+    assert again() == (f"{file}: changed after the output was started",)
+
+
+def test_missing_refuses_a_file_whose_input_changed_while_it_was_made(tmp_path):
+    again = written_once(tmp_path)
+    [record] = (tmp_path / "cmorized" / "records").rglob("*.json")
+    content = json.loads(record.read_text())
+    [other] = (tmp_path / "outdata").rglob("*_2t_1850*.nc")
+    [file] = (tmp_path / "outdata").rglob("*_2t_1851*.nc")
+    changed = file.stat().st_mtime
+    os.utime(other, (changed - 3600, changed - 3600))
+    for name, seconds in (("started", -60), ("written", 60)):
+        content[name] = datetime.fromtimestamp(changed + seconds, UTC).isoformat()
+    record.write_text(json.dumps(content))
+    assert again() == (f"{file}: changed after the output was started",)
+
+
+def test_a_changed_file_in_a_mesh_folder_is_noticed(tmp_path):
+    mesh = mesh_diag(tmp_path / "core3")
+    file = min(p for p in mesh.iterdir() if p.is_file())
+    after = datetime.fromtimestamp(file.stat().st_mtime + 60, UTC).isoformat()
+    assert run_module._newer([mesh], after) == []
+    os.utime(file, (file.stat().st_mtime + 120,) * 2)
+    assert run_module._newer([mesh], after) == [f"{file}: changed after the output was started"]
+
+
+@pytest.mark.parametrize("content", [None, "{", "[]", '{"recipe": "`2t`"}'])
+def test_missing_refuses_a_file_without_a_record_it_can_read(tmp_path, content):
+    outdata(tmp_path)
+    rf = RunFile.load(runfile(tmp_path, select=[TAS]))
+    run(rf)
+    [record] = (tmp_path / "cmorized" / "records").rglob("*.json")
+    record.unlink() if content is None else record.write_text(content)
+    [outcome] = run(rf, missing=True)
+    assert outcome.error is not None
+    assert "without a record that can be read" in outcome.error.message
+
+
+def test_the_command_line_ends_well_when_nothing_is_missing(tmp_path, capsys):
+    outdata(tmp_path)
+    path = str(runfile(tmp_path, select=[TAS]))
+    assert main(["run", path]) == 0
+    assert main(["run", path]) == 1
+    assert main(["run", path, "--missing"]) == 0
+    assert capsys.readouterr().out.splitlines()[-1].startswith(f"kept {TAS} -> ")
 
 
 def test_model_facts_change_only_for_the_outputs_they_are_about():
