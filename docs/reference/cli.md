@@ -21,6 +21,7 @@ usage: mipwright [-h] [--version] {plugins,run,diagnose,versions,grids} ...
 |---|---|---|
 | `--only BRANDED` | `run`, `diagnose` | Only this output. Repeat it for several. It replaces the run file's `select`, and the output must have a recipe. |
 | `--jobs N` | `run` | Write `N` outputs at a time, each in a process of its own ([how many](../using/records.md#several-at-a-time)). Default 1. |
+| `--missing` | `run` | Keep outputs that are there already, if this run would make them the same way, and write the others ([more](../using/records.md#after-a-failure)). |
 | `--cells N` | `grids` | Only grids with `N` cells. For a regular grid that is latitudes times longitudes. |
 | `--json` | `diagnose` | The report as JSON, without progress lines. |
 | `--version` | `mipwright` | The version of mipwright. |

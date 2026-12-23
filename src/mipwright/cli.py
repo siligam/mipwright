@@ -52,6 +52,12 @@ def main(argv: list[str] | None = None) -> int:
         metavar="N",
         help="write N outputs at a time, each in a process of its own; default: 1",
     )
+    run_cmd.add_argument(
+        "--missing",
+        action="store_true",
+        help="keep outputs that are there already, if this run would make them the same way, and "
+        "write the others",
+    )
     versions_cmd = sub.add_parser(
         "versions",
         help="list the CMIP7 tables and vocabularies there are, install one, or update a run file",
@@ -95,7 +101,10 @@ def main(argv: list[str] | None = None) -> int:
             if note := untested():
                 print(f"note: {note}", file=sys.stderr)
             outcomes = run(
-                runfile, progress=lambda b: print(f"... {b}", file=sys.stderr), jobs=args.jobs
+                runfile,
+                progress=lambda b: print(f"... {b}", file=sys.stderr),
+                jobs=args.jobs,
+                missing=args.missing,
             )
             print(report(outcomes))
             return 0 if all(o.error is None for o in outcomes) else 1
