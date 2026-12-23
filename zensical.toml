@@ -56,6 +56,7 @@ nav = [
     { "What the tests protect" = "development/tests.md" },
     { "A new operation" = "development/new-operation.md" },
     { "A new axis kind" = "development/new-axis-kind.md" },
+    { "Making a release" = "development/releasing.md" },
     { "Design" = "design.md" },
     { "Decisions" = "development/decisions.md" },
   ] },

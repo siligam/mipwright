@@ -29,3 +29,12 @@ jobs:
       - run: uv run ruff format --check
       - run: uv run ty check
       - run: uv run pytest -n 4 --dist loadfile
+      # The tests use the source tree. This finds what is missing from the packages themselves.
+      - name: Run the quick start with the built packages
+        run: |
+          uv build --all-packages --wheel --out-dir "$RUNNER_TEMP/dist"
+          uv venv "$RUNNER_TEMP/clean"
+          uv pip install --python "$RUNNER_TEMP/clean/bin/python" "$RUNNER_TEMP"/dist/*.whl
+          cd examples/quickstart
+          "$RUNNER_TEMP/clean/bin/python" make_sample.py
+          "$RUNNER_TEMP/clean/bin/mipwright" run run.yaml

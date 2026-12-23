@@ -13,6 +13,23 @@ mipwright.grids: fesom_mesh, in_file
 ...
 ```
 
+## Install it
+
+mipwright needs Python 3.14 or newer. [uv](https://docs.astral.sh/uv/) installs that too. In a folder of
+your own, install mipwright and the plugin of your model. For AWI-ESM3, whose plugin is in mipwright's
+repository:
+
+```sh
+uv venv --python 3.14
+uv pip install "mipwright @ git+https://github.com/siligam/mipwright@v0.1.0" \
+  "awiesm3 @ git+https://github.com/siligam/mipwright@v0.1.0#subdirectory=examples/awiesm3"
+source .venv/bin/activate
+mipwright --version
+```
+
+`v0.1.0` is the version. Keep to one version for a set of outputs: files made by another one count as
+[out of date](records.md#after-a-failure).
+
 The CMOR tables mipwright is tested with are part of the package. Two things are not: the CMIP7
 vocabulary, and the data request's descriptions, which become each file's `comment`. Install them
 once. This needs network:
@@ -28,6 +45,8 @@ vocabulary 2.5.11 (universe 3.4.12) is installed
 
 A run that needs another version of the tables or the vocabulary names it in its run file
 ([Tables and vocabulary versions](run-file.md#tables-and-vocabulary-versions)).
+
+## The two files
 
 What is left is two files and two commands. A round goes like this:
 
