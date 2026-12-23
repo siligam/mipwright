@@ -2,7 +2,7 @@
 
 ```console
 $ mipwright --help
-usage: mipwright [-h] [--version] {plugins,run,diagnose,status,versions,grids} ...
+usage: mipwright [-h] [--version] {plugins,run,diagnose,status,compare,versions,grids} ...
 ```
 
 | Command | What it does | Writes | Network |
@@ -10,6 +10,7 @@ usage: mipwright [-h] [--version] {plugins,run,diagnose,status,versions,grids} .
 | `mipwright diagnose RUNFILE` | runs every stage of every selected output against the input | nothing | no |
 | `mipwright run RUNFILE` | writes the selected outputs, each with a run record | below `output.root` | no |
 | `mipwright status RUNFILE` | says which selected outputs are done, out of date, failed or missing | nothing | no |
+| `mipwright compare OLD NEW` | says which outputs differ between two versions, and by how much; each is given by its records folder, `<root>/records/<version>` | nothing | no |
 | `mipwright plugins` | lists the installed plugins, by group | nothing | no |
 | `mipwright grids` | lists the grid labels CMIP7 has registered | nothing | no |
 | `mipwright versions` | lists the CMIP7 tables and vocabularies you have | nothing | no |
@@ -20,11 +21,11 @@ usage: mipwright [-h] [--version] {plugins,run,diagnose,status,versions,grids} .
 
 | Option | On | Meaning |
 |---|---|---|
-| `--only BRANDED` | `run`, `diagnose`, `status` | Only this output. Repeat it for several. It replaces the run file's `select`, and the output must have a recipe. |
+| `--only BRANDED` | `run`, `diagnose`, `status`, `compare` | Only this output. Repeat it for several. It replaces the run file's `select`, and the output must have a recipe. For `compare`, it must be in one of the two versions. |
 | `--jobs N` | `run` | Write `N` outputs at a time, each in a process of its own ([how many](../using/records.md#several-at-a-time)). Default 1. |
 | `--missing` | `run` | Keep outputs that are there already, if this run would make them the same way, and write the others ([more](../using/records.md#after-a-failure)). |
 | `--cells N` | `grids` | Only grids with `N` cells. For a regular grid that is latitudes times longitudes. |
-| `--json` | `diagnose`, `status` | The report as JSON, without progress lines. |
+| `--json` | `diagnose`, `status`, `compare` | The report as JSON, without progress lines. |
 | `--version` | `mipwright` | The version of mipwright. |
 | `--help` | every command | How to use it. |
 
@@ -36,9 +37,9 @@ tables in the package.
 
 | Code | Meaning |
 |---|---|
-| `0` | Everything asked for worked. For `diagnose`: every stage of every output is ok. For `status`: every output is done. |
+| `0` | Everything asked for worked. For `diagnose`: every stage of every output is ok. For `status`: every output is done. For `compare`: every output is the same. |
 | `1` | At least one output failed, or mipwright refused the input: a mistake in the run file, for example. |
-| `2` | The command itself is wrong: an unknown option, or no run file given. |
+| `2` | The command itself is wrong: an unknown option, or no run file given, for example. |
 
 One failing output doesn't stop the others. `run` writes what it can, then reports every
 failure.
@@ -79,3 +80,24 @@ Each stage has:
 | `outputs` | a list: `branded`, `state`, `file` (or `null`) and `why` (a list of lines) of each output |
 
 `state` is `done`, `out of date`, `failed` or `missing` ([what they mean](../using/records.md#how-far-is-it)).
+
+`mipwright compare --json`:
+
+| Key | Value |
+|---|---|
+| `old`, `new` | the two records folders |
+| `ok` | true when every output is the same |
+| `outputs` | a list, one entry per file name in either version |
+
+Each output has:
+
+| Key | Value |
+|---|---|
+| `branded`, `time` | its name, and the time range in the file name (`null` for a fixed field) |
+| `state` | `same`, `attributes`, `different`, `only in old`, `only in new` or `failed` ([what they mean](../using/records.md#what-changed-between-two-versions)) |
+| `numbers` | a list, one entry per variable with other values: `name`, `differ` (how many), `values` (out of how many), `units`, `largest` (new minus old, or `null`), `where`, `now_missing`, `no_longer_missing` |
+| `structure` | variables, dimensions and types that differ, as lines |
+| `attributes` | attributes that differ, as lines |
+| `values` | `old` and `new`: mean, minimum and maximum from the records, for an output that isn't the same |
+| `made` | what the records say was done differently, for an output that isn't the same |
+| `problems` | why it `failed` |

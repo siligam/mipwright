@@ -25,6 +25,7 @@ part of an earlier one (`time_mean`: 8, then 17), so where two differ, the later
 | Running a run file (`mipwright run`), run records | `src/mipwright/run.py`, `src/mipwright/cli.py` | `tests/test_read_stage.py`, `examples/awiesm3/tests/test_run.py` |
 | Diagnosing a run file (every stage, nothing written) | `src/mipwright/diagnose.py` | `examples/awiesm3/tests/test_diagnose.py` |
 | How far a run file is: done, out of date, failed, missing (ADR 0036) | `src/mipwright/status.py` | `examples/awiesm3/tests/test_status.py` |
+| What differs between two versions, and by how much (ADR 0037) | `src/mipwright/compare.py` | `examples/awiesm3/tests/test_compare.py` |
 | Writing: identity, global attributes, DRS paths, checked atomic write | `src/mipwright/write.py` | `tests/test_write.py` |
 | Mean, minimum and maximum of each output, seen while it is written (ADR 0035) | `src/mipwright/summary.py` | `tests/test_summary.py` |
 | What the official CMIP7 checker says (`KNOWN` starts empty) | | `examples/awiesm3/tests/test_official_checker.py` |

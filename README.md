@@ -39,6 +39,7 @@ mipwright diagnose run.yaml          # every stage of every output against the i
 mipwright diagnose run.yaml --json   # the same report as data
 mipwright run run.yaml               # write the outputs and a run record for each
 mipwright status run.yaml            # which outputs are done, out of date, failed or missing
+mipwright compare OLD NEW            # what differs between two versions, given by their records folders
 mipwright run run.yaml --only atmos.tas.tavg-h2m-hxy-u.mon.glb
 ```
 
