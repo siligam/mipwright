@@ -1,23 +1,26 @@
 """How far a run file is: which outputs are done, out of date, failed or missing (ADR 0036).
 
 What is there decides: an output is ``done`` if its file is there and ``mipwright run --missing``
-would keep it, and ``out of date`` if this run would make it differently. If there is no file, the
+would keep it, and ``out of date`` if this run would make it differently. A long run has several
+files, and is done when all of them are. If there is no file, or not every one, the
 history of the runs says why: it ``failed``, or it is ``missing``, because no run got to it.
 
 Nothing is computed and no model output is opened, so this takes seconds. Whether an output that is
 not there would work now is ``diagnose``'s question.
 """
 
+import json
+import re
 from collections import Counter
-from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
+from functools import partial
 from pathlib import Path
 from typing import Any, Literal, get_args
 
-from mipwright.errors import MipwrightError, reported
+from mipwright.errors import reported
 from mipwright.history import last_said
 from mipwright.run import (
-    Needs,
     Plugins,
     RunFile,
     chosen_model,
@@ -34,15 +37,16 @@ from mipwright.write import changed_attributes, path, time_ranges
 
 State = Literal["done", "out of date", "failed", "missing"]
 STATES: tuple[State, ...] = get_args(State)
+_FILE_TIME = re.compile(r"_(\d+)-(\d+)\.nc$")
 
 
 @dataclass(frozen=True)
 class OutputStatus:
-    """One output: its state, its file if there is one, and why it isn't done."""
+    """One output: its state, its files that are there, and why it isn't done."""
 
     branded: str
     state: State
-    file: Path | None = None
+    files: tuple[Path, ...] = ()
     why: tuple[str, ...] = ()
 
 
@@ -79,7 +83,7 @@ class RunStatus:
                 {
                     "branded": o.branded,
                     "state": o.state,
-                    "file": str(o.file) if o.file else None,
+                    "files": [str(f) for f in o.files],
                     "why": list(o.why),
                 }
                 for o in self.outputs
@@ -122,48 +126,41 @@ def _one(
     except Exception as err:  # a plugin's bug too: the other outputs have a status
         why = ("a run would stop at once:", *str(reported(err)).splitlines())
         return OutputStatus(branded, "failed", why=why)
-    file, others = _file(runfile, unranged, fixed=spec.frequency == "fx")
-    if file is None and others:
-        return OutputStatus(branded, "out of date", others[0], _other_time(runfile, others))
-    if file is None:
+    files, absent, others = _files(runfile, unranged, fixed=spec.frequency == "fx")
+    if others:
+        why = _other_time(runfile, others)
+        return OutputStatus(branded, "out of date", (*files, *others), why)
+    if not files:
         return _not_there(branded, said)
-    try:
-        _compare(
-            runfile,
-            model,
-            found,
-            need,
-            file,
-            lambda: changed_attributes(file, spec, runfile.identity, grid),
-        )
-    except Exception as err:
-        problem = reported(err)
-        return OutputStatus(branded, "out of date", file, problem.problems or (problem.message,))
-    return OutputStatus(branded, "done", file)
-
-
-def _compare(
-    runfile: RunFile,
-    model: Any,
-    found: Plugins,
-    need: Needs,
-    file: Path,
-    changed: Callable[[], list[str]],
-) -> None:
-    """Raises with what this run would do differently from the one that wrote ``file``."""
+    differs: list[str] = []
     try:
         by_variable = find_files(runfile, model, found, need)
-    except MipwrightError as err:
-        gone = tuple(str(err).splitlines())
-        raise MipwrightError(err.layer, err.message, gone) from err
-    keep(
-        file,
-        records_folder(runfile) / f"{file.stem}.json",
-        planned_record(runfile, model, found, need, by_variable),
-        files_read(need, by_variable),
-        changed,
-        planned=True,
-    )
+        planned = planned_record(runfile, model, found, need, by_variable)
+    except Exception as err:
+        why = tuple(str(reported(err)).splitlines())
+        return OutputStatus(branded, "out of date", files, why)
+    for file in files:
+        try:
+            keep(
+                file,
+                records_folder(runfile) / f"{file.stem}.json",
+                planned,
+                files_read(need, by_variable),
+                partial(changed_attributes, file, spec, runfile.identity, grid),
+                planned=True,
+            )
+        except Exception as err:
+            problem = reported(err)
+            differs += [f"{file.name}:"] if len(files) > 1 else []
+            differs += problem.problems or (problem.message,)
+    if differs:
+        return OutputStatus(branded, "out of date", files, tuple(differs))
+    if absent:
+        rest = _not_there(branded, said)
+        there = f"{len(files)} of {len(files) + len(absent)} files are there, not {absent[0]}"
+        there += f" and {len(absent) - 1} more" if len(absent) > 1 else ""
+        return replace(rest, files=files, why=(there, *rest.why))
+    return OutputStatus(branded, "done", files)
 
 
 def _span(runfile: RunFile) -> tuple[str, str]:
@@ -173,20 +170,45 @@ def _span(runfile: RunFile) -> tuple[str, str]:
     return first, last
 
 
-def _file(runfile: RunFile, unranged: Path, *, fixed: bool) -> tuple[Path | None, list[Path]]:
-    """The output's file over the run's time, else those over some of it. Yearly file names have
-    only the years, and the finer ones more than the month."""
+def _files(
+    runfile: RunFile, unranged: Path, *, fixed: bool
+) -> tuple[tuple[Path, ...], list[str], list[Path]]:
+    """The output's files over the run's time, the names of those that should be there too, and
+    the files over some of that time that belong to another run. A file of several says in its
+    record which ones they are (``output_files``)."""
     if fixed:
-        return (unranged if unranged.is_file() else None), []
+        return ((unranged,) if unranged.is_file() else ()), [], []
+    there = [f for f, time in time_ranges(unranged).items() if _overlaps(runfile, *time)]
+    for file in there:
+        names = _output_files(records_folder(runfile) / f"{file.stem}.json") or [file.name]
+        start, end = (_FILE_TIME.findall(name) for name in (names[0], names[-1]))
+        if start and end and _is_span(runfile, start[0][0], end[0][1]):
+            files = tuple(f for f in there if f.name in names)
+            absent = [n for n in names if not (unranged.parent / n).is_file()]
+            return files, absent, [f for f in there if f.name not in names]
+    return (), [], there
+
+
+def _is_span(runfile: RunFile, start: str, end: str) -> bool:
+    """Whether a file name's time is the run's. Yearly names have only the years, and the finer
+    ones more than the month."""
     first, last = _span(runfile)
-    others = []
-    for file, (start, end) in time_ranges(unranged).items():
-        n = min(len(start), len(first))
-        if (start[:n], end[:n]) == (first[:n], last[:n]):
-            return file, []
-        if start[:n] <= last[:n] and first[:n] <= end[:n]:
-            others.append(file)
-    return None, others
+    n = min(len(start), len(first))
+    return (start[:n], end[:n]) == (first[:n], last[:n])
+
+
+def _overlaps(runfile: RunFile, start: str, end: str) -> bool:
+    first, last = _span(runfile)
+    n = min(len(start), len(first))
+    return start[:n] <= last[:n] and first[:n] <= end[:n]
+
+
+def _output_files(record: Path) -> list[str]:
+    """Every file of an output that has several, as a record of one of them says; else empty."""
+    try:
+        return [str(name) for name in json.loads(record.read_text())["output_files"]]
+    except OSError, ValueError, KeyError, TypeError:
+        return []
 
 
 def _other_time(runfile: RunFile, files: list[Path]) -> tuple[str, ...]:

@@ -78,7 +78,7 @@ can still pass. Things worth a look in every new setup:
 | time | `2t: mean (file)` | where the time method came from: `file`, `declared` or `assumed` |
 | time | `warning: wind_speed: the recipe averages u, v before wind_speed, ...` | an average taken [too early](recipes.md#average-last): the output is written, but its values are off |
 | units | `converted by scale 0.001, offset 0.0` | a conversion you can check by hand |
-| finish | `would write .../tas_..._185001-185112.nc` | the path, and whether that file exists already |
+| finish | `would write .../tas_..._185001-185112.nc` | the path, and whether that file exists already; for a long run how many files, the first and the last |
 
 An `assumed` anywhere is mipwright telling you it had to guess. Each such guess is also written
 into the run record, so it can be reviewed later ([Files and records](records.md)).

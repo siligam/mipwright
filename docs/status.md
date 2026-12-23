@@ -49,8 +49,6 @@ numbers are counted by a test, not by hand.</figcaption>
 
 ## What it can't do yet, though the output is described
 
-- **A long run as several files.** A run that is too long for one file is refused, with how many time
-  steps fit. Split the years over several run files yourself.
 - **Snapshots picked from more frequent ones.** A 6-hourly snapshot can't be taken from an hourly
   stream; it needs a 6-hourly one.
 - **Leaving out exactly what is below the ground, in a mean.** On pressure levels, CMIP7 asks for

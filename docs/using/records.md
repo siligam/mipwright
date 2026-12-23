@@ -36,6 +36,26 @@ says so.
 The numbers are in the [record](#the-run-record) too, as `values`. An output where every value is missing
 has no line in the table, and `null` in its record.
 
+## A long run becomes several files
+
+An output of more than 8 GB, uncompressed, is written as several files. They are cut between years, in
+blocks of 1, 2, 5, 10, 20, 50 or 100: the longest that stays below 8 GB. The blocks are the calendar's, so
+the first and the last file can be shorter:
+
+```text
+..._185501-185912.nc
+..._186001-186912.nc
+..._187001-187412.nc
+```
+
+A smaller output is one file, and a single year always is. The limit is for whoever reads the files: to get
+one month they unpack a whole chunk, and chunks grow with the file. On AWI-ESM3's CORE3 mesh, 165 years of
+monthly surface data are still one file. Daily surface data are cut into blocks of 20 years, monthly data on
+all levels into blocks of 10, and daily data on all levels into single years.
+
+The list then says how many files there are, with the first and the last, and the table has a line for
+each file. There is nothing to set.
+
 ## Several at a time
 
 One output uses one core. `--jobs` writes several side by side:
@@ -89,7 +109,7 @@ To write again, remove the old file, or write a new version: the version directo
 
 ## After a failure
 
-A run can stop halfway: the time limit, a full disk, one input file that wasn't there. Every output that
+A run can stop halfway: the time limit, a full disk, one input file that wasn't there. Every file that
 got its name is complete. Once the cause is gone, write the rest:
 
 ```console
@@ -100,6 +120,8 @@ ok   atmos.rsut.tavg-u-hxy-u.mon.glb -> .../rsut_tavg-u-hxy-u_mon_glb_g271_AWI-E
 
 Set `output.version` in the run file for this. Its default is today's date, so tomorrow's run would start
 again in a new folder.
+
+An output of several files goes on after the last one that was finished.
 
 A file is only kept if this run would make it the same way. `--missing` compares its
 [record](#the-run-record) with the one it would write now: recipe, input files, code, model description,
@@ -135,10 +157,10 @@ missing      atmos.tas.tmax-h2m-hxy-u.day.glb
 
 | State | Meaning | What to do |
 |---|---|---|
-| `done` | the file is there, and `run --missing` would keep it | nothing |
+| `done` | the file is there (of a long run, every file), and `run --missing` would keep it | nothing |
 | `out of date` | a file is there, but this run would make it differently; every difference is listed | write a new version, or remove the file |
-| `failed` | no file; the last run that tried says why | fix the cause, then `run --missing` |
-| `missing` | no file; no run got to it, or the file was removed since | `run --missing` |
+| `failed` | no file, or not every one; the last run that tried says why | fix the cause, then `run --missing` |
+| `missing` | no file, or not every one; no run got to it, or a file was removed since | `run --missing` |
 
 It writes nothing and reads no values of the model output, so it takes seconds where `diagnose` takes
 minutes. The price: `failed` is what happened then, not what would happen now. That is what
@@ -255,6 +277,7 @@ What each part answers:
 |---|---|
 | `mipwright`, `started`, `written` | which version of mipwright, when it began with this output, and when the file was there |
 | `run_file`, `model`, `branded`, `output` | which run file and model, which output, and the path the file was written to |
+| `output_files` | only for an output of [several files](#a-long-run-becomes-several-files): the names of all of them |
 | `cmip` | which CMOR tables, vocabulary and universe the file was written by, and whether that is the tested combination |
 | `code` | which code made it: for mipwright and the model's package, the version, a hash of the Python files, and the git commit where there is one (`+changes`: the files differ from it) |
 | `model_facts` | a hash of what the model description says about this output's inputs: units, streams, grid |
@@ -298,14 +321,15 @@ file per run, named after its start:
   "started": "2026-12-23T08:46:07Z",
   "ended": "2026-12-23T08:46:07Z",
   "outputs": {
-    "atmos.rsut.tavg-u-hxy-u.mon.glb": {"status": "failed", "at": "2026-12-23T08:46:07Z", "error": "..."},
-    "atmos.tas.tavg-h2m-hxy-u.mon.glb": {"status": "written", "at": "2026-12-23T08:46:07Z", "file": "..."}
+    "atmos.rsut.tavg-u-hxy-u.mon.glb": {"status": "failed", "at": "2026-12-23T08:46:07Z", "error": "...", "files": []},
+    "atmos.tas.tavg-h2m-hxy-u.mon.glb": {"status": "written", "at": "2026-12-23T08:46:07Z", "files": ["..."]}
   }
 }
 ```
 
 `status` is `written`, `kept` (with [`--missing`](#after-a-failure)), `failed` with the whole message, or
-`not reached`. The file is brought up to date after every output. If `ended` is `null`, the run is still
+`not reached`. `files` are those that are there; an output of several can have some although it failed.
+The file is brought up to date after every output. If `ended` is `null`, the run is still
 going, or it was killed.
 
 `code` has mipwright and the packages of the model and its reader, as in the record, so you can see which

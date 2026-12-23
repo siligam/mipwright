@@ -208,6 +208,9 @@ cmorized/MIP-DRS7/CMIP7/CMIP/AWI/AWI-ESM3-5-2-cc-LR/esm-hist/r1i1p1f1/glb/mon/ta
   tas_tavg-h2m-hxy-u_mon_glb_g271_AWI-ESM3-5-2-cc-LR_esm-hist_r1i1p1f1_185001-185112.nc
 ```
 
+This run is short. One of more than 8 GB is written as
+[several files](using/records.md#a-long-run-becomes-several-files), cut between years.
+
 **11. record.** Next to the outputs, under `cmorized/records/v20261221/`, each file gets a run
 record. It says which code and which CMIP7 tables made the file, which files were read and from which
 stream, what the recipe was, how the units were converted, how each input was sampled in time and

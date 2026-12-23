@@ -6,7 +6,7 @@ A climate model run ends with a directory of files written the model's way. The 
 is called `2t`, time is `time_counter`, units come in brackets (`[mmol/m3]`), the ocean lives on
 a triangular mesh, and a radiation field is summed over every hour of the month.
 
-CMIP asks for something precise. Each output is one file, with a set name, units, axes, bounds,
+CMIP asks for something precise. Each file holds one output, with a set name, units, axes, bounds,
 attributes and a file path that its vocabularies allow, and the official checker reads every
 file. Getting from the model's files to CMIP's is called CMORization, after CMOR, the library
 that has long been used for it.

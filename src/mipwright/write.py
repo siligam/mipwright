@@ -24,6 +24,7 @@ from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from itertools import pairwise
 from math import isfinite
 from pathlib import Path
 from typing import Any
@@ -46,6 +47,10 @@ MAX_CHUNKS = 64
 """Chunks per variable that netCDF-4 indexes in one node, before the data (FILE004a)."""
 MAX_CHUNK_BYTES = 2**32 - 1
 """The largest chunk netCDF-4 stores, uncompressed."""
+MAX_FILE_BYTES = 8 * 10**9
+"""An output with more, uncompressed, is written as several files (``split``): in 64 chunks of about
+125 MB, which is what a reader unpacks to get one time step (ADR 0040)."""
+YEARS_PER_FILE = (100, 50, 20, 10, 5, 2, 1)
 _NO_HARD_LINKS = {errno.EPERM, errno.ENOTSUP, errno.EOPNOTSUPP, errno.ENOSYS}
 # The vocabulary's pattern, in its parts: an initialization may be a year and month (i196011a).
 _VARIANT = re.compile(r"^(r\d+)(i(?:\d{6}[abcde]?|\d+))(p\d+)(f\d+)$")
@@ -213,13 +218,42 @@ def time_range(ds: xr.Dataset, frequency: str) -> str | None:
         return None
     if frequency not in _TIME_RANGE:
         raise MipwrightError("edge", f"no file time range for frequency {frequency!r}")
-    values = ds["time"].values[[0, -1]]
-    first, last = (pd.Timestamp(t) if isinstance(t, np.datetime64) else t for t in values)
+    values = _named_times(ds["time"][[0, -1]], frequency).values
+    ends = (pd.Timestamp(t) if isinstance(t, np.datetime64) else t for t in values)
     fmt = _TIME_RANGE[frequency]
-    if fmt == _MINUTE:
-        half = timedelta(seconds=30)  # the format cuts at the minute, so this rounds
-        first, last = first + half, last + half
-    return "-".join(fmt.format(t.year, t.month, t.day, t.hour, t.minute) for t in (first, last))
+    return "-".join(fmt.format(t.year, t.month, t.day, t.hour, t.minute) for t in ends)
+
+
+def _named_times(time: xr.DataArray, frequency: str) -> xr.DataArray:
+    """The time stamps as file names give them. The names of the finer frequencies cut at the
+    minute, so half a minute more rounds."""
+    if _TIME_RANGE[frequency] != _MINUTE:
+        return time
+    numpys = np.issubdtype(time.dtype, np.datetime64)
+    half: Any = np.timedelta64(30, "s") if numpys else timedelta(seconds=30)
+    return time.copy(data=time.values + half)
+
+
+def split(ds: xr.Dataset, name: str, frequency: str) -> list[xr.Dataset]:
+    """The finished ``ds`` in the pieces that become a file each (ADR 0040): whole if variable
+    ``name`` has at most ``MAX_FILE_BYTES``, else in the longest blocks of ``YEARS_PER_FILE`` that
+    do. Blocks are cut where the calendar has them, 1850-1859 and 1860-1869, so the first and the
+    last can be shorter. A single year stays whole, whatever its size. Raises if a piece can't be
+    written (``time_range``, ``chunks``)."""
+    pieces = [ds]
+    time_range(ds, frequency)  # a frequency without file names is refused here
+    var = ds[name]
+    if "time" in ds.dims and var.size * var.dtype.itemsize > MAX_FILE_BYTES:
+        step = var.size // ds.sizes["time"] * var.dtype.itemsize
+        years = _named_times(ds["time"], frequency).dt.year.values
+        for block in YEARS_PER_FILE:
+            cuts = np.array([0, *(np.flatnonzero(np.diff(years // block)) + 1), len(years)])
+            if max(np.diff(cuts)) * step <= MAX_FILE_BYTES:
+                break
+        pieces = [ds.isel(time=slice(*ends)) for ends in pairwise(cuts)]
+    for piece in pieces:
+        chunks(piece[name].shape, var.dtype.itemsize)
+    return pieces
 
 
 def _parts(spec: VariableSpec) -> dict[str, str]:
@@ -353,10 +387,10 @@ def chunks(shape: tuple[int, ...], itemsize: int) -> tuple[int, ...]:
     (12, 192, 400)
     >>> chunks((365, 220509), 4)  # 882 KB per step: 5 steps would make 73 chunks
     (6, 220509)
-    >>> chunks((7305, 47, 220509), 4)  # 20 years of days, 41 MB per step
+    >>> chunks((8760, 47, 220509), 4)  # a year of hours, 41 MB per step
     Traceback (most recent call last):
     ...
-    mipwright.errors.MipwrightError: [edge] 7305 time steps are too many for one file: ...
+    mipwright.errors.MipwrightError: [edge] 8760 time steps are too many for one file: ...
     """
     step = math.prod(shape[1:]) * itemsize
     steps = max(1, math.ceil(MIN_CHUNK_BYTES / step), math.ceil(shape[0] / MAX_CHUNKS))
@@ -366,7 +400,8 @@ def chunks(shape: tuple[int, ...], itemsize: int) -> tuple[int, ...]:
             f"{shape[0]} time steps are too many for one file: in at most {MAX_CHUNKS} chunks, "
             f"each would be {steps * step / 1e9:.1f} GB, and netCDF stores at most "
             f"{MAX_CHUNK_BYTES / 1e9:.1f} GB; at most {MAX_CHUNK_BYTES // step * MAX_CHUNKS} steps "
-            "fit, so split input.years over several run files",
+            "fit. A year is not split over files: write it in parts, with input.months in "
+            "several run files",
         )
     return (min(shape[0], steps), *shape[1:])
 
@@ -390,10 +425,7 @@ def write(
     target = Path(root) / path(
         spec, identity, grid, time_range=time_range(ds, spec.frequency), version=version
     )
-    if target.exists() and not overwrite:
-        raise _exists(target)
-    if found := overlapping(target):
-        raise _overlaps(target, found)
+    require_free(target, overwrite=overwrite)
     if wrong := vocab.check("nominal_resolution", grid.nominal_resolution, f"grid {grid.label}"):
         raise MipwrightError("edge", wrong[0])  # before anything is computed
     out = ds.copy()
@@ -450,6 +482,14 @@ def _discard(temporary: Path) -> None:
     output that is in place, or to hide why one failed."""
     with suppress(OSError):
         temporary.unlink(missing_ok=True)
+
+
+def require_free(target: Path, *, overwrite: bool = False) -> None:
+    """Refuse a ``target`` that is there, or whose time other files of the output have."""
+    if target.exists() and not overwrite:
+        raise _exists(target)
+    if found := overlapping(target):
+        raise _overlaps(target, found)
 
 
 def _exists(target: Path) -> MipwrightError:

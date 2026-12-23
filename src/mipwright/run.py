@@ -41,6 +41,7 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
+from functools import partial
 from multiprocessing import get_context
 from pathlib import Path
 from typing import Any
@@ -73,7 +74,16 @@ from mipwright.spec import VariableSpec, tables, vocab
 from mipwright.spec.compile import compile_variable
 from mipwright.summary import Summary, Watch
 from mipwright.units import Conversion, Unit, conversion, scale_assumption, to_cf
-from mipwright.write import GridIdentity, Identity, changed_attributes, path, time_range, write
+from mipwright.write import (
+    GridIdentity,
+    Identity,
+    changed_attributes,
+    path,
+    require_free,
+    split,
+    time_range,
+    write,
+)
 
 
 @dataclass(frozen=True)
@@ -287,18 +297,46 @@ class Plugins:
 
 
 @dataclass(frozen=True)
-class Outcome:
-    """One output: its file and record, or the error that stopped it. ``warnings`` say what may be
-    wrong with a file that was written (``averaging_order``). ``kept``: the file was there already
-    (``run`` with ``missing``). ``summary``: the file's mean, minimum and maximum, in ``units``."""
+class OutputFile:
+    """One file of an output. ``kept``: it was there already (``run`` with ``missing``).
+    ``summary``: its mean, minimum and maximum."""
 
-    branded: str
-    path: Path | None = None
-    error: MipwrightError | None = None
-    warnings: tuple[str, ...] = ()
+    path: Path
     kept: bool = False
     summary: Summary | None = None
+
+
+@dataclass(frozen=True)
+class Outcome:
+    """One output: its files, in the order of time, or the error that stopped it. A long run has
+    several files (ADR 0040), and those finished before an error are there. ``warnings`` say what
+    may be wrong with what was written (``averaging_order``). ``units``: those of the summaries.
+
+    >>> two = Outcome("a", (OutputFile(Path("1850.nc"), kept=True), OutputFile(Path("1851.nc"))))
+    >>> two.kept, two.path
+    (False, None)
+    """
+
+    branded: str
+    files: tuple[OutputFile, ...] = ()
+    error: MipwrightError | None = None
+    warnings: tuple[str, ...] = ()
     units: str = ""
+
+    @property
+    def kept(self) -> bool:
+        """Whether nothing had to be written."""
+        return bool(self.files) and all(f.kept for f in self.files)
+
+    @property
+    def path(self) -> Path | None:
+        """The file of an output that has just one."""
+        return self.files[0].path if len(self.files) == 1 else None
+
+    @property
+    def summary(self) -> Summary | None:
+        """The summary of an output that has just one file."""
+        return self.files[0].summary if len(self.files) == 1 else None
 
 
 def model_description(found: object, name: str) -> ModelDescription:
@@ -387,18 +425,19 @@ def _caught(
     runfile: RunFile, model: ModelDescription, found: Plugins, branded: str, missing: bool
 ) -> Outcome:
     """One output, its failure too: a damaged file or a plugin's bug stops one output, not all."""
+    there: list[OutputFile] = []
     try:
-        return _one(runfile, model, found, branded, missing)
+        return _one(runfile, model, found, branded, missing, there)
     except Exception as err:
-        return Outcome(branded, error=reported(err))
+        return Outcome(branded, tuple(there), error=reported(err))
 
 
 def _tell(history: History, outcome: Outcome) -> None:
+    files = [str(f.path) for f in outcome.files]
     if outcome.error is not None:
-        history.add(outcome.branded, "failed", error=str(outcome.error))
+        history.add(outcome.branded, "failed", error=str(outcome.error), files=files)
     else:
-        status = "kept" if outcome.kept else "written"
-        history.add(outcome.branded, status, file=str(outcome.path))
+        history.add(outcome.branded, "kept" if outcome.kept else "written", files=files)
 
 
 def _side_by_side(
@@ -1265,8 +1304,16 @@ def records_folder(runfile: RunFile) -> Path:
 
 
 def _one(
-    runfile: RunFile, model: ModelDescription, found: Plugins, branded: str, missing: bool = False
+    runfile: RunFile,
+    model: ModelDescription,
+    found: Plugins,
+    branded: str,
+    missing: bool,
+    there: list[OutputFile],
 ) -> Outcome:
+    """Prepare the output, then write its files one after the other. ``there`` gets each file
+    that is in place with its record, so the caller knows them when a later one fails. Nothing is
+    written unless every file can be: free names, and files to keep that can stay."""
     started = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     need = needs(runfile.recipes, model, found, branded)
     spec = compile_spec(found, need)
@@ -1306,35 +1353,64 @@ def _one(
     except OSError as err:
         raise MipwrightError("edge", f"can't make the records folder: {err}") from err
     grid_said = grid_identity(need.grid)
-    units_shown = spec.units + (f", positive {spec.positive}" if spec.positive else "")
-    if missing:
-        target = runfile.output_root / path(
-            spec,
-            runfile.identity,
-            grid_said,
-            time_range=time_range(finished.dataset, spec.frequency),
-            version=runfile.version,
-        )
-        if target.exists():
+    pieces = output_files(runfile, spec, grid_said, finished.dataset)
+    if len(pieces) > 1:
+        record["output_files"] = [target.name for target in pieces]
+    kept = {}
+    for target in pieces:
+        if missing and target.exists():
             old = keep(
                 target,
                 records / f"{target.stem}.json",
                 record,
                 files_read(need, by_variable),
-                lambda: changed_attributes(target, spec, runfile.identity, grid_said),
+                partial(changed_attributes, target, spec, runfile.identity, grid_said),
             )
-            return Outcome(
-                branded,
-                path=target,
-                warnings=timing.warnings,
-                kept=True,
-                summary=Summary.from_record(old.get("values")),
-                units=units_shown,
+            kept[target] = OutputFile(
+                target, kept=True, summary=Summary.from_record(old.get("values"))
             )
+        else:
+            require_free(target)
     json.dumps(record)  # an output must not be there without its record: fail before writing it
-    watch = Watch(finished.dataset, spec.out_name)
+    for target, piece in pieces.items():
+        # ``started`` stays the output's: its inputs were opened then, for the last file too
+        there.append(
+            kept.get(target) or _write_one(runfile, found, spec, grid_said, piece, dict(record))
+        )
+    units_shown = spec.units + (f", positive {spec.positive}" if spec.positive else "")
+    return Outcome(branded, tuple(there), warnings=timing.warnings, units=units_shown)
+
+
+def output_files(
+    runfile: RunFile, spec: VariableSpec, grid: GridIdentity, finished: xr.Dataset
+) -> dict[Path, xr.Dataset]:
+    """The files the ``finished`` output is written to, each with its part of the time."""
+    return {
+        runfile.output_root
+        / path(
+            spec,
+            runfile.identity,
+            grid,
+            time_range=time_range(piece, spec.frequency),
+            version=runfile.version,
+        ): piece
+        for piece in split(finished, spec.out_name, spec.frequency)
+    }
+
+
+def _write_one(
+    runfile: RunFile,
+    found: Plugins,
+    spec: VariableSpec,
+    grid_said: GridIdentity,
+    piece: xr.Dataset,
+    record: dict[str, Any],
+) -> OutputFile:
+    """Write one file and its record: both are there afterwards, or neither."""
+    records = records_folder(runfile)
+    watch = Watch(piece, spec.out_name)
     written = write(
-        finished.dataset,
+        piece,
         spec,
         runfile.identity,
         grid_said,
@@ -1356,9 +1432,7 @@ def _one(
                 "edge", f"can't write the run record, so {written.name} was removed again: {err}"
             ) from err
         raise
-    return Outcome(
-        branded, path=written, warnings=timing.warnings, summary=summary, units=units_shown
-    )
+    return OutputFile(written, summary=summary)
 
 
 def _write_record(file: Path, record: Mapping[str, Any]) -> None:
@@ -1397,7 +1471,7 @@ def report(outcomes: Sequence[Outcome]) -> str:
     output's warnings and each failure in full."""
     lines = [
         f"{'FAIL' if o.error is not None else 'kept' if o.kept else 'ok  '} {o.branded}"
-        + (f" -> {o.path}" if o.path else "")
+        + (f" -> {_where(o.files)}" if o.files and o.error is None else "")
         for o in outcomes
     ]
     lines += _values_table(outcomes)
@@ -1406,18 +1480,38 @@ def report(outcomes: Sequence[Outcome]) -> str:
             lines += ["", f"{o.branded}:", *(f"warning: {w}" for w in o.warnings)]
         if o.error is not None:
             lines += ["", f"{o.branded}:", str(o.error)]
+            if o.files:
+                n = len(o.files)
+                there = "1 of its files is" if n == 1 else f"{n} of its files are"
+                lines.append(f"{there} there; run --missing writes the rest")
     return "\n".join(lines)
+
+
+def _where(files: Sequence[OutputFile]) -> str:
+    if len(files) == 1:
+        return str(files[0].path)
+    kept = sum(f.kept for f in files)
+    return (
+        f"{len(files)} files{f' ({kept} kept)' if 0 < kept < len(files) else ''}, "
+        f"{files[0].path} to {files[-1].path.name}"
+    )
 
 
 def _values_table(outcomes: Sequence[Outcome]) -> list[str]:
     """What nobody but a person can check: is the sign right, and the size (ADR 0035)?"""
-    rows = [(o.branded, o.summary, o.units) for o in outcomes if o.summary is not None]
+    rows = [
+        (o.branded if o.path and not o.error else f"{o.branded} {time}", f.summary, o.units)
+        for o in outcomes
+        for f in o.files
+        if f.summary is not None
+        for time in [f.path.stem.rpartition("_")[2]]
+    ]
     if not rows:
         return []
-    width = max(len(branded) for branded, _, _ in rows)
+    width = max(len(name) for name, _, _ in rows)
     lines = ["", f"{'':{width}}  {'mean':>10}  {'minimum':>10}  {'maximum':>10}"]
-    for branded, s, units in rows:
+    for name, s, units in rows:
         numbers = "  ".join(f"{v:>10.4g}" for v in (s.mean, s.minimum, s.maximum))
         note = "" if "area" in s.weights else " (mean not weighted by area)"
-        lines.append(f"{branded:{width}}  {numbers}  {units}{note}")
+        lines.append(f"{name:{width}}  {numbers}  {units}{note}")
     return lines

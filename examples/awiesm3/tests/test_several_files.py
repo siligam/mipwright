@@ -1,0 +1,172 @@
+"""A long run as several files (ADR 0040), with a limit so low that a few years are long."""
+
+import json
+import os
+from dataclasses import replace
+from datetime import datetime
+
+import pytest
+import xarray as xr
+from test_run import TA, TAS, TASMAX, outdata, runfile
+
+from mipwright import run as run_module
+from mipwright import status as status_module
+from mipwright import write as write_module
+from mipwright.cli import main
+from mipwright.diagnose import diagnose
+from mipwright.run import RunFile, report, run
+from mipwright.status import status
+
+YEARS = (1849, 1850, 1851, 1852)
+
+
+@pytest.fixture
+def two_years(monkeypatch):
+    """The size of two years of monthly ``tas`` is what one file may have."""
+
+    def limit(tmp_path):
+        outdata(tmp_path, years=YEARS)
+        with xr.open_dataset(next((tmp_path / "outdata").rglob("*_2t_1850*.nc"))) as ds:
+            cells = ds["2t"].size // 12
+        monkeypatch.setattr(write_module, "MAX_FILE_BYTES", 24 * cells * 4)
+
+    return limit
+
+
+def load(tmp_path, select=(TAS,), years=(1849, 1852)):
+    inp = {"directory": "outdata", "years": list(years)}
+    return RunFile.load(runfile(tmp_path, select=list(select), input=inp))
+
+
+def times(outcome):
+    return [f.path.stem.rpartition("_")[2] for f in outcome.files]
+
+
+def test_the_files_together_are_the_one_file(tmp_path, two_years, monkeypatch):
+    two_years(tmp_path)
+    [several] = run(load(tmp_path))
+    assert several.error is None
+    assert times(several) == ["184901-184912", "185001-185112", "185201-185212"]
+    monkeypatch.undo()
+    whole = load(tmp_path)
+    [one] = run(replace(whole, version="v20261221"))
+    assert one.path is not None
+    with xr.open_dataset(one.path) as ds:
+        joined = xr.concat(
+            [xr.load_dataset(f.path) for f in several.files], "time", data_vars="minimal"
+        )
+        xr.testing.assert_equal(joined, ds)
+    records = tmp_path / "cmorized" / "records" / "v20261220"
+    said = [json.loads((records / f"{f.path.stem}.json").read_text()) for f in several.files]
+    names = [f.path.name for f in several.files]
+    assert all(record["output_files"] == names for record in said)
+    assert [record["output"] for record in said] == [str(f.path) for f in several.files]
+    assert len({record["started"] for record in said}) == 1  # the inputs were opened then
+    assert [r["values"] for r in said] == [f.summary and f.summary.as_dict() for f in several.files]
+
+
+def test_a_single_year_is_not_split(tmp_path, monkeypatch):
+    outdata(tmp_path)
+    monkeypatch.setattr(write_module, "MAX_FILE_BYTES", 1)
+    [daily] = run(load(tmp_path, [TASMAX], (1850, 1851)))
+    assert times(daily) == ["18500101-18501231", "18510101-18511231"]
+
+
+def failing_after(monkeypatch, n):
+    """The disk is full after ``n`` files."""
+    real, written = run_module.write, []
+
+    def write(*args, **kwargs):
+        if len(written) == n:
+            raise OSError(28, "No space left on device")
+        written.append(real(*args, **kwargs))
+        return written[-1]
+
+    monkeypatch.setattr(run_module, "write", write)
+
+
+def test_missing_goes_on_after_the_last_file(tmp_path, two_years, monkeypatch):
+    two_years(tmp_path)
+    with monkeypatch.context() as patch:
+        failing_after(patch, 1)
+        [failed] = run(load(tmp_path))
+    assert failed.error is not None and times(failed) == ["184901-184912"]
+    assert report([failed]).endswith("1 of its files is there; run --missing writes the rest")
+    [now] = status(load(tmp_path)).outputs
+    assert now.state == "failed" and now.files == (failed.files[0].path,)
+    assert now.why[0].startswith("1 of 3 files are there, not tas_")
+    assert now.why[0].endswith("_185001-185112.nc and 1 more")
+    assert "No space left" in " ".join(now.why)
+
+    [rest] = run(load(tmp_path), missing=True)
+    assert rest.error is None and [f.kept for f in rest.files] == [True, False, False]
+    assert not rest.kept and " -> 3 files (1 kept), " in report([rest])
+    [now] = status(load(tmp_path)).outputs
+    assert (now.state, now.why) == ("done", ())
+    [again] = run(load(tmp_path), missing=True)
+    assert again.kept
+
+
+def test_nothing_is_written_when_one_of_the_names_is_taken(tmp_path, two_years):
+    two_years(tmp_path)
+    [last] = run(load(tmp_path, years=(1852, 1852)))
+    [refused] = run(load(tmp_path))
+    assert refused.error is not None and "refusing to overwrite" in str(refused.error)
+    assert refused.files == ()
+    assert [*(tmp_path / "cmorized").rglob("*.nc")] == [last.path]
+    [now] = status(load(tmp_path)).outputs
+    assert now.state == "out of date" and "over another time than this run" in now.why[0]
+
+
+def test_an_input_changed_between_two_files_is_noticed(tmp_path, two_years, monkeypatch):
+    """All inputs are opened before the first file, so every file counts from then."""
+    two_years(tmp_path)
+    [first, *_] = run(load(tmp_path))[0].files
+    record = tmp_path / "cmorized" / "records" / "v20261220" / f"{first.path.stem}.json"
+    began = datetime.fromisoformat(json.loads(record.read_text())["started"])
+    [file] = (tmp_path / "outdata").rglob("*_2t_1852*.nc")
+    later = began.timestamp() + 1
+    os.utime(file, (later, later))
+    [again] = run(load(tmp_path), missing=True)
+    assert again.error is not None and "changed after the output was started" in str(again.error)
+    [now] = status(load(tmp_path)).outputs
+    assert now.state == "out of date"
+    assert sum(line.endswith(".nc:") for line in now.why) == 3  # each file says it
+
+
+def test_a_file_that_was_removed(tmp_path, two_years):
+    two_years(tmp_path)
+    [outcome] = run(load(tmp_path))
+    outcome.files[0].path.unlink()
+    [now] = status(load(tmp_path)).outputs
+    assert now.state == "missing" and now.why[0].startswith("2 of 3 files are there, not tas_")
+    [again] = run(load(tmp_path), missing=True)
+    assert [f.kept for f in again.files] == [False, True, True]
+
+
+def test_status_looks_for_the_inputs_once(tmp_path, two_years, monkeypatch):
+    two_years(tmp_path)
+    run(load(tmp_path))
+    looked, real = [], status_module.find_files
+    monkeypatch.setattr(status_module, "find_files", lambda *args: looked.append(1) or real(*args))
+    assert status(load(tmp_path)).ok and len(looked) == 1
+
+
+def test_diagnose_names_the_files(tmp_path, two_years):
+    two_years(tmp_path)
+    finish = diagnose(load(tmp_path))[TAS]["finish"]
+    [note] = [n for n in finish.notes if n.startswith("would write")]
+    assert note.startswith("would write 3 files, ") and note.endswith("_185201-185212.nc")
+    run(load(tmp_path))
+    notes = diagnose(load(tmp_path))[TAS]["finish"].notes
+    assert sum("exists: run refuses to overwrite it" in n for n in notes) == 3
+
+
+def test_the_values_of_each_file_are_shown(tmp_path, two_years, capsys):
+    two_years(tmp_path)
+    path = load(tmp_path, [TAS, TA]).path
+    assert main(["run", str(path)]) == 0
+    out = capsys.readouterr().out
+    assert f"ok   {TAS} -> 3 files, " in out
+    assert f"\n{TAS} 184901-184912 " in out
+    assert out.count(f"\n{TA} ") == 4  # more levels: a file for each year
