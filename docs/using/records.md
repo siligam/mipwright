@@ -81,6 +81,11 @@ time:
     "universe": "3.4.12",
     "tested": true
   },
+  "code": {
+    "awiesm3": {"version": "0.1.0", "source": "sha256:fdcfb112917562b4", "commit": "f777a1e54d09"},
+    "mipwright": {"version": "0.0.1", "source": "sha256:099558a608f1ef08", "commit": "f777a1e54d09"}
+  },
+  "model_facts": "sha256:4ca5d274304bd622",
   "run_file": ".../run.yaml",
   "model": "awiesm3-lr",
   "output": ".../tas_tavg-h2m-hxy-u_mon_glb_g271_AWI-ESM3-5-2-cc-LR_esm-hist_r1i1p1f1_185001-185112.nc",
@@ -126,6 +131,8 @@ What each part answers:
 | entry | answers |
 |---|---|
 | `cmip` | which CMOR tables, vocabulary and universe the file was written by, and whether that is the tested combination |
+| `code` | which code made it: for mipwright and the model's package, the version, a hash of the Python files, and the git commit where there is one (`+changes`: the files differ from it) |
+| `model_facts` | a hash of what the model description says about this output's inputs: units, streams, grid |
 | `recipe`, `inputs` | what was read: each input's stream and why, its files, and what the reader said about it (units and where they came from, time method, accumulation period, what a missing value means) |
 | `grid_path` | where the grid's files were, for a grid built from files of its own |
 | `derived_units`, `output_units`, `conversion` | what the recipe gave, what the table asks for, and the factor between them |

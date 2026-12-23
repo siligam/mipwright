@@ -58,6 +58,21 @@ def load(group: str, find: Finder = _installed) -> dict[str, object]:
     return loaded
 
 
+def packages(group: str, names: Iterable[str], find: Finder = _installed) -> dict[str, str]:
+    """The Python packages the plugins ``names`` of ``group`` come from, each with the version of
+    the distribution that brings it.
+
+    >>> list(packages("mipwright.kinds", ["time", "nosuch"]))
+    ['mipwright']
+    """
+    wanted = set(names)
+    return {
+        ep.module.split(".")[0]: ep.dist.version if ep.dist is not None else "?"
+        for ep in find(group)
+        if ep.name in wanted
+    }
+
+
 def _origin(ep: EntryPoint) -> str:
     dist = ep.dist.name if ep.dist is not None else "?"
     return f"{ep.value} (from {dist})"

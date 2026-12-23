@@ -35,6 +35,7 @@ from mipwright.run import (
     RunFile,
     compile_spec,
     model_description,
+    model_facts,
     needs,
     report,
     run,
@@ -126,6 +127,8 @@ def test_five_outputs_from_files_to_checked_cmip7_files(tmp_path):
         "universe": "3.4.12",
         "tested": True,
     }
+    assert set(record["code"]) == {"awiesm3", "mipwright"}
+    assert all({"version", "source"} <= c.keys() for c in record["code"].values())
     assert record["derived_units"] == "J m-2 s-1"
     assert record["output_units"] == "W m-2"
     assert record["inputs"]["tsr"]["accumulated"] == "1h"
@@ -279,6 +282,22 @@ def test_thickness_and_mass_come_from_the_mesh(tmp_path):
     assert thickness["thkcello"].attrs["units"] == "m"
     np.testing.assert_allclose(mass["masscello"].values, 1030 * expected)
     assert mass["masscello"].attrs["units"] == "kg m-2"
+
+
+def test_model_facts_change_only_for_the_outputs_they_are_about():
+    found = Plugins.installed()
+    before = model_description(found.models["awiesm3-lr"], "awiesm3-lr")
+    changed = replace(before.variables["2t"], units="degC")
+    after = replace(before, variables={**before.variables, "2t": changed})
+    recipes = {TAS: "`2t`", RSUT: "deaccumulate(tisr - tsr)"}
+
+    def facts(model, branded):
+        return model_facts(model, needs(recipes, model, found, branded))
+
+    assert facts(before, TAS) != facts(after, TAS)
+    assert facts(before, RSUT) == facts(after, RSUT)
+    moved = {n: replace(g, path="/elsewhere") for n, g in before.grids.items()}
+    assert facts(before, TAS) == facts(replace(before, grids=moved), TAS)
 
 
 def test_the_record_keeps_a_scale_that_was_assumed(tmp_path):

@@ -49,7 +49,7 @@ import numpy as np
 import xarray as xr
 import yaml
 
-from mipwright import __version__, canonical, plugins, timemethod
+from mipwright import __version__, canonical, fingerprint, plugins, timemethod
 from mipwright.canonical import Clock, clock, days_from
 from mipwright.errors import MipwrightError, reported
 from mipwright.finish import Finished, finish
@@ -995,6 +995,35 @@ def untested() -> str | None:
     return "; ".join(notes) or None
 
 
+def code_used(
+    registered: str, model: ModelDescription, found: Plugins, need: Needs
+) -> dict[str, dict[str, str]]:
+    """For the run record: the packages whose code makes this output, each with its version, a
+    hash of its source and its commit (ADR 0032). ``registered`` is the model's name in the run
+    file."""
+    used = {
+        "mipwright.models": [registered],
+        "mipwright.readers": [model.reader],
+        "mipwright.grids": [need.grid.provider],
+        "mipwright.kinds": found.kinds,
+        "mipwright.operations": need.recipe.operations,
+    }
+    versions = {"mipwright": __version__}
+    for group, names in used.items():
+        versions |= plugins.packages(group, names)
+    return {
+        name: {"version": version, **fingerprint.of_package(name)}
+        for name, version in sorted(versions.items())
+    }
+
+
+def model_facts(model: ModelDescription, need: Needs) -> str:
+    """For the run record: a hash of what the model description says about this output's inputs.
+    A change to another variable leaves it as it is. Where the grid's files are is no such fact."""
+    grid = replace(need.grid, path=None)
+    return fingerprint.of_text(repr((model.calendar, need.variables, need.fields, grid)))
+
+
 def _one(runfile: RunFile, model: ModelDescription, found: Plugins, branded: str) -> Outcome:
     need = needs(runfile.recipes, model, found, branded)
     spec = compile_spec(found, need)
@@ -1011,6 +1040,8 @@ def _one(runfile: RunFile, model: ModelDescription, found: Plugins, branded: str
     record = {
         "mipwright": __version__,
         "cmip": cmip_versions(),
+        "code": code_used(runfile.model, model, found, need),
+        "model_facts": model_facts(model, need),
         "run_file": str(runfile.path),
         "model": model.name,
         "output": "",  # once it is written
