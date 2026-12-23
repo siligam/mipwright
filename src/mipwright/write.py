@@ -544,6 +544,16 @@ def time_ranges(unranged: Path) -> dict[Path, tuple[str, str]]:
     }
 
 
+def years_in_name(file: Path) -> tuple[int, int] | None:
+    """The first and the last year in a file's name; None for a fixed field.
+
+    >>> years_in_name(Path("tas_tavg-h2m-hxy-u_mon_glb_g1_M_hist_r1i1p1f1_185001-185912.nc"))
+    (1850, 1859)
+    """
+    named = _FILE_RANGE.fullmatch(file.name)
+    return (int(named["first"][:4]), int(named["last"][:4])) if named else None
+
+
 def _overlaps(target: Path, found: Sequence[Path]) -> MipwrightError:
     return MipwrightError(
         "edge",

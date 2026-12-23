@@ -33,7 +33,7 @@ from mipwright.run import (
     planned_record,
     records_folder,
 )
-from mipwright.write import changed_attributes, path, time_ranges
+from mipwright.write import changed_attributes, path, time_ranges, years_in_name
 
 State = Literal["done", "out of date", "failed", "missing"]
 STATES: tuple[State, ...] = get_args(State)
@@ -147,6 +147,7 @@ def _one(
                 planned,
                 files_read(need, by_variable),
                 partial(changed_attributes, file, spec, runfile.identity, grid),
+                partial(find_files, runfile, model, found, need, years_in_name(file)),
                 planned=True,
             )
         except Exception as err:

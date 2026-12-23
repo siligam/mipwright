@@ -21,6 +21,8 @@ it with, or write a new `output.version`.
   (`tmaxavg`). The recipe is `time_mean(tasmax)`, from daily maxima.
 - An output of more than 8 GB, uncompressed, is written as several files, cut between years. Before, it was one
   file, or was refused when it was far too long. `run --missing` goes on after the last finished file.
+- A run made longer keeps the files of the shorter one with `run --missing`, where an output is several files
+  and their years stay the same.
 - In `mipwright status --json` and in the history of runs, `files` (a list) replaces `file`. In Python,
   `Outcome` and `OutputStatus` have `files` too.
 

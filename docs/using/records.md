@@ -123,6 +123,13 @@ again in a new folder.
 
 An output of several files goes on after the last one that was finished.
 
+It is the same when the model has run on and you change `input.years` from 1850-1899 to 1850-1949: of an
+output of [several files](#a-long-run-becomes-several-files), those that cover the same years as before are
+kept, and the new years are written ([ADR 0042](../adr/0042-a-longer-run-keeps-its-files.md)). Until then
+`status` calls them out of date, because they are over another time than the run. A file whose years have
+changed is in the way: the last one, if its block wasn't full, or all if the blocks are shorter now. An output
+that is one file always is. `--missing` then names a file to remove.
+
 A file is only kept if this run would make it the same way. `--missing` compares its
 [record](#the-run-record) with the one it would write now: recipe, input files, code, model description,
 tables and vocabulary. It also compares the file's global attributes, and looks whether an input file
@@ -277,7 +284,7 @@ What each part answers:
 |---|---|
 | `mipwright`, `started`, `written` | which version of mipwright, when it began with this output, and when the file was there |
 | `run_file`, `model`, `branded`, `output` | which run file and model, which output, and the path the file was written to |
-| `output_files` | only for an output of [several files](#a-long-run-becomes-several-files): the names of all of them |
+| `output_files` | only for an output of [several files](#a-long-run-becomes-several-files): the names of all of them, as they were in the run that wrote this file |
 | `cmip` | which CMOR tables, vocabulary and universe the file was written by, and whether that is the tested combination |
 | `code` | which code made it: for mipwright and the model's package, the version, a hash of the Python files, and the git commit where there is one (`+changes`: the files differ from it) |
 | `model_facts` | a hash of what the model description says about this output's inputs: units, streams, grid |
