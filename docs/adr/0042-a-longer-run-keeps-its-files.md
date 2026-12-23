@@ -1,6 +1,6 @@
 # 42. A longer run keeps the files of the shorter one
 
-Status: proposed, 2026-12-23
+Status: accepted, 2026-12-23
 
 Context: a long run is written as several files, cut at the calendar's blocks, so that two runs of one
 experiment are cut at the same places (ADR 40). But the record of each file lists the inputs of the whole
