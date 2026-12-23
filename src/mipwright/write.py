@@ -492,6 +492,18 @@ def overlapping(target: Path) -> list[Path]:
     return found
 
 
+def time_ranges(unranged: Path) -> dict[Path, tuple[str, str]]:
+    """The files there are of one output, each with the time range in its name. ``unranged``: the
+    output's ``path`` with no ``time_range``."""
+    if not unranged.parent.is_dir():
+        return {}
+    return {
+        file: (named["first"], named["last"])
+        for file in sorted(unranged.parent.iterdir())
+        if (named := _FILE_RANGE.fullmatch(file.name)) and named["output"] == unranged.stem
+    }
+
+
 def _overlaps(target: Path, found: Sequence[Path]) -> MipwrightError:
     return MipwrightError(
         "edge",

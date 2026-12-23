@@ -1135,20 +1135,24 @@ def _newer(paths: Sequence[Path], started: str) -> list[str]:
     ]
 
 
-def _keep(
+def keep(
     target: Path,
     record_file: Path,
     record: Mapping[str, Any],
     inputs: Sequence[Path],
     changed: Callable[[], list[str]],
+    *,
+    planned: bool = False,
 ) -> dict[str, Any]:
     """The record of ``target``, which is there, if it can stay: raises with everything that has
-    changed since (ADR 0033). ``changed`` compares the file's own attributes."""
+    changed since (ADR 0033). ``changed`` compares the file's own attributes. ``planned``: the
+    ``record`` is ``planned_record``'s, so only what that says is compared."""
     try:
         old = json.loads(record_file.read_text(encoding="utf-8"))
         if not isinstance(old, dict):
             raise ValueError("not a record")
-        problems = changed_since(old, record) + _newer(inputs, old["started"])
+        then = _planned_part(old) if planned else old
+        problems = changed_since(then, record) + _newer(inputs, old["started"])
     except (OSError, ValueError, KeyError, TypeError) as err:
         raise MipwrightError(
             "edge",
@@ -1169,6 +1173,72 @@ def _keep(
     return old
 
 
+_PLANNED = ("mipwright", "cmip", "code", "model_facts", "model", "branded", "recipe", "grid_path")
+_PLANNED_INPUT = ("stream", "files", "grid", "path")
+
+
+def _planned_part(record: Mapping[str, Any]) -> dict[str, Any]:
+    """What ``planned_record`` says, of a whole ``record``.
+
+    >>> _planned_part({"recipe": "x", "values": None, "inputs": {"x": {"files": [], "units": "K"}}})
+    {'recipe': 'x', 'inputs': {'x': {'files': []}}}
+    """
+    inputs = {
+        name: {k: v for k, v in dict(said).items() if k in _PLANNED_INPUT}
+        for name, said in dict(record["inputs"]).items()
+    }
+    return {**{k: v for k, v in record.items() if k in _PLANNED}, "inputs": inputs}
+
+
+def planned_record(
+    runfile: RunFile,
+    model: ModelDescription,
+    found: Plugins,
+    need: Needs,
+    by_variable: Mapping[str, list[Path]],
+) -> dict[str, Any]:
+    """The part of an output's record that is known before a file is opened. What is left out
+    follows from it and from what is in the files (ADR 0036)."""
+    grid = need.grid
+    return {
+        "mipwright": __version__,
+        "cmip": cmip_versions(),
+        "code": code_used(runfile.model, model, found, need),
+        "model_facts": model_facts(model, need),
+        "run_file": str(runfile.path),
+        "model": model.name,
+        "output": "",  # once it is written
+        "branded": need.branded,
+        "recipe": need.recipe.text,
+        "inputs": {
+            **{
+                v.name: {
+                    "stream": need.streams[v.name],
+                    "files": [str(f) for f in by_variable[v.name]],
+                }
+                for v in need.variables
+            },
+            **{f: {"grid": grid.name, "path": str(grid.path)} for f in need.fields},
+        },
+        **({"grid_path": str(grid.path)} if grid.path else {}),
+    }
+
+
+def files_read(need: Needs, by_variable: Mapping[str, list[Path]]) -> list[Path]:
+    """Every file an output is made from, and the folder of its grid's files."""
+    return [*_distinct(by_variable), *([Path(need.grid.path)] if need.grid.path else [])]
+
+
+def grid_identity(grid: Grid) -> GridIdentity:
+    """What an output's file name and attributes say about its grid."""
+    return GridIdentity(grid.label, grid.nominal_resolution, grid.description)
+
+
+def records_folder(runfile: RunFile) -> Path:
+    """By version, as the files are: another version of an output has the same file name."""
+    return runfile.output_root / "records" / runfile.version
+
+
 def _one(
     runfile: RunFile, model: ModelDescription, found: Plugins, branded: str, missing: bool = False
 ) -> Outcome:
@@ -1184,36 +1254,13 @@ def _one(
     finished = finish_output(found, need, data, spec, timing)
     assumed_start = start_assumption(runfile, need, data)
     assumed_time = [a for n, m in methods.items() if (a := timemethod.assumption(n, m))]
-    grid = need.grid
+    planned = planned_record(runfile, model, found, need, by_variable)
     record = {
-        "mipwright": __version__,
-        "cmip": cmip_versions(),
-        "code": code_used(runfile.model, model, found, need),
-        "model_facts": model_facts(model, need),
-        "run_file": str(runfile.path),
-        "model": model.name,
-        "output": "",  # once it is written
-        "branded": branded,
-        "recipe": need.recipe.text,
+        **planned,
         "inputs": {
-            **{
-                v.name: {
-                    "stream": need.streams[v.name],
-                    "files": [str(f) for f in by_variable[v.name]],
-                    **{k: str(a) for k, a in data[v.name].attrs.items()},
-                }
-                for v in need.variables
-            },
-            **{
-                f: {
-                    "grid": grid.name,
-                    "path": str(grid.path),
-                    **{k: str(a) for k, a in data[f].attrs.items()},
-                }
-                for f in need.fields
-            },
+            name: {**said, **{k: str(a) for k, a in data[name].attrs.items()}}
+            for name, said in planned["inputs"].items()
         },
-        **({"grid_path": str(grid.path)} if grid.path else {}),
         "derived_units": to_cf(units),
         "output_units": spec.units,
         "conversion": {"scale": convert.scale, "offset": convert.offset},
@@ -1228,13 +1275,12 @@ def _one(
         "started": started,
         "written": "",
     }
-    # by version, as the files are: another version of an output has the same file name
-    records = runfile.output_root / "records" / runfile.version
+    records = records_folder(runfile)
     try:
         records.mkdir(parents=True, exist_ok=True)
     except OSError as err:
         raise MipwrightError("edge", f"can't make the records folder: {err}") from err
-    grid_said = GridIdentity(grid.label, grid.nominal_resolution, grid.description)
+    grid_said = grid_identity(need.grid)
     units_shown = spec.units + (f", positive {spec.positive}" if spec.positive else "")
     if missing:
         target = runfile.output_root / path(
@@ -1245,11 +1291,11 @@ def _one(
             version=runfile.version,
         )
         if target.exists():
-            old = _keep(
+            old = keep(
                 target,
                 records / f"{target.stem}.json",
                 record,
-                [*_distinct(by_variable), *([Path(grid.path)] if grid.path else [])],
+                files_read(need, by_variable),
                 lambda: changed_attributes(target, spec, runfile.identity, grid_said),
             )
             return Outcome(

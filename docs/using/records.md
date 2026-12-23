@@ -114,6 +114,39 @@ says what:
 
 After a change to the code, write a new version. The old one stays next to it, so you can compare the two.
 
+## How far is it?
+
+`mipwright status` looks at what is there and says it for every selected output:
+
+```console
+$ mipwright status run.yaml
+.../run.yaml, v20261220: 1 of 4 done, 1 out of date, 1 failed, 1 missing
+done         atmos.tas.tavg-h2m-hxy-u.mon.glb
+out of date  atmos.ta.tavg-p19-hxy-air.mon.glb
+  .../outdata/oifs/atm_remapped_1m_pl_t_1851-1851.nc: changed after the output was started
+failed       atmos.rsut.tavg-u-hxy-u.mon.glb
+  at 2026-12-23T01:40:05Z:
+  [model] atmos.rsut.tavg-u-hxy-u.mon.glb: 1 input file(s) missing
+    - .../outdata/oifs/atm_remapped_1m_tsr_1851-1851.nc
+missing      atmos.tas.tmax-h2m-hxy-u.day.glb
+  no run of this file was asked for it
+```
+
+| State | Meaning | What to do |
+|---|---|---|
+| `done` | the file is there, and `run --missing` would keep it | nothing |
+| `out of date` | a file is there, but this run would make it differently; every difference is listed | write a new version, or remove the file |
+| `failed` | no file; the last run that tried says why | fix the cause, then `run --missing` |
+| `missing` | no file; no run got to it, or the file was removed since | `run --missing` |
+
+It writes nothing and reads no values of the model output, so it takes seconds where `diagnose` takes
+minutes. The price: `failed` is what happened then, not what would happen now. That is what
+[`diagnose`](diagnose.md) is for.
+
+It looks at one version, `output.version` in the run file. Without one that is today's, and if there are
+only others, a note names them. The exit code is 0 only when everything is done, so a script can wait for
+that.
+
 ## The run record
 
 Next to the outputs, in `<root>/records/<version>/`, each file gets a record with the same name
@@ -238,7 +271,8 @@ going, or it was killed.
 change made an output work. Packages that only bring a grid, an operation or an axis kind are in the
 record of each output.
 
-mipwright never reads these files. Delete them when you don't need them.
+Only `mipwright status` reads these files, to say why an output isn't there. Delete them when you don't
+need them.
 
 ## Assumptions, in the open
 

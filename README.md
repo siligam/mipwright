@@ -37,6 +37,7 @@ mipwright versions install           # once: vocabulary and descriptions, needs 
 mipwright diagnose run.yaml          # every stage of every output against the input; writes nothing
 mipwright diagnose run.yaml --json   # the same report as data
 mipwright run run.yaml               # write the outputs and a run record for each
+mipwright status run.yaml            # which outputs are done, out of date, failed or missing
 mipwright run run.yaml --only atmos.tas.tavg-h2m-hxy-u.mon.glb
 ```
 

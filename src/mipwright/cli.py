@@ -12,6 +12,7 @@ from mipwright.errors import MipwrightError
 from mipwright.plugins import GROUPS, load
 from mipwright.run import RunFile, report, run, untested
 from mipwright.spec import vocab
+from mipwright.status import status
 from mipwright.versions import install, listing, update
 
 
@@ -36,8 +37,12 @@ def main(argv: list[str] | None = None) -> int:
     diagnose_cmd = sub.add_parser(
         "diagnose", help="every stage of every selected output against the input; writes nothing"
     )
-    diagnose_cmd.add_argument("--json", action="store_true", help="the report as JSON")
-    for cmd in (run_cmd, diagnose_cmd):
+    status_cmd = sub.add_parser(
+        "status", help="which outputs of a run file are done, out of date, failed or missing"
+    )
+    for cmd in (diagnose_cmd, status_cmd):
+        cmd.add_argument("--json", action="store_true", help="the report as JSON")
+    for cmd in (run_cmd, diagnose_cmd, status_cmd):
         cmd.add_argument("runfile", type=Path, help="the run file (YAML)")
         cmd.add_argument(
             "--only",
@@ -96,6 +101,10 @@ def main(argv: list[str] | None = None) -> int:
             diagnosis = diagnose(_selected(args.runfile, args.only), progress=progress)
             print(json.dumps(diagnosis.as_dict(), indent=2) if args.json else diagnosis)
             return 0 if diagnosis.ok else 1
+        elif args.command == "status":
+            now = status(_selected(args.runfile, args.only))
+            print(json.dumps(now.as_dict(), indent=2) if args.json else now)
+            return 0 if now.ok else 1
         elif args.command == "run":
             runfile = _selected(args.runfile, args.only)
             if note := untested():

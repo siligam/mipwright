@@ -146,15 +146,22 @@ def no_interval(ds: xr.Dataset) -> bool:
 
 
 def ends_with_snapshot_of(path: Path, variable: ModelVariable, year: int) -> bool:
-    """Whether ``path`` holds snapshots of ``variable``, the last one stamped in ``year``."""
-    with opened(path) as raw:
-        if variable.in_file not in raw.data_vars or TIME not in raw[variable.in_file].dims:
-            return False
-        operation = raw[variable.in_file].attrs.get("online_operation")
-        method = time_method(variable.name, operation) or variable.time_method
-        if method != "point" or not raw.sizes[TIME]:
-            return False
-        return int(raw[TIME][-1].dt.year) == year
+    """Whether ``path`` holds snapshots of ``variable``, the last one stamped in ``year``. Only
+    the header and the last time stamp are read, not a year of hours."""
+    try:
+        with netCDF4.Dataset(path) as raw:
+            var, time = raw.variables.get(variable.in_file), raw.variables.get(TIME)
+            if var is None or time is None or TIME not in var.dimensions or not time.size:
+                return False
+            operation = getattr(var, "online_operation", None)
+            method = time_method(variable.name, operation) or variable.time_method
+            if method != "point":
+                return False
+            calendar = getattr(time, "calendar", "standard")
+            [last] = np.asarray(netCDF4.num2date(time[-1:], time.units, calendar))
+            return last.year == year
+    except (OSError, ValueError, AttributeError) as err:
+        raise MipwrightError("model", f"can't read {path}: {err}") from err
 
 
 OPERATIONS = {

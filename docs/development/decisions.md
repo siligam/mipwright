@@ -62,3 +62,4 @@ accepted, so an early one may describe something a later one extends.
 | [33](../adr/0033-continuing-a-run.md) | A run continues only with files it would make the same way |
 | [34](../adr/0034-a-history-of-runs.md) | Each run leaves a history, failures included |
 | [35](../adr/0035-the-values-are-shown.md) | The values are shown to a person |
+| [36](../adr/0036-status-reads-no-model-output.md) | The status of a run file is found without reading model output |
