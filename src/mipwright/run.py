@@ -71,6 +71,7 @@ from mipwright.recipe.evaluate import derive_units, evaluate, time_periods
 from mipwright.recipe.timemean import Periods
 from mipwright.spec import VariableSpec, tables, vocab
 from mipwright.spec.compile import compile_variable
+from mipwright.summary import Summary, Watch
 from mipwright.units import Conversion, Unit, conversion, scale_assumption, to_cf
 from mipwright.write import GridIdentity, Identity, changed_attributes, path, time_range, write
 
@@ -289,13 +290,15 @@ class Plugins:
 class Outcome:
     """One output: its file and record, or the error that stopped it. ``warnings`` say what may be
     wrong with a file that was written (``averaging_order``). ``kept``: the file was there already
-    (``run`` with ``missing``)."""
+    (``run`` with ``missing``). ``summary``: the file's mean, minimum and maximum, in ``units``."""
 
     branded: str
     path: Path | None = None
     error: MipwrightError | None = None
     warnings: tuple[str, ...] = ()
     kept: bool = False
+    summary: Summary | None = None
+    units: str = ""
 
 
 def model_description(found: object, name: str) -> ModelDescription:
@@ -1115,7 +1118,7 @@ def _how_made(record: Mapping[str, Any]) -> dict[str, Any]:
         else:
             flat[prefix] = value
 
-    own = ("run_file", "output", "started", "written")
+    own = ("run_file", "output", "values", "started", "written")
     add("", {k: v for k, v in record.items() if k not in own})
     return {k: v for k, v in flat.items() if not (k.startswith("code.") and k.endswith(".commit"))}
 
@@ -1138,9 +1141,9 @@ def _keep(
     record: Mapping[str, Any],
     inputs: Sequence[Path],
     changed: Callable[[], list[str]],
-) -> None:
-    """Whether ``target``, which is there, can stay: raises with everything that has changed since
-    (ADR 0033). ``changed`` compares the file's own attributes."""
+) -> dict[str, Any]:
+    """The record of ``target``, which is there, if it can stay: raises with everything that has
+    changed since (ADR 0033). ``changed`` compares the file's own attributes."""
     try:
         old = json.loads(record_file.read_text(encoding="utf-8"))
         if not isinstance(old, dict):
@@ -1163,6 +1166,7 @@ def _keep(
             "or remove the file",
             tuple(problems),
         )
+    return old
 
 
 def _one(
@@ -1220,6 +1224,7 @@ def _one(
         **({"averaging_order": list(timing.warnings)} if timing.warnings else {}),
         **({"time_mean": mean} if (mean := time_mean_summary(timing.periods)) else {}),
         "checks": {r.name: r.status for r in finished.results},
+        "values": None,  # once it is written
         "started": started,
         "written": "",
     }
@@ -1230,6 +1235,7 @@ def _one(
     except OSError as err:
         raise MipwrightError("edge", f"can't make the records folder: {err}") from err
     grid_said = GridIdentity(grid.label, grid.nominal_resolution, grid.description)
+    units_shown = spec.units + (f", positive {spec.positive}" if spec.positive else "")
     if missing:
         target = runfile.output_root / path(
             spec,
@@ -1239,15 +1245,23 @@ def _one(
             version=runfile.version,
         )
         if target.exists():
-            _keep(
+            old = _keep(
                 target,
                 records / f"{target.stem}.json",
                 record,
                 [*_distinct(by_variable), *([Path(grid.path)] if grid.path else [])],
                 lambda: changed_attributes(target, spec, runfile.identity, grid_said),
             )
-            return Outcome(branded, path=target, warnings=timing.warnings, kept=True)
+            return Outcome(
+                branded,
+                path=target,
+                warnings=timing.warnings,
+                kept=True,
+                summary=Summary.from_record(old.get("values")),
+                units=units_shown,
+            )
     json.dumps(record)  # an output must not be there without its record: fail before writing it
+    watch = Watch(finished.dataset, spec.out_name)
     written = write(
         finished.dataset,
         spec,
@@ -1256,8 +1270,11 @@ def _one(
         found.kinds,
         root=runfile.output_root,
         version=runfile.version,
+        watch=watch,
     )
     record["output"] = str(written)
+    summary = watch.summary()
+    record["values"] = summary.as_dict() if summary else None
     record["written"] = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     try:
         _write_record(records / f"{written.stem}.json", record)
@@ -1268,7 +1285,9 @@ def _one(
                 "edge", f"can't write the run record, so {written.name} was removed again: {err}"
             ) from err
         raise
-    return Outcome(branded, path=written, warnings=timing.warnings)
+    return Outcome(
+        branded, path=written, warnings=timing.warnings, summary=summary, units=units_shown
+    )
 
 
 def _write_record(file: Path, record: Mapping[str, Any]) -> None:
@@ -1303,16 +1322,31 @@ def _grid_only(geometry: Geometry, fields: Sequence[str]) -> xr.Dataset:
 
 
 def report(outcomes: Sequence[Outcome]) -> str:
-    """One line per output (``kept``: it was there already), then each output's warnings and
-    each failure in full."""
+    """One line per output (``kept``: it was there already), then a table of the values, each
+    output's warnings and each failure in full."""
     lines = [
         f"{'FAIL' if o.error is not None else 'kept' if o.kept else 'ok  '} {o.branded}"
         + (f" -> {o.path}" if o.path else "")
         for o in outcomes
     ]
+    lines += _values_table(outcomes)
     for o in outcomes:
         if o.warnings:
             lines += ["", f"{o.branded}:", *(f"warning: {w}" for w in o.warnings)]
         if o.error is not None:
             lines += ["", f"{o.branded}:", str(o.error)]
     return "\n".join(lines)
+
+
+def _values_table(outcomes: Sequence[Outcome]) -> list[str]:
+    """What nobody but a person can check: is the sign right, and the size (ADR 0035)?"""
+    rows = [(o.branded, o.summary, o.units) for o in outcomes if o.summary is not None]
+    if not rows:
+        return []
+    width = max(len(branded) for branded, _, _ in rows)
+    lines = ["", f"{'':{width}}  {'mean':>10}  {'minimum':>10}  {'maximum':>10}"]
+    for branded, s, units in rows:
+        numbers = "  ".join(f"{v:>10.4g}" for v in (s.mean, s.minimum, s.maximum))
+        note = "" if "area" in s.weights else " (mean not weighted by area)"
+        lines.append(f"{branded:{width}}  {numbers}  {units}{note}")
+    return lines

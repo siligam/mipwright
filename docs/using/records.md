@@ -14,6 +14,28 @@ The lines starting with `...` say which output it is working on. Then one line p
 and the file, or `FAIL`. One output failing doesn't stop the others; the failures are listed in
 full at the end.
 
+## Look at the values
+
+After the list comes a table (here from the [quick start](../quickstart.md)):
+
+```text
+                                        mean     minimum     maximum
+atmos.rsut.tavg-u-hxy-u.mon.glb        112.6           0       296.6  W m-2, positive up
+atmos.tas.tavg-h2m-hxy-u.mon.glb       287.7         247       302.2  K
+```
+
+This is the one check mipwright can't do for you. A flux with the wrong sign has the right units, the
+right axes and the right attributes. But if `rsut` were -112.6, you would see it here.
+
+The mean is over all time steps and cells, each cell weighted by its area. On levels with bounds, as in
+the ocean, layers count by their thickness; on pressure levels, each level counts the same. Missing
+values are left out. A cell that is partly land counts in full and every month counts the same, so take
+the mean as a number to look at, not for a budget. If the output has no cell areas to weight by, its line
+says so.
+
+The numbers are in the [record](#the-run-record) too, as `values`. An output where every value is missing
+has no line in the table, and `null` in its record.
+
 ## Several at a time
 
 One output uses one core. `--jobs` writes several side by side:
@@ -149,6 +171,7 @@ time:
     "time.frequency": "pass",
     "scalar.value": "pass"
   },
+  "values": {"mean": 287.7, "minimum": 247.0, "maximum": 302.2, "weights": ["area"]},
   "started": "2026-12-21T23:03:05Z",
   "written": "2026-12-21T23:03:17Z"
 }
@@ -168,6 +191,7 @@ What each part answers:
 | `time_mean` | for a recipe with `time_mean`: how many periods, from how many input steps, from when until when |
 | `averaging_order` | only when there is something to say: an operation that is not linear got averages ([below](#averages-in-the-wrong-order)) |
 | `checks` | every check on the written file: `pass`, or `na` where it doesn't apply (no region to cut for `glb`) |
+| `values` | the output's mean, minimum and maximum in `output_units`, and what the mean is weighted by ([more](#look-at-the-values)) |
 
 A run whose [run file](run-file.md#tables-and-vocabulary-versions) names other tables or another
 vocabulary than the tested ones is marked `tested: false`:

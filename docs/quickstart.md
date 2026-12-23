@@ -124,7 +124,14 @@ open. Put `deaccumulate(tisr - tsr)` back.
 $ uv run mipwright run run.yaml
 ok   atmos.rsut.tavg-u-hxy-u.mon.glb -> .../rsut_tavg-u-hxy-u_mon_glb_g271_AWI-ESM3-5-2-cc-LR_esm-hist_r1i1p1f1_185001-185012.nc
 ok   atmos.tas.tavg-h2m-hxy-u.mon.glb -> .../tas_tavg-h2m-hxy-u_mon_glb_g271_AWI-ESM3-5-2-cc-LR_esm-hist_r1i1p1f1_185001-185012.nc
+
+                                        mean     minimum     maximum
+atmos.rsut.tavg-u-hxy-u.mon.glb        112.6           0       296.6  W m-2, positive up
+atmos.tas.tavg-h2m-hxy-u.mon.glb       287.7         247       302.2  K
 ```
+
+The table is for you to look at: no check can tell whether a flux has the right sign
+([more](using/records.md#look-at-the-values)).
 
 The files are below `cmorized/`, in the directories CMIP7 prescribes. `cmorized/records/` has, by version, a
 record for each: what was read, how it was computed, and the result of every check.
