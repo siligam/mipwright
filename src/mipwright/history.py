@@ -1,0 +1,74 @@
+"""What happened in each run, failures included: one small file per run (ADR 0034).
+
+A record (``run.py``) says how a file was made; an output that failed has none. The history has
+every output a run was asked for, and is brought up to date after each, so a run that is killed
+leaves what it got to.
+"""
+
+import json
+import os
+import threading
+import uuid
+from collections.abc import Callable, Mapping, Sequence
+from contextlib import suppress
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+FOLDER = Path("records") / "runs"
+"""Under the output root, next to the records of each version."""
+
+
+def _now() -> str:
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+class History:
+    """The file of one run. A problem writing it goes to ``say`` once and stops nothing: the
+    outputs matter more. Outputs that run side by side may call it at the same time."""
+
+    def __init__(
+        self,
+        root: Path,
+        about: Mapping[str, Any],
+        outputs: Sequence[str],
+        say: Callable[[str], None],
+    ) -> None:
+        started = _now()
+        name = f"{started.translate({ord(c): None for c in '-:'})}-{uuid.uuid4().hex[:8]}.json"
+        self.file = root / FOLDER / name
+        self._content: dict[str, Any] = {
+            **about,
+            "started": started,
+            "ended": None,
+            "outputs": {branded: {"status": "not reached"} for branded in outputs},
+        }
+        self._say: Callable[[str], None] | None = say
+        self._lock = threading.Lock()
+        self._write()
+
+    def add(self, branded: str, status: str, **more: str) -> None:
+        """What became of one output: ``written``, ``kept`` or ``failed``."""
+        with self._lock:
+            self._content["outputs"][branded] = {"status": status, "at": _now(), **more}
+            self._write()
+
+    def end(self) -> None:
+        """The run is over, also when it was interrupted. A killed run never gets here."""
+        with self._lock:
+            self._content["ended"] = _now()
+            self._write()
+
+    def _write(self) -> None:
+        if self._say is None:
+            return
+        temporary = self.file.with_name(f".{self.file.name}.tmp")
+        try:
+            self.file.parent.mkdir(parents=True, exist_ok=True)
+            temporary.write_text(json.dumps(self._content, indent=2) + "\n", encoding="utf-8")
+            os.replace(temporary, self.file)
+        except (OSError, TypeError, ValueError) as err:
+            with suppress(OSError):
+                temporary.unlink(missing_ok=True)
+            self._say(f"no history of this run: {err}")
+            self._say = None

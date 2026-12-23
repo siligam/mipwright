@@ -53,6 +53,7 @@ from mipwright import __version__, canonical, fingerprint, plugins, timemethod
 from mipwright.canonical import Clock, clock, days_from
 from mipwright.errors import MipwrightError, reported
 from mipwright.finish import Finished, finish
+from mipwright.history import History
 from mipwright.kinds import AxisKind, as_seconds
 from mipwright.kinds.time import STEP_DAYS, step_days
 from mipwright.model import (
@@ -352,20 +353,57 @@ def run(
         raise MipwrightError("edge", "jobs: with plugins given by the caller, only 1 is possible")
     found = found or Plugins.installed()
     model = chosen_model(runfile, found)
-    if min(jobs, len(runfile.select)) > 1:
-        return _side_by_side(runfile, jobs, progress, missing)
-    outcomes = []
-    for branded in runfile.select:
-        progress(branded)
-        try:
-            outcomes.append(_one(runfile, model, found, branded, missing))
-        except Exception as err:  # a damaged file or a plugin's bug stops one output, not all
-            outcomes.append(Outcome(branded, error=reported(err)))
-    return outcomes
+    about = {
+        "mipwright": __version__,
+        "code": _packages(
+            {"mipwright.models": [runfile.model], "mipwright.readers": [model.reader]}
+        ),
+        "cmip": cmip_versions(),
+        "run_file": str(runfile.path),
+        "model": model.name,
+        "version": runfile.version,
+        "years": list(runfile.years),
+        "jobs": jobs,
+        "missing": missing,
+    }
+    history = History(runfile.output_root, about, runfile.select, progress)
+    try:
+        if min(jobs, len(runfile.select)) > 1:
+            return _side_by_side(runfile, jobs, progress, missing, history)
+        outcomes = []
+        for branded in runfile.select:
+            progress(branded)
+            outcomes.append(_caught(runfile, model, found, branded, missing))
+            _tell(history, outcomes[-1])
+        return outcomes
+    finally:
+        history.end()
+
+
+def _caught(
+    runfile: RunFile, model: ModelDescription, found: Plugins, branded: str, missing: bool
+) -> Outcome:
+    """One output, its failure too: a damaged file or a plugin's bug stops one output, not all."""
+    try:
+        return _one(runfile, model, found, branded, missing)
+    except Exception as err:
+        return Outcome(branded, error=reported(err))
+
+
+def _tell(history: History, outcome: Outcome) -> None:
+    if outcome.error is not None:
+        history.add(outcome.branded, "failed", error=str(outcome.error))
+    else:
+        status = "kept" if outcome.kept else "written"
+        history.add(outcome.branded, status, file=str(outcome.path))
 
 
 def _side_by_side(
-    runfile: RunFile, jobs: int, progress: Callable[[str], None], missing: bool
+    runfile: RunFile,
+    jobs: int,
+    progress: Callable[[str], None],
+    missing: bool,
+    history: History,
 ) -> list[Outcome]:
     """The outcomes in the order of ``select``. Each lane has a worker process of its own and
     takes the next output when it is free: a process that dies (out of memory) fails the output
@@ -392,6 +430,7 @@ def _side_by_side(
                     done[branded] = Outcome(branded, error=_died(jobs))
                     worker.shutdown()
                     worker = None
+                _tell(history, done[branded])
         except BaseException:  # an interrupt reaches the workers too: start no more outputs
             stop.set()
             raise
@@ -427,8 +466,8 @@ def _use_versions(tag: str, vocabulary: str) -> None:
 
 def _alone(runfile: RunFile, branded: str, missing: bool) -> Outcome:
     """One output, in a worker process."""
-    (outcome,) = run(replace(runfile, select=(branded,)), missing=missing)
-    return outcome
+    found = Plugins.installed()
+    return _caught(runfile, chosen_model(runfile, found), found, branded, missing)
 
 
 def _died(jobs: int) -> MipwrightError:
@@ -1016,6 +1055,11 @@ def code_used(
         "mipwright.kinds": found.kinds,
         "mipwright.operations": need.recipe.operations,
     }
+    return _packages(used)
+
+
+def _packages(used: Mapping[str, Iterable[str]]) -> dict[str, dict[str, str]]:
+    """mipwright and the packages of the plugins ``used``, by group."""
     versions = {"mipwright": __version__}
     for group, names in used.items():
         versions |= plugins.packages(group, names)

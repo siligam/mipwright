@@ -181,6 +181,41 @@ vocabulary than the tested ones is marked `tested: false`:
   },
 ```
 
+## What happened in each run
+
+A record only exists for a file that was written. What failed is in `<root>/records/runs/`, with one small
+file per run, named after its start:
+
+```json
+{
+  "mipwright": "0.0.1",
+  "code": {...},
+  "cmip": {...},
+  "run_file": ".../run.yaml",
+  "model": "awiesm3-lr",
+  "version": "v20261220",
+  "years": [1850, 1851],
+  "jobs": 1,
+  "missing": false,
+  "started": "2026-12-23T01:40:02Z",
+  "ended": "2026-12-23T01:40:05Z",
+  "outputs": {
+    "atmos.tas.tavg-h2m-hxy-u.mon.glb": {"status": "written", "at": "2026-12-23T01:40:03Z", "file": "..."},
+    "atmos.rsut.tavg-u-hxy-u.mon.glb": {"status": "failed", "at": "2026-12-23T01:40:05Z", "error": "..."}
+  }
+}
+```
+
+`status` is `written`, `kept` (with [`--missing`](#after-a-failure)), `failed` with the whole message, or
+`not reached`. The file is brought up to date after every output. If `ended` is `null`, the run is still
+going, or it was killed.
+
+`code` has mipwright and the packages of the model and its reader, as in the record, so you can see which
+change made an output work. Packages that only bring a grid, an operation or an axis kind are in the
+record of each output.
+
+mipwright never reads these files. Delete them when you don't need them.
+
 ## Assumptions, in the open
 
 Where mipwright had to assume something, it goes on, and says so in its own entry. There are
