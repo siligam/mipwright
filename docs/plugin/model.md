@@ -141,6 +141,9 @@ variables:
     streams: [fesom_mon, fesom_day]
 ```
 
+A name like `2t` needs no backticks here. It does in a recipe, because a recipe is a formula, and
+there `2t` would look like a number.
+
 The other facts are for what the files get wrong or leave out:
 
 - `units`: only where a file has no units. It never replaces units a file has, with one
