@@ -46,7 +46,10 @@ To see it work first, take the [quick start](quickstart.md): a few commands, no 
 
 </div>
 
-!!! note "Status: a working prototype, not released"
+!!! note "Status: an early version"
+
+    Names and file formats can still change. The
+    [changelog](https://github.com/siligam/mipwright/blob/main/CHANGELOG.md) says when they do.
 
     The example model is AWI-ESM3 (OpenIFS through XIOS, FESOM2 with REcoM), and the core has
     not a single line of code about it. On output written from its real model data, the

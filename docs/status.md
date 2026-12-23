@@ -1,6 +1,7 @@
 # Status
 
-mipwright is a working prototype. It isn't released, and names and file formats can still change.
+mipwright is an early version: names and file formats can still change. The
+[changelog](https://github.com/siligam/mipwright/blob/main/CHANGELOG.md) says when they do.
 
 ## What it has written
 

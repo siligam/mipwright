@@ -2,7 +2,8 @@
 
 CMORization where a model plugs in as data and every output is checked against what CMIP asks for.
 
-Status: a working prototype, not released. `mipwright run` writes CMIP7 files that the official
+Status: an early version. Names and file formats can still change, and the [changelog](CHANGELOG.md)
+says when they do. `mipwright run` writes CMIP7 files that the official
 CMIP7 checker passes without findings, for its example model AWI-ESM3 (OpenIFS through XIOS,
 FESOM2/REcoM).
 
@@ -26,7 +27,7 @@ Renaming, bounds, attributes and encodings follow from the spec, so nobody write
 
 ## Using it
 
-To try it without a model, follow the [quick start]: it makes up a year of model output and turns it into two CMIP7 files.
+To use it for a model run, [install] it with uv. To try it without a model, follow the [quick start]: it makes up a year of model output and turns it into two CMIP7 files.
 
 A run file (YAML) says what changes with every run: the model, the recipes, who made the data,
 where the files are and where the output goes. The example has one:
@@ -65,5 +66,6 @@ uv run mipwright plugins
 
 [design]: https://siligam.github.io/mipwright/design/
 [decisions]: https://siligam.github.io/mipwright/development/decisions/
+[install]: https://siligam.github.io/mipwright/using/#install-it
 [quick start]: https://siligam.github.io/mipwright/quickstart/
 [Adding your model]: https://siligam.github.io/mipwright/plugin/

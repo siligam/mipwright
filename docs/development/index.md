@@ -64,3 +64,7 @@ what.
 When you change what one layer expects from another, or turn down an option someone will suggest
 again. Copy the shape of an existing one: context, decision, what was rejected, consequences. Half
 a page is normal. [Decisions](decisions.md) lists them.
+
+## Releases
+
+[Making a release](releasing.md) has the steps.

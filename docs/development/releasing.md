@@ -1,0 +1,39 @@
+# Making a release
+
+A release is a tag on `main` and a page on GitHub with the wheel. mipwright isn't on PyPI.
+
+## Which number
+
+While the version starts with 0, a new minor version (0.1 to 0.2) may ask people to change their run
+file, recipes or plugin. A new patch version (0.1.0 to 0.1.1) must not.
+
+Every new number makes the files people already have out of date for `status` and `run --missing`, even
+if the code that wrote them is the same. So don't release for a change to the documentation only.
+
+## Before
+
+In a pull request:
+
+1. Set `version` in `pyproject.toml`, and run `uv lock`.
+2. In `CHANGELOG.md`, give the version its date. Say what people have to change, not only what is new.
+3. Put the new tag into the install commands in [Using mipwright](../using/index.md#install-it).
+
+The checks on the pull request also build the wheels, install them into an empty environment and run the
+[quick start](../quickstart.md) with them. That finds a file that is missing from the package, which the
+other tests can't.
+
+## The release
+
+After the merge, on an up-to-date `main` whose checks are green:
+
+```sh
+git tag -a v0.1.0 -m "mipwright 0.1.0"
+git push origin v0.1.0
+rm -rf dist
+uv build --wheel
+gh release create v0.1.0 dist/mipwright-0.1.0-py3-none-any.whl --verify-tag --title "mipwright 0.1.0" --notes-file notes.md
+```
+
+`notes.md` is that version's part of `CHANGELOG.md`. Then try the install commands in an empty folder.
+
+Never move a tag that is pushed: run records name the version. If something is wrong, make the next one.

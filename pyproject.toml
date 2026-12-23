@@ -1,6 +1,6 @@
 [project]
 name = "mipwright"
-version = "0.0.1"
+version = "0.1.0"
 description = "mipwright: CMORization where models plug in as data and every output is checked against the CMIP spec"
 readme = "README.md"
 requires-python = ">=3.14"

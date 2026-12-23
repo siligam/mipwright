@@ -1,0 +1,36 @@
+# Changelog
+
+What changed for people who use mipwright, newest version first.
+
+While the version starts with 0, names and file formats can still change. A new minor version
+(0.1 to 0.2) may need a change to your run file, recipes or plugin, and this page says which. A new
+patch version (0.1.0 to 0.1.1) doesn't.
+
+After any update, `mipwright status` and `mipwright run --missing` call the files you already have
+out of date, because another version made them. Finish a set of outputs with the version you started
+it with, or write a new `output.version`.
+
+## 0.1.0 (2026-12-23)
+
+The first version with a number. It writes CMIP7 files and is tested with the tables
+DR-1.2.2.6-v1.0.1 and the vocabulary 2.5.11.
+
+What is there:
+
+- `mipwright diagnose` tries every stage on the real files and reports every problem in one pass.
+- `mipwright run` writes the files and a record of how each was made: the inputs, the recipe, the
+  checks, the code, and the output's mean, minimum and maximum.
+- `mipwright run --missing` continues a run that stopped, and `--jobs` writes several outputs at a
+  time.
+- `mipwright status` says which outputs are done, out of date, failed or missing.
+- `mipwright grids` finds the registered label of a grid, and `mipwright versions` installs the
+  vocabulary and the tables.
+- Models come as plugins. The example is AWI-ESM3, with 113 outputs written from its real output.
+
+What is missing is on the [status page](https://siligam.github.io/mipwright/status/).
+
+If you used mipwright before it had a version number:
+
+- Remove `nominal_resolution` from `identity` in your run files. It belongs to each grid in the
+  model description now, and a run file that still has it is refused.
+- Two files with some of the same years can't be in one output version any more.
