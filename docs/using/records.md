@@ -57,7 +57,11 @@ atmos.tas.tavg-h2m-hxy-u.mon.glb:
 This also holds for two runs of the same output at the same time: the first to finish keeps its
 file, and the other fails with this message.
 
-`diagnose` warns about this before you run (`that file exists: run refuses to overwrite it`).
+Nor are two files with some of the same years put into one version. If a run over 1850-1851 is there,
+one over 1850-1860 is refused, because whoever reads the folder would get two years twice. The next
+years, from 1852 on, are fine.
+
+`diagnose` warns about both before you run (`that file exists: run refuses to overwrite it`).
 To write again, remove the old file, or write a new version: the version directory
 (`v20261220`) is `output.version` in the run file, and defaults to the day of the run.
 

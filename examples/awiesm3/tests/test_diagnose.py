@@ -132,6 +132,18 @@ def test_an_output_file_that_exists_is_noted(tmp_path):
     assert "that file exists: run refuses to overwrite it" in diagnose(rf)[TAS]["finish"].notes
 
 
+def test_a_file_with_some_of_the_same_years_is_noted(tmp_path):
+    outdata(tmp_path)
+    one = runfile(tmp_path, select=[TAS], input={"directory": "outdata", "years": [1850, 1850]})
+    [outcome] = run(RunFile.load(one))
+    assert outcome.path is not None
+    both = RunFile.load(runfile(tmp_path, select=[TAS]))
+    noted = diagnose(both)[TAS]["finish"].notes
+    assert any(n.startswith(f"{outcome.path.name} has some of the same time") for n in noted)
+    [refused] = run(both)
+    assert refused.error is not None and refused.error.problems == (outcome.path.name,)
+
+
 def test_the_report_as_data_says_what_the_text_says(tmp_path):
     outdata(tmp_path, skip={("tsr", 1851)})
     d = diagnose(RunFile.load(runfile(tmp_path)))
