@@ -35,6 +35,7 @@ import json
 import os
 import re
 import threading
+import time
 import uuid
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
@@ -54,7 +55,7 @@ from mipwright import __version__, canonical, fingerprint, plugins, timemethod
 from mipwright.canonical import Clock, clock, days_from
 from mipwright.errors import MipwrightError, reported
 from mipwright.finish import Finished, finish
-from mipwright.history import History
+from mipwright.history import History, duration
 from mipwright.kinds import AxisKind, as_seconds
 from mipwright.kinds.time import STEP_DAYS, step_days
 from mipwright.model import (
@@ -340,6 +341,31 @@ class Outcome:
         return self.files[0].summary if len(self.files) == 1 else None
 
 
+@dataclass(frozen=True)
+class OutputDone:
+    """What ``run`` tells when an output is finished: its outcome, how long it took, and how many
+    of the run's outputs are finished now. As a string, one line for a terminal or a job's log.
+
+    >>> failed = Outcome("a.b", error=MipwrightError("model", "a.b: 1 input file(s) missing"))
+    >>> print(OutputDone(failed, seconds=3.4, done=2, total=121))
+    [  2/121] FAIL a.b  3 s  [model] 1 input file(s) missing
+    """
+
+    outcome: Outcome
+    seconds: float
+    done: int
+    total: int
+
+    def __str__(self) -> str:
+        o = self.outcome
+        count = f"[{self.done:>{len(str(self.total))}}/{self.total}]"
+        line = f"{count} {_verdict(o)} {o.branded}  {duration(self.seconds)}"
+        if o.error is None:
+            return line
+        first = str(o.error).splitlines()[0]
+        return f"{line}  {first.replace(f'{o.branded}: ', '', 1)}"
+
+
 def model_description(found: object, name: str) -> ModelDescription:
     """A registered model is a description or a function returning one."""
     model = found() if callable(found) else found
@@ -377,10 +403,14 @@ def run(
     found: Plugins | None = None,
     progress: Callable[[str], None] = lambda _: None,
     *,
+    finished: Callable[[OutputDone], None] = lambda _: None,
     jobs: int = 1,
     missing: bool = False,
 ) -> list[Outcome]:
     """Run every selected output of ``runfile``; nothing raised for one output's failure.
+
+    ``progress`` gets the name of each output when it is started, ``finished`` an ``OutputDone``
+    when it is finished. Neither is called while the other is still going, also with ``jobs``.
 
     With ``jobs`` over 1, that many outputs at a time, each in a process of its own (ADR 0029).
     Those processes look the installed plugins up themselves, so ``found`` can't be given then. They
@@ -409,14 +439,32 @@ def run(
         "missing": missing,
     }
     history = History(runfile.output_root, about, runfile.select, progress)
+    lock = threading.Lock()
+    since: dict[str, float] = {}
+    done = 0
+
+    def begin(branded: str) -> None:
+        with lock:
+            since[branded] = time.monotonic()
+            history.add(branded, "running")
+            progress(branded)
+
+    def end(outcome: Outcome) -> None:
+        nonlocal done
+        with lock:
+            seconds = time.monotonic() - since[outcome.branded]
+            done += 1
+            _tell(history, outcome)
+            finished(OutputDone(outcome, seconds, done, len(runfile.select)))
+
     try:
         if min(jobs, len(runfile.select)) > 1:
-            return _side_by_side(runfile, jobs, progress, missing, history)
+            return _side_by_side(runfile, jobs, missing, begin, end)
         outcomes = []
         for branded in runfile.select:
-            progress(branded)
+            begin(branded)
             outcomes.append(_caught(runfile, model, found, branded, missing))
-            _tell(history, outcomes[-1])
+            end(outcomes[-1])
         return outcomes
     finally:
         history.end()
@@ -444,9 +492,9 @@ def _tell(history: History, outcome: Outcome) -> None:
 def _side_by_side(
     runfile: RunFile,
     jobs: int,
-    progress: Callable[[str], None],
     missing: bool,
-    history: History,
+    begin: Callable[[str], None],
+    end: Callable[[Outcome], None],
 ) -> list[Outcome]:
     """The outcomes in the order of ``select``. Each lane has a worker process of its own and
     takes the next output when it is free: a process that dies (out of memory) fails the output
@@ -459,7 +507,7 @@ def _side_by_side(
         with lock:
             branded = None if stop.is_set() else next(waiting, None)
             if branded is not None:
-                progress(branded)
+                begin(branded)
             return branded
 
     def lane() -> None:
@@ -473,7 +521,7 @@ def _side_by_side(
                     done[branded] = Outcome(branded, error=_died(jobs))
                     worker.shutdown()
                     worker = None
-                _tell(history, done[branded])
+                end(done[branded])
         except BaseException:  # an interrupt reaches the workers too: start no more outputs
             stop.set()
             raise
@@ -1539,7 +1587,7 @@ def report(outcomes: Sequence[Outcome]) -> str:
     """One line per output (``kept``: it was there already), then a table of the values, each
     output's warnings and each failure in full."""
     lines = [
-        f"{'FAIL' if o.error is not None else 'kept' if o.kept else 'ok  '} {o.branded}"
+        f"{_verdict(o)} {o.branded}"
         + (f" -> {_where(o.files)}" if o.files and o.error is None else "")
         for o in outcomes
     ]
@@ -1554,6 +1602,10 @@ def report(outcomes: Sequence[Outcome]) -> str:
                 there = "1 of its files is" if n == 1 else f"{n} of its files are"
                 lines.append(f"{there} there; run --missing writes the rest")
     return "\n".join(lines)
+
+
+def _verdict(o: Outcome) -> str:
+    return "FAIL" if o.error is not None else "kept" if o.kept else "ok  "
 
 
 def _where(files: Sequence[OutputFile]) -> str:

@@ -1,8 +1,8 @@
 """What happened in each run, failures included: one small file per run (ADR 0034).
 
 A record (``run.py``) says how a file was made; an output that failed has none. The history has
-every output a run was asked for, and is brought up to date after each, so a run that is killed
-leaves what it got to.
+every output a run was asked for, and is brought up to date when one is started and when it is
+finished, so a run that is killed leaves what it got to.
 """
 
 import json
@@ -21,6 +21,25 @@ FOLDER = Path("records") / "runs"
 
 def _now() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def seconds_since(at: str) -> float:
+    """How long ago a time in a history was. Never negative: another computer's clock may differ."""
+    then = datetime.strptime(at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+    return max(0.0, (datetime.now(UTC) - then).total_seconds())
+
+
+def duration(seconds: float) -> str:
+    """A time span to read, in its two largest units.
+
+    >>> duration(3.4), duration(130), duration(3600 * 5 + 60 * 7 + 12)
+    ('3 s', '2 min 10 s', '5 h 07 min')
+    """
+    minutes, s = divmod(round(seconds), 60)
+    hours, m = divmod(minutes, 60)
+    if hours:
+        return f"{hours} h {m:02d} min"
+    return f"{m} min {s:02d} s" if m else f"{s} s"
 
 
 class History:
@@ -48,7 +67,7 @@ class History:
         self._write()
 
     def add(self, branded: str, status: str, **more: str | list[str]) -> None:
-        """What became of one output: ``written``, ``kept`` or ``failed``."""
+        """What one output is now: ``running``, and then ``written``, ``kept`` or ``failed``."""
         with self._lock:
             self._content["outputs"][branded] = {"status": status, "at": _now(), **more}
             self._write()

@@ -27,7 +27,7 @@ part of an earlier one (`time_mean`: 8, then 17), so where two differ, the later
 | What each run did, failures included (ADR 0034) | `src/mipwright/history.py` | `examples/awiesm3/tests/test_run.py` |
 | Which code made a file: a hash of the source and the commit (ADR 0032) | `src/mipwright/fingerprint.py` | `tests/test_fingerprint.py` |
 | Diagnosing a run file (every stage, nothing written) | `src/mipwright/diagnose.py` | `examples/awiesm3/tests/test_diagnose.py` |
-| How far a run file is: done, out of date, failed, missing (ADR 0036) | `src/mipwright/status.py` | `examples/awiesm3/tests/test_status.py` |
+| How far a run file is: done, running, out of date, failed, missing (ADRs 0036, 0043) | `src/mipwright/status.py` | `examples/awiesm3/tests/test_status.py` |
 | What differs between two versions, and by how much (ADR 0037) | `src/mipwright/compare.py` | `examples/awiesm3/tests/test_compare.py` |
 | Writing: identity, global attributes, DRS paths, checked atomic write | `src/mipwright/write.py` | `tests/test_write.py` |
 | Mean, minimum and maximum of each output, seen while it is written (ADR 0035) | `src/mipwright/summary.py` | `tests/test_summary.py` |

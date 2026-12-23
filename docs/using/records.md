@@ -5,14 +5,23 @@ When `diagnose` is clean, `mipwright run` writes the files:
 ```console
 $ mipwright run run.yaml
 ... atmos.tas.tavg-h2m-hxy-u.mon.glb
+[1/2] ok   atmos.tas.tavg-h2m-hxy-u.mon.glb  3 s
 ... atmos.rsut.tavg-u-hxy-u.mon.glb
+[2/2] ok   atmos.rsut.tavg-u-hxy-u.mon.glb  4 s
 ok   atmos.tas.tavg-h2m-hxy-u.mon.glb -> .../cmorized/MIP-DRS7/CMIP7/CMIP/AWI/AWI-ESM3-5-2-cc-LR/esm-hist/r1i1p1f1/glb/mon/tas/tavg-h2m-hxy-u/g271/v20261220/tas_tavg-h2m-hxy-u_mon_glb_g271_AWI-ESM3-5-2-cc-LR_esm-hist_r1i1p1f1_185001-185112.nc
 ok   atmos.rsut.tavg-u-hxy-u.mon.glb -> .../cmorized/MIP-DRS7/CMIP7/CMIP/AWI/AWI-ESM3-5-2-cc-LR/esm-hist/r1i1p1f1/glb/mon/rsut/tavg-u-hxy-u/g271/v20261220/rsut_tavg-u-hxy-u_mon_glb_g271_AWI-ESM3-5-2-cc-LR_esm-hist_r1i1p1f1_185001-185112.nc
 ```
 
-The lines starting with `...` say which output it is working on. Then one line per output: `ok`
-and the file, or `FAIL`. One output failing doesn't stop the others; the failures are listed in
-full at the end.
+A line starting with `...` says which output it has started. When that one is finished, a line with
+a count says how many are, whether it worked, and how long it took. A failure is there at once, with its first line:
+
+```text
+[  2/121] FAIL atmos.rsut.tavg-u-hxy-u.mon.glb  3 s  [model] 1 input file(s) missing
+```
+
+At the end comes one line per output: `ok` and the file, or `FAIL`. One output failing doesn't stop the
+others; the failures are listed in full below. To look from another terminal, or without the job's log, use
+[`mipwright status`](#how-far-is-it).
 
 ## Look at the values
 
@@ -174,8 +183,20 @@ missing      atmos.tas.tmax-h2m-hxy-u.day.glb
 |---|---|---|
 | `done` | the file is there (of a long run, every file), and `run --missing` would keep it | nothing |
 | `out of date` | a file is there, but this run would make it differently; every difference is listed | write a new version, or remove the file |
+| `running` | no file, or not every one; a run started on it and hasn't said yet that it finished | wait, or see below |
 | `failed` | no file, or not every one; the last run that tried says why | fix the cause, then `run --missing` |
 | `missing` | no file, or not every one; no run got to it, or a file was removed since | `run --missing` |
+
+While a run is going, `status` shows what it is working on:
+
+```text
+running      atmos.rsut.tavg-u-hxy-u.mon.glb
+  started 40 s ago, at 2026-12-23T01:40:05Z, unless the run was killed since
+```
+
+A run that is killed, by a job's time limit for example, can't say so, and what it was writing stays
+`running`. If the time is much longer than the output should take, look whether the job is still there. If it
+isn't, `run --missing` writes the output.
 
 It writes nothing and reads no values of the model output, so it takes seconds where `diagnose` takes
 minutes. The price: `failed` is what happened then, not what would happen now. That is what
@@ -342,10 +363,12 @@ file per run, named after its start:
 }
 ```
 
-`status` is `written`, `kept` (with [`--missing`](#after-a-failure)), `failed` with the whole message, or
-`not reached`. `files` are those that are there; an output of several can have some although it failed.
-The file is brought up to date after every output. If `ended` is `null`, the run is still
-going, or it was killed.
+`status` is `written`, `kept` (with [`--missing`](#after-a-failure)), `failed` with the whole message,
+`running`, or `not reached`. `at` is when the output was finished, or for `running` when it was started. `files`
+are those that are there; an output of several can have some although it failed.
+The file is brought up to date when an output is started and when it is finished. If `ended` is `null`, the
+run is still going, or it was killed. If `ended` has a time and an output is still `running`, the run was
+interrupted while it was writing that one.
 
 `code` has mipwright and the packages of the model and its reader, as in the record, so you can see which
 change made an output work. Packages that only bring a grid, an operation or an axis kind are in the
