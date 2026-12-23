@@ -30,7 +30,7 @@ says why.</figcaption>
 | Spec | `spec/` | core | data request, CMOR tables, CVs |
 | Axis kinds | `kinds/` | core or plugin | one kind of axis: finishing and checks |
 | Finishing | `finish.py` | core | the fixed sequence from a result to the output |
-| Edges | `write.py`, `run.py`, `diagnose.py` | core | files, run files, run records |
+| Edges | `write.py`, `summary.py`, `run.py`, `diagnose.py` | core | files, run files, run records |
 
 Errors carry their layer (`[recipe] ...`, `[model] ...`) so a user knows which file to fix.
 

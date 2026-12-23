@@ -305,7 +305,37 @@ def test_missing_writes_what_is_missing_and_keeps_the_rest(tmp_path, jobs):
     assert not again[RSUT].kept and again[RSUT].path is not None
     assert cmorized(tmp_path).items() >= before.items()
     lines = report(list(again.values())).splitlines()
-    assert {line[:4] for line in lines} == {"kept", "ok  "}
+    assert {line[:4] for line in lines[:2]} == {"kept", "ok  "}
+    # the kept file's numbers come from its record
+    assert again[TAS].summary == first[TAS].summary is not None
+    assert [line.split()[0] for line in lines[4:]] == [TAS, RSUT]
+
+
+def test_the_numbers_of_each_output_are_shown_and_recorded(tmp_path):
+    outdata(tmp_path)
+    [outcome] = run(RunFile.load(runfile(tmp_path, select=[RSUT])))
+    assert outcome.summary is not None and outcome.path is not None
+    assert outcome.summary.mean == pytest.approx(100.0)  # 400 in, 300 stay
+    [header, row] = report([outcome]).splitlines()[2:]
+    assert header.split() == ["mean", "minimum", "maximum"]
+    assert row.split() == [RSUT, "100", "100", "100", "W", "m-2,", "positive", "up"]
+    records = tmp_path / "cmorized" / "records" / "v20261220"
+    record = json.loads((records / f"{outcome.path.stem}.json").read_text())
+    assert record["values"] == outcome.summary.as_dict()
+
+
+def test_a_file_from_before_the_numbers_is_kept(tmp_path):
+    outdata(tmp_path)
+    rf = RunFile.load(runfile(tmp_path, select=[TAS]))
+    [first] = run(rf)
+    assert first.path is not None
+    file = tmp_path / "cmorized" / "records" / "v20261220" / f"{first.path.stem}.json"
+    record = json.loads(file.read_text())
+    del record["values"]
+    file.write_text(json.dumps(record))
+    [again] = run(rf, missing=True)
+    assert again.kept and again.summary is None
+    assert report([again]) == f"kept {TAS} -> {again.path}"
 
 
 def histories(tmp_path):
@@ -486,7 +516,7 @@ def test_the_command_line_ends_well_when_nothing_is_missing(tmp_path, capsys):
     assert main(["run", path]) == 0
     assert main(["run", path]) == 1
     assert main(["run", path, "--missing"]) == 0
-    assert capsys.readouterr().out.splitlines()[-1].startswith(f"kept {TAS} -> ")
+    assert f"\nkept {TAS} -> " in capsys.readouterr().out
 
 
 def test_model_facts_change_only_for_the_outputs_they_are_about():

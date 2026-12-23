@@ -20,7 +20,7 @@ import math
 import os
 import re
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -382,8 +382,11 @@ def write(
     version: str,
     overwrite: bool = False,
     now: datetime | None = None,
+    watch: Callable[[xr.DataArray], xr.DataArray] | None = None,
 ) -> Path:
-    """Write finished ``ds`` under ``root``; returns the file's path. Checked after writing."""
+    """Write finished ``ds`` under ``root``; returns the file's path. Checked after writing.
+    ``watch`` gets the variable as it goes into the file and gives it back unchanged
+    (``mipwright.summary``)."""
     target = Path(root) / path(
         spec, identity, grid, time_range=time_range(ds, spec.frequency), version=version
     )
@@ -410,6 +413,8 @@ def write(
     }
     if var.chunks is not None:  # dask: write each file chunk once, in one piece
         out[spec.out_name] = var.chunk(dict(zip(var.dims, var.encoding["chunksizes"], strict=True)))
+    if watch is not None:
+        out[spec.out_name] = watch(out[spec.out_name])
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
     except OSError as err:
