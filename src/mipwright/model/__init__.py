@@ -11,7 +11,8 @@ streams it is in. For one output, the core joins the two into a ``ModelVariable`
 ...     "name": "awiesm3-lr",
 ...     "calendar": "proleptic_gregorian",
 ...     "reader": "xios",
-...     "grids": {"oifs": {"provider": "in_file", "layout": "regular", "label": "g271"}},
+...     "grids": {"oifs": {"provider": "in_file", "layout": "regular", "label": "g271",
+...                        "nominal_resolution": "100 km"}},
 ...     "streams": {
 ...         "1m": {"grid": "oifs", "files": "atm_1m_{variable}_{year}.nc", "frequency": "mon"},
 ...         "1m_acc": {
@@ -62,19 +63,25 @@ VARIABLE_FACTS = (
 )
 
 
+GRID_FACTS = ("provider", "layout", "label", "nominal_resolution")
+"""What every grid in a model description says."""
+
+
 @dataclass(frozen=True)
 class Grid:
     """A model grid. ``provider`` names the grid provider that builds its geometry (``in_file``:
     the coordinates are in the output files; ``fesom_mesh``: from FESOM mesh files at ``path``).
-    ``label`` is the registered CMIP7 grid label; ``description`` goes into the files' ``grid``
-    attribute. ``levels`` names the coordinate entry of each generic level on this grid
-    (``{olevel: depth_coord}`` for z-levels). ``fields`` names what the provider gives besides
-    coordinates (``cell_area``): recipes use them like variables, for fixed fields."""
+    ``label`` is the registered CMIP7 grid label, ``nominal_resolution`` CMIP's class for the size
+    of its cells (ADR 0031); ``description`` goes into the files' ``grid`` attribute. ``levels``
+    names the coordinate entry of each generic level on this grid (``{olevel: depth_coord}`` for
+    z-levels). ``fields`` names what the provider gives besides coordinates (``cell_area``):
+    recipes use them like variables, alone or together with some."""
 
     name: str
     provider: str
     layout: str
     label: str
+    nominal_resolution: str
     path: str | None = None
     description: str | None = None
     levels: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
@@ -230,7 +237,8 @@ class ModelDescription:
 
         >>> m = ModelDescription.from_mapping({
         ...     "name": "m", "calendar": "standard", "reader": "r",
-        ...     "grids": {"g": {"provider": "in_file", "layout": "regular", "label": "g1"}},
+        ...     "grids": {"g": {"provider": "in_file", "layout": "regular", "label": "g1",
+        ...                     "nominal_resolution": "100 km"}},
         ...     "streams": {
         ...         "mon": {"grid": "g", "files": "{variable}.nc", "frequency": "mon"},
         ...         "day": {"grid": "g", "files": "{variable}_day.nc", "frequency": "day"},
@@ -332,11 +340,11 @@ class ModelDescription:
             got = _fields(
                 g,
                 f"grids.{gname}.",
-                ("provider", "layout", "label"),
+                GRID_FACTS,
                 ("path", "description", "levels", "fields"),
                 problems,
             )
-            texts = ("provider", "layout", "label", "path", "description")
+            texts = (*GRID_FACTS, "path", "description")
             _text(got, f"grids.{gname}.", texts, problems)
             names = got.get("fields", [])
             if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
@@ -354,7 +362,7 @@ class ModelDescription:
                 got["levels"] = MappingProxyType(dict(levels))
             if "layout" in got and got["layout"] not in LAYOUTS:
                 problems.append(f"grids.{gname}.layout: {got['layout']!r}, one of {LAYOUTS}")
-            elif {"provider", "layout", "label"} <= got.keys():
+            elif set(GRID_FACTS) <= got.keys():
                 grids[gname] = Grid(name=gname, **got)
         streams: dict[str, Stream] = {}
         for sname, st in sorted(_section(data, "streams", problems).items()):

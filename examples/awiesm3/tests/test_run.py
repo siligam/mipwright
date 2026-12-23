@@ -52,7 +52,6 @@ IDENTITY = {
     "source_id": "AWI-ESM3-5-2-cc-LR",
     "experiment_id": "esm-hist",
     "variant_label": "r1i1p1f1",
-    "nominal_resolution": "100 km",
     "license_id": "CC-BY-4.0",
     "parent": {
         "variant_label": "r1i1p1f1",

@@ -11,6 +11,7 @@ grids:
     provider: in_file
     layout: unstructured
     label: g236
+    nominal_resolution: 100 km
 streams:
   ocean_mon:
     grid: ocean
@@ -41,11 +42,12 @@ wrong place. Explained in [Describing the model](../plugin/model.md).
 |---|---|---|
 | `provider` | yes | What builds the grid. `in_file` means the coordinates are in the model's files. Others are registered under `mipwright.grids`. |
 | `layout` | yes | `regular` (latitude and longitude axes) or `unstructured` (a list of cells). |
-| `label` | yes | The grid's registered CMIP7 label, like `g236`. |
+| `label` | yes | The grid's registered CMIP7 label, like `g236`. `mipwright grids --cells 220509` finds it. |
+| `nominal_resolution` | yes | CMIP's class for the size of the cells, like `100 km` ([how to find it](../plugin/model.md#nominal-resolution)). |
 | `path` | no | Where the provider finds its files, such as a mesh directory. Leave it out when that differs by machine: the run file's [`input.grids`](run-file.md#input) says it. |
 | `description` | no | A sentence for the files' `grid` attribute. |
 | `levels` | no | What a generic CMIP7 level is on this grid, like `{olevel: depth_coord}`. |
-| `fields` | no | A list of what the provider gives besides coordinates, like `cell_area`. Recipes use them like variables. |
+| `fields` | no | A list of what the provider gives besides coordinates, like `cell_area`. Recipes use them like variables, alone or together with some. |
 
 A field's name must be unique: not on two grids, and not also a variable.
 

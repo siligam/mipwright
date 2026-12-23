@@ -16,7 +16,6 @@ identity:
   source_id: AWI-ESM3-5-2-cc-LR
   experiment_id: esm-hist
   variant_label: r1i1p1f1
-  nominal_resolution: 100 km
   license_id: CC-BY-4.0
   parent:   # esm-hist branches from esm-piControl (the vocabulary names it)
     variant_label: r1i1p1f1
@@ -141,7 +140,7 @@ Both commands take `--only <branded name>` (repeatable) to work on one output at
 ## Checklist
 
 - [ ] Entry points for the model and reader (and grid provider). `mipwright plugins` lists them.
-- [ ] `model.yaml`: grids with registered labels and a description, one stream per set of files
+- [ ] `model.yaml`: grids with registered labels, their nominal resolution and a description, one stream per set of files
   (grid, pattern, frequency), every variable in its streams.
 - [ ] Units: missing ones declared, wrong ones corrected, with a reason.
 - [ ] Reader: lazy, canonical, degrees, units through `resolve`, model facts carried.

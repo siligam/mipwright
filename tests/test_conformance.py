@@ -26,7 +26,14 @@ MODEL = ModelDescription.from_mapping(
         "name": "toy",
         "calendar": "standard",
         "reader": "toy",
-        "grids": {"g": {"provider": "in_file", "layout": "regular", "label": "gn"}},
+        "grids": {
+            "g": {
+                "provider": "in_file",
+                "layout": "regular",
+                "label": "gn",
+                "nominal_resolution": "100 km",
+            }
+        },
         "streams": {
             "1m": {"grid": "g", "files": "t_{year}.nc", "frequency": "mon", "accumulated": "1h"}
         },

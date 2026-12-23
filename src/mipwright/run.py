@@ -1058,7 +1058,7 @@ def _one(runfile: RunFile, model: ModelDescription, found: Plugins, branded: str
         finished.dataset,
         spec,
         runfile.identity,
-        GridIdentity(grid.label, grid.description),
+        GridIdentity(grid.label, grid.nominal_resolution, grid.description),
         found.kinds,
         root=runfile.output_root,
         version=runfile.version,

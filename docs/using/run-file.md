@@ -12,7 +12,6 @@ identity:                         # (3)!
   source_id: AWI-ESM3-5-2-cc-LR
   experiment_id: esm-hist
   variant_label: r1i1p1f1
-  nominal_resolution: 100 km
   license_id: CC-BY-4.0
   parent:                         # (4)!
     variant_label: r1i1p1f1
@@ -47,7 +46,7 @@ files, its variables) comes from there, not from the run file.
 plugin's own file is a good start. Copy it next to your run file if you want to change it.
 
 **`identity`** says who made the data. Every value is checked against the CMIP7 vocabularies:
-`institution_id`, `source_id`, `experiment_id`, `activity_id`, `nominal_resolution` and
+`institution_id`, `source_id`, `experiment_id`, `activity_id` and
 `license_id` must be registered there, and `variant_label` must look like `r1i1p1f1`. If the
 experiment has a parent (`esm-hist` branches from `esm-piControl`), `parent` describes the
 branch: the parent's variant label, its time units, and the branch times in parent and child.

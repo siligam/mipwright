@@ -14,6 +14,7 @@ FESOM: dict[str, Any] = {
             "provider": "fesom_mesh",
             "layout": "unstructured",
             "label": "gn",
+            "nominal_resolution": "100 km",
             "path": "mesh",
             "levels": {"olevel": "depth_coord"},
         }
@@ -138,7 +139,13 @@ def test_two_variables_of_one_name_in_one_stream_are_refused():
 
 
 def test_grid_levels_must_map_names_to_names():
-    grid = {"provider": "fesom_mesh", "layout": "unstructured", "label": "gn", "levels": ["olevel"]}
+    grid = {
+        "provider": "fesom_mesh",
+        "layout": "unstructured",
+        "label": "gn",
+        "nominal_resolution": "100 km",
+        "levels": ["olevel"],
+    }
     assert problems({**FESOM, "grids": {"core2": grid}}) == (
         "grids.core2.levels: expected a mapping of names to names",
     )
@@ -165,7 +172,14 @@ def test_a_field_name_must_say_one_thing():
 def test_every_problem_at_once():
     bad = {
         **FESOM,
-        "grids": {"core2": {"provider": "fesom_mesh", "layout": "triangles", "label": "gn"}},
+        "grids": {
+            "core2": {
+                "provider": "fesom_mesh",
+                "layout": "triangles",
+                "label": "gn",
+                "nominal_resolution": "100 km",
+            }
+        },
         "variables": {"chl": {"stream": ["mon"]}, "no3": "oops"},
     }
     assert list(problems(bad)) == [
