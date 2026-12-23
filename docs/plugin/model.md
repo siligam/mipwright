@@ -38,25 +38,56 @@ grids:
     provider: in_file          # the coordinates are in every file
     layout: regular            # lat, lon
     label: g271                # the grid's registered CMIP7 label
+    nominal_resolution: 100 km # CMIP's class for the size of the cells
     description: OpenIFS TCO95 interpolated by XIOS to 400 longitude x 192 latitude points
   core3:
     provider: fesom_mesh       # built from FESOM's mesh files
     layout: unstructured       # cells
     label: g236
+    nominal_resolution: 100 km
     levels: {olevel: depth_coord}
     fields: [cell_area, level_area, level_thickness, cell_thickness]
     description: FESOM2 CORE3 unstructured mesh (220509 nodes, 47 z-levels)
 ```
 
-`label` must be a grid label CMIP7 knows, and `description` goes into each written file's `grid`
-attribute. `levels` says what CMIP7's generic ocean level (`olevel`) is on this grid: depth.
-`fields` lists what the grid provider can give besides coordinates. Recipes use those like
-variables, which is how fixed fields such as `areacello` are made.
+`label` must be a grid label CMIP7 knows. `mipwright grids` lists them, and finds one by its number of
+cells:
+
+```console
+$ mipwright grids --cells 220509
+g236     220509  glb        Horizontal grid cell with a unstructured triangular grid type.
+```
+
+If several fit, compare the description and the region. If none does, the grid has to be registered
+with CMIP7 first. `description` goes into each written file's `grid` attribute.
+
+`levels` says what CMIP7's generic ocean level (`olevel`) is on this grid: depth. `fields` lists what the grid provider can give besides coordinates. Recipes use those like
+variables: alone for fixed fields such as `areacello`, or together with variables, for a mean weighted
+by `cell_area` for example.
 
 `core3` doesn't say where the mesh files are, because that differs by machine. The run file does, in
 `input.grids`.
 
 A third grid, `oifs_native`, holds the daily extremes on OpenIFS's own grid.
+
+### Nominal resolution
+
+`nominal_resolution` isn't the distance between grid points. CMIP takes the longest distance between
+two corners of each cell, averages it over all cells, weighted by their area, and puts the result into
+a class:
+
+| Mean, in km | Class |
+|---|---|
+| below 16 | `10 km` and finer |
+| 16 to 36 | `25 km` |
+| 36 to 72 | `50 km` |
+| 72 to 160 | `100 km` |
+| 160 to 360 | `250 km` |
+| above 360 | `500 km` and coarser |
+
+So a grid of 80 km triangles is `100 km`: its cells are 125 km from corner to corner. Each grid has its
+own, because an atmosphere and an ocean seldom have the same
+([ADR 0031](../adr/0031-nominal-resolution-belongs-to-the-grid.md)).
 
 ## Streams
 

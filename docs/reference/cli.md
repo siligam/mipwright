@@ -2,7 +2,7 @@
 
 ```console
 $ mipwright --help
-usage: mipwright [-h] [--version] {plugins,run,diagnose,versions} ...
+usage: mipwright [-h] [--version] {plugins,run,diagnose,versions,grids} ...
 ```
 
 | Command | What it does | Writes | Network |
@@ -10,6 +10,7 @@ usage: mipwright [-h] [--version] {plugins,run,diagnose,versions} ...
 | `mipwright diagnose RUNFILE` | runs every stage of every selected output against the input | nothing | no |
 | `mipwright run RUNFILE` | writes the selected outputs, each with a run record | below `output.root` | no |
 | `mipwright plugins` | lists the installed plugins, by group | nothing | no |
+| `mipwright grids` | lists the grid labels CMIP7 has registered | nothing | no |
 | `mipwright versions` | lists the CMIP7 tables and vocabularies you have | nothing | no |
 | `mipwright versions install [VERSION]` | installs a vocabulary or tables | mipwright's and esgvoc's data | yes |
 | `mipwright versions update RUNFILE` | installs the newest of both and writes their numbers into the run file | the same, and the run file | yes |
@@ -20,6 +21,7 @@ usage: mipwright [-h] [--version] {plugins,run,diagnose,versions} ...
 |---|---|---|
 | `--only BRANDED` | `run`, `diagnose` | Only this output. Repeat it for several. It replaces the run file's `select`, and the output must have a recipe. |
 | `--jobs N` | `run` | Write `N` outputs at a time, each in a process of its own ([how many](../using/records.md#several-at-a-time)). Default 1. |
+| `--cells N` | `grids` | Only grids with `N` cells. For a regular grid that is latitudes times longitudes. |
 | `--json` | `diagnose` | The report as JSON, without progress lines. |
 | `--version` | `mipwright` | The version of mipwright. |
 | `--help` | every command | How to use it. |

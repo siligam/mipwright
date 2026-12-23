@@ -11,6 +11,7 @@ from mipwright.diagnose import diagnose
 from mipwright.errors import MipwrightError
 from mipwright.plugins import GROUPS, load
 from mipwright.run import RunFile, report, run, untested
+from mipwright.spec import vocab
 from mipwright.versions import install, listing, update
 
 
@@ -69,6 +70,13 @@ def main(argv: list[str] | None = None) -> int:
         "update", help="install the newest of both and write their numbers into a run file"
     )
     update_cmd.add_argument("runfile", type=Path, help="the run file (YAML)")
+    grids_cmd = sub.add_parser("grids", help="list the grid labels CMIP7 has registered")
+    grids_cmd.add_argument(
+        "--cells",
+        type=int,
+        metavar="N",
+        help="only grids with N cells (a regular grid: latitudes times longitudes)",
+    )
     args = parser.parse_args(argv)
     try:
         if args.command == "plugins":
@@ -91,6 +99,19 @@ def main(argv: list[str] | None = None) -> int:
             )
             print(report(outcomes))
             return 0 if all(o.error is None for o in outcomes) else 1
+        elif args.command == "grids":
+            version = vocab.versions()["vocabulary"]
+            if not (grids := vocab.grids(args.cells)):
+                print(
+                    f"no grid with {args.cells} cells in CMIP7 vocabulary {version}; a newer one "
+                    "may have it (mipwright versions update), else it has to be registered",
+                    file=sys.stderr,
+                )
+                return 1
+            for label, cells, region, description in grids:
+                print(
+                    f"{label}  {cells if cells is not None else '-':>9}  {region:<9}  {description}"
+                )
         elif args.command == "versions":
 
             def say(line: str) -> None:

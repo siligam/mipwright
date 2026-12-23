@@ -7,7 +7,7 @@ then renames it. A file that fails is removed and the error lists every problem.
 >>> ident = Identity.from_mapping({
 ...     "activity_id": "CMIP", "institution_id": "AWI", "source_id": "AWI-ESM3-5-2-cc-LR",
 ...     "experiment_id": "esm-hist", "variant_label": "r1i1p1f1",
-...     "nominal_resolution": "100 km", "license_id": "CC-BY-4.0",
+...     "license_id": "CC-BY-4.0",
 ...     "parent": {"variant_label": "r1i1p1f1", "time_units": "days since 1850-01-01",
 ...                "branch_time_in_parent": 0, "branch_time_in_child": 0},
 ... })
@@ -84,7 +84,6 @@ class Identity:
     source_id: str
     experiment_id: str
     variant_label: str
-    nominal_resolution: str
     license_id: str
     parent: Parent | None = None
 
@@ -98,7 +97,6 @@ class Identity:
             "source_id",
             "experiment_id",
             "variant_label",
-            "nominal_resolution",
             "license_id",
         )
         collections = (
@@ -107,14 +105,18 @@ class Identity:
             "source",
             "experiment",
             "variant_label",
-            "nominal_resolution",
             "license",
         )
         problems = [
             f"identity.{k}: unknown key"
             for k in sorted(data, key=str)
-            if k not in (*fields, "parent")
+            if k not in (*fields, "parent", "nominal_resolution")
         ]
+        if "nominal_resolution" in data:
+            problems.append(
+                "identity.nominal_resolution: belongs to each grid; say it in the model "
+                "description (grids.<name>.nominal_resolution) and remove it here"
+            )
         got: dict[str, str] = {}
         for key, collection in zip(fields, collections, strict=True):
             if key not in data:
@@ -188,9 +190,11 @@ def _parent_problems(given: Mapping[str, Any], known: Sequence[str]) -> list[str
 
 @dataclass(frozen=True)
 class GridIdentity:
-    """What the files say about the grid: its CMIP7 label and, optionally, a description."""
+    """What the files say about the grid: its CMIP7 label, the class of its cells' size
+    (``100 km``) and, optionally, a description."""
 
     label: str
+    nominal_resolution: str
     description: str | None = None
 
 
@@ -261,7 +265,7 @@ def global_attributes(
         "institution_id": identity.institution_id,
         "license_id": identity.license_id,
         "mip_era": MIP_ERA,
-        "nominal_resolution": identity.nominal_resolution,
+        "nominal_resolution": grid.nominal_resolution,
         "physics_index": p,
         "product": header["product"],
         "realization_index": r,
@@ -380,6 +384,8 @@ def write(
     )
     if target.exists() and not overwrite:
         raise _exists(target)
+    if wrong := vocab.check("nominal_resolution", grid.nominal_resolution, f"grid {grid.label}"):
+        raise MipwrightError("edge", wrong[0])  # before anything is computed
     out = ds.copy()
     out.attrs = global_attributes(
         spec,

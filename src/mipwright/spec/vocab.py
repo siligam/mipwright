@@ -249,6 +249,23 @@ def check(collection: str, value: str, field: str) -> list[str]:
     return [f"{field}: {value!r} is not a CMIP7 {collection}"]
 
 
+def grids(cells: int | None = None) -> list[tuple[str, int | None, str, str]]:
+    """The registered grids, or those with ``cells`` cells: label, cells, region, description.
+
+    >>> [(label, cells) for label, cells, _region, _description in grids(76800)][:1]
+    [('g271', 76800)]
+    >>> grids(1234567)
+    []
+    """
+    found = []
+    for label, term in sorted(terms("grid_label").items()):
+        count = getattr(term, "n_cells", None)
+        if cells is None or count == cells:
+            region = getattr(getattr(term, "region", None), "drs_name", None) or "-"
+            found.append((label, count, region, term.description))
+    return found
+
+
 def cell_measures(entry: str) -> str | None:
     """A variable's ``cell_measures`` (``area: areacella``); the CMOR tables leave it empty."""
     term = terms("branded_variable").get(entry)

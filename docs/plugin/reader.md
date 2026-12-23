@@ -73,8 +73,8 @@ The `fesom_mesh` grid provider reads the mesh files from the grid's `path` (whic
 takes level bounds and cells from it, and checks that the mesh's levels and centres match the
 file's. A mesh from another setup fails here, with a message that ends "(wrong mesh?)".
 
-The provider also gives the grid's `fields` (`cell_area`, `level_thickness`, ...) for recipes of
-fixed fields.
+The provider also gives the grid's `fields` (`cell_area`, `level_thickness`, ...) for recipes:
+alone for fixed fields, or together with variables.
 
 ## Time: where the stamp sits
 

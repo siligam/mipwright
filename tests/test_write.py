@@ -36,7 +36,6 @@ IDENTITY = {
     "source_id": "AWI-ESM3-5-2-cc-LR",
     "experiment_id": "esm-hist",
     "variant_label": "r1i1p1f1",
-    "nominal_resolution": "100 km",
     "license_id": "CC-BY-4.0",
     "parent": {
         "variant_label": "r1i1p1f1",
@@ -45,7 +44,7 @@ IDENTITY = {
         "branch_time_in_child": 0,
     },
 }
-GRID = GridIdentity("g271", "a small regular test grid")
+GRID = GridIdentity("g271", "100 km", "a small regular test grid")
 NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 CASES = {
     "atmos.tas.tavg-h2m-hxy-u.mon.glb": None,
@@ -89,6 +88,33 @@ def test_identity_problems_all_at_once():
         "identity.institution_id: 'AWX' is not a CMIP7 institution",
         "identity.variant_label: 'r1i1' is not r<n>i<n>p<n>f<n>",
     )
+
+
+def test_a_resolution_in_the_identity_is_sent_to_the_grid():
+    with pytest.raises(MipwrightError) as err:
+        Identity.from_mapping({**IDENTITY, "nominal_resolution": "100 km"})
+    assert err.value.problems == (
+        "identity.nominal_resolution: belongs to each grid; say it in the model description "
+        "(grids.<name>.nominal_resolution) and remove it here",
+    )
+
+
+def test_a_file_has_the_resolution_of_its_grid(tmp_path):
+    spec, ds = finished("atmos.tas.tavg-h2m-hxy-u.mon.glb")
+    grid = GridIdentity("g271", "25 km")
+    file = write(ds, spec, ident(), grid, KINDS, root=tmp_path, version="v20261220", now=NOW)
+    with xr.open_dataset(file) as back:
+        assert back.attrs["nominal_resolution"] == "25 km"
+
+
+def test_an_unknown_resolution_is_refused_before_writing(tmp_path):
+    spec, ds = finished("atmos.tas.tavg-h2m-hxy-u.mon.glb")
+    grid = GridIdentity("g271", "80 km")
+    with pytest.raises(
+        MipwrightError, match="grid g271: '80 km' is not a CMIP7 nominal_resolution"
+    ):
+        write(ds, spec, ident(), grid, KINDS, root=tmp_path, version="v20261220", now=NOW)
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_a_child_experiment_needs_its_branch():

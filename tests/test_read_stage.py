@@ -33,7 +33,14 @@ def model(**variable) -> ModelDescription:
             "name": "toy",
             "calendar": "standard",
             "reader": "gaps",
-            "grids": {"g": {"provider": "in_file", "layout": "regular", "label": "gn"}},
+            "grids": {
+                "g": {
+                    "provider": "in_file",
+                    "layout": "regular",
+                    "label": "gn",
+                    "nominal_resolution": "100 km",
+                }
+            },
             "streams": {"s": {"grid": "g", "files": "x.nc", "frequency": "mon"}},
             "variables": {"x": {"streams": ["s"], **variable}},
         }

@@ -70,7 +70,14 @@ def test_the_description_checks_the_method_name():
                 "name": "x",
                 "calendar": "gregorian",
                 "reader": "r",
-                "grids": {"g": {"provider": "in_file", "layout": "regular", "label": "g1"}},
+                "grids": {
+                    "g": {
+                        "provider": "in_file",
+                        "layout": "regular",
+                        "label": "g1",
+                        "nominal_resolution": "100 km",
+                    }
+                },
                 "streams": {
                     "s": {
                         "grid": "g",

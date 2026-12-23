@@ -23,6 +23,7 @@ accepted, so an early one may describe something a later one extends.
 | [19](../adr/0019-name-in-the-files.md) | A variable can have another name in the files |
 | [20](../adr/0020-streams.md) | Streams, what a model writes, are apart from variables, what it is |
 | [27](../adr/0027-grid-paths-in-the-run-file.md) | The run file says where a grid's files are |
+| [31](../adr/0031-nominal-resolution-belongs-to-the-grid.md) | The nominal resolution belongs to the grid |
 
 ## Recipes and units
 

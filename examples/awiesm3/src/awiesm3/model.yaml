@@ -11,17 +11,22 @@ grids:
     provider: in_file
     layout: regular
     label: g271
+    nominal_resolution: 100 km
     description: OpenIFS TCO95 interpolated by XIOS to 400 longitude x 192 latitude points
   oifs_native:  # atmos_day_minmax_*: XIOS writes the cells with their 4 corners
     provider: in_file
     layout: unstructured
     label: g235
+    # The mean cell is 161.3 km across, just over the 160 km limit to 250 km. AWI keeps 100 km,
+    # as the grid is registered in CMIP's model documentation (EMD).
+    nominal_resolution: 100 km
     description: OpenIFS TCO95 native reduced Gaussian grid (40320 cells)
   core3:  # FESOM2 output (REcoM): nodes with corners in the files, level bounds from the mesh.
     # Where the mesh is differs by machine: the run file says it (input.grids).
     provider: fesom_mesh
     layout: unstructured
     label: g236
+    nominal_resolution: 100 km
     levels: {olevel: depth_coord}
     fields: [cell_area, level_area, level_thickness, cell_thickness]  # from the mesh, for fixed fields
     description: FESOM2 CORE3 unstructured mesh (220509 nodes, 47 z-levels)

@@ -25,6 +25,7 @@ grids:
     provider: in_file      # the grid is in the files themselves
     layout: regular
     label: g271            # the grid's CMIP7 label
+    nominal_resolution: 100 km
 streams:
   oifs_1m:
     grid: oifs_remapped

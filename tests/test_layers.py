@@ -39,7 +39,7 @@ ALLOWED: dict[str, set[str]] = {
     "diagnose": {"canonical", "errors", "run", "spec", "timemethod", "units", "write"},
     "conformance": {"canonical", "errors", "findings", "model", "run", "timemethod", "units"},
     "versions": {"errors", "spec"},
-    "cli": {"__init__", "diagnose", "errors", "plugins", "run", "versions"},
+    "cli": {"__init__", "diagnose", "errors", "plugins", "run", "spec", "versions"},
     "__init__": {"errors"},
     "__main__": {"cli"},
 }

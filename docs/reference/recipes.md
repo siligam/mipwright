@@ -33,7 +33,7 @@ Five parts, joined by dots: `realm.variable.branding.frequency.region`.
 |---|---|---|
 | variable | `NPPn` | a key of `variables` in the [model description](model-description.md) |
 | variable from one stream | `` `NPPn@fesom_day` `` | always in backticks; only for a variable in several streams |
-| grid field | `cell_area` | one of the grid's `fields`, for fixed outputs |
+| grid field | `cell_area` | one of the grid's `fields`: alone for a fixed output, or together with variables, like `x * cell_area` |
 | name that isn't a plain word | `` `2t` `` | in backticks |
 | number | `12.01`, `1e-3` | has no units |
 | arithmetic | `+` `-` `*` `/`, `-x`, `( )` | nothing else: no `**`, no comparisons |

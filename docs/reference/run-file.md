@@ -11,7 +11,6 @@ identity:
   source_id: AWI-ESM3-5-2-cc-LR
   experiment_id: amip
   variant_label: r1i1p1f1
-  nominal_resolution: 100 km
   license_id: CC-BY-4.0
 input:
   directory: outdata
@@ -49,7 +48,6 @@ Every value is checked against the CMIP7 vocabulary.
 | `source_id` | yes | A registered model. |
 | `experiment_id` | yes | A registered experiment. |
 | `variant_label` | yes | `r<n>i<n>p<n>f<n>`, like `r1i1p1f1`. The `i` part may be a year and month with a letter, like `i196011a`. |
-| `nominal_resolution` | yes | A registered resolution, like `100 km`. |
 | `license_id` | yes | A registered licence, like `CC-BY-4.0`. |
 | `parent` | if the experiment has one | The branch: [below](#identityparent). An error if the experiment has no parent. |
 

@@ -272,7 +272,7 @@ def _finished(found: Plugins, need: Needs, data: xr.Dataset, spec: Any, timing: 
 def _identity(runfile: RunFile, need: Needs, spec: Any) -> None:
     """The DRS path and global attributes ``write`` would make, checked against the
     vocabularies; raises with every attribute problem."""
-    grid = GridIdentity(need.grid.label, need.grid.description)
+    grid = GridIdentity(need.grid.label, need.grid.nominal_resolution, need.grid.description)
     problems = []
     try:
         path(spec, runfile.identity, grid, time_range=None, version=runfile.version)
@@ -370,7 +370,7 @@ def _time_notes(timing: Timing) -> list[str]:
 
 
 def _output_notes(runfile: RunFile, need: Needs, spec: Any, ds: xr.Dataset) -> list[str]:
-    grid = GridIdentity(need.grid.label, need.grid.description)
+    grid = GridIdentity(need.grid.label, need.grid.nominal_resolution, need.grid.description)
     target = runfile.output_root / path(
         spec,
         runfile.identity,
