@@ -117,7 +117,8 @@ description or the reader say about it.
 ## For scripts and agents: `--json`
 
 `--json` gives the same report as data. Each output has its stages, and each stage its `status`,
-`problems` and `notes`:
+`problems` and `notes`. `would_write` has every file of the output, also of a long run, where the note gives
+only the first and the last:
 
 ```console
 $ mipwright diagnose run.yaml --only atmos.tas.tavg-h2m-hxy-u.mon.glb --json
@@ -138,6 +139,9 @@ $ mipwright diagnose run.yaml --only atmos.tas.tavg-h2m-hxy-u.mon.glb --json
     {
       "branded": "atmos.tas.tavg-h2m-hxy-u.mon.glb",
       "ok": true,
+      "would_write": [
+        ".../tas_tavg-h2m-hxy-u_mon_glb_g271_AWI-ESM3-5-2-cc-LR_esm-hist_r1i1p1f1_185001-185112.nc"
+      ],
       "stages": [
         {
           "name": "recipe",

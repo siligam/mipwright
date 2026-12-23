@@ -5,6 +5,7 @@ import json
 from dataclasses import replace
 from pathlib import Path
 
+import xarray as xr
 import yaml
 from test_run import ATMOS, RSUT, SICONC_MON, TA, TAS, TASMAX, outdata, runfile
 from xios_files import mesh_diag, write, write_fesom
@@ -175,6 +176,24 @@ def test_command_line_json(tmp_path, capsys):
     data = json.loads(captured.out)
     assert data["ok"] is True and [o["branded"] for o in data["outputs"]] == [TAS]
     assert captured.err == ""  # no progress lines with --json
+    [outcome] = run(RunFile.load(runfile(tmp_path, select=[TAS])))
+    assert data["outputs"][0]["would_write"] == [str(f.path) for f in outcome.files]
+
+
+def test_no_files_to_write_when_a_stage_failed(tmp_path):
+    outdata(tmp_path, skip={("tsr", 1851)})
+    d = diagnose(RunFile.load(runfile(tmp_path, select=[RSUT])))
+    assert d.as_dict()["outputs"][0]["would_write"] == []
+    longer = {"directory": "outdata", "years": [1850, 1851], "months": [1, 11]}
+    assert diagnose(RunFile.load(runfile(tmp_path, select=[TAS], input=longer)))[TAS].would_write
+    [file] = (tmp_path / "outdata").rglob("*_2t_1851*.nc")
+    with xr.open_dataset(file) as ds:
+        short = ds.isel(time_counter=slice(0, 6)).load()
+    file.unlink()
+    short.to_netcdf(file)
+    d = diagnose(RunFile.load(runfile(tmp_path, select=[TAS])))
+    assert (d[TAS]["years"].status, d[TAS]["finish"].status) == ("failed", "ok")
+    assert d[TAS].would_write == ()
 
 
 def test_command_line_unknown_only(tmp_path, capsys):

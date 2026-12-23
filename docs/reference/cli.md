@@ -58,8 +58,11 @@ when each output is finished) and errors that stop the whole command go to stand
 | `run_file`, `model` | the run file's path, the model's name |
 | `cmip` | `tables`, `vocabulary` and `universe`: the versions used; `tested`: whether they are the ones this mipwright was tested with |
 | `ok` | true when every output is |
-| `outputs` | a list: `branded`, `ok` and `stages` of each output |
+| `outputs` | a list: `branded`, `ok`, `would_write` and `stages` of each output |
 | `not_checked` | what diagnose can't check |
+
+`would_write` lists the files `run` would write, in the order of time. Those that are there already are in it
+too. It is empty if a stage failed, because `run` would write nothing then.
 
 Each stage has:
 

@@ -27,6 +27,7 @@ it with, or write a new `output.version`.
   took. Before, a failure was only shown at the end. In Python, `run(..., finished=...)` gets the same.
 - `mipwright status` has a new state, `running`, for an output a run is working on. It is also in `--json`, and
   the history of runs has it as a `status`.
+- `mipwright diagnose --json` lists every file a run would write, as `would_write` of each output.
 - In `mipwright status --json` and in the history of runs, `files` (a list) replaces `file`. In Python,
   `Outcome` and `OutputStatus` have `files` too.
 
