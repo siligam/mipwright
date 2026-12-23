@@ -72,3 +72,23 @@ class History:
                 temporary.unlink(missing_ok=True)
             self._say(f"no history of this run: {err}")
             self._say = None
+
+
+def last_said(root: Path, run_file: Path, version: str) -> dict[str, dict[str, Any]]:
+    """What the histories under ``root`` say last about each output of ``run_file`` in
+    ``version``: its entry, with ``started`` and ``ended`` of that run. A file that can't be read
+    is passed over: the history explains, it decides nothing."""
+    said: dict[str, dict[str, Any]] = {}
+    for file in sorted((root / FOLDER).glob("*.json")):
+        try:
+            history = json.loads(file.read_text(encoding="utf-8"))
+            if (history["run_file"], history["version"]) != (str(run_file), version):
+                continue
+            run = {"started": history["started"], "ended": history["ended"]}
+            for branded, entry in history["outputs"].items():
+                one = {"at": run["started"], **entry, **run}
+                if branded not in said or said[branded]["at"] <= one["at"]:
+                    said[branded] = one
+        except OSError, ValueError, KeyError, TypeError, AttributeError:
+            continue
+    return said

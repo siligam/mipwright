@@ -1,0 +1,247 @@
+"""``mipwright status``: what is done, out of date, failed or missing, against what ``run`` does."""
+
+import json
+import os
+import shutil
+from dataclasses import replace
+from typing import Any, cast
+
+import pytest
+import xarray as xr
+import yaml
+from test_run import IDENTITY, RSUT, TA, TAS, outdata, runfile
+from xios_files import mesh_diag
+
+from mipwright import run as run_module
+from mipwright.cli import main
+from mipwright.run import RunFile, run
+from mipwright.status import status
+
+
+def states(tmp_path, **changes):
+    """Each output's state and why, by its branded name."""
+    now = status(RunFile.load(runfile(tmp_path, **changes)))
+    return {o.branded: (o.state, o.why) for o in now.outputs}
+
+
+def test_before_the_first_run_everything_is_missing(tmp_path):
+    outdata(tmp_path)
+    now = status(RunFile.load(runfile(tmp_path, select=[TAS, RSUT])))
+    assert [(o.branded, o.state) for o in now.outputs] == [(TAS, "missing"), (RSUT, "missing")]
+    assert not now.ok and now.note is None
+    assert not (tmp_path / "cmorized").exists()
+
+
+def test_done_failed_and_never_asked_for(tmp_path):
+    outdata(tmp_path, skip={("tsr", 1851)})
+    [written, failed] = run(RunFile.load(runfile(tmp_path, select=[TAS, RSUT])))
+    now = status(RunFile.load(runfile(tmp_path, select=[TAS, RSUT, TA])))
+    tas, rsut, ta = now.outputs
+    assert (tas.state, tas.file, tas.why) == ("done", written.path, ())
+    assert rsut.state == "failed" and list(rsut.why[1:]) == str(failed.error).splitlines()
+    assert ta.state == "missing" and ta.why == ("no run of this file was asked for it",)
+    assert str(now).splitlines()[0].endswith(": 1 of 3 done, 1 failed, 1 missing")
+
+
+def test_a_failure_is_forgotten_once_the_file_is_there(tmp_path):
+    outdata(tmp_path)
+    path = runfile(tmp_path, select=[TAS])
+    run(RunFile.load(path))
+    [again] = run(RunFile.load(path))  # refuses to overwrite
+    assert again.error is not None
+    assert states(tmp_path, select=[TAS]) == {TAS: ("done", ())}
+
+
+def test_no_input_is_read(tmp_path, monkeypatch):
+    outdata(tmp_path)
+    [outcome] = run(RunFile.load(runfile(tmp_path, select=[TAS])))
+    opened, real = [], xr.open_dataset
+
+    def noted(file, **kwargs):
+        opened.append(file)
+        return real(file, **kwargs)
+
+    monkeypatch.setattr(xr, "open_dataset", noted)
+    monkeypatch.setattr(run_module, "read_inputs", lambda *a: pytest.fail("input was read"))
+    states(tmp_path, select=[TAS])
+    assert opened == [outcome.path]
+
+
+def newer_input(tmp_path):
+    [file] = (tmp_path / "outdata").rglob("*_2t_1851*.nc")
+    later = file.stat().st_mtime + 60
+    os.utime(file, (later, later))
+    return {}
+
+
+def another_recipe(tmp_path):
+    (tmp_path / "other.yaml").write_text(yaml.safe_dump({TAS: "`2t` * 1.0"}))
+    return {"recipes": "other.yaml"}
+
+
+def another_parent(tmp_path):
+    parent = {**cast("dict[str, Any]", IDENTITY["parent"]), "branch_time_in_parent": 0}
+    return {"identity": {**IDENTITY, "parent": parent}}
+
+
+def no_record(tmp_path):
+    [record] = (tmp_path / "cmorized" / "records").glob("v*/*.json")
+    record.unlink()
+    return {}
+
+
+def damaged(tmp_path):
+    [file] = (tmp_path / "cmorized").rglob("*.nc")
+    file.write_text("no NetCDF")
+    return {}
+
+
+def no_input(tmp_path):
+    [file] = (tmp_path / "outdata").rglob("*_2t_1851*.nc")
+    file.unlink()
+    return {}
+
+
+@pytest.mark.parametrize(
+    ("change", "said"),
+    [
+        (newer_input, "changed after the output was started"),
+        (another_recipe, "recipe: was '`2t`', now '`2t` * 1.0'"),
+        (another_parent, "branch_time_in_parent: was 1826.0, now 0.0"),
+        (no_record, "without a record that can be read"),
+        (damaged, "the file can't be read"),
+        (no_input, "1 input file(s) missing"),
+    ],
+)
+def test_out_of_date_is_what_missing_refuses(tmp_path, change, said):
+    outdata(tmp_path)
+    run(RunFile.load(runfile(tmp_path, select=[TAS])))
+    changes = change(tmp_path)
+    [(state, why)] = states(tmp_path, select=[TAS], **changes).values()
+    assert state == "out of date" and any(said in line for line in why)
+    [outcome] = run(RunFile.load(runfile(tmp_path, select=[TAS], **changes)), missing=True)
+    assert outcome.error is not None and said in str(outcome.error)
+
+
+def test_other_code_is_out_of_date(tmp_path, monkeypatch):
+    outdata(tmp_path)
+    run(RunFile.load(runfile(tmp_path, select=[TAS])))
+    real = run_module.fingerprint.of_package
+    monkeypatch.setattr(
+        run_module.fingerprint, "of_package", lambda name: {**real(name), "source": "sha256:new"}
+    )
+    [(state, why)] = states(tmp_path, select=[TAS]).values()
+    assert state == "out of date"
+    assert [line.split(":")[0] for line in why] == ["code.awiesm3.source", "code.mipwright.source"]
+
+
+def test_a_file_over_other_years(tmp_path):
+    outdata(tmp_path)
+    one = {"directory": "outdata", "years": [1850, 1850]}
+    run(RunFile.load(runfile(tmp_path, select=[TAS], input=one)))
+    assert states(tmp_path, select=[TAS], input=one) == {TAS: ("done", ())}
+    [(state, why)] = states(tmp_path, select=[TAS]).values()  # 1850 and 1851
+    assert state == "out of date" and "over another time than this run, 185001-185112" in why[0]
+    later = {"directory": "outdata", "years": [1851, 1851]}
+    assert states(tmp_path, select=[TAS], input=later)[TAS][0] == "missing"
+    months = {"directory": "outdata", "years": [1850, 1850], "months": [1, 3]}
+    assert states(tmp_path, select=[TAS], input=months)[TAS][0] == "out of date"
+
+
+def test_a_file_that_was_removed_is_missing(tmp_path):
+    outdata(tmp_path)
+    [outcome] = run(RunFile.load(runfile(tmp_path, select=[TAS])))
+    assert outcome.path is not None
+    outcome.path.unlink()
+    [(state, [why])] = states(tmp_path, select=[TAS]).values()
+    assert state == "missing" and why.startswith("it was there at ") and why.endswith("is gone")
+
+
+def test_a_run_that_was_stopped(tmp_path, monkeypatch):
+    outdata(tmp_path)
+
+    def interrupted(*args):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(run_module, "_one", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        run(RunFile.load(runfile(tmp_path, select=[TAS])))
+    [(state, [why])] = states(tmp_path, select=[TAS]).values()
+    assert state == "missing" and why.endswith("was stopped before it")
+    [history] = (tmp_path / "cmorized" / "records" / "runs").iterdir()
+    history.write_text(json.dumps({**json.loads(history.read_text()), "ended": None}))
+    [(_, [why])] = states(tmp_path, select=[TAS]).values()
+    assert why.endswith("is still going, or it was killed")
+
+
+def test_a_history_nobody_can_read_and_one_of_another_run_file_say_nothing(tmp_path):
+    outdata(tmp_path, skip={("tsr", 1851)})
+    run(RunFile.load(runfile(tmp_path, select=[RSUT])))
+    runs = tmp_path / "cmorized" / "records" / "runs"
+    [history] = runs.iterdir()
+    (runs / "20991231T000000Z-0.json").write_text("{")
+    (runs / "20991231T000000Z-1.json").write_text("[]")
+    assert states(tmp_path, select=[RSUT])[RSUT][0] == "failed"
+    history.write_text(json.dumps({**json.loads(history.read_text()), "run_file": "/other.yaml"}))
+    assert states(tmp_path, select=[RSUT])[RSUT][0] == "missing"
+
+
+def test_a_recipe_that_cant_run_has_a_status_too(tmp_path):
+    outdata(tmp_path)
+    (tmp_path / "other.yaml").write_text(yaml.safe_dump({TAS: "nothing_like_it", RSUT: "tisr"}))
+    said = states(tmp_path, select=[TAS, RSUT], recipes="other.yaml")
+    assert said[TAS][0] == "failed" and said[TAS][1][0] == "a run would stop at once:"
+    assert said[RSUT][0] == "missing"
+
+
+def test_fixed_fields_and_a_changed_mesh(tmp_path):
+    mesh = mesh_diag(tmp_path / "core3")
+    area = "ocean.areacello.ti-u-hxy-u.fx.glb"
+    (tmp_path / "outdata").mkdir()
+    inp = {"directory": "outdata", "years": [1850, 1851], "grids": {"core3": str(mesh)}}
+    [outcome] = run(RunFile.load(runfile(tmp_path, select=[area], input=inp)))
+    assert outcome.error is None
+    assert states(tmp_path, select=[area], input=inp) == {area: ("done", ())}
+    file = mesh / "mesh.nc"
+    os.utime(file, (file.stat().st_mtime + 60,) * 2)
+    [(state, [why])] = states(tmp_path, select=[area], input=inp).values()
+    assert state == "out of date" and why.startswith(str(file))
+
+
+def test_what_status_leaves_out_of_a_record_follows_from_the_rest(tmp_path):
+    """A new entry in the record needs a decision: is it known before the files are opened?"""
+    outdata(tmp_path)
+    run(RunFile.load(runfile(tmp_path, select=[RSUT])))
+    [file] = (tmp_path / "cmorized" / "records").glob("v*/*.json")
+    record = json.loads(file.read_text())
+    left_out = record.keys() - run_module._planned_part(record).keys()
+    assert left_out == {
+        *("run_file", "output", "values", "started", "written"),  # not how it was made
+        *("derived_units", "output_units", "conversion"),  # from the files' and tables' units
+        *("time_method", "checks"),  # from the files and the code
+    }
+
+
+def test_the_default_version_is_today_and_says_where_the_others_are(tmp_path):
+    outdata(tmp_path)
+    rf = RunFile.load(runfile(tmp_path, select=[TAS]))
+    run(rf)
+    now = status(replace(rf, version="v20270101"))
+    assert now.outputs[0].state == "missing"
+    assert now.note is not None and "as v20270101 yet, but as v20261220" in now.note
+
+
+def test_the_command_line(tmp_path, capsys):
+    outdata(tmp_path)
+    path = str(runfile(tmp_path, select=[TAS, RSUT]))
+    assert main(["run", path, "--only", TAS]) == 0
+    capsys.readouterr()
+    assert main(["status", path]) == 1
+    [head, tas, rsut, _] = capsys.readouterr().out.splitlines()
+    assert head == f"{path}, v20261220: 1 of 2 done, 1 missing"
+    assert (tas.split(), rsut.split()) == (["done", TAS], ["missing", RSUT])
+    assert main(["status", path, "--only", TAS, "--json"]) == 0
+    said = json.loads(capsys.readouterr().out)
+    assert said["ok"] and [o["state"] for o in said["outputs"]] == ["done"]
+    shutil.rmtree(tmp_path / "cmorized")
+    assert main(["status", path, "--only", TAS]) == 1

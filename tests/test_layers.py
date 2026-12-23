@@ -43,9 +43,10 @@ ALLOWED: dict[str, set[str]] = {
         "write",
     },
     "diagnose": {"canonical", "errors", "run", "spec", "timemethod", "units", "write"},
+    "status": {"errors", "history", "run", "write"},
     "conformance": {"canonical", "errors", "findings", "model", "run", "timemethod", "units"},
     "versions": {"errors", "spec"},
-    "cli": {"__init__", "diagnose", "errors", "plugins", "run", "spec", "versions"},
+    "cli": {"__init__", "diagnose", "errors", "plugins", "run", "spec", "status", "versions"},
     "__init__": {"errors"},
     "__main__": {"cli"},
 }

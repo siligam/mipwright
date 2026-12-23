@@ -2,13 +2,14 @@
 
 ```console
 $ mipwright --help
-usage: mipwright [-h] [--version] {plugins,run,diagnose,versions,grids} ...
+usage: mipwright [-h] [--version] {plugins,run,diagnose,status,versions,grids} ...
 ```
 
 | Command | What it does | Writes | Network |
 |---|---|---|---|
 | `mipwright diagnose RUNFILE` | runs every stage of every selected output against the input | nothing | no |
 | `mipwright run RUNFILE` | writes the selected outputs, each with a run record | below `output.root` | no |
+| `mipwright status RUNFILE` | says which selected outputs are done, out of date, failed or missing | nothing | no |
 | `mipwright plugins` | lists the installed plugins, by group | nothing | no |
 | `mipwright grids` | lists the grid labels CMIP7 has registered | nothing | no |
 | `mipwright versions` | lists the CMIP7 tables and vocabularies you have | nothing | no |
@@ -19,11 +20,11 @@ usage: mipwright [-h] [--version] {plugins,run,diagnose,versions,grids} ...
 
 | Option | On | Meaning |
 |---|---|---|
-| `--only BRANDED` | `run`, `diagnose` | Only this output. Repeat it for several. It replaces the run file's `select`, and the output must have a recipe. |
+| `--only BRANDED` | `run`, `diagnose`, `status` | Only this output. Repeat it for several. It replaces the run file's `select`, and the output must have a recipe. |
 | `--jobs N` | `run` | Write `N` outputs at a time, each in a process of its own ([how many](../using/records.md#several-at-a-time)). Default 1. |
 | `--missing` | `run` | Keep outputs that are there already, if this run would make them the same way, and write the others ([more](../using/records.md#after-a-failure)). |
 | `--cells N` | `grids` | Only grids with `N` cells. For a regular grid that is latitudes times longitudes. |
-| `--json` | `diagnose` | The report as JSON, without progress lines. |
+| `--json` | `diagnose`, `status` | The report as JSON, without progress lines. |
 | `--version` | `mipwright` | The version of mipwright. |
 | `--help` | every command | How to use it. |
 
@@ -35,7 +36,7 @@ tables in the package.
 
 | Code | Meaning |
 |---|---|
-| `0` | Everything asked for worked. For `diagnose`: every stage of every output is ok. |
+| `0` | Everything asked for worked. For `diagnose`: every stage of every output is ok. For `status`: every output is done. |
 | `1` | At least one output failed, or mipwright refused the input: a mistake in the run file, for example. |
 | `2` | The command itself is wrong: an unknown option, or no run file given. |
 
@@ -46,7 +47,7 @@ The report goes to standard output. Progress (`... atmos.tas.tavg-h2m-hxy-u.mon.
 that stop the whole command go to standard error, so `mipwright diagnose run.yaml > report.txt`
 keeps only the report.
 
-## The JSON report
+## The JSON reports
 
 `mipwright diagnose --json` prints one object
 ([an example](../using/diagnose.md#for-scripts-and-agents-json)):
@@ -67,3 +68,14 @@ Each stage has:
 | `status` | `ok`, `failed`, or `skipped` when it needs an earlier stage that failed |
 | `problems` | first the message with its [bracket](../using/diagnose.md#the-bracket-says-where-to-look), then the details |
 | `notes` | what is worth knowing though nothing is wrong: the stream chosen, units assumed |
+
+`mipwright status --json` prints one object too:
+
+| Key | Value |
+|---|---|
+| `run_file`, `version` | the run file's path, the version that was looked at |
+| `ok` | true when every output is done |
+| `note` | says so if nothing was written in this version, but in others; else `null` |
+| `outputs` | a list: `branded`, `state`, `file` (or `null`) and `why` (a list of lines) of each output |
+
+`state` is `done`, `out of date`, `failed` or `missing` ([what they mean](../using/records.md#how-far-is-it)).
