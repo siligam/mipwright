@@ -125,7 +125,9 @@ pymdownx.inlinehilite = {}
 pymdownx.superfences = {}
 pymdownx.tabbed.alternate_style = true
 # Diagrams are SVG files in docs/assets/, included inline so they follow the light/dark scheme.
-pymdownx.snippets.base_path = ["docs/assets"]
+# The glossary goes at the end of every page, so its words get a tooltip there.
+pymdownx.snippets.base_path = ["docs/assets", "includes"]
+pymdownx.snippets.auto_append = ["glossary.md"]
 pymdownx.snippets.check_paths = true
 
 # A link to one of these pages shows it in a popup.

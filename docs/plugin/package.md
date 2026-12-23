@@ -3,7 +3,7 @@
 A plugin is an installed Python package. mipwright doesn't import it by name. It looks up
 **entry points**, which the package declares in its `pyproject.toml`. AWI-ESM3's declares three:
 
-```toml
+```toml title="pyproject.toml"
 [project.entry-points."mipwright.models"]
 awiesm3-lr = "awiesm3:model"                     # the model description
 

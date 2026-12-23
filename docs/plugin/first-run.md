@@ -7,7 +7,7 @@ The kit is green. Now the plugin meets the real output, on the machine where it 
 A run file says what changes with every run: who made the data, where the files are and which
 years to write. AWI-ESM3's example, `examples/awiesm3/run.yaml`:
 
-```yaml
+```yaml title="examples/awiesm3/run.yaml"
 model: awiesm3-lr
 recipes: src/awiesm3/recipes.yaml
 identity:

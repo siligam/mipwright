@@ -2,7 +2,7 @@
 
 A YAML file, usually `recipes.yaml`: branded name on the left, one expression on the right.
 
-```yaml
+```yaml title="recipes.yaml"
 atmos.tas.tavg-h2m-hxy-u.mon.glb: "`2t`"
 atmos.rsut.tavg-u-hxy-u.mon.glb: deaccumulate(tisr - tsr)
 ocnBgchem.intpp.tavg-u-hxy-sea.mon.glb: NPPn + NPPd

@@ -71,7 +71,7 @@ SURFACE_LAYER = Operation(
 )
 ```
 
-```toml
+```toml title="pyproject.toml"
 [project.entry-points."mipwright.operations"]
 surface_layer = "mipwright.recipe.operations:SURFACE_LAYER"
 ```

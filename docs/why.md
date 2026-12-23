@@ -42,7 +42,7 @@ nothing after it needs to know which model it came from.
 **The scientist** writes one expression per output, over the model's variables. A direct
 variable is just its name. A computed one reads like the science:
 
-```yaml
+```yaml title="recipes.yaml"
 atmos.tas.tavg-h2m-hxy-u.mon.glb: "`2t`"
 atmos.rsut.tavg-u-hxy-u.mon.glb: deaccumulate(tisr - tsr)
 ocnBgchem.intpp.tavg-u-hxy-sea.mon.glb: NPPn + NPPd

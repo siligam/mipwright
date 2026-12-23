@@ -66,7 +66,7 @@ def words(text: str) -> set[str]:
 
 def example(name: str) -> str:
     """The page's first YAML block."""
-    found = re.search(r"```yaml\n(.*?)```", page(name), flags=re.DOTALL)
+    found = re.search(r"```yaml[^\n]*\n(.*?)```", page(name), flags=re.DOTALL)
     assert found, f"{name}.md has no YAML example"
     return found.group(1)
 

@@ -3,7 +3,7 @@
 A run file holds what changes from one run to the next, and nothing about a single output. Here
 is AWI-ESM3's example, `examples/awiesm3/run.yaml`, in full:
 
-```yaml
+```yaml title="examples/awiesm3/run.yaml"
 model: awiesm3-lr                 # (1)!
 recipes: src/awiesm3/recipes.yaml # (2)!
 identity:                         # (3)!
@@ -67,7 +67,7 @@ the recipes file is selected. `--only` on the command line overrides it for one 
 
 **`cmip`** (optional) names the versions of the CMOR tables and of the CMIP7 vocabulary:
 
-```yaml
+```yaml title="run.yaml"
 cmip:
   tables: DR-1.2.2.5-v1.0.2
   vocabulary: 2.5.12

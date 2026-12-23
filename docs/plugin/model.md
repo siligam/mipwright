@@ -18,7 +18,7 @@ XIOS's `file_def`. For other models it's the output namelist.
 
 ## The top
 
-```yaml
+```yaml title="model.yaml"
 name: awiesm3-lr
 calendar: gregorian
 reader: xios
@@ -32,7 +32,7 @@ and refuses the run when they differ, because then one of the two is wrong.
 
 ## Grids
 
-```yaml
+```yaml title="model.yaml"
 grids:
   oifs_remapped:
     provider: in_file          # the coordinates are in every file
@@ -91,7 +91,7 @@ own, because an atmosphere and an ocean seldom have the same
 
 ## Streams
 
-```yaml
+```yaml title="model.yaml"
 streams:
   oifs_1m:
     grid: oifs_remapped
@@ -128,7 +128,7 @@ a stream of its own.
 
 Most variables need only their streams:
 
-```yaml
+```yaml title="model.yaml"
 variables:
   2t:
     streams: [oifs_1m, oifs_1h, oifs_3h_pt]  # monthly, hourly, every 3 hours
@@ -170,7 +170,7 @@ The facts below took longest to get right, and each one is written down with its
 
 **Units that aren't CF.** REcoM writes units in brackets, and puts the element into the unit:
 
-```yaml
+```yaml title="model.yaml"
   DIC:
     streams: [fesom_mon]
     level_kind: depth
@@ -183,7 +183,7 @@ The facts below took longest to get right, and each one is written down with its
 **Units that are wrong.** Dissolved iron is the same mistake, only worse. The file says mmol,
 but the values are µmol:
 
-```yaml
+```yaml title="model.yaml"
   DFe:
     units_correction:
       found: "[mmol/m3]"
@@ -199,7 +199,7 @@ can't outlive the bug it was written for.
 
 **Missing isn't always missing.** FESOM writes sea-ice fraction only where there is ice:
 
-```yaml
+```yaml title="model.yaml"
   a_ice:
     streams: [fesom_ice_day]
     units: "1"

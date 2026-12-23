@@ -83,3 +83,11 @@ svg.mw a:hover rect, svg.mw a:focus rect { stroke-width: 3; }
 /* Wider pages, so a full-width diagram renders near its design size (960 px). */
 .md-grid { max-width: 72rem; }
 [data-md-color-scheme="slate"] { --md-typeset-a-color: #7fcbd6; }
+
+/* No glossary tooltip in links, which may have a popup of their own, or in headings. */
+.md-typeset :is(a, h1, h2, h3, h4) abbr {
+  border-bottom: 0;
+  cursor: inherit;
+  pointer-events: none;
+  text-decoration: none;
+}

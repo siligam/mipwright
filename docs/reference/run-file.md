@@ -2,7 +2,7 @@
 
 A YAML file, usually `run.yaml`. The smallest one that works:
 
-```yaml
+```yaml title="run.yaml"
 model: awiesm3-lr
 recipes: recipes.yaml
 identity:

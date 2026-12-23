@@ -21,7 +21,7 @@ RUN_FILES = [
     (page.relative_to(DOCS), text)
     for page in sorted(DOCS.rglob("*.md"))
     for text in re.findall(
-        r"^```yaml\n(.*?)^```", page.read_text("utf-8"), re.DOTALL | re.MULTILINE
+        r"^```yaml[^\n]*\n(.*?)^```", page.read_text("utf-8"), re.DOTALL | re.MULTILINE
     )
     if re.search(r"^model:", text, re.MULTILINE) and re.search(r"^identity:", text, re.MULTILINE)
 ]
@@ -130,3 +130,11 @@ def test_links_in_pictures_work():
                 assert target.with_suffix(".md").is_file() or (target / "index.md").is_file(), (
                     f"{name} on {page.relative_to(DOCS)}: no page {link}"
                 )
+
+
+def test_every_word_in_the_glossary_is_used():
+    glossary = (ROOT / "includes" / "glossary.md").read_text("utf-8")
+    words = re.findall(r"^\*\[(.+?)\]: \S", glossary, re.MULTILINE)
+    assert len(words) > 10
+    pages = "".join(p.read_text("utf-8") for p in sorted(DOCS.rglob("*.md")))
+    assert [w for w in words if not re.search(rf"\b{re.escape(w)}\b", pages)] == []

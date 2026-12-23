@@ -18,6 +18,7 @@ version. So a pull request that changes what people see also changes every page 
 | a message | [When mipwright says no](../using/refusals.md), and every page that shows it: search for its words |
 | what mipwright can or can't do | [Status](../status.md), and [Why mipwright](../why.md) if it is a reason to use it |
 | what one layer expects from another | a [decision record](index.md#when-to-write-a-decision-record) |
+| what a word means, or a new word readers may not know | `includes/glossary.md`, for the tooltips |
 | anything a user notices | `CHANGELOG.md` |
 
 The pictures are in `docs/assets/`. Each has a description in its `<desc>`, for people who can't see it.
@@ -33,7 +34,8 @@ Change that too.
 - an example run file on any page doesn't load;
 - an entry of the run record isn't explained in [Files and records](../using/records.md);
 - a link in a picture goes nowhere, or is written `href` and not `xlink:href`, which breaks the site's
-  navigation.
+  navigation;
+- a word in the glossary is on no page.
 
 `examples/awiesm3/tests/test_quickstart.py` runs the [quick start](../quickstart.md) and compares what is
 printed with the page.

@@ -55,7 +55,7 @@ and units. That is why mipwright can read them with the AWI-ESM3 plugin that is 
 Two small files are ready next to the script. `recipes.yaml` says how each CMIP7 output is made
 from the model's variables:
 
-```yaml
+```yaml title="recipes.yaml"
 # CMIP7 output: how it is made from the model's variables
 atmos.tas.tavg-h2m-hxy-u.mon.glb: "`2t`"
 atmos.rsut.tavg-u-hxy-u.mon.glb: deaccumulate(tisr - tsr)
@@ -97,7 +97,7 @@ outputs can be written.
 This is the best way to get to know mipwright. In `recipes.yaml`, forget about the hourly sums
 and write `rsut` as a plain difference:
 
-```yaml
+```yaml title="recipes.yaml"
 atmos.rsut.tavg-u-hxy-u.mon.glb: tisr - tsr
 ```
 
