@@ -31,7 +31,9 @@ Change that too.
 - a module is missing from [Design](../design.md) or `AGENTS.md`;
 - `AGENTS.md` names a file that isn't there;
 - an example run file on any page doesn't load;
-- an entry of the run record isn't explained in [Files and records](../using/records.md).
+- an entry of the run record isn't explained in [Files and records](../using/records.md);
+- a link in a picture goes nowhere, or is written `href` and not `xlink:href`, which breaks the site's
+  navigation.
 
 `examples/awiesm3/tests/test_quickstart.py` runs the [quick start](../quickstart.md) and compares what is
 printed with the page.

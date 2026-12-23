@@ -1,4 +1,4 @@
-<svg class="mw" viewBox="0 0 960 470" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="i15-title i15-desc">
+<svg class="mw" viewBox="0 0 960 470" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" role="img" aria-labelledby="i15-title i15-desc">
 <title id="i15-title">Which file names which</title>
 <desc id="i15-desc">The run file names a recipes file with the key recipes, a model with the key model, and optionally the versions of the CMIP7 tables with the key cmip. In the recipes file, each branded name is looked up in the tables, the names in the expressions are variables of the model description, and calls are operations. The model description names its reader with the key reader and its grid providers with the key provider.</desc>
 <defs><marker id="i15-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -20,7 +20,7 @@
 <path class="line" d="M602,420 H702" marker-end="url(#i15-arrow)"/>
 <text class="code" x="612" y="440">provider:</text>
 <!-- boxes -->
-<a href="run-file/"><rect class="run" x="30" y="178" width="220" height="106" rx="8"/>
+<a xlink:href="run-file/"><rect class="run" x="30" y="178" width="220" height="106" rx="8"/>
 <text class="h run-t" x="46" y="206">run.yaml</text>
 <text class="s" x="46" y="230">what changes with every run:</text>
 <text class="s" x="46" y="248">identity, input, years, output</text>
@@ -29,21 +29,21 @@
 <text class="h spec-t" x="372" y="47">CMIP7 tables, vocabulary</text>
 <text class="s" x="372" y="69">what each output must look like</text>
 <text class="s" x="372" y="87">installed, never edited</text>
-<a href="recipes/"><rect class="recipe" x="356" y="188" width="244" height="86" rx="8"/>
+<a xlink:href="recipes/"><rect class="recipe" x="356" y="188" width="244" height="86" rx="8"/>
 <text class="h recipe-t" x="372" y="215">recipes.yaml</text>
 <text class="s" x="372" y="237">one expression per output</text>
 <text class="s" x="372" y="258">Recipes →</text></a>
-<a href="model-description/"><rect class="model" x="356" y="350" width="244" height="100" rx="8"/>
+<a xlink:href="model-description/"><rect class="model" x="356" y="350" width="244" height="100" rx="8"/>
 <text class="h model-t" x="372" y="377">model.yaml</text>
 <text class="s" x="372" y="399">grids, streams, variables</text>
 <text class="s" x="372" y="432">Model description →</text></a>
-<a href="recipes/#operations"><rect class="core" x="706" y="194" width="224" height="72" rx="8"/>
+<a xlink:href="recipes/#operations"><rect class="core" x="706" y="194" width="224" height="72" rx="8"/>
 <text class="h core-t" x="722" y="221">operations</text>
 <text class="s" x="722" y="243">built in, or from a plugin →</text></a>
-<a href="canonical-form/"><rect class="model" x="706" y="318" width="224" height="62" rx="8"/>
+<a xlink:href="canonical-form/"><rect class="model" x="706" y="318" width="224" height="62" rx="8"/>
 <text class="h model-t" x="722" y="343">reader</text>
 <text class="s" x="722" y="364">files to Canonical form →</text></a>
-<a href="python/#gridprovider"><rect class="model" x="706" y="392" width="224" height="62" rx="8"/>
+<a xlink:href="python/#gridprovider"><rect class="model" x="706" y="392" width="224" height="62" rx="8"/>
 <text class="h model-t" x="722" y="417">grid provider</text>
 <text class="s" x="722" y="438">mesh files to a grid →</text></a>
 </svg>
