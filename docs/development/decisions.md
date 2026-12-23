@@ -36,6 +36,7 @@ accepted, so an early one may describe something a later one extends.
 | [18](../adr/0018-ocean-surface-layer.md) | The ocean surface is the uppermost layer, as it is |
 | [25](../adr/0025-below-the-ground.md) | What is below the ground is left out in the recipe, with the surface pressure |
 | [26](../adr/0026-wind-speed-and-humidity.md) | Wind speed and humidity are operations, and the dew point is over water |
+| [38](../adr/0038-the-global-mean.md) | The global mean is an operation, and the recipe names the cell areas |
 
 ## Time
 

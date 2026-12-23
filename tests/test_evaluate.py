@@ -3,7 +3,7 @@ from typing import cast
 import numpy as np
 import pytest
 import xarray as xr
-from helpers import canonical_data
+from helpers import canonical_data, native_data
 
 from mipwright import plugins
 from mipwright.errors import MipwrightError
@@ -38,6 +38,7 @@ def test_the_builtins_are_registered():
     assert sorted(OPS) == [
         "above_surface",
         "deaccumulate",
+        "global_mean",
         "relative_humidity",
         "scale",
         "specific_humidity",
@@ -281,6 +282,120 @@ def test_above_surface_refuses_what_it_cant_compare():
     ocean_levels = ocean().assign(sp=ds["sp"])
     with pytest.raises(MipwrightError, match="level_kind is 'depth'"):
         run("above_surface(x, sp)", ocean_levels)
+
+
+# global_mean
+
+
+ZERO_MEAN = "x - global_mean(x, cell_area)"
+
+
+def sea_level(cells=8):
+    """Canonical sea surface height in m on a native grid, with cells of different sizes. Land is
+    missing in every step, one more cell only in the second."""
+    ds = native_data(cells=cells)
+    ds["x"].attrs = {"units": "m"}
+    ds["x"][:, 1] = np.nan
+    ds["x"][1, 3] = np.nan
+    ds["cell_area"] = ("cell", 1e9 * (1.0 + np.arange(cells)), {"units": "m2"})
+    return ds
+
+
+def test_global_mean_counts_each_cell_by_its_area_where_there_are_values():
+    ds = sea_level()
+    out = run("global_mean(x, cell_area)", ds)["out"]
+    assert out.dims == ("time",) and out.attrs == {"units": "m"}
+    values, area = ds["x"].values, ds["cell_area"].values
+    want = [np.average(v[~np.isnan(v)], weights=area[~np.isnan(v)]) for v in values]
+    np.testing.assert_allclose(out.values, want, rtol=1e-12)
+
+
+def test_the_global_mean_taken_out_leaves_zero_in_every_step():
+    ds = sea_level()
+    out = run(ZERO_MEAN, ds)["out"]
+    assert out.dims == ("time", "cell")
+    np.testing.assert_array_equal(out.isnull(), ds["x"].isnull())
+    left = (out * ds["cell_area"]).sum("cell") / ds["cell_area"].sum()
+    np.testing.assert_allclose(left.values, 0.0, atol=1e-12)
+    # only a constant went: differences between cells are as they were
+    np.testing.assert_allclose((out - out[:, 0]).values, (ds["x"] - ds["x"][:, 0]).values)
+
+
+def test_global_mean_on_a_regular_grid_and_on_each_level():
+    ds = ocean()
+    ds["cell_area"] = (
+        ("lat", "lon"),
+        np.array([[1.0] * 3, [2.0] * 3, [1.0] * 3]),
+        {"units": "km2"},
+    )
+    out = run("global_mean(x, cell_area)", ds)["out"]
+    assert out.dims == ("time", "level")
+    want = np.average(ds["x"].values, axis=(2, 3), weights=ds["cell_area"].values)
+    np.testing.assert_allclose(out.values, want)
+
+
+def test_the_global_mean_is_taken_out_of_each_step_before_the_average():
+    ds = native_data(cells=8, days=31)
+    ds["x"].attrs = {"units": "m"}
+    ds["cell_area"] = ("cell", 1e9 * (1.0 + np.arange(8)), {"units": "m2"})
+    out = run(f"time_mean({ZERO_MEAN})", ds, frequency="mon")["out"]
+    assert out.dims == ("time", "cell") and out.sizes["time"] == 1
+    want = run(ZERO_MEAN, ds)["out"].mean("time")
+    np.testing.assert_allclose(out.values[0], want.values, atol=1e-12)
+
+
+def test_global_mean_is_missing_when_a_cell_has_a_value_but_no_area():
+    ds = sea_level()
+    ds["cell_area"][1] = np.nan  # land: no value there, so its area doesn't matter
+    assert run("global_mean(x, cell_area)", ds)["out"].notnull().all()
+    ds["cell_area"][2] = np.nan
+    assert run("global_mean(x, cell_area)", ds)["out"].isnull().all()
+
+
+def test_global_mean_of_a_step_without_values_is_missing():
+    ds = sea_level()
+    ds["x"][2] = np.nan
+    assert run("global_mean(x, cell_area)", ds)["out"].isnull().values.tolist() == [
+        False,
+        False,
+        True,
+    ]
+
+
+def test_global_mean_stays_lazy():
+    ds = sea_level().chunk(time=1)
+    lazy = run(ZERO_MEAN, ds)["out"]
+    assert lazy.chunks is not None
+    np.testing.assert_array_equal(lazy.values, run(ZERO_MEAN, sea_level())["out"].values)
+
+
+def test_global_mean_refuses_what_it_cant_weight():
+    ds = sea_level()
+    with pytest.raises(MipwrightError, match="1 problem") as err:
+        run("global_mean(cell_area, x)", ds)
+    assert "the area is in 'm', not an area" in str(err.value.problems)
+    ds["one"] = ("time", np.ones(3), {"units": "m2"})
+    with pytest.raises(MipwrightError, match="the area needs dimensions cell, has time"):
+        run("global_mean(x, one)", ds)
+    with pytest.raises(MipwrightError, match="the input has no horizontal dimension"):
+        run("global_mean(one, cell_area)", ds)
+
+
+def test_zos_for_a_band_loses_the_mean_of_the_whole_ocean():
+    """CMIP7 wants zero for the global mean, also of the output for 30S-90S; the cut comes last."""
+    ds = canonical_data()  # lat 60, 0, -60
+    ds["x"].attrs = {"units": "m"}
+    ds["cell_area"] = (("lat", "lon"), np.array([[1.0] * 3, [2.0] * 3, [1.0] * 3]), {"units": "m2"})
+    done = {}
+    for region in ("glb", "30S-90S"):
+        spec = compile_variable(
+            f"ocean.zos.tavg-u-hxy-sea.mon.{region}", horizontal="regular_xy", kinds=CLAIMS
+        )
+        done[region] = finish(run(ZERO_MEAN, ds, name="x"), spec, KINDS).dataset["zos"]
+    weights = xr.DataArray([1.0, 2.0, 1.0], dims="lat")
+    np.testing.assert_allclose(done["glb"].weighted(weights).mean(("lat", "lon")), 0.0, atol=1e-5)
+    np.testing.assert_array_equal(done["30S-90S"].values, done["glb"].values[:, :1])
+    assert done["30S-90S"].min() > 0
 
 
 def test_a_number_is_added_in_the_fields_units():

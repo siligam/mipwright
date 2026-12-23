@@ -70,7 +70,7 @@ If none of these gives exactly one stream, the recipe is refused.
 
 ## Operations
 
-These eight come with mipwright. A plugin can register more, and
+These nine come with mipwright. A plugin can register more, and
 `mipwright plugins` lists all of them.
 
 ### `deaccumulate(x, period=None)`
@@ -135,6 +135,21 @@ than the surface pressure, because that is below the ground.
 | refuses | a field without levels, or on levels that aren't pressures; a second input that isn't a pressure, or has other dimensions than `x` without its levels |
 
 A level exactly at the surface is kept. Where the surface pressure is missing, the result is too.
+
+### `global_mean(x, area)`
+
+The mean over all cells, weighted by their area. `x - global_mean(x, area)` has a global mean of zero.
+
+| Part | Meaning |
+|---|---|
+| `x` | a field on a regular grid or a list of cells |
+| `area` | the cells' areas, in any unit of area: usually a [grid field](model-description.md) |
+| gives | one value for each time step, and for each level if `x` has levels |
+| units of the result | those of `x` |
+| refuses | a second input that isn't an area, or has other dimensions than `x`; a field without horizontal dimensions |
+
+Missing values are left out, together with their area. A cell with a value but no area makes the
+whole mean missing.
 
 ### `wind_speed(u, v)`
 

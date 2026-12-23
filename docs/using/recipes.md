@@ -36,14 +36,14 @@ when there is one:
 [recipe] 'NPPn + NNPd': 1 problem
   - no input 'NNPd'; did you mean 'NPPd'?
 [recipe] 'max(`2t`)': 1 problem
-  - no operation 'max'; operations: above_surface, deaccumulate, relative_humidity, scale, specific_humidity, surface_layer, time_mean, wind_speed
+  - no operation 'max'; operations: above_surface, deaccumulate, global_mean, relative_humidity, scale, specific_humidity, surface_layer, time_mean, wind_speed
 [recipe] 'NPPn ** 2': 1 problem
   - not allowed in a recipe: 'NPPn ** 2'
 ```
 
-## Eight operations
+## Nine operations
 
-mipwright comes with eight. A plugin can add more (they are registered under
+mipwright comes with nine. A plugin can add more (they are registered under
 `mipwright.operations`, like the built-in ones).
 
 **`deaccumulate(x)`** turns a field summed over each model step into a rate per second. The
@@ -72,6 +72,18 @@ extrapolated values. `above_surface(ta, sp)` compares each level with the surfac
 by cell and step by step. On snapshots that is exact. On a monthly mean, with the monthly mean
 surface pressure, it is approximate: where the ground was above the level for part of the month,
 the mean already contains extrapolated values ([ADR 0025](../adr/0025-below-the-ground.md)).
+
+**`global_mean(x, area)`** is the mean over all cells, each counted by its area: one value per time
+step. Its main use is to take that mean out. CMIP7 wants `zos`, the sea surface height, with a global
+mean of zero, and many models write it with another one:
+
+```yaml
+ocean.zos.tavg-u-hxy-sea.mon.glb: ssh - global_mean(ssh, cell_area)
+```
+
+`cell_area` is a field of the model's grid, or any variable with the areas. For a band like `30S-90S` the
+recipe is the same, and what goes is still the mean of the whole ocean, because the band is cut
+afterwards ([ADR 0038](../adr/0038-the-global-mean.md)).
 
 **`wind_speed(u, v)`**, **`relative_humidity(temperature, dewpoint)`** and
 **`specific_humidity(dewpoint, pressure)`** work out what a model doesn't write. For a mean, put

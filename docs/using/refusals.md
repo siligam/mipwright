@@ -22,7 +22,7 @@ The recipe is parsed against the model's variables and the known operations. No 
 
 ```text
 [recipe] 'max(`2t`)': 1 problem
-  - no operation 'max'; operations: above_surface, deaccumulate, relative_humidity, scale, specific_humidity, surface_layer, time_mean, wind_speed
+  - no operation 'max'; operations: above_surface, deaccumulate, global_mean, relative_humidity, scale, specific_humidity, surface_layer, time_mean, wind_speed
 [recipe] 'NPPn ** 2': 1 problem
   - not allowed in a recipe: 'NPPn ** 2'
 ```

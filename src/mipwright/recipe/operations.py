@@ -13,6 +13,8 @@
 - ``above_surface(x, surface_pressure)``: pressure-level data where there is air; missing where
   the level's pressure is higher than the surface pressure, so below the ground (ADR 0025).
   Units unchanged.
+- ``global_mean(x, area)``: the mean over all cells, weighted by their area: one value per step
+  (and level). ``x - global_mean(x, area)`` takes it out (ADR 0038). Units unchanged.
 - ``wind_speed``, ``relative_humidity``, ``specific_humidity``: see ``recipe.air`` (ADR 0026).
 
 >>> import xarray as xr
@@ -35,6 +37,10 @@
 >>> sp = xr.DataArray([85000.0], dims="cell", attrs={"units": "Pa"})
 >>> above_surface(ta, sp).values.tolist()
 [[nan, 250.0]]
+>>> ssh = xr.DataArray([[1.0, 2.0, float("nan")]], dims=("time", "cell"))
+>>> area = xr.DataArray([3.0, 1.0, 5.0], dims="cell", attrs={"units": "m2"})
+>>> global_mean(ssh, area).values.tolist()
+[1.25]
 """
 
 import xarray as xr
@@ -45,6 +51,8 @@ from mipwright.recipe import Operation
 from mipwright.recipe.air import RELATIVE_HUMIDITY, SPECIFIC_HUMIDITY, WIND_SPEED
 from mipwright.recipe.timemean import Periods, mean
 from mipwright.units import Unit, conversion, parse, seconds, to_cf
+
+HORIZONTAL = frozenset(d for dims in canonical.LAYOUT_DIMS.values() for d in dims)
 
 
 def deaccumulate(x: xr.DataArray, period: str | None = None) -> xr.DataArray:
@@ -141,6 +149,36 @@ def _above_surface_units(x: Unit, surface_pressure: Unit) -> Unit:
     return x
 
 
+def global_mean(x: xr.DataArray, area: xr.DataArray) -> xr.DataArray:
+    """The mean of ``x`` over all its cells, weighted by ``area``, for each step and level.
+
+    A missing value is left out together with its area. A cell that has a value but no area makes
+    the mean missing, so it is noticed. Without any value the mean is missing too."""
+    what = f"global_mean({x.name or 'expression'})"
+    over = [d for d in x.dims if d in HORIZONTAL]
+    if not over:
+        raise MipwrightError("recipe", f"{what}: the input has no horizontal dimension")
+    if not set(over) <= set(area.dims) <= set(x.dims):
+        have = ", ".join(str(d) for d in area.dims) or "none"
+        raise MipwrightError(
+            "recipe",
+            f"{what}: the area needs dimensions {', '.join(str(d) for d in over)}, has {have}",
+        )
+    there = x.notnull()
+    size = area.astype("float64")  # float32 sums over many cells lose digits
+    total = (x * size).where(there, 0.0).sum(over, skipna=False)
+    covered = size.where(there, 0.0).sum(over, skipna=False)
+    out = total / covered.where(covered != 0)
+    out.attrs = dict(x.attrs)
+    return out.rename(x.name)
+
+
+def _global_mean_units(x: Unit, area: Unit) -> Unit:
+    if area.dimensionality != parse("m2", layer="recipe").dimensionality:
+        raise MipwrightError("recipe", f"the area is in {to_cf(area)!r}, not an area")
+    return x
+
+
 DEACCUMULATE = Operation(
     "deaccumulate", deaccumulate, _deaccumulate_units, "accumulated field to a rate per second"
 )
@@ -167,6 +205,13 @@ ABOVE_SURFACE = Operation(
     "pressure-level data where there is air, missing below the ground",
 )
 
+GLOBAL_MEAN = Operation(
+    "global_mean",
+    global_mean,
+    _global_mean_units,
+    "mean over all cells, weighted by their area",
+)
+
 BUILTIN = {
     op.name: op
     for op in (
@@ -175,6 +220,7 @@ BUILTIN = {
         TIME_MEAN,
         SURFACE_LAYER,
         ABOVE_SURFACE,
+        GLOBAL_MEAN,
         WIND_SPEED,
         RELATIVE_HUMIDITY,
         SPECIFIC_HUMIDITY,
