@@ -83,6 +83,7 @@ from mipwright.write import (
     split,
     time_range,
     write,
+    years_in_name,
 )
 
 
@@ -591,10 +592,15 @@ def _refuse_masks(branded: str, masks: Mapping[str, str | None]) -> None:
 
 
 def find_files(
-    runfile: RunFile, model: ModelDescription, found: Plugins, need: Needs
+    runfile: RunFile,
+    model: ModelDescription,
+    found: Plugins,
+    need: Needs,
+    years: tuple[int, int] | None = None,
 ) -> dict[str, list[Path]]:
-    """Stage files: each model variable's files for the run's years; all must exist."""
-    first, last = runfile.years
+    """Stage files: each model variable's files for the run's years, or for ``years`` of them;
+    all must exist."""
+    first, last = years or runfile.years
     reader = found.readers.get(model.reader)
     find = file_finder(reader)
     by_variable = {
@@ -1226,17 +1232,24 @@ def keep(
     record: Mapping[str, Any],
     inputs: Sequence[Path],
     changed: Callable[[], list[str]],
+    own_files: Callable[[], Mapping[str, Sequence[Path]]],
     *,
     planned: bool = False,
 ) -> dict[str, Any]:
     """The record of ``target``, which is there, if it can stay: raises with everything that has
-    changed since (ADR 0033). ``changed`` compares the file's own attributes. ``planned``: the
+    changed since (ADR 0033). ``changed`` compares the file's own attributes. ``own_files`` finds
+    the inputs of the target's years, for a target from a shorter run (ADR 0042). ``planned``: the
     ``record`` is ``planned_record``'s, so only what that says is compared."""
     try:
         old = json.loads(record_file.read_text(encoding="utf-8"))
         if not isinstance(old, dict):
             raise ValueError("not a record")
         then = _planned_part(old) if planned else old
+        if later := _added_since(then, record):
+            own = {str(f) for files in own_files().values() for f in files}
+            if not own & later:
+                record = _as_shorter_run(then, record)
+                inputs = [f for f in inputs if str(f) not in later]
         problems = changed_since(then, record) + _newer(inputs, old["started"])
     except (OSError, ValueError, KeyError, TypeError) as err:
         raise MipwrightError(
@@ -1256,6 +1269,40 @@ def keep(
             tuple(problems),
         )
     return old
+
+
+def _added_since(then: Mapping[str, Any], now: Mapping[str, Any]) -> set[str]:
+    """The input files a longer run has more than the record ``then``; empty if any input is
+    another one or lost a file, since that is no longer run.
+
+    >>> short, long = ({"inputs": {"x": {"files": f}}} for f in (["1850"], ["1850", "1851"]))
+    >>> _added_since(short, long), _added_since(long, short)
+    ({'1851'}, set())
+    """
+    old, new = (
+        {n: set(dict(said).get("files", ())) for n, said in dict(record.get("inputs", {})).items()}
+        for record in (then, now)
+    )
+    if old.keys() != new.keys() or any(not old[name] <= new[name] for name in old):
+        return set()
+    return {file for name in old for file in new[name] - old[name]}
+
+
+def _as_shorter_run(then: Mapping[str, Any], now: Mapping[str, Any]) -> dict[str, Any]:
+    """The record ``now`` with what only says how long the run is as in ``then``: the input files,
+    the names of the output's files, and the span of a ``time_mean`` (``over_time_summary``)."""
+    inputs = {
+        name: {**said, **({"files": then["inputs"][name]["files"]} if "files" in said else {})}
+        for name, said in now["inputs"].items()
+    }
+    same = {k: v for k, v in now.items() if k != "output_files"}
+    if "output_files" in then:
+        same["output_files"] = then["output_files"]
+    for key, said in now.items():
+        if isinstance(said, dict) and "input_steps" in said and isinstance(then.get(key), dict):
+            span = ("periods", "input_steps", "from", "until")
+            same[key] = {**said, **{k: v for k, v in then[key].items() if k in span}}
+    return {**same, "inputs": inputs}
 
 
 _PLANNED = ("mipwright", "cmip", "code", "model_facts", "model", "branded", "recipe", "grid_path")
@@ -1386,6 +1433,7 @@ def _one(
                 record,
                 files_read(need, by_variable),
                 partial(changed_attributes, target, spec, runfile.identity, grid_said),
+                partial(find_files, runfile, model, found, need, years_in_name(target)),
             )
             kept[target] = OutputFile(
                 target, kept=True, summary=Summary.from_record(old.get("values"))

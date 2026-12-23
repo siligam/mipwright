@@ -134,6 +134,86 @@ def test_an_input_changed_between_two_files_is_noticed(tmp_path, two_years, monk
     assert sum(line.endswith(".nc:") for line in now.why) == 3  # each file says it
 
 
+def new_years_arrive(tmp_path, *years):
+    """The model wrote the files of ``years`` after the shorter run."""
+    later = datetime.now().timestamp() + 60
+    for year in years:
+        for file in (tmp_path / "outdata").rglob(f"*{year}*.nc"):
+            os.utime(file, (later, later))
+
+
+@pytest.mark.parametrize("output", [TAS, "atmos.tas.tmaxavg-h2m-hxy-u.mon.glb"])
+@pytest.mark.parametrize(
+    ("before", "kept"),
+    [
+        ((1849, 1851), [True, True, False]),  # was several files
+        ((1850, 1851), [False, True, False]),  # was one file, and the run now starts earlier too
+    ],
+)
+def test_a_longer_run_keeps_the_files_of_the_shorter_one(tmp_path, two_years, before, kept, output):
+    two_years(tmp_path)
+    [short] = run(load(tmp_path, [output], before))
+    assert short.error is None
+    written = {f.path: f.path.stat().st_mtime_ns for f in short.files}
+    new_years_arrive(tmp_path, *({*YEARS} - {*range(before[0], before[1] + 1)}))
+    [long] = run(load(tmp_path, [output]), missing=True)
+    assert long.error is None
+    assert times(long) == ["184901-184912", "185001-185112", "185201-185212"]
+    assert [f.kept for f in long.files] == kept
+    assert {f: f.stat().st_mtime_ns for f in written} == written
+    # the values are those of a run that wrote them all
+    [whole] = run(replace(load(tmp_path, [output]), version="v20261221"))
+    for one, other in zip(long.files, whole.files, strict=True):
+        xr.testing.assert_equal(xr.load_dataset(one.path), xr.load_dataset(other.path))
+
+
+def test_status_of_a_run_that_was_made_longer(tmp_path, two_years):
+    two_years(tmp_path)
+    run(load(tmp_path, years=(1849, 1851)))
+    [now] = status(load(tmp_path)).outputs  # which files stay is known only after reading
+    assert now.state == "out of date" and "over another time than this run" in now.why[0]
+    new_years_arrive(tmp_path, 1852)
+    [long] = run(load(tmp_path), missing=True)
+    record = tmp_path / "cmorized" / "records" / "v20261220" / f"{long.files[2].path.stem}.json"
+    said = json.loads(record.read_text())
+    said["started"] = "2100-01-01T00:00:00Z"  # after the new year's files, dated a minute ahead
+    record.write_text(json.dumps(said))
+    [now] = status(load(tmp_path)).outputs
+    assert (now.state, len(now.files), now.why) == ("done", 3, ())
+
+
+def test_a_longer_run_refuses_a_file_that_would_be_different(tmp_path, two_years):
+    two_years(tmp_path)
+    run(load(tmp_path, years=(1849, 1851)))
+    later = datetime.now().timestamp() + 60
+    [file] = (tmp_path / "outdata").rglob("*_2t_1850*.nc")
+    os.utime(file, (later, later))
+    [long] = run(load(tmp_path), missing=True)
+    assert long.error is not None
+    assert long.error.problems == (f"{file}: changed after the output was started",)
+
+
+def test_a_file_made_without_an_input_of_its_own_years_is_refused(tmp_path, two_years):
+    """A file the reader now finds for these years may hold a step that was missing before."""
+    two_years(tmp_path)
+    [_, second] = run(load(tmp_path, years=(1849, 1851)))[0].files
+    record = tmp_path / "cmorized" / "records" / "v20261220" / f"{second.path.stem}.json"
+    said = json.loads(record.read_text())
+    [files] = [said["inputs"][name]["files"] for name in said["inputs"]]
+    files.pop()
+    record.write_text(json.dumps(said))
+    [long] = run(load(tmp_path), missing=True)
+    assert long.error is not None and "another list, 0 no longer there and 2 new" in str(long.error)
+
+
+def test_a_last_file_that_would_now_be_longer_is_in_the_way(tmp_path, two_years):
+    two_years(tmp_path)
+    [short] = run(load(tmp_path, years=(1851, 1852)))
+    [long] = run(load(tmp_path), missing=True)
+    assert long.error is not None and "covers time that other files" in str(long.error)
+    assert long.error.problems == (short.files[0].path.name,)
+
+
 def test_a_file_that_was_removed(tmp_path, two_years):
     two_years(tmp_path)
     [outcome] = run(load(tmp_path))
