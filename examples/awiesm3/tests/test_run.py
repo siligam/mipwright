@@ -155,7 +155,7 @@ def test_outputs_side_by_side_are_the_ones_written_one_by_one(tmp_path, capsys):
                 for ds in (a, b):
                     ds.attrs = {k: v for k, v in ds.attrs.items() if k not in own}
                 xr.testing.assert_identical(a, b)
-    assert len(list((tmp_path / "two" / "records").rglob("*.json"))) == 4
+    assert len(list((tmp_path / "two" / "records").glob("v*/*.json"))) == 4
 
 
 def test_a_killed_process_fails_its_output_and_no_other(tmp_path, monkeypatch):
@@ -308,6 +308,69 @@ def test_missing_writes_what_is_missing_and_keeps_the_rest(tmp_path, jobs):
     assert {line[:4] for line in lines} == {"kept", "ok  "}
 
 
+def histories(tmp_path):
+    """The history of every run, oldest first."""
+    files = (tmp_path / "cmorized" / "records" / "runs").iterdir()
+    return sorted((json.loads(f.read_text()) for f in files), key=lambda h: len(h["outputs"]))
+
+
+@pytest.mark.parametrize("jobs", [1, 2])
+def test_the_history_has_every_output_of_a_run_with_its_failure(tmp_path, jobs):
+    outdata(tmp_path, skip={("tsr", 1851)})
+    [written, failed] = run(RunFile.load(runfile(tmp_path, select=[TAS, RSUT])), jobs=jobs)
+    [history] = histories(tmp_path)
+    assert history["ended"] >= history["started"]
+    assert set(history["code"]) == {"awiesm3", "mipwright"}
+    assert (history["version"], history["years"], history["jobs"]) == (
+        "v20261220",
+        [1850, 1851],
+        jobs,
+    )
+    outputs = history["outputs"]
+    assert list(outputs) == [TAS, RSUT]
+    assert (outputs[TAS]["status"], outputs[TAS]["file"]) == ("written", str(written.path))
+    assert (outputs[RSUT]["status"], outputs[RSUT]["error"]) == ("failed", str(failed.error))
+
+
+def test_each_run_has_a_history_of_its_own(tmp_path):
+    outdata(tmp_path)
+    run(RunFile.load(runfile(tmp_path, select=[TAS])))
+    run(RunFile.load(runfile(tmp_path, select=[TAS, RSUT])), missing=True)
+    first, second = histories(tmp_path)
+    assert [o["status"] for o in first["outputs"].values()] == ["written"]
+    assert [o["status"] for o in second["outputs"].values()] == ["kept", "written"]
+
+
+def test_an_interrupted_run_says_what_it_did_not_reach(tmp_path, monkeypatch):
+    outdata(tmp_path)
+    real = run_module._one
+
+    def interrupted(runfile, model, found, branded, missing):
+        if branded == RSUT:
+            raise KeyboardInterrupt
+        return real(runfile, model, found, branded, missing)
+
+    monkeypatch.setattr(run_module, "_one", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        run(RunFile.load(runfile(tmp_path, select=[TAS, RSUT, TA])))
+    [history] = histories(tmp_path)
+    assert [o["status"] for o in history["outputs"].values()] == [
+        "written",
+        "not reached",
+        "not reached",
+    ]
+
+
+def test_a_history_that_cant_be_written_stops_nothing(tmp_path):
+    outdata(tmp_path)
+    (tmp_path / "cmorized" / "records").mkdir(parents=True)
+    (tmp_path / "cmorized" / "records" / "runs").write_text("a file where the folder should be")
+    said: list[str] = []
+    [outcome] = run(RunFile.load(runfile(tmp_path, select=[TAS])), progress=said.append)
+    assert outcome.error is None
+    assert len([line for line in said if line.startswith("no history of this run: ")]) == 1
+
+
 def written_once(tmp_path):
     """A run file whose output is written, and what ``run(..., missing=True)`` then finds wrong."""
     outdata(tmp_path)
@@ -384,7 +447,7 @@ def test_missing_refuses_a_file_older_than_its_input(tmp_path):
 
 def test_missing_refuses_a_file_whose_input_changed_while_it_was_made(tmp_path):
     again = written_once(tmp_path)
-    [record] = (tmp_path / "cmorized" / "records").rglob("*.json")
+    [record] = (tmp_path / "cmorized" / "records").glob("v*/*.json")
     content = json.loads(record.read_text())
     [other] = (tmp_path / "outdata").rglob("*_2t_1850*.nc")
     [file] = (tmp_path / "outdata").rglob("*_2t_1851*.nc")
@@ -410,7 +473,7 @@ def test_missing_refuses_a_file_without_a_record_it_can_read(tmp_path, content):
     outdata(tmp_path)
     rf = RunFile.load(runfile(tmp_path, select=[TAS]))
     run(rf)
-    [record] = (tmp_path / "cmorized" / "records").rglob("*.json")
+    [record] = (tmp_path / "cmorized" / "records").glob("v*/*.json")
     record.unlink() if content is None else record.write_text(content)
     [outcome] = run(rf, missing=True)
     assert outcome.error is not None

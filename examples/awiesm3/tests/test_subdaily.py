@@ -103,7 +103,7 @@ def test_averaging_too_early_is_said_and_the_output_written(tmp_path, capsys, in
     assert stage.status == "ok" and any(n.startswith(said) for n in stage.notes) == inside
     assert main(["run", str(path)]) == 0
     assert (said in capsys.readouterr().out) == inside
-    (record,) = (tmp_path / "cmorized" / "records").rglob("*.json")
+    (record,) = (tmp_path / "cmorized" / "records").glob("v*/*.json")
     assert ("averaging_order" in json.loads(record.read_text())) == inside
     assert len(list((tmp_path / "cmorized").rglob("*.nc"))) == 1
 
