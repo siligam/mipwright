@@ -103,6 +103,37 @@ From `mipwright.errors`. Raise it for anything a user can fix.
 | `message` | one line |
 | `problems` | every problem found, not only the first |
 
+## Helpers
+
+For readers and grid providers. You don't have to use them, but they save work and give the same messages
+as the rest of mipwright.
+
+From `mipwright.model`:
+
+| Name | What it is for |
+|---|---|
+| `ModelDescription.from_yaml(path)` | reads the model description, for the function an entry point names |
+| `Grid`, `ModelVariable` | what a grid provider and a reader are given. Their attributes are the keys of the [model description](model-description.md). |
+| `by_file_name(variables)` | the variables by their name in the files; refuses two that have the same |
+| `year_files(variable, directory, year)` | the files mipwright looks for by itself, for a `files` method that adds to them |
+
+From `mipwright.units`:
+
+| Name | What it is for |
+|---|---|
+| `resolve(name, found, declared, correction)` | the units of a variable, from what the file says, the description's `units` and its `units_correction`. The result has `units`, `source` (`file`, or what goes into `units_source`) and `note`. |
+| `conversion(source, target, layer=..., what=...)` | how to get from one unit to another. `apply(data)` does it. `layer` and `what` are for the error message. |
+
+From `mipwright.canonical`:
+
+| Name | What it is for |
+|---|---|
+| `require(ds, source)` | returns `ds` if it is canonical, otherwise raises every problem |
+| `problems(ds)` | the same problems as a list |
+| `TIME`, `LAT`, `LON`, `CELL`, `LEVEL`, `BOUND`, `VERTEX` | the names of the [dimensions](canonical-form.md#dimensions) |
+| `TIME_BOUNDS`, `LEVEL_BOUNDS`, `VERTICES` | the names of the [bounds](canonical-form.md#coordinates-and-bounds). `VERTICES` has two, for latitude and longitude. |
+| `ACCUMULATED` | the name of the attribute `accumulated` |
+
 ## The conformance kit
 
 From `mipwright.conformance`. [Test files and the conformance kit](../plugin/testing.md) has a

@@ -28,6 +28,8 @@ it with, or write a new `output.version`.
 - `mipwright status` has a new state, `running`, for an output a run is working on. It is also in `--json`, and
   the history of runs has it as a `status`.
 - `mipwright diagnose --json` lists every file a run would write, as `would_write` of each output.
+- The [Python reference](https://siligam.github.io/mipwright/reference/python/#helpers) lists every name a plugin
+  can import. Some that the AWI-ESM3 example uses were missing.
 - In `mipwright status --json` and in the history of runs, `files` (a list) replaces `file`. In Python,
   `Outcome` and `OutputStatus` have `files` too.
 

@@ -60,6 +60,9 @@ The rows that aren't plain renames are the interesting ones:
 - **End with `canonical.require(ds, "the <name> reader")`.** It lists every way the dataset
   isn't canonical, all at once.
 
+The [Python reference](../reference/python.md#helpers) lists what you can import from mipwright for this.
+Everything that isn't on that page is internal and may change.
+
 !!! warning "Merging loses attributes"
     AWI-ESM3's reader reads each variable on its own, then merges them into one dataset. The
     merge drops every variable's attributes, so the reader puts them back afterwards. Without
