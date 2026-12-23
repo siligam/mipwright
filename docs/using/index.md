@@ -48,7 +48,7 @@ A run that needs another version of the tables or the vocabulary names it in its
 
 ## The two files
 
-What is left is two files and two commands. A round goes like this:
+What is left is two files and a few commands. A round goes like this:
 
 1. **[The run file](run-file.md)** says whose run it is, where its files are, which years to
    write and where the outputs go. One per run.
@@ -59,8 +59,19 @@ What is left is two files and two commands. A round goes like this:
    it says and which file to change for each problem.
 4. **`mipwright run`** writes the files. Each one gets a run record that says how it was made,
    including anything mipwright had to assume. [Files and records](records.md) shows what to
-   look at before the files leave your hands. `mipwright status` says how far a run file is, and
-   `mipwright compare` what changed between two versions.
+   look at before the files leave your hands.
+
+After that, these help:
+
+| Command | When you want to |
+|---|---|
+| [`mipwright status`](records.md#how-far-is-it) | see which outputs are done, out of date, failed or missing |
+| [`mipwright run --missing`](records.md#after-a-failure) | write the rest after a failure |
+| [`mipwright compare`](records.md#what-changed-between-two-versions) | see what changed between two versions of the outputs |
+| [`mipwright versions`](run-file.md#tables-and-vocabulary-versions) | use other CMIP7 tables or another vocabulary |
+| [`mipwright grids`](../plugin/model.md) | find the CMIP7 label of a grid, for a model description |
+
+[Command line](../reference/cli.md) lists every command and option.
 
 When mipwright refuses something, it says why and names the part at fault.
 [When mipwright says no](refusals.md) collects the refusals you are most likely to meet, by
@@ -68,4 +79,4 @@ stage, with what to do about each one.
 
 !!! tip "Start small"
     `--only <branded name>` (repeatable) works on one output at a time, and `input.months` in
-    the run file narrows a test to a few months. Both commands take `--only`.
+    the run file narrows a test to a few months. `diagnose`, `run`, `status` and `compare` all take `--only`.

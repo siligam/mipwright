@@ -9,6 +9,7 @@ part of an earlier one (`time_mean`: 8, then 17), so where two differ, the later
 
 | Task | Code | Tests |
 |------|------|-------|
+| Errors with the layer at fault; results of checks | `src/mipwright/errors.py`, `src/mipwright/findings.py` | their docstring examples |
 | Units: CF strings, conversions, where a variable's units come from | `src/mipwright/units.py` | `tests/test_units.py` |
 | Canonical form (names by role, masks, levels) | `src/mipwright/canonical.py` | `tests/test_canonical.py` |
 | Model description (YAML catalogue), readers, grid providers | `src/mipwright/model/` | `tests/test_model.py` |
@@ -23,6 +24,8 @@ part of an earlier one (`time_mean`: 8, then 17), so where two differ, the later
 | CMIP7 vocabularies (esgvoc, the only importer) | `src/mipwright/spec/vocab.py` | `tests/test_write.py`, `tests/test_versions.py` |
 | Choosing the tables and the vocabulary, `mipwright versions` (ADR 0024) | `src/mipwright/versions.py`, `src/mipwright/spec/tables_install.py`, `src/mipwright/spec/vocab.py` | `tests/test_versions.py` |
 | Running a run file (`mipwright run`), run records | `src/mipwright/run.py`, `src/mipwright/cli.py` | `tests/test_read_stage.py`, `examples/awiesm3/tests/test_run.py` |
+| What each run did, failures included (ADR 0034) | `src/mipwright/history.py` | `examples/awiesm3/tests/test_run.py` |
+| Which code made a file: a hash of the source and the commit (ADR 0032) | `src/mipwright/fingerprint.py` | `tests/test_fingerprint.py` |
 | Diagnosing a run file (every stage, nothing written) | `src/mipwright/diagnose.py` | `examples/awiesm3/tests/test_diagnose.py` |
 | How far a run file is: done, out of date, failed, missing (ADR 0036) | `src/mipwright/status.py` | `examples/awiesm3/tests/test_status.py` |
 | What differs between two versions, and by how much (ADR 0037) | `src/mipwright/compare.py` | `examples/awiesm3/tests/test_compare.py` |
@@ -62,6 +65,9 @@ Run `uv run pre-commit install` once per clone and NEVER commit with `--no-verif
 - Warnings are errors in tests; fix the cause.
 - NEVER add an entry to `KNOWN` in the official checker test to make a new finding pass: fix
   the cause, and add a mipwright check that catches it too. An entry needs its reason.
+
+- ALWAYS update the docs in the same pull request as the code: `docs/development/docs.md` says which
+  pages and pictures a change touches. `tests/test_docs_in_step.py` finds only part of it.
 
 ## Writing
 

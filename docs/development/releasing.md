@@ -18,6 +18,9 @@ In a pull request:
 2. In `CHANGELOG.md`, give the version its date. Say what people have to change, not only what is new.
 3. Put the new tag into the install commands in [Using mipwright](../using/index.md#install-it).
 
+4. Read the overview pages and look at the pictures, next to the changelog
+   ([the list](docs.md#before-a-release)). The tests can't see an outdated sentence.
+
 The checks on the pull request also build the wheels, install them into an empty environment and run the
 [quick start](../quickstart.md) with them. That finds a file that is missing from the package, which the
 other tests can't.

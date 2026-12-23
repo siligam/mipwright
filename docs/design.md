@@ -30,7 +30,18 @@ says why.</figcaption>
 | Spec | `spec/` | core | data request, CMOR tables, CVs |
 | Axis kinds | `kinds/` | core or plugin | one kind of axis: finishing and checks |
 | Finishing | `finish.py` | core | the fixed sequence from a result to the output |
-| Edges | `write.py`, `summary.py`, `run.py`, `diagnose.py`, `status.py` | core | files, run files, run records |
+| Edges | `write.py`, `run.py`, `diagnose.py`, `status.py`, `compare.py`, `cli.py` | core | files, run files, run records |
+
+Next to the layers there are small modules with one job each:
+
+| Module | Job |
+|--------|-----|
+| `units.py`, `timemethod.py` | the rules for units and for how a value was sampled in time |
+| `region.py` | the cut to a latitude band |
+| `summary.py`, `fingerprint.py`, `history.py` | what goes into the records: the values, which code it was, what each run did |
+| `versions.py` | installing and choosing the CMIP7 tables and the vocabulary |
+| `plugins.py`, `conformance.py` | finding plugins, and checking a model plugin |
+| `errors.py`, `findings.py` | how a problem and the result of a check are reported |
 
 Errors carry their layer (`[recipe] ...`, `[model] ...`) so a user knows which file to fix.
 

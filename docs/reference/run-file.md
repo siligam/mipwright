@@ -78,7 +78,7 @@ The data must cover this span, and what lies outside it is cut.
 
 | Key | Required | Value |
 |---|---|---|
-| `root` | yes | The top directory. Files go below it in the CMIP7 layout, run records in `records/<version>/`. |
+| `root` | yes | The top directory. Files go below it in the CMIP7 layout, run records in `records/<version>/`, and [what happened in each run](../using/records.md#what-happened-in-each-run) in `records/runs/`. |
 | `version` | no | The version directory, like `v20261222`. Default: today's date (UTC). |
 
 A file that exists is never overwritten, and none is written next to one with some of the same years.

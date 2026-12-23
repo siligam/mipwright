@@ -54,7 +54,12 @@ identity:
   source_id: AWI-ESM3-5-2-cc-LR
   experiment_id: esm-hist
   variant_label: r1i1p1f1
-  # ... nominal resolution, licence and the parent experiment
+  license_id: CC-BY-4.0
+  parent:
+    variant_label: r1i1p1f1
+    time_units: days since 1850-01-01
+    branch_time_in_parent: 1826
+    branch_time_in_child: 0
 input:
   directory: outdata
   years: [1850, 1851]
@@ -204,13 +209,19 @@ cmorized/MIP-DRS7/CMIP7/CMIP/AWI/AWI-ESM3-5-2-cc-LR/esm-hist/r1i1p1f1/glb/mon/ta
 ```
 
 **11. record.** Next to the outputs, under `cmorized/records/v20261221/`, each file gets a run
-record. It
-says which files were read and from which stream, what the recipe was, how the units were
-converted, how each input was sampled in time and where that came from, and the result of every
-check:
+record. It says which code and which CMIP7 tables made the file, which files were read and from which
+stream, what the recipe was, how the units were converted, how each input was sampled in time and
+where that came from, the result of every check, and the mean, minimum and maximum of the values.
+Shortened, for a run at the model's real grid size:
 
 ```json
 {
+  "mipwright": "0.1.0",
+  "cmip": {"tables": "DR-1.2.2.6-v1.0.1", "vocabulary": "2.5.11", "universe": "3.4.12", "tested": true},
+  "code": {
+    "awiesm3": {"version": "0.1.0", "source": "sha256:86ac5e5b95377ccf", "commit": "38577ead3214"},
+    "mipwright": {"version": "0.1.0", "source": "sha256:21edbef8429d744d", "commit": "38577ead3214"}
+  },
   "branded": "atmos.tas.tavg-h2m-hxy-u.mon.glb",
   "recipe": "`2t`",
   "inputs": {
@@ -225,9 +236,13 @@ check:
   "output_units": "K",
   "conversion": {"scale": 1.0, "offset": 0.0},
   "time_method": {"2t": "mean (file)"},
-  "checks": {"variable.attrs": "pass", "...": "...", "scalar.value": "pass"}
+  "checks": {"variable.attrs": "pass", "...": "...", "scalar.value": "pass"},
+  "values": {"mean": 287.7, "minimum": 247.0, "maximum": 302.2, "weights": ["area"]}
 }
 ```
+
+`run` ends with a table of these values, for someone who knows the model to look at: no check can tell
+that a flux has the wrong sign. [Files and records](using/records.md) explains every entry.
 
 When mipwright had to assume something, the record says so in its own entry
 (`assumed_time_method`, `assumed_scale`), so that it can be reviewed later.

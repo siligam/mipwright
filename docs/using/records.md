@@ -195,7 +195,7 @@ time:
 
 ```json
 {
-  "mipwright": "0.0.1",
+  "mipwright": "0.1.0",
   "cmip": {
     "tables": "DR-1.2.2.6-v1.0.1",
     "vocabulary": "2.5.11",
@@ -203,8 +203,8 @@ time:
     "tested": true
   },
   "code": {
-    "awiesm3": {"version": "0.1.0", "source": "sha256:fdcfb112917562b4", "commit": "f777a1e54d09"},
-    "mipwright": {"version": "0.0.1", "source": "sha256:099558a608f1ef08", "commit": "f777a1e54d09"}
+    "awiesm3": {"version": "0.1.0", "source": "sha256:86ac5e5b95377ccf", "commit": "38577ead3214"},
+    "mipwright": {"version": "0.1.0", "source": "sha256:21edbef8429d744d", "commit": "38577ead3214"}
   },
   "model_facts": "sha256:4ca5d274304bd622",
   "run_file": ".../run.yaml",
@@ -244,8 +244,8 @@ time:
     "scalar.value": "pass"
   },
   "values": {"mean": 287.7, "minimum": 247.0, "maximum": 302.2, "weights": ["area"]},
-  "started": "2026-12-21T23:03:05Z",
-  "written": "2026-12-21T23:03:17Z"
+  "started": "2026-12-23T08:46:07Z",
+  "written": "2026-12-23T08:46:07Z"
 }
 ```
 
@@ -253,6 +253,8 @@ What each part answers:
 
 | entry | answers |
 |---|---|
+| `mipwright`, `started`, `written` | which version of mipwright, when it began with this output, and when the file was there |
+| `run_file`, `model`, `branded`, `output` | which run file and model, which output, and the path the file was written to |
 | `cmip` | which CMOR tables, vocabulary and universe the file was written by, and whether that is the tested combination |
 | `code` | which code made it: for mipwright and the model's package, the version, a hash of the Python files, and the git commit where there is one (`+changes`: the files differ from it) |
 | `model_facts` | a hash of what the model description says about this output's inputs: units, streams, grid |
@@ -284,7 +286,7 @@ file per run, named after its start:
 
 ```json
 {
-  "mipwright": "0.0.1",
+  "mipwright": "0.1.0",
   "code": {...},
   "cmip": {...},
   "run_file": ".../run.yaml",
@@ -293,11 +295,11 @@ file per run, named after its start:
   "years": [1850, 1851],
   "jobs": 1,
   "missing": false,
-  "started": "2026-12-23T01:40:02Z",
-  "ended": "2026-12-23T01:40:05Z",
+  "started": "2026-12-23T08:46:07Z",
+  "ended": "2026-12-23T08:46:07Z",
   "outputs": {
-    "atmos.tas.tavg-h2m-hxy-u.mon.glb": {"status": "written", "at": "2026-12-23T01:40:03Z", "file": "..."},
-    "atmos.rsut.tavg-u-hxy-u.mon.glb": {"status": "failed", "at": "2026-12-23T01:40:05Z", "error": "..."}
+    "atmos.rsut.tavg-u-hxy-u.mon.glb": {"status": "failed", "at": "2026-12-23T08:46:07Z", "error": "..."},
+    "atmos.tas.tavg-h2m-hxy-u.mon.glb": {"status": "written", "at": "2026-12-23T08:46:07Z", "file": "..."}
   }
 }
 ```

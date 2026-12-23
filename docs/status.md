@@ -51,6 +51,10 @@ numbers are counted by a test, not by hand.</figcaption>
 
 - **Monthly extremes from daily data.** No operation takes a maximum or minimum over time, so a
   monthly maximum needs a monthly stream from the model.
+- **A long run as several files.** A run that is too long for one file is refused, with how many time
+  steps fit. Split the years over several run files yourself.
+- **A global mean taken out.** CMIP7 wants `zos` with a global mean of zero, and no operation subtracts
+  one. If the model doesn't write it that way, the plugin has to bring its own operation.
 - **Snapshots picked from more frequent ones.** A 6-hourly snapshot can't be taken from an hourly
   stream; it needs a 6-hourly one.
 - **Leaving out exactly what is below the ground, in a mean.** On pressure levels, CMIP7 asks for
@@ -64,3 +68,4 @@ numbers are counted by a test, not by hand.</figcaption>
 ## Next
 
 - A template for a model plugin.
+- The [open issues](https://github.com/siligam/mipwright/issues), among them the first three points above.

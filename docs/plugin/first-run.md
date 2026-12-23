@@ -137,6 +137,18 @@ $ mipwright run run.yaml
 Both commands take `--only <branded name>` (repeatable) to work on one output at a time.
 `diagnose --json` gives the same report as data, for scripts and agents.
 
+`run` ends with a table of each output's mean, minimum and maximum. For a new plugin, read it line by
+line. A flux with the wrong sign or a factor that is off passes every check, and shows here
+([Look at the values](../using/records.md#look-at-the-values)).
+
+You will change the plugin after that, and write again. Three commands help with it:
+
+- `mipwright status run.yaml` says which outputs are done, and which were made before your last change.
+- `mipwright run run.yaml --missing` writes only what isn't there yet, after a failure for example.
+- `mipwright compare` takes two versions of the outputs and says what your change did to the values.
+
+[Files and records](../using/records.md) explains all three.
+
 ## Checklist
 
 - [ ] Entry points for the model and reader (and grid provider). `mipwright plugins` lists them.
@@ -152,3 +164,4 @@ Both commands take `--only <branded name>` (repeatable) to work on one output at
 - [ ] Scales: `factor_review` is empty.
 - [ ] Conformance test over two years passes, plus one test per fact found the hard way.
 - [ ] `mipwright diagnose` is clean on real output, then `mipwright run`.
+- [ ] Someone who knows the model has looked at the table of values.

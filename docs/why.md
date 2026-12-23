@@ -87,5 +87,9 @@ into the output's run record, so it can be reviewed rather than hidden.
 - **One line per output.** The science is visible, and nothing else is in the way.
 - **Checked files.** Every output is checked by mipwright and is meant to pass the official CMIP7
   checker.
-- **A record of every decision.** Which files were read, which units were converted, and what was
-  assumed.
+- **A record of every decision.** Which files were read, which units were converted, what was
+  assumed, and which code made the file.
+- **Numbers for a person to look at.** No check knows that a flux has the wrong sign. So each run
+  ends with the mean, minimum and maximum of every output.
+- **Runs you can continue and compare.** After a failure, mipwright writes only what is missing. After
+  a change, it says which outputs are different, and by how much.
