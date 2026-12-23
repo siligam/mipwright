@@ -8,6 +8,8 @@
 - ``time_mean(x)``: the mean over each period of the output's frequency (a month for ``mon``),
   weighted by step length, with new time bounds (``recipe.timemean``, ADR 0017). The period is
   the output's, not written in the recipe. Units unchanged.
+- ``time_max(x)``, ``time_min(x)``: the highest or lowest value in each period, from input that
+  holds maxima or minima already (ADR 0039). Otherwise like ``time_mean``.
 - ``surface_layer(x)``: the model's uppermost ocean layer of depth-level data, as it is: no
   interpolation to a depth, no integral (ADR 0018). The level dimension goes. Units unchanged.
 - ``above_surface(x, surface_pressure)``: pressure-level data where there is air; missing where
@@ -49,7 +51,7 @@ from mipwright import canonical
 from mipwright.errors import MipwrightError
 from mipwright.recipe import Operation
 from mipwright.recipe.air import RELATIVE_HUMIDITY, SPECIFIC_HUMIDITY, WIND_SPEED
-from mipwright.recipe.timemean import Periods, mean
+from mipwright.recipe.timemean import Periods, extreme, mean
 from mipwright.units import Unit, conversion, parse, seconds, to_cf
 
 HORIZONTAL = frozenset(d for dims in canonical.LAYOUT_DIMS.values() for d in dims)
@@ -91,7 +93,17 @@ def time_mean(x: xr.DataArray, periods: Periods) -> xr.DataArray:
     return mean(x, periods)
 
 
-def _time_mean_units(x: Unit) -> Unit:
+def time_max(x: xr.DataArray, periods: Periods) -> xr.DataArray:
+    """The highest value of ``x`` in each of ``periods`` (evaluate passes them)."""
+    return extreme(x, periods, "max")
+
+
+def time_min(x: xr.DataArray, periods: Periods) -> xr.DataArray:
+    """The lowest value of ``x`` in each of ``periods`` (evaluate passes them)."""
+    return extreme(x, periods, "min")
+
+
+def _over_time_units(x: Unit) -> Unit:
     return x
 
 
@@ -186,9 +198,27 @@ SCALE = Operation("scale", scale, _scale_units, "multiply by a number with units
 TIME_MEAN = Operation(
     "time_mean",
     time_mean,
-    _time_mean_units,
+    _over_time_units,
     "mean over each period of the output's frequency",
     resamples_time=True,
+)
+
+TIME_MAX = Operation(
+    "time_max",
+    time_max,
+    _over_time_units,
+    "highest value in each period of the output's frequency, from maxima",
+    resamples_time=True,
+    time_method="maximum",
+)
+
+TIME_MIN = Operation(
+    "time_min",
+    time_min,
+    _over_time_units,
+    "lowest value in each period of the output's frequency, from minima",
+    resamples_time=True,
+    time_method="minimum",
 )
 
 SURFACE_LAYER = Operation(
@@ -218,6 +248,8 @@ BUILTIN = {
         DEACCUMULATE,
         SCALE,
         TIME_MEAN,
+        TIME_MAX,
+        TIME_MIN,
         SURFACE_LAYER,
         ABOVE_SURFACE,
         GLOBAL_MEAN,

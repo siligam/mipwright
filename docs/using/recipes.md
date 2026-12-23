@@ -36,14 +36,14 @@ when there is one:
 [recipe] 'NPPn + NNPd': 1 problem
   - no input 'NNPd'; did you mean 'NPPd'?
 [recipe] 'max(`2t`)': 1 problem
-  - no operation 'max'; operations: above_surface, deaccumulate, global_mean, relative_humidity, scale, specific_humidity, surface_layer, time_mean, wind_speed
+  - no operation 'max'; operations: above_surface, deaccumulate, global_mean, relative_humidity, scale, specific_humidity, surface_layer, time_max, time_mean, time_min, wind_speed
 [recipe] 'NPPn ** 2': 1 problem
   - not allowed in a recipe: 'NPPn ** 2'
 ```
 
-## Nine operations
+## Eleven operations
 
-mipwright comes with nine. A plugin can add more (they are registered under
+mipwright comes with eleven. A plugin can add more (they are registered under
 `mipwright.operations`, like the built-in ones).
 
 **`deaccumulate(x)`** turns a field summed over each model step into a rate per second. The
@@ -61,6 +61,10 @@ say it. It is only for outputs that are means ([Time methods](../concepts/time-m
 why). Steps are weighted by their length. A gap or a partial month is refused, not averaged
 over. Every input must be inside the `time_mean`: `time_mean(NPPn) + NPPd` would add a monthly
 axis to a daily one, so it is refused.
+
+**`time_max(x)`** and **`time_min(x)`** take the highest or lowest value of each period instead. They need
+input that holds maxima or minima already: the strongest gust of a month comes from the strongest gust of
+each hour, `time_max(wsg10)`. From hourly means the result would be too low, so that is refused.
 
 **`surface_layer(x)`** takes the uppermost layer of data on depth levels, as it is: no
 interpolation to a depth, no integral. It is for the ocean's surface outputs (branding `ols`),

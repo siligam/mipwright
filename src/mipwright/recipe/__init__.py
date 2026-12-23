@@ -54,6 +54,8 @@ class Operation:
     An operation that ``resamples_time`` (``time_mean``) makes a new time axis: evaluate works
     out its periods from the input's time bounds and the output's frequency first, passes them
     as the last positional argument, and gives the result the periods' time bounds (ADR 0017).
+    ``time_method`` is what it makes of each period (``time_max``: ``maximum``); only an output
+    whose last ``time:`` method is the same can use it (ADR 0039).
 
     An operation that is not ``linear`` (``wind_speed``) gives something else on means than the
     mean of what it gives on single steps, so averaging comes last. A run warns where a recipe or
@@ -65,6 +67,7 @@ class Operation:
     description: str
     resamples_time: bool = False
     linear: bool = True
+    time_method: str = "mean"
 
 
 @dataclass(frozen=True)
@@ -217,7 +220,7 @@ def _one_time_axis(
         if op:
             found.append(op)
             if inside:
-                problems.append(f"{op} inside {inside}: one time mean at a time")
+                problems.append(f"{op} inside {inside}: one operation over time at a time")
             inside = op
         if isinstance(n, ast.Name) and not inside:
             outside.append(names.get(n.id, n.id))
@@ -239,7 +242,7 @@ def _one_time_axis(
 @dataclass(frozen=True)
 class NonLinearUse:
     """One call of an operation that is not linear: every input under it, and those that a
-    ``time_mean`` inside it averages first. Both sorted."""
+    ``time_mean`` (or another operation over time) inside it takes first. Both sorted."""
 
     operation: str
     inputs: tuple[str, ...]

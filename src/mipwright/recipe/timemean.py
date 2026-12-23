@@ -1,4 +1,4 @@
-"""Averaging over time, to the output's frequency (ADR 0017).
+"""Means, maxima and minima over time, to the output's frequency (ADR 0017, ADR 0039).
 
 Two parts, so correctness is settled before any data is computed:
 
@@ -9,6 +9,8 @@ Two parts, so correctness is settled before any data is computed:
 - ``mean(x, found)`` builds the weighted mean lazily: nothing is read until the result is
   written. A missing value in a step makes its period missing (no ``skipna``): values whose
   missing means something known were filled in by the read stage (ADR 0016).
+- ``extreme(x, found, "max")`` takes the highest value of each period the same way, ``"min"`` the
+  lowest. The steps' lengths don't matter to it.
 
 Output bounds are [period start, next period start), in the model's calendar; the time stamp
 is in the middle. Weights are the steps' lengths, so steps of different lengths average right.
@@ -29,7 +31,7 @@ mipwright.errors.MipwrightError: [recipe] time_mean(a_ice): the input doesn't co
 
 import datetime
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 import pandas as pd
@@ -39,7 +41,7 @@ from mipwright import canonical
 from mipwright.errors import MipwrightError
 
 FREQUENCIES = ("3hr", "6hr", "day", "mon", "yr")
-"""Output frequencies a time mean can make."""
+"""Output frequencies an operation over time can make."""
 HOURS = {"3hr": 3, "6hr": 6}
 """The periods of these start at midnight and every so many hours after it."""
 
@@ -50,23 +52,27 @@ _MIDNIGHT = {"hour": 0, "minute": 0, "second": 0, "microsecond": 0}
 class Periods:
     """Which input steps make each output period. ``steps`` holds one slice of input steps per
     period, ``weights`` each input step's length in seconds, ``bounds`` (periods x 2) and
-    ``stamps`` the output time axis, of the input's time type (cftime or datetime64)."""
+    ``stamps`` the output time axis, of the input's time type (cftime or datetime64).
+    ``operation`` is the one in the recipe they were worked out for."""
 
     frequency: str
     steps: tuple[slice, ...]
     weights: np.ndarray
     bounds: np.ndarray
     stamps: np.ndarray
+    operation: str = "time_mean"
 
 
-def periods(bounds: xr.DataArray, frequency: str, what: str) -> Periods:
-    """The output periods of ``frequency`` the input steps with ``bounds`` make; ``what`` names
-    the input in errors. Every problem is reported at once."""
-    where = f"time_mean({what})"
+def periods(
+    bounds: xr.DataArray, frequency: str, what: str, operation: str = "time_mean"
+) -> Periods:
+    """The output periods of ``frequency`` the input steps with ``bounds`` make; ``operation`` and
+    ``what``, its input, name the place in errors. Every problem is reported at once."""
+    where = f"{operation}({what})"
     if frequency not in FREQUENCIES:
         raise MipwrightError(
             "recipe",
-            f"{where}: can't average to {frequency!r}; one of {', '.join(FREQUENCIES)}",
+            f"{where}: can't make {frequency!r} values; one of {', '.join(FREQUENCIES)}",
         )
     values = np.asarray(bounds.values)
     lo, hi = _times(values[:, 0]), _times(values[:, 1])
@@ -106,28 +112,52 @@ def periods(bounds: xr.DataArray, frequency: str, what: str) -> Periods:
         weights,
         _like(values, [t for pair in out for t in pair]).reshape(-1, 2),
         _like(values, [a + (b - a) / 2 for a, b in out]),
+        operation,
     )
 
 
 def mean(x: xr.DataArray, found: Periods) -> xr.DataArray:
     """The mean of ``x`` over each period, weighted by step length; lazy. Refuses accumulated
     data: a sum over steps must be a rate first (``deaccumulate``)."""
+    _check(x, "time_mean")
+    k = _equal_steps(found)
+    return _on_periods(_mean_reshaped(x, found, k) if k else _mean_per_period(x, found), x, found)
+
+
+def extreme(x: xr.DataArray, found: Periods, which: Literal["max", "min"]) -> xr.DataArray:
+    """The highest (``max``) or lowest (``min``) value of ``x`` in each period; lazy. Refuses
+    accumulated data, like ``mean``."""
+    _check(x, f"time_{which}")
+    k = _equal_steps(found)
+    if k:
+        out = getattr(_reshaped(x, k), which)("_step", skipna=False)
+    else:
+        parts = [getattr(part, which)(canonical.TIME, skipna=False) for part in _slices(x, found)]
+        out = _joined(parts)
+    return _on_periods(out, x, found)
+
+
+def _check(x: xr.DataArray, operation: str) -> None:
+    """``x`` has a time axis and is no sum over steps, or an error in ``operation``'s name."""
     if x.attrs.get(canonical.ACCUMULATED):
         raise MipwrightError(
             "recipe",
-            f"time_mean({x.name or 'expression'}): accumulated over "
+            f"{operation}({x.name or 'expression'}): accumulated over "
             f"{x.attrs[canonical.ACCUMULATED]}; deaccumulate it first",
         )
     if canonical.TIME not in x.dims:
         name = x.name or "expression"
         raise MipwrightError(
             "recipe",
-            f"time_mean({name}): has no time axis; put it in the time_mean of a field that has "
-            f"one, like time_mean(x * {name})",
+            f"{operation}({name}): has no time axis; put it in the {operation} of a field that has "
+            f"one, like {operation}(x * {name})",
         )
+
+
+def _on_periods(out: xr.DataArray, x: xr.DataArray, found: Periods) -> xr.DataArray:
+    """``out``, one value per period, with the periods' time stamps and ``x``'s name and
+    attributes."""
     time = x[canonical.TIME]
-    k = _equal_steps(found)
-    out = _mean_reshaped(x, found, k) if k else _mean_per_period(x, found)
     stamps = xr.Variable(canonical.TIME, found.stamps, attrs=dict(time.attrs))
     stamps.encoding = {k: v for k, v in time.encoding.items() if k in ("calendar", "units")}
     out = out.assign_coords({canonical.TIME: stamps})
@@ -142,28 +172,41 @@ def _equal_steps(found: Periods) -> int | None:
     return lengths.pop() if len(lengths) == 1 else None
 
 
-def _mean_reshaped(x: xr.DataArray, found: Periods, k: int) -> xr.DataArray:
-    """Periods of ``k`` steps each: time reshaped to (period, step), one weighted sum. The task
-    graph grows with the chunks, not with the periods (a century of hourly data to daily
-    means is 36 524 periods)."""
+def _reshaped(x: xr.DataArray, k: int) -> xr.DataArray:
+    """Periods of ``k`` steps each: time reshaped to (period, step), so one reduction does them
+    all. The task graph grows with the chunks, not with the periods (a century of hourly data to
+    daily values is 36 524 periods)."""
     x = x.drop_vars(canonical.TIME, errors="ignore")
     if x.chunks is not None:  # whole periods in each chunk, so the reshape moves no data
         size = max(x.chunksizes[canonical.TIME])
         x = x.chunk({canonical.TIME: max(k, size // k * k)})
+    return x.coarsen({canonical.TIME: k}).construct({canonical.TIME: (canonical.TIME, "_step")})
+
+
+def _mean_reshaped(x: xr.DataArray, found: Periods, k: int) -> xr.DataArray:
+    """Periods of ``k`` steps each: one weighted sum."""
     w = found.weights.reshape(-1, k)
     weights = xr.DataArray(w / w.sum(axis=1, keepdims=True), dims=(canonical.TIME, "_step"))
-    steps = x.coarsen({canonical.TIME: k}).construct({canonical.TIME: (canonical.TIME, "_step")})
-    return (steps * weights).sum("_step", skipna=False)
+    return (_reshaped(x, k) * weights).sum("_step", skipna=False)
 
 
 def _mean_per_period(x: xr.DataArray, found: Periods) -> xr.DataArray:
     """Periods of different lengths: one slice and weighted sum each."""
     parts = []
-    for steps in found.steps:
+    for steps, part in zip(found.steps, _slices(x, found), strict=True):
         w = found.weights[steps]
         weights = xr.DataArray(w / w.sum(), dims=canonical.TIME)
-        part = x.isel({canonical.TIME: steps}).drop_vars(canonical.TIME, errors="ignore")
         parts.append((part * weights).sum(canonical.TIME, skipna=False))
+    return _joined(parts)
+
+
+def _slices(x: xr.DataArray, found: Periods) -> list[xr.DataArray]:
+    """The input steps of each period."""
+    x = x.drop_vars(canonical.TIME, errors="ignore")
+    return [x.isel({canonical.TIME: steps}) for steps in found.steps]
+
+
+def _joined(parts: list[xr.DataArray]) -> xr.DataArray:
     return xr.concat(parts, dim=canonical.TIME, coords="minimal", compat="override")
 
 

@@ -172,17 +172,44 @@ def test_the_output_frequency_matching_passes():
     check_frequency(FOUND, need, inputs(native_data()), output("day"))
 
 
-@pytest.mark.parametrize("method", ["maximum", "minimum", "point"])
-def test_time_mean_is_neither_used_nor_advised_for_an_output_that_is_no_mean(method):
+RIGHT = {"mean": "time_mean", "maximum": "time_max", "minimum": "time_min"}
+
+
+@pytest.mark.parametrize("method", RIGHT)
+@pytest.mark.parametrize("operation", RIGHT.values())
+def test_only_the_operation_that_makes_the_output_is_used(operation, method):
     spec = output("mon", f"area: mean where sea time: {method}")
-    need = needs({MONTHLY: f"time_mean({DAY_FOR_MON})"}, MODEL, FOUND, MONTHLY)
-    with pytest.raises(MipwrightError, match=f"is a time {method} .* time_mean can't make it"):
+    need = needs({MONTHLY: f"{operation}({DAY_FOR_MON})"}, MODEL, FOUND, MONTHLY)
+    if operation == RIGHT[method]:
+        check_frequency(FOUND, need, named(native_data()), spec)
+        return
+    with pytest.raises(MipwrightError) as err:
+        check_frequency(FOUND, need, named(native_data()), spec)
+    assert err.value.message.endswith(f"{operation} can't make it; use {RIGHT[method]}")
+
+
+@pytest.mark.parametrize("method", ["maximum", "minimum"])
+def test_an_extreme_from_a_finer_stream_is_advised(method):
+    spec = output("mon", f"area: mean where sea time: {method}")
+    need = needs({MONTHLY: DAY_FOR_MON}, MODEL, FOUND, MONTHLY)
+    with pytest.raises(MipwrightError) as err:
+        check_frequency(FOUND, need, named(native_data()), spec)
+    advised = f"take the {method} in the recipe: {RIGHT[method]}({DAY_FOR_MON})"
+    assert err.value.message.endswith(advised)
+
+
+@pytest.mark.parametrize("operation", RIGHT.values())
+def test_nothing_makes_a_snapshot_from_a_finer_stream(operation):
+    method = "point"
+    spec = output("mon", f"area: mean where sea time: {method}")
+    need = needs({MONTHLY: f"{operation}({DAY_FOR_MON})"}, MODEL, FOUND, MONTHLY)
+    with pytest.raises(MipwrightError, match=f"is a time {method} .* {operation} can't make it"):
         check_frequency(FOUND, need, named(native_data()), spec)
     need = needs({MONTHLY: DAY_FOR_MON}, MODEL, FOUND, MONTHLY)
     with pytest.raises(MipwrightError) as err:
         check_frequency(FOUND, need, named(native_data()), spec)
     assert err.value.message.endswith(f"read a mon stream of time method {method}")
-    assert "time_mean" not in err.value.message
+    assert "time_m" not in err.value.message
     assert err.value.problems == ("NPPd@day: stream day is day", "NPPn@day: stream day is day")
 
 

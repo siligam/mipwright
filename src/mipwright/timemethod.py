@@ -83,19 +83,19 @@ def output_method(cell_methods: str) -> str | None:
     return match.group(1) if match else None
 
 
-def is_average(cell_methods: str) -> bool:
-    """Whether averaging over time ends in this output: its last ``time:`` method, the outermost
-    one, is ``mean``. A mean of maxima is not the maximum over a longer period, and a mean is
-    not an instantaneous value, so ``time_mean`` makes neither.
+def last_method(cell_methods: str) -> str | None:
+    """The last ``time:`` method in ``cell_methods``, the outermost one: what an operation over time
+    has to make for this output. A mean of maxima is not the maximum over a longer period, and
+    nothing makes an instantaneous value. None when it has none (fixed fields).
 
-    >>> is_average("area: time: mean")
-    True
-    >>> is_average("area: mean time: maximum within days time: mean over days")
-    True
-    >>> is_average("area: mean time: maximum")
-    False
+    >>> last_method("area: time: mean")
+    'mean'
+    >>> last_method("area: mean time: maximum within days time: mean over days")
+    'mean'
+    >>> last_method("area: mean time: maximum")
+    'maximum'
     """
-    return _TIME_WORD.findall(cell_methods)[-1:] == ["mean"]
+    return (_TIME_WORD.findall(cell_methods) or [None])[-1]
 
 
 def assumption(name: str, method: Method) -> str:

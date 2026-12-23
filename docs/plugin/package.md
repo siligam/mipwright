@@ -35,7 +35,7 @@ mipwright.models: awiesm3-lr
 mipwright.readers: xios
 mipwright.grids: fesom_mesh, in_file
 mipwright.kinds: depth, pressure, regular_xy, scalar, time, unstructured_xy
-mipwright.operations: above_surface, deaccumulate, global_mean, relative_humidity, scale, specific_humidity, surface_layer, time_mean, wind_speed
+mipwright.operations: above_surface, deaccumulate, global_mean, relative_humidity, scale, specific_humidity, surface_layer, time_max, time_mean, time_min, wind_speed
 ```
 
 The last two groups are mipwright's own: the axis kinds it knows and the operations recipes can

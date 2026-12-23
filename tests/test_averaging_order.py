@@ -121,3 +121,12 @@ def test_an_operation_is_taken_for_linear_until_it_says_otherwise():
     silent = dict(FOUND.operations)
     silent["wind_speed"] = replace(silent["wind_speed"], linear=True)
     assert non_linear_uses(parse(INSIDE, {"u", "v"}, silent), silent) == ()
+
+
+def test_a_maximum_taken_too_early_is_told_to_take_it_last():
+    (warning,) = warned("wind_speed(time_max(u), time_max(v))", HOURLY, "maximum")
+    assert warning == (
+        "wind_speed: the recipe takes the time maximum of u, v before wind_speed, which is not "
+        "linear, so the result is not the time maximum of wind_speed; take it last: "
+        "time_max(wind_speed(...))"
+    )

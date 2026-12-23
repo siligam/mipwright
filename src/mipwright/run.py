@@ -763,7 +763,8 @@ def _day(t: Clock) -> str:
 @dataclass(frozen=True)
 class Timing:
     """What the time stage found: each input's time method and, for a recipe with
-    ``time_mean``, the output periods (None otherwise). ``warnings`` don't stop the output."""
+    ``time_mean`` (or ``time_max``, ``time_min``), the output periods (None otherwise).
+    ``warnings`` don't stop the output."""
 
     methods: dict[str, timemethod.Method]
     periods: Periods | None
@@ -778,10 +779,9 @@ def check_time(found: Plugins, need: Needs, data: xr.Dataset, spec: VariableSpec
     with ``time_mean`` gets its periods from the time bounds here, so a gap or a partial month
     is refused before any value is computed (ADR 0017). First, each input's time steps are as
     long as its stream's frequency says (ADR 0020), and at the output's frequency, unless the
-    recipe averages them, which only an output that is a mean allows (``check_frequency``). Last,
-    a warning where an operation that is not linear gets averages (``averaging_order``)."""
+    recipe takes their mean, maximum or minimum, whichever the output is (``check_frequency``).
+    Last, a warning where an operation that is not linear gets averages (``averaging_order``)."""
     steps = check_steps(need, data)
-    check_frequency(found, need, data, spec)
     methods = {
         v.name: timemethod.resolve(v.name, data[v.name].attrs.get(timemethod.ATTR), v.time_method)
         for v in need.variables
@@ -795,6 +795,7 @@ def check_time(found: Plugins, need: Needs, data: xr.Dataset, spec: VariableSpec
             tuple(sorted(n for n, m in methods.items() if m.method == "point")),
         )
     timemethod.fits(need.branded, methods, spec.cell_methods)
+    check_frequency(found, need, data, spec)
     periods = time_periods(need.recipe, data, found.operations, spec.frequency)
     return Timing(methods, periods, steps, averaging_order(found, need, data, methods))
 
@@ -814,13 +815,20 @@ def averaging_order(
     refused: monthly means may be all there is."""
     longest = _longest_steps(data)
     warnings = []
+    over_time = _over_time(found, need)
     for use in non_linear_uses(need.recipe, found.operations):
         op = use.operation
         last = f"average last: time_mean({op}(...))"
         if use.averaged:
+            names = ", ".join(use.averaged)
+            made = found.operations[over_time[0]].time_method
             warnings.append(
-                f"{op}: the recipe averages {', '.join(use.averaged)} before {op}, which is not "
+                f"{op}: the recipe averages {names} before {op}, which is not "
                 f"linear, so the result is not the mean of {op}; {last}"
+                if made == "mean"
+                else f"{op}: the recipe takes the time {made} of {names} before {op}, which is not "
+                f"linear, so the result is not the time {made} of {op}; take it last: "
+                f"{over_time[0]}({op}(...))"
             )
         if longest is None:
             continue
@@ -895,24 +903,32 @@ def check_steps(need: Needs, data: xr.Dataset) -> dict[str, str]:
 
 
 def check_frequency(found: Plugins, need: Needs, data: xr.Dataset, spec: VariableSpec) -> None:
-    """Each input with a time axis comes at the output's ``frequency``, or the recipe averages
-    it with ``time_mean``. Finer inputs would otherwise reach the output step by step and fail
-    only when finished; coarser ones can't make the output at all. Said here, before computing,
-    with what to write instead. Outputs or streams without a known step length are left alone.
+    """Each input with a time axis comes at the output's ``frequency``, or the recipe takes it there
+    with the operation that makes the output's time method: ``time_mean`` for a mean, ``time_max``
+    for a maximum, ``time_min`` for a minimum (ADR 0039). Finer inputs would otherwise reach the
+    output step by step and fail only when finished; coarser ones can't make the output at all.
+    Said here, before computing, with what to write instead. Outputs or streams without a known
+    step length are left alone.
 
-    Only an output that is a mean can be averaged to. The mean of daily maxima has the time
-    axis, units and input method of a monthly maximum, so no later check would tell them apart.
+    The mean of daily maxima has the time axis, units and input method of a monthly maximum, so no
+    later check would tell them apart.
     """
     frequency = spec.frequency
-    method = timemethod.output_method(spec.cell_methods)
-    average = method is None or timemethod.is_average(spec.cell_methods)
-    if any(found.operations[op].resamples_time for op in need.recipe.operations):
-        if not average:
+    method = timemethod.last_method(spec.cell_methods)
+    maker = {"maximum": "time_max", "minimum": "time_min", "mean": "time_mean", None: "time_mean"}
+    right = maker.get(method)
+    if over_time := _over_time(found, need):
+        wrong = [op for op in over_time if found.operations[op].time_method != method]
+        if method is not None and wrong:
+            instead = (
+                f"use {right}"
+                if right
+                else f"read a {frequency} stream of time method {method}, without {wrong[0]}"
+            )
             raise MipwrightError(
                 "recipe",
                 f"{need.branded}: the output is a time {method} ({spec.cell_methods!r}); "
-                f"time_mean can't make it; read a {frequency} stream of time method {method}, "
-                "without time_mean",
+                f"{', '.join(wrong)} can't make it; {instead}",
             )
         return
     if frequency not in STEP_DAYS:
@@ -928,7 +944,7 @@ def check_frequency(found: Plugins, need: Needs, data: xr.Dataset, spec: Variabl
             finer.append(f"{v.name}: stream {v.stream} is {v.frequency}")
         elif STEP_DAYS[v.frequency][0] > high:
             coarser.append(f"{v.name}: stream {v.stream} is {v.frequency}")
-    if finer and not average:
+    if finer and right is None:
         raise MipwrightError(
             "recipe",
             f"{need.branded}: the output is {frequency}, its input comes more often, and no "
@@ -939,8 +955,9 @@ def check_frequency(found: Plugins, need: Needs, data: xr.Dataset, spec: Variabl
     if finer:
         raise MipwrightError(
             "recipe",
-            f"{need.branded}: the output is {frequency}, its input comes more often; average it "
-            f"in the recipe: time_mean({need.recipe.text})",
+            f"{need.branded}: the output is {frequency}, its input comes more often; "
+            f"{'average it' if right == 'time_mean' else f'take the {method}'} in the recipe: "
+            f"{right}({need.recipe.text})",
             tuple(finer),
         )
     if coarser:
@@ -952,17 +969,25 @@ def check_frequency(found: Plugins, need: Needs, data: xr.Dataset, spec: Variabl
         )
 
 
-def time_mean_summary(periods: Periods | None) -> dict[str, Any]:
-    """The run record's (and diagnose's) account of a time mean; empty without one."""
+def _over_time(found: Plugins, need: Needs) -> list[str]:
+    """The recipe's operations that make a new time axis (``time_mean``, ``time_max``), sorted."""
+    return [op for op in need.recipe.operations if found.operations[op].resamples_time]
+
+
+def over_time_summary(periods: Periods | None) -> dict[str, dict[str, Any]]:
+    """The run record's (and diagnose's) account of a ``time_mean``, ``time_max`` or ``time_min``,
+    under the operation's name; empty without one."""
     if periods is None:
         return {}
     first, last = clock(periods.bounds[0, 0]), clock(periods.bounds[-1, 1])
     return {
-        "to": periods.frequency,
-        "periods": len(periods.steps),
-        "input_steps": int(periods.weights.size),
-        "from": _day(first),
-        "until": _day(last),
+        periods.operation: {
+            "to": periods.frequency,
+            "periods": len(periods.steps),
+            "input_steps": int(periods.weights.size),
+            "from": _day(first),
+            "until": _day(last),
+        }
     }
 
 
@@ -1269,7 +1294,7 @@ def _one(
         **({"assumed_time_method": assumed_time} if assumed_time else {}),
         **({"assumed_start": [assumed_start]} if assumed_start else {}),
         **({"averaging_order": list(timing.warnings)} if timing.warnings else {}),
-        **({"time_mean": mean} if (mean := time_mean_summary(timing.periods)) else {}),
+        **over_time_summary(timing.periods),
         "checks": {r.name: r.status for r in finished.results},
         "values": None,  # once it is written
         "started": started,

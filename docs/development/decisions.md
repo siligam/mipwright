@@ -46,6 +46,7 @@ accepted, so an early one may describe something a later one extends.
 | [17](../adr/0017-time-mean-in-recipes.md) | Averaging over time is written in the recipe |
 | [22](../adr/0022-no-means-from-point-samples.md) | Snapshots never become a mean |
 | [30](../adr/0030-averages-before-a-non-linear-operation.md) | A warning when averages reach an operation that is not linear |
+| [39](../adr/0039-extremes-over-time.md) | Maxima and minima over time are made from maxima and minima |
 
 ## Outputs
 
