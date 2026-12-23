@@ -10,6 +10,10 @@ After any update, `mipwright status` and `mipwright run --missing` call the file
 out of date, because another version made them. Finish a set of outputs with the version you started
 it with, or write a new `output.version`.
 
+## Not released yet
+
+- `mipwright compare` says which outputs differ between two versions, and by how much.
+
 ## 0.1.0 (2026-12-23)
 
 The first version with a number. It writes CMIP7 files and is tested with the tables

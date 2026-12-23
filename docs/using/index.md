@@ -59,7 +59,8 @@ What is left is two files and two commands. A round goes like this:
    it says and which file to change for each problem.
 4. **`mipwright run`** writes the files. Each one gets a run record that says how it was made,
    including anything mipwright had to assume. [Files and records](records.md) shows what to
-   look at before the files leave your hands. `mipwright status` says how far a run file is.
+   look at before the files leave your hands. `mipwright status` says how far a run file is, and
+   `mipwright compare` what changed between two versions.
 
 When mipwright refuses something, it says why and names the part at fault.
 [When mipwright says no](refusals.md) collects the refusals you are most likely to meet, by

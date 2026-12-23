@@ -7,6 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from mipwright import __version__
+from mipwright.compare import compare
 from mipwright.diagnose import diagnose
 from mipwright.errors import MipwrightError
 from mipwright.plugins import GROUPS, load
@@ -40,7 +41,20 @@ def main(argv: list[str] | None = None) -> int:
     status_cmd = sub.add_parser(
         "status", help="which outputs of a run file are done, out of date, failed or missing"
     )
-    for cmd in (diagnose_cmd, status_cmd):
+    compare_cmd = sub.add_parser(
+        "compare", help="which outputs differ between two versions, and by how much"
+    )
+    for which in ("old", "new"):
+        compare_cmd.add_argument(
+            which, type=Path, help=f"the {which} version's records: <output root>/records/<version>"
+        )
+    compare_cmd.add_argument(
+        "--only",
+        action="append",
+        metavar="BRANDED",
+        help="only this output (repeatable); default: every output of the two versions",
+    )
+    for cmd in (diagnose_cmd, status_cmd, compare_cmd):
         cmd.add_argument("--json", action="store_true", help="the report as JSON")
     for cmd in (run_cmd, diagnose_cmd, status_cmd):
         cmd.add_argument("runfile", type=Path, help="the run file (YAML)")
@@ -105,6 +119,17 @@ def main(argv: list[str] | None = None) -> int:
             now = status(_selected(args.runfile, args.only))
             print(json.dumps(now.as_dict(), indent=2) if args.json else now)
             return 0 if now.ok else 1
+        elif args.command == "compare":
+            compared = compare(
+                args.old,
+                args.new,
+                only=args.only,
+                progress=(lambda _: None)
+                if args.json
+                else (lambda b: print(f"... {b}", file=sys.stderr)),
+            )
+            print(json.dumps(compared.as_dict(), indent=2) if args.json else compared)
+            return 0 if compared.ok else 1
         elif args.command == "run":
             runfile = _selected(args.runfile, args.only)
             if note := untested():

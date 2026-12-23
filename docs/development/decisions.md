@@ -63,3 +63,4 @@ accepted, so an early one may describe something a later one extends.
 | [34](../adr/0034-a-history-of-runs.md) | Each run leaves a history, failures included |
 | [35](../adr/0035-the-values-are-shown.md) | The values are shown to a person |
 | [36](../adr/0036-status-reads-no-model-output.md) | The status of a run file is found without reading model output |
+| [37](../adr/0037-comparing-two-versions.md) | Two versions are compared file by file, without a tolerance |

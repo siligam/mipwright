@@ -112,7 +112,8 @@ says what:
   - recipe: was '`2t`', now '`2t` * 1.0'
 ```
 
-After a change to the code, write a new version. The old one stays next to it, so you can compare the two.
+After a change to the code, write a new version. The old one stays next to it, so you can
+[compare the two](#what-changed-between-two-versions).
 
 ## How far is it?
 
@@ -146,6 +147,44 @@ minutes. The price: `failed` is what happened then, not what would happen now. T
 It looks at one version, `output.version` in the run file. Without one that is today's, and if there are
 only others, a note names them. The exit code is 0 only when everything is done, so a script can wait for
 that.
+
+## What changed between two versions
+
+You changed a recipe, or updated mipwright, and wrote a new version. `mipwright compare` says which
+outputs are not the same any more, and by how much. It takes the records folders of the two versions, the
+old one first. Here someone turned the sign of `rsut` around in the [quick start](../quickstart.md):
+
+```console
+$ mipwright compare cmorized/records/v20261220 cmorized/records/v20261223
+old: .../cmorized/records/v20261220
+new: .../cmorized/records/v20261223
+1 of 2 the same, 1 different
+different    atmos.rsut.tavg-u-hxy-u.mon.glb  185001-185012
+  rsut: 845200 of 921600 values differ (91.7%), at most by -593 W m-2 (time 1850-12-16 12:00, lat -89.5312, lon 0.45)
+  mean: was 112.622, now -112.622
+  made with recipe: was 'deaccumulate(tisr - tsr)', now 'deaccumulate(tsr - tisr)'
+same         atmos.tas.tavg-h2m-hxy-u.mon.glb  185001-185012
+```
+
+| State | Meaning |
+|---|---|
+| `same` | every value, coordinate, bound and attribute is equal |
+| `attributes` | the numbers are equal, but some attributes are not |
+| `different` | some values differ, or a variable's shape or type, or a variable is only in one of the files |
+| `only in old`, `only in new` | the other version has no file with this name; the same output over other years has another name |
+| `failed` | a file or its record is gone or can't be read |
+
+The difference is new minus old, and the place is where it is largest. Values that are missing in only one of
+the files are counted too. The lines with `made with` come from the two [records](#the-run-record): what was
+done differently. That is where to look for the reason, but not every line there is one.
+
+There is no tolerance: a difference in the last digit counts, and you see how small it is. Left out are only
+`tracking_id` and `creation_date`, which every file has its own of, and how a file is compressed.
+
+The two versions can be in different output roots. Files are looked for in the root that the records folder
+is in, so a copy of a whole output root works as well. The exit code is 0 only when everything is the same.
+
+It reads both files of every output, so it takes longer than `status`. `--only` picks single outputs.
 
 ## The run record
 
