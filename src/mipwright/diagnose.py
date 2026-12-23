@@ -28,6 +28,7 @@ import dataclasses
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, Literal
 
 import xarray as xr
@@ -100,10 +101,12 @@ class Stage:
 
 @dataclass(frozen=True)
 class OutputDiagnosis:
-    """Every stage of one output, in order."""
+    """Every stage of one output, in order, and the files a run would write, in the order of time:
+    also those that are there already, and none if a stage failed."""
 
     branded: str
     stages: tuple[Stage, ...]
+    would_write: tuple[Path, ...] = ()
 
     @property
     def ok(self) -> bool:
@@ -143,6 +146,7 @@ class Diagnosis:
                 {
                     "branded": o.branded,
                     "ok": o.ok,
+                    "would_write": [str(f) for f in o.would_write],
                     "stages": [dataclasses.asdict(s) for s in o.stages],
                 }
                 for o in self.outputs
@@ -183,11 +187,18 @@ def diagnose(
     outputs = []
     for branded in runfile.select:
         progress(branded)
-        outputs.append(OutputDiagnosis(branded, tuple(_stages(runfile, model, found, branded))))
+        targets: list[Path] = []
+        stages = _stages(runfile, model, found, branded, targets)
+        if any(s.status != "ok" for s in stages):  # finish can work where the years are wrong
+            targets = []
+        outputs.append(OutputDiagnosis(branded, tuple(stages), tuple(targets)))
     return Diagnosis(str(runfile.path), model.name, tuple(outputs), cmip_versions(), untested())
 
 
-def _stages(runfile: RunFile, model: Any, found: Plugins, branded: str) -> list[Stage]:
+def _stages(
+    runfile: RunFile, model: Any, found: Plugins, branded: str, targets: list[Path]
+) -> list[Stage]:
+    """The stages of one output; the files it would write are added to ``targets``."""
     stages: list[Stage] = []
 
     def attempt(name: str, call: Callable[[], Any], notes: Callable[[Any], Sequence[str]]) -> Any:
@@ -255,7 +266,7 @@ def _stages(runfile: RunFile, model: Any, found: Plugins, branded: str) -> list[
     attempt(
         "finish",
         lambda: _finished(found, need, data, spec, timed),
-        lambda finished: _output_notes(runfile, need, spec, finished.dataset),
+        lambda finished: _output_notes(runfile, need, spec, finished.dataset, targets),
     )
     return stages
 
@@ -367,9 +378,11 @@ def _time_notes(timing: Timing) -> list[str]:
     return notes + [f"warning: {w}" for w in timing.warnings]
 
 
-def _output_notes(runfile: RunFile, need: Needs, spec: Any, ds: xr.Dataset) -> list[str]:
+def _output_notes(
+    runfile: RunFile, need: Needs, spec: Any, ds: xr.Dataset, targets: list[Path]
+) -> list[str]:
     grid = GridIdentity(need.grid.label, need.grid.nominal_resolution, need.grid.description)
-    targets = list(output_files(runfile, spec, grid, ds))
+    targets += output_files(runfile, spec, grid, ds)
     if len(targets) == 1:
         notes = [f"would write {targets[0]}"]
         exist = ["that file exists: run refuses to overwrite it"]

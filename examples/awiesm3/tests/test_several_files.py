@@ -234,10 +234,12 @@ def test_status_looks_for_the_inputs_once(tmp_path, two_years, monkeypatch):
 
 def test_diagnose_names_the_files(tmp_path, two_years):
     two_years(tmp_path)
-    finish = diagnose(load(tmp_path))[TAS]["finish"]
+    output = diagnose(load(tmp_path))[TAS]
+    finish = output["finish"]
     [note] = [n for n in finish.notes if n.startswith("would write")]
     assert note.startswith("would write 3 files, ") and note.endswith("_185201-185212.nc")
-    run(load(tmp_path))
+    [outcome] = run(load(tmp_path))
+    assert output.would_write == tuple(f.path for f in outcome.files)
     notes = diagnose(load(tmp_path))[TAS]["finish"].notes
     assert sum("exists: run refuses to overwrite it" in n for n in notes) == 3
 
