@@ -1,6 +1,6 @@
 <svg class="mw" viewBox="0 0 960 420" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="i10-title i10-desc">
 <title id="i10-title">Which input can make which output</title>
-<desc id="i10-desc">Columns: how the model sampled the input (mean, point, maximum, minimum, sum). Rows: what the output asks for. An input fits only the output with the same method. A mean output also takes means at a finer frequency, with time_mean in the recipe. Point, maximum and minimum outputs need input at the output&#x27;s own frequency. Every other combination is refused, among them a mean from point samples. A sum fits none of them.</desc>
+<desc id="i10-desc">Columns: how the model sampled the input (mean, point, maximum, minimum, sum). Rows: what the output asks for. An input fits only the output with the same method. Mean, maximum and minimum outputs also take input of their own method at a finer frequency, with time_mean, time_max or time_min in the recipe. Point outputs need input at the output&#x27;s own frequency. Every other combination is refused, among them a mean from point samples. A sum fits none of them.</desc>
 <defs><marker id="i10-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <text class="h model-t" x="232" y="24">how the model sampled the input</text>
 <text class="h spec-t" x="20" y="72">what the output asks for</text>
@@ -51,7 +51,7 @@
 <text class="s" x="476.0" y="273" text-anchor="middle">refused</text>
 <rect class="ok" x="548" y="236" width="128" height="64" rx="8"/>
 <text class="h ok-t" x="612.0" y="263" text-anchor="middle">fits</text>
-<text class="s" x="612.0" y="284" text-anchor="middle">same frequency</text>
+<text class="s" x="612.0" y="284" text-anchor="middle">finer: time_max</text>
 <rect class="stop" x="684" y="236" width="128" height="64" rx="8"/>
 <text class="s" x="748.0" y="273" text-anchor="middle">refused</text>
 <rect class="stop" x="820" y="236" width="120" height="64" rx="8"/>
@@ -67,7 +67,7 @@
 <text class="s" x="612.0" y="347" text-anchor="middle">refused</text>
 <rect class="ok" x="684" y="310" width="128" height="64" rx="8"/>
 <text class="h ok-t" x="748.0" y="337" text-anchor="middle">fits</text>
-<text class="s" x="748.0" y="358" text-anchor="middle">same frequency</text>
+<text class="s" x="748.0" y="358" text-anchor="middle">finer: time_min</text>
 <rect class="stop" x="820" y="310" width="120" height="64" rx="8"/>
 <text class="s" x="880.0" y="347" text-anchor="middle">refused</text>
 <text class="s" x="20" y="404">finer: the input comes more often than the output, like daily means for a monthly output</text>

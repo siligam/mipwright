@@ -10,6 +10,7 @@ import pytest
 
 import mipwright
 from mipwright.cli import main
+from mipwright.recipe.operations import BUILTIN
 from mipwright.run import RunFile
 
 ROOT = Path(__file__).parents[1]
@@ -106,7 +107,8 @@ def record_entries() -> set[str]:
 
 def test_every_record_entry_is_explained():
     entries = record_entries()
-    assert {"recipe", "grid_path", "values", "assumed_start", "time_mean"} <= entries
+    assert {"recipe", "grid_path", "values", "assumed_start"} <= entries
+    entries |= {name for name, op in BUILTIN.items() if op.resamples_time}
     page = (DOCS / "using" / "records.md").read_text("utf-8")
     explained = set()
     for cell in re.findall(r"^\| ((?:`\w+`(?:, )?)+) \|", page, re.MULTILINE):

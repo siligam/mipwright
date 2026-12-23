@@ -49,8 +49,6 @@ numbers are counted by a test, not by hand.</figcaption>
 
 ## What it can't do yet, though the output is described
 
-- **Monthly extremes from daily data.** No operation takes a maximum or minimum over time, so a
-  monthly maximum needs a monthly stream from the model.
 - **A long run as several files.** A run that is too long for one file is refused, with how many time
   steps fit. Split the years over several run files yourself.
 - **Snapshots picked from more frequent ones.** A 6-hourly snapshot can't be taken from an hourly
@@ -66,4 +64,4 @@ numbers are counted by a test, not by hand.</figcaption>
 ## Next
 
 - A template for a model plugin.
-- The [open issues](https://github.com/siligam/mipwright/issues), among them the first two points above.
+- The [open issues](https://github.com/siligam/mipwright/issues), among them the first point above.

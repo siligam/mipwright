@@ -62,20 +62,23 @@ def time_periods(
     operations: Mapping[str, Operation],
     frequency: str | None,
 ) -> Periods | None:
-    """The output periods of a recipe that averages over time, from the inputs' time bounds and
-    the output's ``frequency``; None for a recipe that doesn't. Reads no data values."""
-    if not any(operations[op].resamples_time for op in recipe.operations):
+    """The output periods of a recipe with an operation over time (``time_mean``, ``time_max``),
+    from the inputs' time bounds and the output's ``frequency``; None without one. Reads no data
+    values."""
+    over_time = [op for op in recipe.operations if operations[op].resamples_time]
+    if not over_time:
         return None
+    op, method = over_time[0], operations[over_time[0]].time_method
     what = ", ".join(recipe.inputs)
     if canonical.TIME_BOUNDS not in data:
         raise MipwrightError(
             "recipe",
-            f"time_mean({what}): the input has no time bounds, so which steps make each "
-            "period is unknown (instantaneous samples are not averaged into a mean, ADR 0022)",
+            f"{op}({what}): the input has no time bounds, so which steps make each "
+            f"period is unknown (instantaneous samples don't make a time {method}, ADR 0022)",
         )
     if not frequency:
-        raise MipwrightError("recipe", f"time_mean({what}): no output frequency to average to")
-    return periods(data[canonical.TIME_BOUNDS], frequency, what)
+        raise MipwrightError("recipe", f"{op}({what}): no output frequency to go to")
+    return periods(data[canonical.TIME_BOUNDS], frequency, what, op)
 
 
 def evaluate(

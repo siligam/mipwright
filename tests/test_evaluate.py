@@ -43,7 +43,9 @@ def test_the_builtins_are_registered():
         "scale",
         "specific_humidity",
         "surface_layer",
+        "time_max",
         "time_mean",
+        "time_min",
         "wind_speed",
     ]
 

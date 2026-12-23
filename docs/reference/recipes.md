@@ -70,7 +70,7 @@ If none of these gives exactly one stream, the recipe is refused.
 
 ## Operations
 
-These nine come with mipwright. A plugin can register more, and
+These eleven come with mipwright. A plugin can register more, and
 `mipwright plugins` lists all of them.
 
 ### `deaccumulate(x, period=None)`
@@ -111,6 +111,21 @@ missing in one step makes its whole period missing.
 | refuses | instantaneous data; an output that isn't a mean; a gap or a partial period; a step that reaches into the next period; accumulated data that isn't deaccumulated first |
 
 Every input of the recipe must be inside `time_mean`, and never inside two.
+
+### `time_max(x)`
+
+The highest value in each period of the output's frequency.
+
+| Part | Meaning |
+|---|---|
+| `x` | a field of maxima with time bounds, at a finer frequency |
+| to | as for `time_mean` |
+| units of the result | those of `x` |
+| refuses | input that isn't a maximum (means, snapshots); an output that isn't a maximum; and what `time_mean` refuses about gaps, periods and accumulated data |
+
+### `time_min(x)`
+
+The lowest value in each period. Everything is as for `time_max`, with minima in place of maxima.
 
 ### `surface_layer(x)`
 
@@ -197,7 +212,7 @@ The formulas are in [ADR 0026](../adr/0026-wind-speed-and-humidity.md).
 average comes last: `time_mean(wind_speed(u, v))`. The time stage warns, and the output is still
 written, when one of them has
 
-- a `time_mean` inside one of its arguments, at any depth
+- a `time_mean`, `time_max` or `time_min` inside one of its arguments, at any depth
 - an input whose values are a mean, maximum, minimum or sum over more than an hour, by its time bounds
 
 Explained in [Average last](../using/recipes.md#average-last).

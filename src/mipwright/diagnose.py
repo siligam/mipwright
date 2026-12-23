@@ -49,9 +49,9 @@ from mipwright.run import (
     find_files,
     finish_output,
     needs,
+    over_time_summary,
     read_inputs,
     start_assumption,
-    time_mean_summary,
     untested,
 )
 from mipwright.spec import vocab
@@ -362,10 +362,10 @@ def _time_notes(timing: Timing) -> list[str]:
     notes += [
         f"assumed time method: {a}" for n, m in sorted(methods.items()) if (a := assumption(n, m))
     ]
-    if mean := time_mean_summary(timing.periods):
+    for op, made in over_time_summary(timing.periods).items():
         notes.append(
-            f"time_mean: {mean['periods']} {mean['to']} periods from {mean['input_steps']} "
-            f"input steps, {mean['from']} until {mean['until']}"
+            f"{op}: {made['periods']} {made['to']} periods from {made['input_steps']} "
+            f"input steps, {made['from']} until {made['until']}"
         )
     return notes + [f"warning: {w}" for w in timing.warnings]
 

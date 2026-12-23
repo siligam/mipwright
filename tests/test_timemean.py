@@ -15,7 +15,7 @@ from mipwright.finish import finish
 from mipwright.kinds import AxisKind
 from mipwright.recipe import Operation, parse
 from mipwright.recipe.evaluate import evaluate
-from mipwright.recipe.timemean import _equal_steps, _mean_per_period, mean, periods
+from mipwright.recipe.timemean import _equal_steps, _mean_per_period, extreme, mean, periods
 from mipwright.spec.compile import compile_variable
 
 OPS = {n: cast(Operation, op) for n, op in plugins.load("mipwright.operations").items()}
@@ -134,7 +134,7 @@ def test_without_time_bounds_it_is_refused():
 
 
 def test_an_unknown_frequency_is_refused():
-    with pytest.raises(MipwrightError, match="can't average to '1hr'"):
+    with pytest.raises(MipwrightError, match="can't make '1hr' values"):
         run("time_mean(x)", daily(), frequency="1hr")
 
 
@@ -155,6 +155,8 @@ def test_finishing_a_monthly_mean_from_daily_passes_the_time_checks():
     [
         ("time_mean(x) + y", "y: outside time_mean"),
         ("time_mean(time_mean(x))", "time_mean inside time_mean"),
+        ("time_mean(time_max(x))", "time_max inside time_mean"),
+        ("time_max(x) - y", "y: outside time_max"),
     ],
 )
 def test_every_input_inside_one_time_mean(text, message):
@@ -289,3 +291,56 @@ def test_the_mean_of_a_field_without_time_says_what_to_write():
         run("time_mean(x) * time_mean(cell_area)", data)
     assert err.value.layer == "recipe"
     assert run("time_mean(x * cell_area)", data).sizes["time"] == 2
+
+
+EXTREMES = [("time_max", "max"), ("time_min", "min")]
+
+
+@pytest.mark.parametrize(("operation", "which"), EXTREMES)
+def test_daily_to_monthly_extremes(operation, which):
+    data = daily()
+    values = np.random.default_rng(1).normal(280, 5, data["x"].shape).astype("float32")
+    data["x"] = data["x"].copy(data=values)
+    out = run(f"{operation}(x)", data)
+    want = [getattr(values[:31], which)(0), getattr(values[31:], which)(0)]
+    np.testing.assert_array_equal(out["out"].values, want)
+    assert out["out"].dtype == "float32" and out["out"].attrs == {"units": "K"}
+    same = run("time_mean(x)", data)
+    xr.testing.assert_identical(out["time_bounds"], same["time_bounds"])
+    assert out["time"].encoding["calendar"] == "standard"
+
+
+@pytest.mark.parametrize(("operation", "which"), EXTREMES)
+def test_an_extreme_is_the_same_whichever_way_it_is_computed(operation, which):
+    """Hours to a day are reshaped, days to a month are sliced; both keep missing values."""
+    data = hourly(hours=72)
+    x = np.random.default_rng(2).normal(size=data["x"].shape)
+    x[30, 1] = np.nan  # day 2, second cell
+    data["x"] = data["x"].copy(data=x).chunk({"time": 10})  # chunks across day edges
+    out = run(f"{operation}(x)", data, frequency="day")["out"]
+    assert isinstance(out.data, dask.array.Array)
+    want = getattr(x.reshape(3, 24, -1), which)(axis=1)
+    np.testing.assert_array_equal(out.values, want)
+    assert np.isnan(out.values[1, 1]) and np.isnan(out.values).sum() == 1
+
+
+def test_a_missing_step_makes_the_monthly_maximum_missing():
+    data = daily()
+    x = data["x"].values.copy()
+    x[4, 0] = np.nan
+    data["x"] = data["x"].copy(data=x).chunk({"time": 7})
+    assert np.isnan(run("time_max(x)", data)["out"].values).tolist()[0] == [True, *[False] * 3]
+
+
+def test_extremes_refuse_what_a_mean_refuses_in_their_own_name():
+    data = daily()
+    with pytest.raises(MipwrightError, match=r"time_max\(x\): the input doesn't cover each mon"):
+        run("time_max(x)", data.drop_isel(time=40))
+    with pytest.raises(MipwrightError, match=r"time_min\(x\): .* don't make a time minimum"):
+        run("time_min(x)", data.drop_vars("time_bounds"))
+    data["cell_area"] = (("cell",), np.ones(4), {"units": "m2"})
+    with pytest.raises(MipwrightError, match=r"like time_max\(x \* cell_area\)"):
+        run("time_max(x) * time_max(cell_area)", data)
+    data["x"].attrs["accumulated"] = "1h"
+    with pytest.raises(MipwrightError, match=r"time_max\(x\): .*deaccumulate it first"):
+        extreme(data["x"], periods(data["time_bounds"], "mon", "x", "time_max"), "max")

@@ -78,6 +78,7 @@ From `mipwright.recipe`. A function recipes can call.
 | `units` | takes the inputs' units and the same keywords, returns the result's units, or raises `MipwrightError` |
 | `description` | one line |
 | `resamples_time` | true only for an operation that makes a new time axis, like `time_mean`. Default false. |
+| `time_method` | what such an operation makes of each period: `mean`, `maximum` or `minimum`. The output has to be the same. Default `mean`. |
 | `linear` | false if the operation on means isn't the mean of its results, like `wind_speed`. A run then [warns about averages](recipes.md#operations-that-are-not-linear). Default true. |
 
 ### `AxisKind`

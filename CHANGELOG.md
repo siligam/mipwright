@@ -15,6 +15,8 @@ it with, or write a new `output.version`.
 - `mipwright compare` says which outputs differ between two versions, and by how much.
 - A new operation for recipes, `global_mean(x, area)`. `ssh - global_mean(ssh, cell_area)` gives `zos` the
   global mean of zero that CMIP7 wants.
+- New operations `time_max(x)` and `time_min(x)`: the maximum or minimum of a month from hourly or daily ones.
+  The input has to hold maxima or minima already.
 
 ## 0.1.0 (2026-12-23)
 

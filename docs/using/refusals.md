@@ -22,7 +22,7 @@ The recipe is parsed against the model's variables and the known operations. No 
 
 ```text
 [recipe] 'max(`2t`)': 1 problem
-  - no operation 'max'; operations: above_surface, deaccumulate, global_mean, relative_humidity, scale, specific_humidity, surface_layer, time_mean, wind_speed
+  - no operation 'max'; operations: above_surface, deaccumulate, global_mean, relative_humidity, scale, specific_humidity, surface_layer, time_max, time_mean, time_min, wind_speed
 [recipe] 'NPPn ** 2': 1 problem
   - not allowed in a recipe: 'NPPn ** 2'
 ```
@@ -316,23 +316,23 @@ Either the method or the reader is wrong. Both are for the plugin's author.
 
 Monthly input can't make a daily output at all; read a stream at the output's frequency.
 
-**A maximum, minimum or snapshot from finer input.** `time_mean` only makes means, so a monthly
-maximum can't be made from daily maxima. With or without `time_mean`, the output is refused:
+**The wrong operation over time.** `time_mean` makes means, `time_max` maxima and `time_min` minima. A
+monthly maximum from daily maxima needs `time_max`:
 
 ```text
   time     failed
-    [recipe] atmos.tas.tmax-h2m-hxy-u.mon.glb: the output is a time maximum ('area: mean time: maximum'); time_mean can't make it; read a mon stream of time method maximum, without time_mean
+    [recipe] atmos.tas.tmax-h2m-hxy-u.mon.glb: the output is a time maximum ('area: mean time: maximum'); time_mean can't make it; use time_max
 ```
 
-Have the model write the maximum at the output's frequency
+No operation makes a snapshot from finer input. Have the model write it at the output's frequency
 ([Time methods](../concepts/time-methods.md)).
 
 **Time steps that don't fit the stream.** A stream declared monthly whose steps aren't a month
 long is refused, with how many steps are off and by how much. Usually a stream pointing at the
 wrong files.
 
-**A time mean over a gap.** `time_mean` refuses a period its input doesn't cover from start to
-end, and lists the first ones:
+**A time mean over a gap.** `time_mean`, `time_max` and `time_min` refuse a period their input doesn't
+cover from start to end, and list the first ones:
 
 ```text
 [recipe] time_mean(a_ice): the input doesn't cover each mon

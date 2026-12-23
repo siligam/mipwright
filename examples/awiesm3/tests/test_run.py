@@ -22,6 +22,7 @@ from xios_files import (
     fesom,
     mesh_diag,
     nod_area,
+    subdaily,
     write,
     write_fesom,
     write_native,
@@ -588,17 +589,59 @@ def test_a_mean_cant_make_a_daily_maximum(tmp_path):
     assert outcome.error.problems == ("tasmax: mean (file)",)
 
 
-@pytest.mark.parametrize("recipe", ["tasmax", "time_mean(tasmax)"])
-def test_the_mean_of_daily_maxima_is_not_a_monthly_maximum(tmp_path, recipe):
-    # the input's method and units and the averaged time axis all fit: only this check sees it
+@pytest.mark.parametrize(
+    ("recipe", "daily", "message"),
+    [
+        ("tasmax", "maximum", "take the maximum in the recipe: time_max(tasmax)"),
+        ("time_mean(tasmax)", "maximum", "time_mean can't make it; use time_max"),
+        ("time_max(tasmax)", "average", "inputs sampled otherwise can't make it"),
+        (
+            "tasmax",
+            "average",
+            "inputs sampled otherwise can't make it",
+        ),  # no advice that fails next
+    ],
+)
+def test_only_the_maximum_of_daily_maxima_is_a_monthly_maximum(tmp_path, recipe, daily, message):
+    # for the mean, the input's method and units and the time axis all fit: only this check sees it
     monthly = "atmos.tas.tmax-h2m-hxy-u.mon.glb"
-    outdata(tmp_path)
+    directory = outdata(tmp_path)
+    for year in (1850, 1851):
+        write_native(directory, "tasmax", year=year, operation=daily)
     runfile(tmp_path, select=[monthly])
     recipes = tmp_path / "recipes.yaml"
     recipes.write_text(yaml.safe_dump({**yaml.safe_load(recipes.read_text()), monthly: recipe}))
     [outcome] = run(RunFile.load(tmp_path / "run.yaml"))
     assert outcome.path is None and outcome.error is not None
-    assert "read a mon stream of time method maximum" in str(outcome.error)
+    assert message in str(outcome.error)
+
+
+def test_the_monthly_maximum_of_the_hourly_gusts(tmp_path):
+    monthly = "atmos.wsg.tmax-h10m-hxy-u.mon.glb"
+    path = write_native(outdata(tmp_path), "wsg10", "m s-1", month=None, **subdaily("oifs_1h_gust"))
+    with netCDF4.Dataset(path, "a") as ds:
+        gusts = np.random.default_rng(3).gamma(4, 3, ds["wsg10"].shape).astype("float32")
+        ds["wsg10"][:] = gusts
+    given = {"directory": "outdata", "years": [1850, 1850]}
+    runfile(tmp_path, select=[monthly], input=given)
+    (tmp_path / "recipes.yaml").write_text(f"{monthly}: time_max(wsg10)\n")
+    [outcome] = run(RunFile.load(tmp_path / "run.yaml"))
+    assert outcome.error is None and outcome.path is not None
+    with xr.open_dataset(outcome.path) as ds:
+        wsg = ds["wsg"]
+        assert ds.sizes["time"] == 12 and wsg.attrs["cell_methods"] == "area: mean time: maximum"
+        np.testing.assert_array_equal(wsg.values[0].ravel(), gusts[: 31 * 24].max(axis=0))
+        np.testing.assert_array_equal(wsg.values[-1].ravel(), gusts[-31 * 24 :].max(axis=0))
+    folder = tmp_path / "cmorized" / "records" / outcome.path.parent.name
+    record = json.loads((folder / f"{outcome.path.stem}.json").read_text())
+    assert record["time_max"] == {
+        "to": "mon",
+        "periods": 12,
+        "input_steps": 8760,
+        "from": "1850-01-01",
+        "until": "1851-01-01",
+    }
+    assert "time_mean" not in record
 
 
 def test_point_inputs_with_time_bounds_were_read_as_means(tmp_path):

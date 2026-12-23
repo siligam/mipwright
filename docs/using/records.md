@@ -262,7 +262,7 @@ What each part answers:
 | `grid_path` | where the grid's files were, for a grid built from files of its own |
 | `derived_units`, `output_units`, `conversion` | what the recipe gave, what the table asks for, and the factor between them |
 | `time_method` | how each input was sampled, and who said so: `file`, `declared` (the model description) or `assumed` |
-| `time_mean` | for a recipe with `time_mean`: how many periods, from how many input steps, from when until when |
+| `time_mean`, `time_max`, `time_min` | for a recipe with one of these operations, under its name: how many periods, from how many input steps, from when until when |
 | `averaging_order` | only when there is something to say: an operation that is not linear got averages ([below](#averages-in-the-wrong-order)) |
 | `checks` | every check on the written file: `pass`, or `na` where it doesn't apply (no region to cut for `glb`) |
 | `values` | the output's mean, minimum and maximum in `output_units`, and what the mean is weighted by ([more](#look-at-the-values)) |

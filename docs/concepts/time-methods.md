@@ -11,8 +11,8 @@ values.
 
 <figure class="mw-figure">
 --8<-- "i10-time-methods.svg"
-<figcaption>An input can only make an output of its own kind. Only means can be made from a finer
-input, because the mean of daily means is the monthly mean.</figcaption>
+<figcaption>An input can only make an output of its own kind. Means, maxima and minima can
+also be made from a finer input, because the highest of the daily maxima is the monthly maximum.</figcaption>
 </figure>
 
 ## Why so strict
@@ -24,12 +24,16 @@ mipwright refuses both. Have the model write means, or use the point version of 
 
 **A mean of maxima** is not a maximum. Averaging the daily maxima of a month gives a typical hot
 day, and a monthly `time: maximum` asks for the hottest moment. The units and the time axis would
-be right in both cases, and nobody would notice from the file. So `time_mean` works only
-for outputs that are means:
+be right in both cases, and nobody would notice from the file. So each output has its own operation:
+`time_mean` for means, `time_max` for maxima, `time_min` for minima. The wrong one is refused:
 
 ```text
-[recipe] atmos.tas.tmax-h2m-hxy-u.mon.glb: the output is a time maximum ('area: mean time: maximum'); time_mean can't make it; read a mon stream of time method maximum, without time_mean
+[recipe] atmos.tas.tmax-h2m-hxy-u.mon.glb: the output is a time maximum ('area: mean time: maximum'); time_mean can't make it; use time_max
 ```
+
+**A maximum of means** is too low. The hottest hourly mean of a day isn't its hottest moment, so
+`time_max` takes only input that the model wrote as maxima, and `time_min` only minima
+([ADR 0039](../adr/0039-extremes-over-time.md)).
 
 !!! note "Monthly means of daily maxima"
 
