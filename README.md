@@ -39,7 +39,7 @@ mipwright diagnose run.yaml          # every stage of every output against the i
 mipwright diagnose run.yaml --json   # the same report as data
 mipwright run run.yaml               # write the outputs and a run record for each
 mipwright run run.yaml --jobs 16     # the same, 16 outputs at a time
-mipwright run run.yaml --missing     # after a failure: write only what isn't there yet
+mipwright run run.yaml --missing     # after a failure, or with more years: write only what isn't there yet
 mipwright status run.yaml            # which outputs are done, out of date, failed or missing
 mipwright compare OLD NEW            # what differs between two versions, given by their records folders
 mipwright run run.yaml --only atmos.tas.tavg-h2m-hxy-u.mon.glb
@@ -62,7 +62,7 @@ installed, and `mipwright grids` finds the CMIP7 label of a grid.
 ```sh
 uv sync
 uv run mipwright versions install  # once: the CMIP7 vocabulary and descriptions
-uv run pytest -n 4 --dist loadfile
+uv run pytest -n 8 --dist loadfile
 uv run pre-commit install    # once per clone: ruff and ty before every commit
 uv run mipwright plugins
 ```

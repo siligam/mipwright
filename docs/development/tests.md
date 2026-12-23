@@ -14,17 +14,21 @@ laid out like its model's, and tests of the files that come out.</figcaption>
 
 ```sh
 uv run pytest tests src                    # the core alone, while you edit: seconds
-uv run pytest -n 4 --dist loadfile         # everything, four test files at a time
+uv run pytest -n 8 --dist loadfile         # everything, eight test files at a time
 uv run pytest tests/test_kinds.py -k depth # one part
 uv run pre-commit run --all-files          # ruff and ty
 ```
 
 `--dist loadfile` keeps each file's tests together, so files that several of them share are made
-once. Plain `uv run pytest` runs the same tests one after another.
+once. Eight at a time need about 6 GB, 4 of them in `/tmp`; take fewer on a smaller computer.
+Plain `uv run pytest` runs the same tests one after another.
+
+No run is shorter than its slowest file. So tests that share a slow setup are spread over a few files, such
+as `test_subdaily.py` and `test_subdaily_others.py`.
 
 CI runs all of this on every push to `main` and on every pull request (`.github/workflows/ci.yml`).
 
-The test of the official checker writes files at real grid sizes and is the slowest part. If
+The tests of the official checker write files at real grid sizes and are among the slowest. If
 tests say that the vocabulary isn't installed or that the descriptions are missing, run
 `uv run mipwright versions install`.
 

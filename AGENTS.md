@@ -31,7 +31,7 @@ part of an earlier one (`time_mean`: 8, then 17), so where two differ, the later
 | What differs between two versions, and by how much (ADR 0037) | `src/mipwright/compare.py` | `examples/awiesm3/tests/test_compare.py` |
 | Writing: identity, global attributes, DRS paths, checked atomic write | `src/mipwright/write.py` | `tests/test_write.py` |
 | Mean, minimum and maximum of each output, seen while it is written (ADR 0035) | `src/mipwright/summary.py` | `tests/test_summary.py` |
-| What the official CMIP7 checker says (`KNOWN` starts empty) | | `examples/awiesm3/tests/test_official_checker.py` |
+| What the official CMIP7 checker says (`KNOWN` starts empty) | | `examples/awiesm3/tests/test_official_checker.py`, `examples/awiesm3/tests/test_official_checker_ocean.py` |
 | Which layer may import which | `tests/test_layers.py` | |
 | Core names no model (awi, xios, time_counter...) | | `tests/test_no_model_code.py` |
 | Quick start: made-up model output, run file and recipes | `examples/quickstart/`, `docs/quickstart.md` | `examples/awiesm3/tests/test_quickstart.py` |
@@ -43,7 +43,7 @@ part of an earlier one (`time_mean`: 8, then 17), so where two differ, the later
 uv sync
 uv run mipwright versions install  # once: the CMIP7 vocabulary and descriptions
 uv run pytest tests src            # while editing: the core and its docstring examples, seconds
-uv run pytest -n 4 --dist loadfile # everything, four files at a time: before every commit
+uv run pytest -n 8 --dist loadfile # everything, eight files at a time: before every commit
 uv run pre-commit run --all-files  # ruff check, ruff format --check, ty
 ```
 

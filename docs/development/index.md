@@ -11,7 +11,7 @@ You need [uv](https://docs.astral.sh/uv/), which also installs the right Python.
 uv sync
 uv run mipwright versions install   # once: vocabulary and descriptions, needs network
 uv run pre-commit install           # once per clone: ruff and ty before every commit
-uv run pytest -n 4 --dist loadfile  # tests, and the examples in docstrings
+uv run pytest -n 8 --dist loadfile  # tests, and the examples in docstrings
 ```
 
 To see the documentation while you write it, run `uv run --group docs zensical serve`.

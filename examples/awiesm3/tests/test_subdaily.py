@@ -1,8 +1,9 @@
 """Outputs every 1, 3 and 6 hours, from files on the native grid laid out as XIOS writes them,
 and the daily and monthly ones averaged from the same files (wind speed and humidity).
 
-Every one of these recipes runs on a small grid here; ``test_subdaily_full_size.py`` has one of each
-sort at the real grid size.
+Every one of these recipes runs on a small grid, those every 3 or 6 hours here and the others in
+``test_subdaily_others.py``; ``test_subdaily_full_size.py`` has one of each sort at the real grid
+size.
 """
 
 import json
@@ -26,6 +27,8 @@ MODEL = awiesm3.model()
 SUBDAILY = [k for k in awiesm3.recipes() if k.split(".")[3] in ("1hr", "3hr", "6hr")]
 FROM_HOURS = [*SUBDAILY, *(k for k, r in awiesm3.recipes().items() if "@oifs_1h`" in r)]
 FROM_HOURS = sorted(set(FROM_HOURS))
+EVERY_3_OR_6_HOURS = [k for k in FROM_HOURS if k.split(".")[3] in ("3hr", "6hr")]
+OTHERS = [k for k in FROM_HOURS if k not in EVERY_3_OR_6_HOURS]
 JANUARY = {"directory": "outdata", "years": [1850, 1850], "months": [1, 1]}
 
 SNAPSHOTS = "atmos.tas.tpt-h2m-hxy-u.3hr.glb"
@@ -41,30 +44,38 @@ SMALL = {"sp": SEA_LEVEL, "2t": 293.15, "2d": 293.15}
 WANT = {"ps": SEA_LEVEL, "tas": 293.15, "hurs": 100.0, "sfcWind": 7 * 2**0.5, "huss": 0.01446}
 
 
-@pytest.fixture(scope="module")
-def small(tmp_path_factory) -> dict[str, Path]:
-    base = tmp_path_factory.mktemp("small")
+def write_small(base: Path, select: list[str]) -> dict[str, Path]:
+    """The files of the outputs in ``select``, from one January on a small grid."""
     for name, v in MODEL.readable().items():
         if v.frequency in ("1hr", "3hr", "6hr"):
             options = subdaily(v.stream)
             value = SMALL.get(v.in_file, 7.0)
             write_native(base / "outdata", name, SUBDAILY_UNITS[v.in_file], value=value, **options)
-    outcomes = run(RunFile.load(runfile(base, input=JANUARY, select=FROM_HOURS)))
-    assert {o.branded: o.error for o in outcomes} == dict.fromkeys(FROM_HOURS)
+    outcomes = run(RunFile.load(runfile(base, input=JANUARY, select=select)))
+    assert {o.branded: o.error for o in outcomes} == dict.fromkeys(select)
     assert not any(o.warnings for o in outcomes)
     return {o.branded: o.path for o in outcomes if o.path is not None}
 
 
-@pytest.mark.parametrize("branded", FROM_HOURS)
-def test_every_recipe(small, branded):
+def check_small(file: Path, branded: str) -> None:
     _realm, name, branding, frequency, _region = branded.split(".")
-    with xr.open_dataset(small[branded]) as ds:
+    with xr.open_dataset(file) as ds:
         hours = {"day": 24, "mon": 744}.get(frequency) or int(frequency.removesuffix("hr"))
         point = branding.startswith("tpt")
         assert ds.sizes["time"] == 744 // hours - point  # the snapshot of February 1st is cut
         assert ("time_bnds" in ds) != point
         # every input is in CMIP7's units
         np.testing.assert_allclose(ds[name].values, WANT.get(name, 7.0), rtol=1e-3)
+
+
+@pytest.fixture(scope="module")
+def small(tmp_path_factory) -> dict[str, Path]:
+    return write_small(tmp_path_factory.mktemp("small"), EVERY_3_OR_6_HOURS)
+
+
+@pytest.mark.parametrize("branded", EVERY_3_OR_6_HOURS)
+def test_every_recipe(small, branded):
+    check_small(small[branded], branded)
 
 
 def test_every_pressure_level_output_leaves_out_what_is_below_the_ground():
@@ -74,7 +85,7 @@ def test_every_pressure_level_output_leaves_out_what_is_below_the_ground():
 
 
 def test_every_recipe_that_is_not_linear_runs_here_and_so_without_a_warning():
-    """``small`` sees no warning about the order of averaging; no other recipe can give one."""
+    """``write_small`` sees no warning about averaging order; no other recipe can give one."""
     operations = Plugins.installed().operations
     used = {
         branded

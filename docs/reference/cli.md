@@ -23,7 +23,7 @@ usage: mipwright [-h] [--version] {plugins,run,diagnose,status,compare,versions,
 |---|---|---|
 | `--only BRANDED` | `run`, `diagnose`, `status`, `compare` | Only this output. Repeat it for several. It replaces the run file's `select`, and the output must have a recipe. For `compare`, it must be in one of the two versions. |
 | `--jobs N` | `run` | Write `N` outputs at a time, each in a process of its own ([how many](../using/records.md#several-at-a-time)). Default 1. |
-| `--missing` | `run` | Keep outputs that are there already, if this run would make them the same way, and write the others ([more](../using/records.md#after-a-failure)). |
+| `--missing` | `run` | Keep outputs that are there already, if this run would make them the same way, and write the others: after a failure, or when the run is longer now ([more](../using/records.md#after-a-failure)). |
 | `--cells N` | `grids` | Only grids with `N` cells. For a regular grid that is latitudes times longitudes. |
 | `--json` | `diagnose`, `status`, `compare` | The report as JSON, without progress lines. |
 | `--version` | `mipwright` | The version of mipwright. |

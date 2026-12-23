@@ -70,6 +70,14 @@ because the memory ran out, its output fails and the others go on. On one node o
 (each a month of daily ocean data on all levels) took 40 s together, and one alone takes 38 s. Hourly
 input depends more on how busy the file system is.
 
+`--jobs` stays on one computer. To use several nodes of a cluster, start a run on each with other outputs,
+chosen with `--only`. They can share a run file and an output folder. Set `output.version` in the run file, so
+that a run that starts after midnight doesn't open a new version.
+
+There is no option for a Dask cluster, and starting one doesn't make a run faster. mipwright uses Dask to read
+a long run piece by piece, but a netCDF file is written one piece at a time, so more workers would wait for
+each other ([ADR 0029](../adr/0029-outputs-side-by-side.md)).
+
 ## Each file is checked twice
 
 Each output is checked in memory before it is written: every axis and every attribute the
