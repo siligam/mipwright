@@ -75,8 +75,10 @@ svg.mw .grid { stroke: var(--mw-line); stroke-width: 1; opacity: 0.35; fill: non
 svg.mw a, svg.mw a text { text-decoration: none; }
 svg.mw a:hover rect, svg.mw a:focus rect { stroke-width: 3; }
 
-/* A page with a diagram gives it the room of the table of contents. */
-.md-main__inner:has(figure.mw-figure) .md-sidebar--secondary { display: none; }
+/* A short page with a diagram gives it the room of the table of contents. From five sections on,
+   the table of contents stays. */
+.md-main__inner:has(figure.mw-figure):not(:has(.md-sidebar--secondary .md-nav--secondary > .md-nav__list > .md-nav__item:nth-child(5)))
+  .md-sidebar--secondary { display: none; }
 
 /* Wider pages, so a full-width diagram renders near its design size (960 px). */
 .md-grid { max-width: 72rem; }
