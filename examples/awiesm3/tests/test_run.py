@@ -19,7 +19,6 @@ from xios_files import (
     CELL_AREA,
     INTERFACES,
     PLEV19,
-    fesom,
     mesh_diag,
     nod_area,
     subdaily,
@@ -32,7 +31,6 @@ from mipwright import run as run_module
 from mipwright.cli import main
 from mipwright.diagnose import diagnose
 from mipwright.errors import MipwrightError
-from mipwright.model import Quantity
 from mipwright.recipe import timemean
 from mipwright.run import (
     Plugins,
@@ -624,7 +622,6 @@ def test_the_monthly_maximum_of_the_hourly_gusts(tmp_path):
         ds["wsg10"][:] = gusts
     given = {"directory": "outdata", "years": [1850, 1850]}
     runfile(tmp_path, select=[monthly], input=given)
-    (tmp_path / "recipes.yaml").write_text(f"{monthly}: time_max(wsg10)\n")
     [outcome] = run(RunFile.load(tmp_path / "run.yaml"))
     assert outcome.error is None and outcome.path is not None
     with xr.open_dataset(outcome.path) as ds:
@@ -795,29 +792,22 @@ def test_monthly_thickness_and_mass_come_from_hnode(tmp_path):
 
 
 def test_zos_with_the_global_mean_taken_out_by_the_mesh_cell_area(tmp_path):
-    """A recipe with a model variable and a grid field. AWI-ESM3's description has no sea surface
-    height yet, so the test adds one."""
+    """A recipe with a model variable and a grid field, daily and as a monthly mean."""
     mesh = mesh_diag(tmp_path / "core3")
-    model = awiesm3.model()
-    grids = {**model.grids, "core3": replace(model.grids["core3"], path=str(mesh))}
-    variables = {**model.variables, "ssh": Quantity("ssh", ("fesom_mon",))}
-    model = replace(model, grids=grids, variables=variables)
-    found = replace(Plugins.installed(), models={"awiesm3-lr": model})
-    directory = tmp_path / "outdata" / "fesom"
-    directory.mkdir(parents=True)
     height = np.array([0.5, 1.0, -0.5, 0.25, 2.0, -1.0])
     for year in (1850, 1851):
-        ds = fesom("ssh", "m", year=year, levels=False, value=height)
-        ds.to_netcdf(directory / f"ssh.fesom.{year}.nc")
-    zos = "ocean.zos.tavg-u-hxy-sea.mon.glb"
-    path = runfile(tmp_path, select=[zos])
-    (tmp_path / "recipes.yaml").write_text(f"{zos}: ssh - global_mean(ssh, cell_area)\n")
-    [outcome] = run(RunFile.load(path), found)
-    assert outcome.error is None and outcome.path is not None
-    want = height - np.average(height, weights=np.arange(1, 7))  # cell n is n + 1 times as large
-    with xr.open_dataset(outcome.path) as ds:
-        assert ds["zos"].dims[0] == "time" and ds.sizes["time"] == 24
-        np.testing.assert_allclose(ds["zos"].values, np.tile(want, (24, 1)), rtol=1e-6)
+        write_fesom(tmp_path / "outdata", "ssh", "m", year=year, value=height, missing=[4])
+    select = ["ocean.zos.tavg-u-hxy-sea.day.glb", "ocean.zos.tavg-u-hxy-sea.mon.glb"]
+    outcomes = run(with_grids(tmp_path, {"core3": str(mesh)}, select))
+    assert [o.error for o in outcomes] == [None, None]
+    area = np.arange(1.0, 7)  # cell n is n + 1 times as large
+    area[4] = 0  # a cavity: no value, so not in the mean either
+    want = height - np.average(height, weights=area)
+    want[4] = np.nan
+    for outcome, steps in zip(outcomes, (730, 24), strict=True):
+        with xr.open_dataset(outcome.path) as ds:
+            assert ds["zos"].dims[0] == "time" and ds.sizes["time"] == steps
+            np.testing.assert_allclose(ds["zos"].values, np.tile(want, (steps, 1)), rtol=1e-6)
 
 
 def with_grids(tmp_path, grids, select=(SICONC,)):

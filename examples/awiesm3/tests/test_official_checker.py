@@ -133,7 +133,7 @@ RECOM = sorted(
 
 
 # The files' units of the CORE3 inputs that need no correction.
-FILE_UNITS = {"hnode": "m"}
+FILE_UNITS = {"hnode": "m", "ssh": "m"}
 
 
 @pytest.fixture(scope="module")

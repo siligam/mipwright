@@ -111,6 +111,10 @@ streams:
     grid: core3
     files: fesom/{variable}.fesom.{year}.nc
     frequency: day
+  fesom_2d_day:  # FESOM surface fields, daily means (XIOS average, interval_write 1 d)
+    grid: core3
+    files: fesom/{variable}.fesom.{year}.nc
+    frequency: day
 variables:
   2t:
     streams: [oifs_1m, oifs_1h, oifs_3h_pt]
@@ -308,6 +312,8 @@ variables:
   hnode:  # layer thickness at the nodes (missing below the sea floor and in cavities)
     streams: [fesom_mon]
     level_kind: depth
+  ssh:  # sea surface height; its global mean is a few mm, not zero (1850); missing in cavities
+    streams: [fesom_2d_day]
   a_ice:  # sea-ice area fraction
     streams: [fesom_ice_day]
     units: "1"  # the file's '1' is a plain fraction: values 0 to 1.0 in 1850 (AWI: expected_units '1')
