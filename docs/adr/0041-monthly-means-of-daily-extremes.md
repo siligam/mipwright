@@ -1,6 +1,6 @@
 # 41. Monthly means of daily extremes have climatology bounds and need daily input
 
-Status: proposed, 2026-12-23
+Status: accepted, 2026-12-23
 
 Context: CMIP7 asks for the monthly mean of the daily maxima and minima of `tas`, and of the daily maxima of
 `sfcWind`. `time_mean` of daily maxima makes the values (ADR 17, ADR 39), but the tables give these outputs the

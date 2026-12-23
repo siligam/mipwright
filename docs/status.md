@@ -5,11 +5,11 @@ mipwright is an early version: names and file formats can still change. The
 
 ## What it has written
 
-113 outputs, from the real output of AWI-ESM3:
+118 outputs, from the real output of AWI-ESM3:
 
 | Outputs | Which |
 |---|---|
-| 15 atmosphere, daily or monthly | near-surface temperature with its daily extremes, temperature on pressure levels, reflected sunlight; near-surface wind speed, with its daily maximum, and humidity |
+| 20 atmosphere, daily or monthly | near-surface temperature with its daily extremes and their monthly means, temperature on pressure levels, reflected sunlight; near-surface wind speed, with its daily maximum and the monthly mean of it, and humidity |
 | 68 atmosphere, every 1, 3 or 6 hours | temperature, wind, humidity, pressure, precipitation, clouds, radiation and heat fluxes at the surface; temperature, wind, humidity and height on pressure levels |
 | 22 ocean biogeochemistry | 10 monthly and 12 daily |
 | 6 ocean | cell area, volume, thickness and mass |

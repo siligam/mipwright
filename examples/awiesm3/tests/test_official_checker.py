@@ -13,7 +13,6 @@ import re
 import awiesm3
 import pytest
 import xarray as xr
-import yaml
 from test_run import ATMOS, runfile
 from xios_files import CORE3, CORE3_NODES, PLEV19, mesh_diag, write, write_fesom, write_native
 
@@ -56,12 +55,12 @@ def findings(path, variable: str) -> dict[str, list[str]]:
     return found
 
 
-# The monthly means of daily extremes (ADR 0041), not in the example's recipes yet.
-DAILY_EXTREMES = {
-    "atmos.sfcWind.tmaxavg-h10m-hxy-u.mon.glb": "time_mean(sfcWindmax)",
-    "atmos.tas.tmaxavg-h2m-hxy-u.mon.glb": "time_mean(tasmax)",
-    "atmos.tas.tminavg-h2m-hxy-u.mon.glb": "time_mean(tasmin)",
-}
+# The monthly means of daily extremes (ADR 0041).
+DAILY_EXTREMES = [
+    "atmos.sfcWind.tmaxavg-h10m-hxy-u.mon.glb",
+    "atmos.tas.tmaxavg-h2m-hxy-u.mon.glb",
+    "atmos.tas.tminavg-h2m-hxy-u.mon.glb",
+]
 
 
 @pytest.fixture(scope="module")
@@ -86,8 +85,6 @@ def checked(tmp_path_factory) -> dict[str, dict[str, list[str]]]:
     years = {"directory": "outdata", "years": [1850, 1850]}
     select = [*ATMOS, "atmos.sfcWind.tmax-h10m-hxy-u.day.glb", *DAILY_EXTREMES]
     path = runfile(base, input=years, select=select)
-    recipes = base / "recipes.yaml"
-    recipes.write_text(yaml.safe_dump(yaml.safe_load(recipes.read_text()) | DAILY_EXTREMES))
     outcomes = run(RunFile.load(path))
     assert [o.error for o in outcomes] == [None] * 9
     return {entry(o.branded): findings(o.path, o.branded.split(".")[1]) for o in outcomes}
