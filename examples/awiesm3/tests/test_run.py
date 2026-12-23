@@ -644,6 +644,57 @@ def test_the_monthly_maximum_of_the_hourly_gusts(tmp_path):
     assert "time_mean" not in record
 
 
+@pytest.mark.parametrize(
+    ("variable", "name", "sign"), [("tasmax", "tmaxavg", 1), ("tasmin", "tminavg", -1)]
+)
+def test_the_monthly_mean_of_daily_extremes(tmp_path, variable, name, sign):
+    monthly = f"atmos.tas.{name}-h2m-hxy-u.mon.glb"
+    path = write_native(outdata(tmp_path), variable, year=1850)
+    with netCDF4.Dataset(path, "a") as ds:
+        daily = 280 + sign * np.random.default_rng(4).gamma(4, 3, ds[variable].shape)
+        ds[variable][:] = daily = daily.astype("float32")
+    given = {"directory": "outdata", "years": [1850, 1850]}
+    runfile(tmp_path, select=[monthly], input=given)
+    (tmp_path / "recipes.yaml").write_text(f"{monthly}: time_mean({variable})\n")
+    [outcome] = run(RunFile.load(tmp_path / "run.yaml"))
+    assert outcome.error is None and outcome.path is not None
+    with xr.open_dataset(outcome.path, decode_times=False) as ds:
+        word = "maximum" if sign == 1 else "minimum"
+        assert (
+            ds["tas"].attrs["cell_methods"]
+            == f"area: mean time: {word} within days time: mean over days"
+        )
+        january = daily[:31].astype("float64").mean(axis=0)
+        np.testing.assert_allclose(ds["tas"].values[0].ravel(), january, rtol=1e-6)
+        assert ds["time"].attrs["climatology"] == "climatology_bnds"
+        assert "bounds" not in ds["time"].attrs
+        assert ds["climatology_bnds"].values[:2].tolist() == [[0, 31], [31, 59]]
+        assert ds["time"].values[:2].tolist() == [15.5, 45]
+
+
+@pytest.mark.parametrize("recipe", ["time_mean(wsg10)", "wsg10"])
+def test_the_mean_of_hourly_maxima_is_not_the_mean_of_daily_maxima(tmp_path, recipe):
+    # units, input method and time axis all fit, and the values would be too low
+    monthly = "atmos.sfcWind.tmaxavg-h10m-hxy-u.mon.glb"
+    write_native(outdata(tmp_path), "wsg10", "m s-1", month=None, **subdaily("oifs_1h_gust"))
+    given = {"directory": "outdata", "years": [1850, 1850]}
+    runfile(tmp_path, select=[monthly], input=given)
+    (tmp_path / "recipes.yaml").write_text(f"{monthly}: {recipe}\n")
+    [outcome] = run(RunFile.load(tmp_path / "run.yaml"))
+    assert outcome.path is None and outcome.error is not None
+    assert "made of the maximum of each day" in str(outcome.error)
+    assert "read a daily stream of time method maximum" in str(outcome.error)
+
+
+def test_daily_maxima_are_not_yet_their_monthly_mean(tmp_path):
+    monthly = "atmos.tas.tmaxavg-h2m-hxy-u.mon.glb"
+    outdata(tmp_path)
+    runfile(tmp_path, select=[monthly])
+    (tmp_path / "recipes.yaml").write_text(f"{monthly}: tasmax\n")
+    [outcome] = run(RunFile.load(tmp_path / "run.yaml"))
+    assert "average it in the recipe: time_mean(tasmax)" in str(outcome.error)
+
+
 def test_point_inputs_with_time_bounds_were_read_as_means(tmp_path):
     # XIOS says instant, but each step's bounds are a day apart: the file contradicts itself
     directory = outdata(tmp_path)

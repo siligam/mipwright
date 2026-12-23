@@ -96,6 +96,39 @@ def test_checks_never_read_the_data(no_reads):
 # time
 
 
+TMAXAVG = "atmos.tas.tmaxavg-h2m-hxy-u.mon.glb"
+
+
+def test_the_mean_of_daily_maxima_has_climatology_bounds():
+    s = spec(TMAXAVG)
+    done = finish(canonical_data(), s)
+    assert failures(done, s) == {}
+    assert done["time"].attrs["climatology"] == "climatology_bnds"
+    assert "bounds" not in done["time"].attrs and "time_bnds" not in done
+    monthly = finish(canonical_data(), spec("atmos.tas.tavg-h2m-hxy-u.mon.glb"))
+    np.testing.assert_array_equal(done["climatology_bnds"], monthly["time_bnds"])
+    np.testing.assert_array_equal(done["time"], monthly["time"])
+
+
+def test_climatology_and_bounds_together_fail_the_check():
+    s = spec(TMAXAVG)
+    done = finish(canonical_data(), s)
+    done["time"].attrs["bounds"] = "climatology_bnds"
+    assert "CF allows only one" in failures(done, s)["time.bounds"][0]
+
+
+def test_ordinary_bounds_are_not_climatology_bounds():
+    done = finish(canonical_data(), spec("atmos.tas.tavg-h2m-hxy-u.mon.glb"))
+    found = failures(done, spec(TMAXAVG))["time.bounds"]
+    assert "climatology attribute is None, expected 'climatology_bnds'" in found[0]
+
+
+@pytest.mark.parametrize("axis", ["time2", "time3"])
+def test_other_climatologies_have_no_kind(axis):
+    entry = tables._table("coordinate")["axis_entry"][axis]
+    assert [k for k, claim in CLAIMS.items() if claim(axis, entry)] == []
+
+
 def test_time_is_written_in_days_with_the_model_calendar():
     s = spec("atmos.rsut.tavg-u-hxy-u.mon.glb")
     done = finish(canonical_data(calendar="proleptic_gregorian"), s)

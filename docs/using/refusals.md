@@ -324,6 +324,14 @@ monthly maximum from daily maxima needs `time_max`:
     [recipe] atmos.tas.tmax-h2m-hxy-u.mon.glb: the output is a time maximum ('area: mean time: maximum'); time_mean can't make it; use time_max
 ```
 
+The mean of daily maxima (`tmaxavg`) needs daily steps. Hourly maxima, or a monthly one, give
+other numbers:
+
+```text
+  time     failed
+    [recipe] atmos.sfcWind.tmaxavg-h10m-hxy-u.mon.glb: the output is made of the maximum of each day ('area: mean time: maximum within days time: mean over days'), and the input's steps are not days, e.g. 0.04167 days; read a daily stream of time method maximum
+```
+
 No operation makes a snapshot from finer input. Have the model write it at the output's frequency
 ([Time methods](../concepts/time-methods.md)).
 

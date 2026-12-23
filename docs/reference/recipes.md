@@ -112,6 +112,9 @@ missing in one step makes its whole period missing.
 
 Every input of the recipe must be inside `time_mean`, and never inside two.
 
+For the monthly mean of daily maxima or minima (`tmaxavg`, `tminavg`), `x` holds daily maxima or minima.
+Steps of any other length are refused.
+
 ### `time_max(x)`
 
 The highest value in each period of the output's frequency.

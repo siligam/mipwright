@@ -1,6 +1,6 @@
 <svg class="mw" viewBox="0 0 960 554" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="i8-title i8-desc">
 <title id="i8-title">Axis kinds claim the axes of the spec</title>
-<desc id="i8-desc">Each axis the CMIP7 tables ask for is taken by one kind, which writes the coordinates in the file. longitude + latitude (on a regular grid): kind regular_xy, chosen by the grid, writes lat, lon, lat_bnds, lon_bnds (increasing, 0 to 360; bounds halfway). longitude + latitude (on a mesh): kind unstructured_xy, chosen by the grid, writes i, latitude, longitude, vertices_* (a cell index; the corners come from the reader). time (every output but fixed fields): kind time, claims it, writes time, time_bnds (days since 1850-01-01; a snapshot has no bounds). plev19 (pressure levels): kind pressure, claims it, writes plev (exactly the levels the table asks for). olevel (ocean levels: depth_coord on this grid): kind depth, claims it, writes lev, lev_bnds (metres, positive down). height2m, osurf (a single value): kind scalar, claims it, writes height, seasurface (the table&#x27;s value; no dimension). time4, for monthly means of daily extremes: no kind takes it, so the output is refused at the spec stage.</desc>
+<desc id="i8-desc">Each axis the CMIP7 tables ask for is taken by one kind, which writes the coordinates in the file. longitude + latitude (on a regular grid): kind regular_xy, chosen by the grid, writes lat, lon, lat_bnds, lon_bnds (increasing, 0 to 360; bounds halfway). longitude + latitude (on a mesh): kind unstructured_xy, chosen by the grid, writes i, latitude, longitude, vertices_* (a cell index; the corners come from the reader). time (every output but fixed fields): kind time, claims it, writes time, time_bnds (days since 1850-01-01; a snapshot has no bounds). plev19 (pressure levels): kind pressure, claims it, writes plev (exactly the levels the table asks for). olevel (ocean levels: depth_coord on this grid): kind depth, claims it, writes lev, lev_bnds (metres, positive down). height2m, osurf (a single value): kind scalar, claims it, writes height, seasurface (the table&#x27;s value; no dimension). time2, for the mean January of many years: no kind takes it, so the output is refused at the spec stage.</desc>
 <defs><marker id="i8-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <text class="h spec-t" x="20" y="28">an axis the tables ask for</text>
 <text class="h core-t" x="372" y="28">the kind that takes it</text>
@@ -75,8 +75,8 @@
 <text class="code" x="626" y="404">height, seasurface</text>
 <text class="s" x="626" y="423">the table&#x27;s value; no dimension</text>
 <rect class="spec" x="20" y="458" width="300" height="52" rx="8"/>
-<text class="code" x="34" y="480">time4</text>
-<text class="s" x="34" y="499">monthly mean of daily extremes</text>
+<text class="code" x="34" y="480">time2</text>
+<text class="s" x="34" y="499">the mean January of many years</text>
 <path class="dash" d="M322,484 H368" marker-end="url(#i8-arrow)"/>
 <rect class="stop" x="372" y="458" width="568" height="52" rx="8"/>
 <text class="h stop-t" x="386" y="480">no kind takes it</text>

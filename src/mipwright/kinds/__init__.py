@@ -112,15 +112,14 @@ def attrs_problems(ds: xr.Dataset, name: str, expected: Mapping[str, str]) -> li
     return found
 
 
-def bounds_problems(ds: xr.Dataset, name: str, bounds: str) -> list[str]:
-    """Bounds of a 1-D coordinate: present, named in ``bounds``, shaped (n, 2), each value
+def bounds_problems(ds: xr.Dataset, name: str, bounds: str, attribute: str = "bounds") -> list[str]:
+    """Bounds of a 1-D coordinate: present, named in its ``attribute``, shaped (n, 2), each value
     inside its cell, and cells that touch. Reads only the coordinate and its bounds."""
     if name not in ds.variables:
         return [f"no variable {name!r}"]
-    if ds[name].attrs.get("bounds") != bounds:
-        return [
-            f"{name}: bounds attribute is {ds[name].attrs.get('bounds')!r}, expected {bounds!r}"
-        ]
+    named = ds[name].attrs.get(attribute, ds[name].encoding.get(attribute))
+    if named != bounds:
+        return [f"{name}: {attribute} attribute is {named!r}, expected {bounds!r}"]
     if bounds not in ds.variables:
         return [f"{name}: no bounds variable {bounds!r}"]
     if ds[bounds].dims != (*ds[name].dims, BNDS) or ds[bounds].shape[-1] != 2:

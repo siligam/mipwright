@@ -3,6 +3,10 @@
 Finishing keeps the model's calendar (from the reader's encoding), writes times as
 ``days since 1850-01-01`` in double precision, and renames the canonical ``time_bounds`` to
 ``time_bnds``. It never makes bounds up: a mean without bounds is a reader or recipe problem.
+
+The monthly mean of daily maxima has the tables' axis ``time4``, a climatology in CF's sense: its
+bounds are the variable ``climatology_bnds``, named in the attribute ``climatology`` instead of
+``bounds``. Everything else, the values too, is as for any monthly mean (ADR 0041).
 """
 
 from collections.abc import Mapping, Sequence
@@ -35,6 +39,9 @@ CALENDARS = (
 )
 """The calendars CMOR takes for CMIP data: CF's, without ``all_leap``, ``366_day``, ``utc`` and
 ``tai``. CF deprecated ``gregorian``, a synonym of ``standard``, which finishing writes."""
+DAILY_STATISTICS = "time4"
+"""The one climatology among the tables' time axes whose steps are ordinary months, one after the
+other. ``time2`` (a mean January of many years) and ``time3`` (a mean day) are not."""
 MIDDLE_TOLERANCE = 1.0
 """How far, in seconds, a time may be from the middle of its bounds (rounding only)."""
 
@@ -83,14 +90,23 @@ def _expected_attrs(axis: AxisSpec) -> dict[str, str]:
     return attrs
 
 
+def _bounds_names(axis: AxisSpec) -> tuple[str, str]:
+    """The attribute that names the bounds, and the bounds variable: CF's and CMOR's names."""
+    if axis.attrs.get("climatology"):
+        return "climatology", "climatology_bnds"
+    return "bounds", f"{axis.out_name}_bnds"
+
+
 class TimeKind:
-    """The ``time`` kind (table axes with ``axis: T`` that aren't climatologies)."""
+    """The ``time`` kind (table axes with ``axis: T`` that aren't climatologies, and ``time4``)."""
 
     name = "time"
     canonical_dims = (canonical.TIME,)
 
     def claims(self, name: str, entry: Mapping[str, Any]) -> bool:
-        return entry.get("axis") == "T" and not entry.get("climatology")
+        return entry.get("axis") == "T" and (
+            not entry.get("climatology") or name == DAILY_STATISTICS
+        )
 
     def finish(self, ds: xr.Dataset, spec: VariableSpec, axis: AxisSpec) -> xr.Dataset:
         """Canonical ``time`` (and ``time_bounds``) to the output time axis."""
@@ -110,7 +126,7 @@ class TimeKind:
             dates.append(np.asarray(out[canonical.TIME_BOUNDS].values).ravel())
         calendar = output_calendar(calendar, np.concatenate(dates))
         encoding = {"units": UNITS, "calendar": calendar, "dtype": "float64"}
-        bounds_name = f"{axis.out_name}_bnds"
+        bounds_attr, bounds_name = _bounds_names(axis)
         if axis.bounds:
             if canonical.TIME_BOUNDS not in out:
                 raise MipwrightError(
@@ -123,7 +139,7 @@ class TimeKind:
             bounds.attrs = {}
             bounds.encoding = dict(encoding)
             out = out.drop_vars(canonical.TIME_BOUNDS).assign({bounds_name: bounds})
-            attrs["bounds"] = bounds_name
+            attrs[bounds_attr] = bounds_name
         elif canonical.TIME_BOUNDS in out:
             out = out.drop_vars(canonical.TIME_BOUNDS)
         time = time.variable.copy(deep=False)
@@ -162,15 +178,19 @@ def _increasing(ds: xr.Dataset, spec: VariableSpec, axis: AxisSpec) -> CheckResu
 def _bounds(ds: xr.Dataset, spec: VariableSpec, axis: AxisSpec) -> CheckResult:
     if not axis.bounds:
         return CheckResult.not_applicable("time.bounds", "the table asks for no time bounds")
-    return CheckResult.from_problems(
-        "time.bounds", bounds_problems(ds, axis.out_name, f"{axis.out_name}_bnds")
-    )
+    attribute, bounds = _bounds_names(axis)
+    found = bounds_problems(ds, axis.out_name, bounds, attribute)
+    if attribute != "bounds" and axis.out_name in ds.variables:
+        time = ds[axis.out_name]
+        if "bounds" in time.attrs or "bounds" in time.encoding:
+            found.append(f"{axis.out_name}: has both {attribute} and bounds; CF allows only one")
+    return CheckResult.from_problems("time.bounds", found)
 
 
 def _middle(ds: xr.Dataset, spec: VariableSpec, axis: AxisSpec) -> CheckResult:
     """Each time is the middle of its bounds, where CMOR puts it (ADR 0023)."""
     name = "time.middle"
-    bounds = f"{axis.out_name}_bnds"
+    _attribute, bounds = _bounds_names(axis)
     if not axis.bounds:
         return CheckResult.not_applicable(name, "the table asks for no time bounds")
     if axis.out_name not in ds.variables or bounds not in ds.variables:
@@ -195,7 +215,7 @@ def _frequency(ds: xr.Dataset, spec: VariableSpec, axis: AxisSpec) -> CheckResul
     name = "time.frequency"
     if spec.frequency not in STEP_DAYS:
         return CheckResult.not_applicable(name, f"no step length known for {spec.frequency!r}")
-    bounds = f"{axis.out_name}_bnds"
+    _attribute, bounds = _bounds_names(axis)
     if axis.bounds and bounds in ds.variables:
         edges = as_seconds(np.asarray(ds[bounds].values))
         days = (edges[:, 1] - edges[:, 0]) / 86400.0
