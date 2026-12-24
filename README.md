@@ -40,6 +40,7 @@ mipwright versions install           # once: vocabulary and descriptions, needs 
 mipwright explain ocean.zos.tavg-u-hxy-sea.mon.glb run.yaml   # what CMIP asks for, next to what the model has
 mipwright diagnose run.yaml          # every stage of every output against the input; writes nothing
 mipwright diagnose run.yaml --json   # the same report as data
+mipwright diagnose run.yaml --jobs auto   # the same report, several outputs at a time
 mipwright run run.yaml               # write the outputs and a run record for each
 mipwright run run.yaml --jobs auto   # the same, as many files at a time as there are cores and memory for
 mipwright run run.yaml --missing     # after a failure, or with more years: write only what isn't there yet

@@ -1,11 +1,13 @@
-"""What the worker processes of ``run(jobs=...)`` run in a test; in a module they can import. A
-change made in the test's own process doesn't reach them, but its environment does."""
+"""What the worker processes of ``run`` and ``diagnose`` run in a test; in a module
+they can import. A change made in the test's own process doesn't reach them, but its environment
+does."""
 
 import os
 import signal
 from pathlib import Path
 
-from mipwright import run, write
+from mipwright import diagnose, run, write
+from mipwright.diagnose import OutputDiagnosis
 from mipwright.errors import MipwrightError
 from mipwright.run import Outcome, OutputFile, Planned, RunFile
 
@@ -19,6 +21,7 @@ ONCE = "MIPWRIGHT_TEST_KILLED_ONCE"
 """Set to a file that is there from the first time on that a process was killed."""
 
 _plan, _file = run._plan_alone, run._file_alone
+_diagnosis = diagnose._one_alone
 
 
 def _killed(branded: str) -> None:
@@ -41,6 +44,11 @@ def file_killed_at_rsut(
 ) -> OutputFile | MipwrightError:
     _killed(branded)
     return _file(runfile, branded, missing, target)
+
+
+def diagnosis_killed_at_rsut(runfile: RunFile, branded: str) -> OutputDiagnosis:
+    _killed(branded)
+    return _diagnosis(runfile, branded)
 
 
 def _limit() -> None:

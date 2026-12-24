@@ -22,12 +22,15 @@ fixed in one pass instead of one error at a time:
    whether it exists already (``run`` refuses to overwrite).
 
 A stage that can't run says which earlier stage it waits for. Not checked: the written file.
+
+With ``jobs``, several outputs are diagnosed at a time, in the lanes ``run`` uses (ADRs 0044, 0045).
 """
 
 import dataclasses
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from typing import Any, Literal
 
@@ -36,6 +39,7 @@ import xarray as xr
 from mipwright import canonical
 from mipwright.errors import MipwrightError, reported
 from mipwright.run import (
+    PROCESS_MEMORY,
     Finished,
     Needs,
     Plugins,
@@ -49,13 +53,18 @@ from mipwright.run import (
     compile_spec,
     find_files,
     finish_output,
+    how_many,
+    killed_twice,
     needs,
+    new_worker,
     output_files,
     over_time_summary,
     read_inputs,
     start_assumption,
+    tried_again,
     untested,
 )
+from mipwright.schedule import Lanes
 from mipwright.spec import vocab
 from mipwright.timemethod import assumption
 from mipwright.units import to_cf
@@ -102,7 +111,8 @@ class Stage:
 @dataclass(frozen=True)
 class OutputDiagnosis:
     """Every stage of one output, in order, and the files a run would write, in the order of time:
-    also those that are there already, and none if a stage failed."""
+    also those that are there already, and none if a stage failed. If its process was killed, there
+    is only one stage, ``process``: which one it was in isn't known."""
 
     branded: str
     stages: tuple[Stage, ...]
@@ -176,23 +186,72 @@ def diagnose(
     runfile: RunFile,
     found: Plugins | None = None,
     progress: Callable[[str], None] = lambda _: None,
+    *,
+    jobs: int | Literal["auto"] = 1,
+    memory: int | None = None,
 ) -> Diagnosis:
     """Run every stage of every selected output of ``runfile`` that can run; write nothing.
 
     An unknown model or grid is raised (there is nothing to diagnose); every other problem is
     reported.
+
+    ``progress`` gets the name of each output when it is started. ``jobs`` and ``memory`` are those
+    of ``run``, for outputs instead of files: with ``jobs`` over 1, that many at a time, each in a
+    process of its own. The report is the same, in the order of ``select``.
     """
+    jobs, memory, chosen = how_many(jobs, memory, found)
     found = found or Plugins.installed()
     model = chosen_model(runfile, found)
-    outputs = []
-    for branded in runfile.select:
-        progress(branded)
-        targets: list[Path] = []
-        stages = _stages(runfile, model, found, branded, targets)
-        if any(s.status != "ok" for s in stages):  # finish can work where the years are wrong
-            targets = []
-        outputs.append(OutputDiagnosis(branded, tuple(stages), tuple(targets)))
+    if chosen:
+        progress(chosen)
+    if jobs > 1:
+        outputs = _side_by_side(runfile, jobs, memory, progress)
+    else:
+        outputs = []
+        for branded in runfile.select:
+            progress(branded)
+            outputs.append(_one(runfile, model, found, branded))
     return Diagnosis(str(runfile.path), model.name, tuple(outputs), cmip_versions(), untested())
+
+
+def _one(runfile: RunFile, model: Any, found: Plugins, branded: str) -> OutputDiagnosis:
+    targets: list[Path] = []
+    stages = _stages(runfile, model, found, branded, targets)
+    if any(s.status != "ok" for s in stages):  # finish can work where the years are wrong
+        targets = []
+    return OutputDiagnosis(branded, tuple(stages), tuple(targets))
+
+
+def _one_alone(runfile: RunFile, branded: str) -> OutputDiagnosis:
+    """Diagnose one output in a worker process."""
+    found = Plugins.installed()
+    return _one(runfile, chosen_model(runfile, found), found, branded)
+
+
+def _side_by_side(
+    runfile: RunFile, jobs: int, memory: int | None, progress: Callable[[str], None]
+) -> list[OutputDiagnosis]:
+    """The diagnoses in the order of ``select``, whichever is finished first."""
+    done: dict[str, OutputDiagnosis] = {}
+    begun: set[str] = set()
+
+    def start(branded: str) -> Callable[[], OutputDiagnosis]:
+        if branded not in begun:  # the second try has a line of its own
+            begun.add(branded)
+            progress(branded)
+        return partial(_one_alone, runfile, branded)
+
+    def died(branded: str, again: bool) -> None:
+        if again:
+            progress(tried_again(branded))
+        else:
+            done[branded] = OutputDiagnosis(branded, (Stage.failed("process", killed_twice()),))
+
+    with Lanes(jobs, new_worker, memory) as lanes:
+        lanes.each(
+            runfile.select, start, done.__setitem__, died, lambda _: PROCESS_MEMORY, last=True
+        )
+    return [done[branded] for branded in runfile.select]
 
 
 def _stages(

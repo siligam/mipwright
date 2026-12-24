@@ -33,7 +33,7 @@ def _selected(path: Path, only: list[str] | None) -> RunFile:
 
 
 def _jobs(text: str) -> int | Literal["auto"]:
-    """``auto``, or a number. ``run`` refuses one below 1."""
+    """``auto``, or a number. One below 1 is refused later."""
     if text == "auto":
         return "auto"
     try:
@@ -112,22 +112,25 @@ def main(argv: list[str] | None = None) -> int:
             metavar="BRANDED",
             help="only this output (repeatable); default: the run file's select",
         )
-    run_cmd.add_argument(
-        "--jobs",
-        type=_jobs,
-        default=1,
-        metavar="N",
-        help="write N files at a time, each in a process of its own, the largest first; auto: as "
-        "many as there are cores and memory for; default: 1",
-    )
-    run_cmd.add_argument(
-        "--memory",
-        type=_bytes,
-        metavar="SIZE",
-        help="with --jobs: the memory for all of them together, such as 40G; fewer files are "
-        "written at a time when they need more; default: with auto, nine tenths of what is free, "
-        "with a number, no limit",
-    )
+    for cmd, what in (
+        (run_cmd, "write N files at a time, each in a process of its own, the largest first"),
+        (diagnose_cmd, "diagnose N outputs at a time, each in a process of its own"),
+    ):
+        cmd.add_argument(
+            "--jobs",
+            type=_jobs,
+            default=1,
+            metavar="N",
+            help=f"{what}; auto: as many as there are cores and memory for; default: 1",
+        )
+        cmd.add_argument(
+            "--memory",
+            type=_bytes,
+            metavar="SIZE",
+            help="with --jobs: the memory for all of them together, such as 40G; fewer at a time "
+            "when they need more; default: with auto, nine tenths of what is free, with a number, "
+            "no limit",
+        )
     run_cmd.add_argument(
         "--missing",
         action="store_true",
@@ -160,8 +163,9 @@ def main(argv: list[str] | None = None) -> int:
         help="only grids with N cells (a regular grid: latitudes times longitudes)",
     )
     args = parser.parse_args(argv)
-    if args.command == "run" and args.memory is not None and args.jobs == 1:
-        run_cmd.error("--memory is for several files at a time: give --jobs auto or --jobs N too")
+    for name, cmd in (("run", run_cmd), ("diagnose", diagnose_cmd)):
+        if args.command == name and args.memory is not None and args.jobs == 1:
+            cmd.error("--memory is for several at a time: give --jobs auto or --jobs N too")
     try:
         if args.command == "plugins":
             for group in GROUPS:
@@ -174,7 +178,12 @@ def main(argv: list[str] | None = None) -> int:
             progress = (
                 (lambda _: None) if args.json else (lambda b: print(f"... {b}", file=sys.stderr))
             )
-            diagnosis = diagnose(_selected(args.runfile, args.only), progress=progress)
+            diagnosis = diagnose(
+                _selected(args.runfile, args.only),
+                progress=progress,
+                jobs=args.jobs,
+                memory=args.memory,
+            )
             print(json.dumps(diagnosis.as_dict(), indent=2) if args.json else diagnosis)
             return 0 if diagnosis.ok else 1
         elif args.command == "status":

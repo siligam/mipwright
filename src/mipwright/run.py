@@ -445,15 +445,7 @@ def run(
     With ``missing``, an output whose file is there is kept, if this run would write the same
     (ADR 0033); without it, or if anything differs, it fails.
     """
-    if jobs != "auto" and jobs < 1:
-        raise MipwrightError("edge", f"jobs: {jobs}, expected 1 or more")
-    if memory is not None and memory < 1:
-        raise MipwrightError("edge", f"memory: {memory} bytes, expected 1 or more")
-    if jobs != 1 and found is not None:
-        raise MipwrightError("edge", "jobs: with plugins given by the caller, only 1 is possible")
-    chosen = ""
-    if jobs == "auto":
-        jobs, memory, chosen = automatic(memory)
+    jobs, memory, chosen = how_many(jobs, memory, found)
     found = found or Plugins.installed()
     model = chosen_model(runfile, found)
     about = {
@@ -536,8 +528,23 @@ class Planned:
     units: str
 
 
+def how_many(
+    jobs: int | Literal["auto"], memory: int | None, found: Plugins | None
+) -> tuple[int, int | None, str]:
+    """The number of jobs, the memory for them, and for ``auto`` the line that says why. Refuses
+    what makes no sense, and plugins given by the caller with more than one job: the processes
+    look the installed ones up themselves."""
+    if jobs != "auto" and jobs < 1:
+        raise MipwrightError("edge", f"jobs: {jobs}, expected 1 or more")
+    if memory is not None and memory < 1:
+        raise MipwrightError("edge", f"memory: {memory} bytes, expected 1 or more")
+    if jobs != 1 and found is not None:
+        raise MipwrightError("edge", "jobs: with plugins given by the caller, only 1 is possible")
+    return automatic(memory) if jobs == "auto" else (jobs, memory, "")
+
+
 def automatic(memory: int | None = None) -> tuple[int, int, str]:
-    """How many files to write at a time, the memory for them, and a line that says why: one per
+    """How many processes to have at a time, the memory for them, and a line that says why: one per
     core, but no more than ``memory`` is enough for. Without ``memory``, it is what is free now,
     except a tenth, since the estimates can be too low and others may use this computer too."""
     if memory is None:
@@ -597,9 +604,9 @@ def _side_by_side(
 
     def not_prepared(branded: str, again: bool) -> None:
         if again:
-            progress(_again(branded))
+            progress(tried_again(branded))
         else:
-            prepared(branded, Outcome(branded, error=_died()))
+            prepared(branded, Outcome(branded, error=killed_twice()))
 
     def write_file(task: tuple[str, Path]) -> Callable[[], OutputFile | MipwrightError] | None:
         branded, target = task
@@ -621,9 +628,9 @@ def _side_by_side(
 
     def file_died(task: tuple[str, Path], again: bool) -> None:
         if again:
-            progress(_again(task[1].name))
+            progress(tried_again(task[1].name))
         else:
-            file_done(task, _died())
+            file_done(task, killed_twice(TMP_LEFT))
 
     def finish_file(branded: str) -> None:
         left[branded] -= 1
@@ -631,7 +638,7 @@ def _side_by_side(
             done[branded] = _together(branded, plans[branded], written[branded], failed[branded])
             end(done[branded])
 
-    with Lanes(jobs, _worker, memory) as lanes:
+    with Lanes(jobs, new_worker, memory) as lanes:
         lanes.each(runfile.select, prepare, prepared, not_prepared, lambda _: PROCESS_MEMORY)
         work = {
             (branded, target): plans[branded].work[target]
@@ -675,7 +682,7 @@ def _together(
     return Outcome(branded, files, error)
 
 
-def _worker() -> ProcessPoolExecutor:
+def new_worker() -> ProcessPoolExecutor:
     """One new process, using this one's tables and vocabulary. Started afresh and not forked:
     a fork would share open databases and HDF5's locks."""
     return ProcessPoolExecutor(
@@ -720,20 +727,24 @@ def _file_alone(
         return reported(err)
 
 
-def _again(name: str) -> str:
+def tried_again(name: str) -> str:
+    """The line that says so when a process was killed for the first time."""
     return (
         f"{name}: its process was killed, most likely because the memory ran out; it is tried once "
         "more at the end, alone"
     )
 
 
-def _died() -> MipwrightError:
+def killed_twice(left: str = "") -> MipwrightError:
+    """The error of what is given up. ``left`` says what the two tries may have left behind."""
     return MipwrightError(
         "edge",
         "its process was killed twice, the second time with no other beside it, most likely "
-        "because the memory ran out: it needs more than there is here. A hidden .tmp file of each "
-        "try may be left in the output folder",
+        f"because the memory ran out: it needs more than there is here{left}",
     )
+
+
+TMP_LEFT = ". A hidden .tmp file of each try may be left in the output folder"
 
 
 @dataclass(frozen=True)

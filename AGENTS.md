@@ -27,7 +27,7 @@ part of an earlier one (`time_mean`: 8, then 17), so where two differ, the later
 | What each run did, failures included (ADR 0034) | `src/mipwright/history.py` | `examples/awiesm3/tests/test_run.py` |
 | Files side by side: lanes, the order of the work, memory used (ADR 0044); how many fit, a second try after a kill (ADR 0045) | `src/mipwright/schedule.py`, `src/mipwright/resources.py` | `tests/test_schedule.py`, `tests/test_resources.py`, `examples/awiesm3/tests/test_several_files.py` |
 | Which code made a file: a hash of the source and the commit (ADR 0032) | `src/mipwright/fingerprint.py` | `tests/test_fingerprint.py` |
-| Diagnosing a run file (every stage, nothing written) | `src/mipwright/diagnose.py` | `examples/awiesm3/tests/test_diagnose.py` |
+| Diagnosing a run file (every stage, nothing written), several outputs at a time | `src/mipwright/diagnose.py` | `examples/awiesm3/tests/test_diagnose.py` |
 | What CMIP asks for in one output, next to its recipe and the model's variables | `src/mipwright/explain.py` | `examples/awiesm3/tests/test_explain.py` |
 | How far a run file is: done, running, out of date, failed, missing (ADRs 0036, 0043) | `src/mipwright/status.py` | `examples/awiesm3/tests/test_status.py` |
 | What differs between two versions, and by how much (ADR 0037) | `src/mipwright/compare.py` | `examples/awiesm3/tests/test_compare.py` |

@@ -44,7 +44,7 @@ $ mipwright diagnose run.yaml
 
 `diagnose` runs every stage `mipwright run` runs, on the real files, and writes nothing. It
 doesn't stop at the first problem. It goes through every output and reports everything in one
-pass. On the sample, `tas` looks like this:
+pass. With many outputs, add `--jobs auto` to look at several at a time. On the sample, `tas` looks like this:
 
 ```
 ok   atmos.tas.tavg-h2m-hxy-u.mon.glb
