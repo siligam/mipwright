@@ -39,6 +39,7 @@ Next to the layers there are small modules with one job each:
 | `units.py`, `timemethod.py` | the rules for units and for how a value was sampled in time |
 | `region.py` | the cut to a latitude band |
 | `summary.py`, `fingerprint.py`, `history.py` | what goes into the records: the values, which code it was, what each run did |
+| `schedule.py`, `resources.py` | which file is written next and in which process, and how much memory a process used |
 | `versions.py` | installing and choosing the CMIP7 tables and the vocabulary |
 | `plugins.py`, `conformance.py` | finding plugins, and checking a model plugin |
 | `errors.py`, `findings.py` | how a problem and the result of a check are reported |

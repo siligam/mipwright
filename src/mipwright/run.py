@@ -38,9 +38,9 @@ import threading
 import time
 import uuid
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from functools import partial
 from multiprocessing import get_context
@@ -71,6 +71,8 @@ from mipwright.model import (
 from mipwright.recipe import Operation, Recipe, non_linear_uses, parse
 from mipwright.recipe.evaluate import derive_units, evaluate, time_periods
 from mipwright.recipe.timemean import Periods
+from mipwright.resources import forget_peak, peak_memory
+from mipwright.schedule import Lane, Lanes, most_first
 from mipwright.spec import VariableSpec, tables, vocab
 from mipwright.spec.compile import compile_variable
 from mipwright.summary import Summary, Watch
@@ -300,13 +302,27 @@ class Plugins:
 
 
 @dataclass(frozen=True)
+class Effort:
+    """What it took to write a file, for the history (ADR 0044). ``read`` and ``size``: bytes of
+    the inputs and of the output, not compressed; ``read`` is the file's share of what all files of
+    the output read. ``peak_memory``: bytes, the most the process used from the start of the output
+    until this file was written; None where the system doesn't say."""
+
+    read: int
+    size: int
+    seconds: float
+    peak_memory: int | None
+
+
+@dataclass(frozen=True)
 class OutputFile:
     """One file of an output. ``kept``: it was there already (``run`` with ``missing``).
-    ``summary``: its mean, minimum and maximum."""
+    ``summary``: its mean, minimum and maximum. ``effort``: None for a file that was kept."""
 
     path: Path
     kept: bool = False
     summary: Summary | None = None
+    effort: Effort | None = None
 
 
 @dataclass(frozen=True)
@@ -413,9 +429,11 @@ def run(
     ``progress`` gets the name of each output when it is started, ``finished`` an ``OutputDone``
     when it is finished. Neither is called while the other is still going, also with ``jobs``.
 
-    With ``jobs`` over 1, that many outputs at a time, each in a process of its own (ADR 0029).
-    Those processes look the installed plugins up themselves, so ``found`` can't be given then. They
-    import the script that calls this, which so needs its ``if __name__ == "__main__":``.
+    With ``jobs`` over 1, that many files at a time, each in a process of its own (ADR 0044): all
+    outputs are prepared first (``progress`` gets a line about that too), then the files with the
+    most work are written first. Those processes look the installed plugins up themselves, so
+    ``found`` can't be given then. They import the script that calls this, which so needs its
+    ``if __name__ == "__main__":``.
 
     With ``missing``, an output whose file is there is kept, if this run would write the same
     (ADR 0033); without it, or if anything differs, it fails.
@@ -444,9 +462,9 @@ def run(
     since: dict[str, float] = {}
     done = 0
 
-    def begin(branded: str) -> None:
+    def begin(branded: str, started: float | None = None) -> None:
         with lock:
-            since[branded] = time.monotonic()
+            since[branded] = time.monotonic() if started is None else started
             history.add(branded, "running")
             progress(branded)
 
@@ -459,7 +477,8 @@ def run(
             finished(OutputDone(outcome, seconds, done, len(runfile.select)))
 
     try:
-        if min(jobs, len(runfile.select)) > 1:
+        if jobs > 1:
+            progress(f"preparing {len(runfile.select)} output{'s' * (len(runfile.select) > 1)}")
             return _side_by_side(runfile, jobs, missing, begin, end)
         outcomes = []
         for branded in runfile.select:
@@ -483,61 +502,118 @@ def _caught(
 
 
 def _tell(history: History, outcome: Outcome) -> None:
-    files = [str(f.path) for f in outcome.files]
+    said: dict[str, Any] = {"files": [str(f.path) for f in outcome.files]}
+    if effort := {f.path.name: asdict(f.effort) for f in outcome.files if f.effort}:
+        said["effort"] = effort
     if outcome.error is not None:
-        history.add(outcome.branded, "failed", error=str(outcome.error), files=files)
+        history.add(outcome.branded, "failed", error=str(outcome.error), **said)
     else:
-        history.add(outcome.branded, "kept" if outcome.kept else "written", files=files)
+        history.add(outcome.branded, "kept" if outcome.kept else "written", **said)
+
+
+@dataclass(frozen=True)
+class Planned:
+    """What the preparing of an output says to the process that hands out the work: every file in
+    the order of time, with the work it takes, and those that can stay."""
+
+    work: Mapping[Path, int]
+    kept: Mapping[Path, OutputFile]
+    warnings: tuple[str, ...]
+    units: str
 
 
 def _side_by_side(
     runfile: RunFile,
     jobs: int,
     missing: bool,
-    begin: Callable[[str], None],
+    begin: Callable[..., None],
     end: Callable[[Outcome], None],
 ) -> list[Outcome]:
-    """The outcomes in the order of ``select``. Each lane has a worker process of its own and
-    takes the next output when it is free: a process that dies (out of memory) fails the output
-    it was writing and no other, and its lane goes on with a new one."""
-    waiting = iter(runfile.select)
+    """The outcomes in the order of ``select``. Every output is prepared before the first file is
+    written, so what can't work is said early, and the files with the most work go first, whichever
+    output they are of (ADR 0044). An output has begun when its first file is started."""
+    lock = threading.Lock()
     done: dict[str, Outcome] = {}
-    lock, stop = threading.Lock(), threading.Event()
+    plans: dict[str, Planned] = {}
+    written: dict[str, dict[Path, OutputFile]] = {}
+    failed: dict[str, dict[Path, MipwrightError]] = {}
+    left: dict[str, int] = {}
+    begun: set[str] = set()
 
-    def following() -> str | None:
+    def prepare(lane: Lane, branded: str) -> None:
+        started = time.monotonic()
+        try:
+            plan = lane.call(_plan_alone, runfile, branded, missing)
+        except BrokenProcessPool:
+            plan = Outcome(branded, error=_died(jobs))
+        if isinstance(plan, Planned):
+            plans[branded] = plan
+            if len(plan.kept) < len(plan.work):
+                return
+            plan = Outcome(branded, tuple(plan.kept.values()), None, plan.warnings, plan.units)
+        done[branded] = plan
+        begin(branded, started)
+        end(plan)
+
+    def write_file(lane: Lane, task: tuple[str, Path]) -> None:
+        branded, target = task
         with lock:
-            branded = None if stop.is_set() else next(waiting, None)
-            if branded is not None:
+            stopped = bool(failed[branded])  # --missing goes on from what is there
+            if not stopped and branded not in begun:
+                begun.add(branded)
                 begin(branded)
-            return branded
+        if not stopped:
+            try:
+                one = lane.call(_file_alone, runfile, branded, missing, target)
+            except BrokenProcessPool:
+                one = _died(jobs)
+            with lock:
+                if isinstance(one, OutputFile):
+                    written[branded][target] = one
+                else:
+                    failed[branded][target] = one
+        with lock:
+            left[branded] -= 1
+            last = not left[branded]
+        if last:
+            done[branded] = _together(branded, plans[branded], written[branded], failed[branded])
+            end(done[branded])
 
-    def lane() -> None:
-        worker = None
-        try:
-            while (branded := following()) is not None:
-                worker = worker or _worker()
-                try:
-                    done[branded] = worker.submit(_alone, runfile, branded, missing).result()
-                except BrokenProcessPool:
-                    done[branded] = Outcome(branded, error=_died(jobs))
-                    worker.shutdown()
-                    worker = None
-                end(done[branded])
-        except BaseException:  # an interrupt reaches the workers too: start no more outputs
-            stop.set()
-            raise
-        finally:
-            if worker is not None:
-                worker.shutdown()
-
-    with ThreadPoolExecutor(min(jobs, len(runfile.select))) as lanes:
-        try:
-            for running in [lanes.submit(lane) for _ in range(min(jobs, len(runfile.select)))]:
-                running.result()
-        except BaseException:
-            stop.set()
-            raise
+    with Lanes(jobs, _worker) as lanes:
+        lanes.each(runfile.select, prepare)
+        work = {
+            (branded, target): plans[branded].work[target]
+            for branded in runfile.select
+            if branded not in done
+            for target in plans[branded].work
+            if target not in plans[branded].kept
+        }
+        for branded, _target in work:
+            written.setdefault(branded, {})
+            failed.setdefault(branded, {})
+            left[branded] = left.get(branded, 0) + 1
+        lanes.each(most_first(work), write_file, last=True)
     return [done[branded] for branded in runfile.select]
+
+
+def _together(
+    branded: str,
+    plan: Planned,
+    written: Mapping[Path, OutputFile],
+    failed: Mapping[Path, MipwrightError],
+) -> Outcome:
+    """The outcome of an output whose files were written side by side: the files in the order of
+    time, and every error, since several may have been under way when the first one failed."""
+    there = {**plan.kept, **written}
+    files = tuple(there[target] for target in plan.work if target in there)
+    errors = [(target, failed[target]) for target in plan.work if target in failed]
+    if not errors:
+        return Outcome(branded, files, None, plan.warnings, plan.units)
+    error = errors[0][1]
+    if len(errors) > 1:
+        problems = (f"{t.name}: {line}" for t, e in errors for line in (e.message, *e.problems))
+        error = MipwrightError(error.layer, f"{len(errors)} files failed", tuple(problems))
+    return Outcome(branded, files, error)
 
 
 def _worker() -> ProcessPoolExecutor:
@@ -556,10 +632,30 @@ def _use_versions(tag: str, vocabulary: str) -> None:
     vocab.use(vocabulary)
 
 
-def _alone(runfile: RunFile, branded: str, missing: bool) -> Outcome:
-    """One output, in a worker process."""
-    found = Plugins.installed()
-    return _caught(runfile, chosen_model(runfile, found), found, branded, missing)
+def _plan_alone(runfile: RunFile, branded: str, missing: bool) -> Planned | Outcome:
+    """Prepare one output in a worker process: what there is to write, or why it can't be."""
+    try:
+        found = Plugins.installed()
+        ready = _prepare(runfile, chosen_model(runfile, found), found, branded, missing)
+        work = {target: ready.read[target] + ready.size(target) for target in ready.pieces}
+        return Planned(work, ready.kept, ready.warnings, ready.units)
+    except Exception as err:
+        return Outcome(branded, error=reported(err))
+
+
+def _file_alone(
+    runfile: RunFile, branded: str, missing: bool, target: Path
+) -> OutputFile | MipwrightError:
+    """Write one file of an output in a worker process. The output is prepared again: what is open
+    can't be handed from one process to another."""
+    forget_peak()
+    try:
+        found = Plugins.installed()
+        model = chosen_model(runfile, found)
+        ready = _prepare(runfile, model, found, branded, missing, only=target)
+        return _write_one(runfile, found, ready, target)
+    except Exception as err:
+        return reported(err)
 
 
 def _died(jobs: int) -> MipwrightError:
@@ -1420,6 +1516,26 @@ def records_folder(runfile: RunFile) -> Path:
     return runfile.output_root / "records" / runfile.version
 
 
+@dataclass(frozen=True)
+class Prepared:
+    """An output that is ready to be written: its files with their part of the time, those that can
+    stay (``kept``), and the record they share. ``read``: the bytes of the inputs each file needs,
+    as its share of the output."""
+
+    spec: VariableSpec
+    grid: GridIdentity
+    pieces: Mapping[Path, xr.Dataset]
+    kept: Mapping[Path, OutputFile]
+    record: Mapping[str, Any]
+    read: Mapping[Path, int]
+    warnings: tuple[str, ...]
+    units: str
+
+    def size(self, target: Path) -> int:
+        """The bytes of one file's variable, not compressed."""
+        return self.pieces[target][self.spec.out_name].nbytes
+
+
 def _one(
     runfile: RunFile,
     model: ModelDescription,
@@ -1429,8 +1545,26 @@ def _one(
     there: list[OutputFile],
 ) -> Outcome:
     """Prepare the output, then write its files one after the other. ``there`` gets each file
-    that is in place with its record, so the caller knows them when a later one fails. Nothing is
-    written unless every file can be: free names, and files to keep that can stay."""
+    that is in place with its record, so the caller knows them when a later one fails."""
+    forget_peak()
+    ready = _prepare(runfile, model, found, branded, missing)
+    for target in ready.pieces:
+        # ``started`` stays the output's: its inputs were opened then, for the last file too
+        there.append(ready.kept.get(target) or _write_one(runfile, found, ready, target))
+    return Outcome(branded, tuple(there), warnings=ready.warnings, units=ready.units)
+
+
+def _prepare(
+    runfile: RunFile,
+    model: ModelDescription,
+    found: Plugins,
+    branded: str,
+    missing: bool,
+    only: Path | None = None,
+) -> Prepared:
+    """Every stage of an output before the writing. Raises unless every file can be written: free
+    names, and files to keep that can stay. With ``only``, one file of an output that was prepared
+    before: just its name is looked at, since the others may be there by now."""
     started = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     need = needs(runfile.recipes, model, found, branded)
     spec = compile_spec(found, need)
@@ -1473,9 +1607,13 @@ def _one(
     pieces = output_files(runfile, spec, grid_said, finished.dataset)
     if len(pieces) > 1:
         record["output_files"] = [target.name for target in pieces]
+    if only is not None and only not in pieces:
+        raise MipwrightError(
+            "model", f"{branded}: the inputs changed during the run, {only.name} is no longer due"
+        )
     kept = {}
-    for target in pieces:
-        if missing and target.exists():
+    for target in pieces if only is None else [only]:
+        if missing and only is None and target.exists():
             old = keep(
                 target,
                 records / f"{target.stem}.json",
@@ -1490,13 +1628,19 @@ def _one(
         else:
             require_free(target)
     json.dumps(record)  # an output must not be there without its record: fail before writing it
-    for target, piece in pieces.items():
-        # ``started`` stays the output's: its inputs were opened then, for the last file too
-        there.append(
-            kept.get(target) or _write_one(runfile, found, spec, grid_said, piece, dict(record))
-        )
-    units_shown = spec.units + (f", positive {spec.positive}" if spec.positive else "")
-    return Outcome(branded, tuple(there), warnings=timing.warnings, units=units_shown)
+    read = sum(data[v.name].nbytes for v in need.variables)
+    sizes = {target: piece[spec.out_name].nbytes for target, piece in pieces.items()}
+    whole = sum(sizes.values()) or 1
+    return Prepared(
+        spec=spec,
+        grid=grid_said,
+        pieces=pieces,
+        kept=kept,
+        record=record,
+        read={target: read * size // whole for target, size in sizes.items()},
+        warnings=timing.warnings,
+        units=spec.units + (f", positive {spec.positive}" if spec.positive else ""),
+    )
 
 
 def output_files(
@@ -1516,15 +1660,10 @@ def output_files(
     }
 
 
-def _write_one(
-    runfile: RunFile,
-    found: Plugins,
-    spec: VariableSpec,
-    grid_said: GridIdentity,
-    piece: xr.Dataset,
-    record: dict[str, Any],
-) -> OutputFile:
+def _write_one(runfile: RunFile, found: Plugins, ready: Prepared, target: Path) -> OutputFile:
     """Write one file and its record: both are there afterwards, or neither."""
+    since = time.monotonic()
+    spec, piece, record = ready.spec, ready.pieces[target], dict(ready.record)
     records = records_folder(runfile)
     watch = Watch(piece, spec.out_name)
     tracking_id = new_tracking_id()
@@ -1532,7 +1671,7 @@ def _write_one(
         piece,
         spec,
         runfile.identity,
-        grid_said,
+        ready.grid,
         found.kinds,
         root=runfile.output_root,
         version=runfile.version,
@@ -1553,7 +1692,10 @@ def _write_one(
                 "edge", f"can't write the run record, so {written.name} was removed again: {err}"
             ) from err
         raise
-    return OutputFile(written, summary=summary)
+    effort = Effort(
+        ready.read[target], ready.size(target), round(time.monotonic() - since, 1), peak_memory()
+    )
+    return OutputFile(written, summary=summary, effort=effort)
 
 
 def _write_record(file: Path, record: Mapping[str, Any]) -> None:

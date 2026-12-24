@@ -10,6 +10,21 @@ After any update, `mipwright status` and `mipwright run --missing` call the file
 out of date, because another version made them. Finish a set of outputs with the version you started
 it with, or write a new `output.version`.
 
+## Not released yet
+
+What you may have to change:
+
+- `mipwright run --jobs N` can need more memory than before, since the largest files are now written at the same
+  time. If a process is killed, use fewer jobs.
+
+What is new:
+
+- `mipwright run --jobs N` is faster when a few outputs are much larger than the others: it writes the largest
+  files first, and the files of one output side by side.
+- With `--jobs` over 1, every output is prepared before anything is written, so one that can't work fails early.
+- The history of a run says for each file how much was read and written, how long it took and how much memory
+  it needed.
+
 ## 0.2.1 (2026-12-24)
 
 What you may have to change: nothing.

@@ -4,9 +4,11 @@ import json
 import os
 from dataclasses import replace
 from datetime import datetime
+from pathlib import Path
 
 import pytest
 import xarray as xr
+from killed_worker import FAILS, LIMIT, plan_small_files, write_small_file
 from test_run import TA, TAS, TASMAX, outdata, runfile
 
 from mipwright import run as run_module
@@ -14,6 +16,7 @@ from mipwright import status as status_module
 from mipwright import write as write_module
 from mipwright.cli import main
 from mipwright.diagnose import diagnose
+from mipwright.errors import MipwrightError
 from mipwright.run import RunFile, report, run
 from mipwright.status import status
 
@@ -108,6 +111,67 @@ def test_missing_goes_on_after_the_last_file(tmp_path, two_years, monkeypatch):
     assert (now.state, now.why) == ("done", ())
     [again] = run(load(tmp_path), missing=True)
     assert again.kept
+
+
+@pytest.fixture
+def small_files(tmp_path, two_years, monkeypatch):
+    """The limit of ``two_years``, in the worker processes too."""
+    two_years(tmp_path)
+    monkeypatch.setenv(LIMIT, str(write_module.MAX_FILE_BYTES))
+    monkeypatch.setattr(run_module, "_plan_alone", plan_small_files)
+    monkeypatch.setattr(run_module, "_file_alone", write_small_file)
+
+
+def test_files_side_by_side_are_the_ones_written_one_by_one(tmp_path, small_files):
+    one = run(load(tmp_path, (TAS, TASMAX)))
+    said = []
+    two = run(
+        replace(load(tmp_path, (TAS, TASMAX)), version="v20261221"), finished=said.append, jobs=3
+    )
+    assert [o.error for o in (*one, *two)] == [None] * 4
+    assert [times(o) for o in two] == [times(o) for o in one] and len(two[0].files) == 3
+    assert sorted(o.done for o in said) == [1, 2]
+    for a, b in zip(one, two, strict=True):
+        assert (a.units, a.warnings) == (b.units, b.warnings)
+        for old, new in zip(a.files, b.files, strict=True):
+            assert old.summary == new.summary
+            with xr.open_dataset(old.path) as x, xr.open_dataset(new.path) as y:
+                xr.testing.assert_equal(x, y)
+            [was, now] = (
+                json.loads((tmp_path / f"cmorized/records/{v}/{f.path.stem}.json").read_text())
+                for v, f in (("v20261220", old), ("v20261221", new))
+            )
+            assert was["output_files"] == now["output_files"]
+            assert run_module.changed_since(was, now) == []
+    [again, _] = run(load(tmp_path, (TAS, TASMAX)), missing=True, jobs=2)
+    assert again.kept
+    assert {o.state for o in status(load(tmp_path, (TAS, TASMAX))).outputs} == {"done"}
+
+
+def test_a_file_that_fails_leaves_those_written_beside_it(tmp_path, small_files, monkeypatch):
+    with monkeypatch.context() as patch:
+        patch.setenv(FAILS, "185001-185112")
+        [failed, other] = run(load(tmp_path, (TAS, TA)), jobs=3)
+    assert "can't write it" in str(failed.error) and other.error is None
+    assert set(times(failed)) <= {"184901-184912", "185201-185212"}
+    there = set(times(failed))
+    [rest] = run(load(tmp_path), missing=True, jobs=2)
+    assert rest.error is None
+    assert {t for t, f in zip(times(rest), rest.files, strict=True) if f.kept} == there
+    assert times(rest) == ["184901-184912", "185001-185112", "185201-185212"]
+
+
+def test_every_file_that_failed_is_named(tmp_path):
+    first, second = Path("a_1850.nc"), Path("a_1851.nc")
+    plan = run_module.Planned({first: 1, second: 1, Path("a_1852.nc"): 1}, {}, (), "K")
+    errors = {
+        second: MipwrightError("edge", "disk full"),
+        first: MipwrightError("edge", "no", ("because",)),
+    }
+    outcome = run_module._together("a", plan, {}, errors)
+    assert outcome.error is not None and outcome.files == ()
+    assert outcome.error.message == "2 files failed"
+    assert outcome.error.problems == ("a_1850.nc: no", "a_1850.nc: because", "a_1851.nc: disk full")
 
 
 def test_nothing_is_written_when_one_of_the_names_is_taken(tmp_path, two_years):

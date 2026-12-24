@@ -94,7 +94,7 @@ def main(argv: list[str] | None = None) -> int:
         type=int,
         default=1,
         metavar="N",
-        help="write N outputs at a time, each in a process of its own; default: 1",
+        help="write N files at a time, each in a process of its own, the largest first; default: 1",
     )
     run_cmd.add_argument(
         "--missing",

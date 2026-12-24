@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 import xarray as xr
 import yaml
-from killed_worker import killed_at_rsut
+from killed_worker import file_killed_at_rsut, plan_killed_at_rsut
 from xios_files import (
     CELL_AREA,
     INTERFACES,
@@ -151,11 +151,12 @@ def test_outputs_side_by_side_are_the_ones_written_one_by_one(tmp_path, capsys):
     assert said.out.strip() == report(one).replace(f"{tmp_path}/one/", f"{tmp_path}/two/")
     lines = said.err.splitlines()
     assert sorted(line for line in lines if line.startswith("...")) == [
-        f"... {branded}" for branded in sorted(ATMOS)
+        *(f"... {branded}" for branded in sorted(ATMOS)),
+        f"... preparing {len(ATMOS)} outputs",
     ]
     counts = [line.split()[0] for line in lines if line.startswith("[")]
     assert counts == [f"[{n}/{len(ATMOS)}]" for n in range(1, len(ATMOS) + 1)]
-    assert len(lines) == 2 * len(ATMOS)
+    assert len(lines) == 2 * len(ATMOS) + 1
     for o in one:
         if o.path is not None:
             other = tmp_path / "two" / o.path.relative_to(tmp_path / "one")
@@ -167,9 +168,13 @@ def test_outputs_side_by_side_are_the_ones_written_one_by_one(tmp_path, capsys):
     assert len(list((tmp_path / "two" / "records").glob("v*/*.json"))) == 4
 
 
-def test_a_killed_process_fails_its_output_and_no_other(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    ("stage", "killed"),
+    [("_plan_alone", plan_killed_at_rsut), ("_file_alone", file_killed_at_rsut)],
+)
+def test_a_killed_process_fails_its_output_and_no_other(tmp_path, monkeypatch, stage, killed):
     outdata(tmp_path)
-    monkeypatch.setattr(run_module, "_alone", killed_at_rsut)
+    monkeypatch.setattr(run_module, stage, killed)
     outcomes = run(RunFile.load(runfile(tmp_path, select=[RSUT, TAS, TASMAX])), jobs=2)
     assert [o.branded for o in outcomes] == [RSUT, TAS, TASMAX]
     assert "killed" in str(outcomes[0].error) and "fewer than 2 jobs" in str(outcomes[0].error)
@@ -383,6 +388,10 @@ def test_the_history_has_every_output_of_a_run_with_its_failure(tmp_path, jobs):
     assert list(outputs) == [TAS, RSUT]
     assert (outputs[TAS]["status"], outputs[TAS]["files"]) == ("written", [str(written.path)])
     assert (outputs[RSUT]["status"], outputs[RSUT]["error"]) == ("failed", str(failed.error))
+    [(name, effort)] = outputs[TAS]["effort"].items()
+    assert name == written.files[0].path.name and "effort" not in outputs[RSUT]
+    assert effort["read"] >= effort["size"] > 0 and effort["seconds"] >= 0
+    assert effort["peak_memory"] is None or effort["peak_memory"] > 10e6
 
 
 def test_each_run_has_a_history_of_its_own(tmp_path):
@@ -422,7 +431,8 @@ def test_each_output_is_told_when_it_starts_and_when_it_is_finished(tmp_path, jo
     rf = RunFile.load(runfile(tmp_path, select=[TAS, RSUT, TA]))
     outcomes = run(rf, progress=said.append, finished=said.append, jobs=jobs)
     done = [one for one in said if isinstance(one, OutputDone)]
-    assert sorted(one for one in said if isinstance(one, str)) == sorted([TAS, RSUT, TA])
+    names = [one for one in said if isinstance(one, str) and not one.startswith("preparing ")]
+    assert sorted(names) == sorted([TAS, RSUT, TA])
     assert [(one.done, one.total) for one in done] == [(1, 3), (2, 3), (3, 3)]
     assert {one.outcome.branded: one.outcome for one in done} == {o.branded: o for o in outcomes}
     for one in done:
