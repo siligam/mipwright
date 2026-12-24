@@ -14,29 +14,68 @@ Start with the [branded name](../reference/recipes.md#the-branded-name),
 `ocnBgchem.phyc.tavg-ol-hxy-sea.mon.glb`. It says a lot already: a monthly (`mon`) time mean (`tavg`)
 on the ocean's levels (`ol`), for the whole globe (`glb`).
 
-The rest is in the CMIP7 tables. Open the
-[table of the realm](https://github.com/WCRP-CMIP/cmip7-cmor-tables/tree/DR-1.2.2.6-v1.0.1/tables), here
-`CMIP7_ocnBgchem.json`, and search for the variable and its branding, `phyc_tavg-ol-hxy-sea`:
+The rest is in the CMIP7 tables and the data request. `explain` shows both:
 
-| Entry | For `phyc` | What it tells you |
-|---|---|---|
-| `long_name`, `standard_name` | Phytoplankton Carbon Concentration | which quantity |
-| `units` | `mol m-3` | what kind of quantity: an amount, a mass, a rate |
-| `cell_methods` | `area: mean where sea time: mean` | a mean, a maximum or a snapshot |
-| `positive` | empty | for a flux, which direction counts as positive |
+```console
+$ mipwright explain ocnBgchem.phyc.tavg-ol-hxy-sea.mon.glb
+ocnBgchem.phyc.tavg-ol-hxy-sea.mon.glb
 
-The most useful text is somewhere else: the description in the
-[data request](https://github.com/CMIP-Data-Request/CMIP7_DReq_Content/tree/v1.2.2.6). mipwright writes it
-into the output's `comment`. For `phyc` it begins:
+CMIP asks for (tables DR-1.2.2.6-v1.0.1)
+  long name      Phytoplankton Carbon Concentration
+  standard name  mole_concentration_of_phytoplankton_expressed_as_carbon_in_sea_water
+  units          mol m-3
+  cell methods   area: mean where sea time: mean
+  positive       -
+  dimensions     longitude, latitude, olevel, time
+  description    sum of phytoplankton carbon component concentrations.  In most (all?)
+                 cases this is the sum of phycdiat and phycmisc (i.e., "Diatom Carbon
+                 Concentration" and "Non-Diatom Phytoplankton Carbon Concentration"
+```
 
-> sum of phytoplankton carbon component concentrations
+The lines to look at are:
 
-Read it closely. Often it nearly is the recipe.
+| Line | What it tells you |
+|---|---|
+| `units` | what kind of quantity: an amount, a mass, a rate |
+| `cell methods` | a mean, a maximum or a snapshot |
+| `positive` | for a flux, which direction counts as positive |
+| `description` | what belongs in it; mipwright writes this into the output's `comment` |
+
+Read the description closely. Often it nearly is the recipe.
 
 ## 2. Look at what the model has
 
-The model's variables are in its [model description](../reference/model-description.md), a YAML file in
-the plugin. In [AWI-ESM3's](https://github.com/siligam/mipwright/blob/main/examples/awiesm3/src/awiesm3/model.yaml),
+Give `explain` your [run file](run-file.md) as well, and below CMIP's side it shows your recipe, if there is
+one, and every variable the model has:
+
+```console
+$ mipwright explain ocnBgchem.phyc.tavg-ol-hxy-sea.mon.glb run.yaml
+...
+Your recipe
+  - (none yet)
+
+awiesm3-lr has (every variable, not a suggestion)
+  fesom_2d_day         day  ssh
+  fesom_day            day  DOC [mmol m-3], DetC [mmol m-3], HetC [mmol m-3],
+                            NPPd [mmol m-2 d-1], NPPn [mmol m-2 d-1], Zoo2C [mmol m-3],
+                            Zoo3C [mmol m-3], idetz2c [mmol m-3]
+  fesom_day_sfc        day  CO3 [mol m-3], DiaC [mmol m-3], DiaChl [mg m-3],
+                            O2 [mmol m-3], PhyC [mmol m-3], PhyChl [mg m-3], pH [1]
+  fesom_ice_day        day  a_ice [1]
+  fesom_mon            mon  CO2f [mmol m-2 d-1], DFe [umol m-3], DIC [mmol m-3],
+                            DiaC [mmol m-3], DiaChl [mg m-3], NNAd [mmol m-2 d-1],
+                            NNAn [mmol m-2 d-1], NPPd [mmol m-2 d-1],
+                            NPPd3D [mmol m-3 d-1], NPPn [mmol m-2 d-1],
+                            NPPn3D [mmol m-3 d-1], PhyC [mmol m-3], PhyChl [mg m-3],
+                            hnode
+  ...
+```
+
+It lists them all on purpose, in the same order for every output. Which ones belong in the recipe is for you to
+decide, because a name or a frequency that fits doesn't say what a variable holds.
+
+They come from the [model description](../reference/model-description.md), a YAML file in the plugin, where a
+comment may say more. In [AWI-ESM3's](https://github.com/siligam/mipwright/blob/main/examples/awiesm3/src/awiesm3/model.yaml),
 two are about carbon in phytoplankton:
 
 ```yaml title="model.yaml"

@@ -12,6 +12,8 @@ it with, or write a new `output.version`.
 
 ## Not released yet
 
+- `mipwright explain <branded name>` shows what CMIP asks for in one output: units, cell methods, sign and
+  description. With a run file it adds your recipe and every variable of the model. It doesn't suggest a recipe.
 - `mipwright compare` says which outputs differ between two versions, and by how much.
 - A new operation for recipes, `global_mean(x, area)`. `ssh - global_mean(ssh, cell_area)` gives `zos` the
   global mean of zero that CMIP7 wants.

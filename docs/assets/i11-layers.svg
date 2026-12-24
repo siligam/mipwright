@@ -1,6 +1,6 @@
 <svg class="mw" viewBox="0 0 960 480" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="i11-title i11-desc">
 <title id="i11-title">The layers, and what each one knows</title>
-<desc id="i11-desc">Data moves from model files through the reader to the canonical form, through the recipe to a canonical result, and through finishing to the CMIP7 file. The model description feeds the reader. The spec, compiled from the CMIP7 tables, feeds finishing with its axis kinds. The recipe has no connection to the spec. Below, what each layer may import: model description and readers know the canonical form; recipe knows the canonical form; spec knows none of the others; axis kinds and finishing know the canonical form and the spec; run and diagnose join them all; status and compare are built on run.</desc>
+<desc id="i11-desc">Data moves from model files through the reader to the canonical form, through the recipe to a canonical result, and through finishing to the CMIP7 file. The model description feeds the reader. The spec, compiled from the CMIP7 tables, feeds finishing with its axis kinds. The recipe has no connection to the spec. Below, what each layer may import: model description and readers know the canonical form; recipe knows the canonical form; spec knows none of the others; axis kinds and finishing know the canonical form and the spec; run and diagnose join them all; status, compare and explain are built on run.</desc>
 <defs><marker id="i11-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <text class="h" x="20" y="24">how data moves</text>
 <rect class="model" x="20" y="110" width="116" height="56" rx="8"/>
@@ -52,7 +52,7 @@
 <text class="s" x="661.0" y="398" text-anchor="middle">spec</text>
 <rect class="run" x="20" y="422" width="210" height="48" rx="8"/>
 <text class="h" x="34" y="442">run, diagnose</text>
-<text class="s" x="34" y="460">status, compare: built on run</text>
+<text class="s" x="34" y="460">status, compare, explain: on run</text>
 <rect class="paper" x="270" y="431" width="130" height="30" rx="8"/>
 <text class="s" x="335.0" y="450" text-anchor="middle">canonical form</text>
 <rect class="model" x="412" y="431" width="90" height="30" rx="8"/>
