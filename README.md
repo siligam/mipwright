@@ -3,9 +3,9 @@
 CMORization where a model plugs in as data and every output is checked against what CMIP asks for.
 
 Status: an early version. Names and file formats can still change, and the [changelog](CHANGELOG.md)
-says when they do. `mipwright run` writes CMIP7 files that the official
-CMIP7 checker passes without findings, for its example model AWI-ESM3 (OpenIFS through XIOS,
-FESOM2/REcoM).
+says when they do. The example model is AWI-ESM3 (OpenIFS through XIOS, FESOM2/REcoM). In the CMIP7 files
+mipwright has written from its real output, the official CMIP7 checker finds nothing, except two known
+findings on outputs for a latitude band. The [status page] says what works and what is missing.
 
 **[Read the documentation](https://siligam.github.io/mipwright/)** on its own site. The pages in
 `docs/` are its source, and GitHub doesn't show their diagrams. The [design] says how mipwright
@@ -27,7 +27,9 @@ Renaming, bounds, attributes and encodings follow from the spec, so nobody write
 
 ## Using it
 
-To use it for a model run, [install] it with uv. To try it without a model, follow the [quick start]: it makes up a year of model output and turns it into two CMIP7 files.
+To use it for a model run, [install] it with uv. It needs Python 3.14 or newer, which uv installs too.
+To try it without a model, follow the [quick start]: it makes up a year of model output and turns it
+into two CMIP7 files.
 
 A run file (YAML) says what changes with every run: the model, the recipes, who made the data,
 where the files are and where the output goes. The example has one:
@@ -41,11 +43,14 @@ mipwright diagnose run.yaml --json   # the same report as data
 mipwright run run.yaml               # write the outputs and a run record for each
 mipwright run run.yaml --jobs 16     # the same, 16 outputs at a time
 mipwright run run.yaml --missing     # after a failure, or with more years: write only what isn't there yet
+mipwright run run.yaml --only atmos.tas.tavg-h2m-hxy-u.mon.glb   # only this output
 mipwright status run.yaml            # which outputs are done, running, out of date, failed or missing
 mipwright compare OLD NEW            # what differs between two versions, given by their records folders
 mipwright record FILE --records cmorized/records   # how a file was made, even if it was renamed
-mipwright run run.yaml --only atmos.tas.tavg-h2m-hxy-u.mon.glb
 ```
+
+This describes `main`. `explain`, `compare` and `record` are newer than the last release, v0.1.0: the
+[install] page says how to get them.
 
 `diagnose` runs the stages `run` runs (recipe, spec, identity, files, read, years, time,
 units, finish), goes on past a failing stage wherever it can, and reports every problem in one pass.
@@ -69,8 +74,18 @@ uv run pre-commit install    # once per clone: ruff and ty before every commit
 uv run mipwright plugins
 ```
 
+Changes to `main` go through a pull request, and its checks have to pass. [Working on mipwright] has the
+rules, and says where a change goes.
+
+## License
+
+[MIT](LICENSE). The CMOR tables in `src/mipwright/spec/data/` have [their own](src/mipwright/spec/data/LICENSE)
+(BSD 3-Clause).
+
 [design]: https://siligam.github.io/mipwright/design/
 [decisions]: https://siligam.github.io/mipwright/development/decisions/
 [install]: https://siligam.github.io/mipwright/using/#install-it
 [quick start]: https://siligam.github.io/mipwright/quickstart/
 [Adding your model]: https://siligam.github.io/mipwright/plugin/
+[status page]: https://siligam.github.io/mipwright/status/
+[Working on mipwright]: https://siligam.github.io/mipwright/development/
