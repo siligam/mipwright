@@ -246,14 +246,41 @@ def split(ds: xr.Dataset, name: str, frequency: str) -> list[xr.Dataset]:
     if "time" in ds.dims and var.size * var.dtype.itemsize > MAX_FILE_BYTES:
         step = var.size // ds.sizes["time"] * var.dtype.itemsize
         years = _named_times(ds["time"], frequency).dt.year.values
-        for block in YEARS_PER_FILE:
-            cuts = np.array([0, *(np.flatnonzero(np.diff(years // block)) + 1), len(years)])
-            if max(np.diff(cuts)) * step <= MAX_FILE_BYTES:
-                break
-        pieces = [ds.isel(time=slice(*ends)) for ends in pairwise(cuts)]
+        pieces = [ds.isel(time=slice(*ends)) for ends in pairwise(_cuts(years, step))]
     for piece in pieces:
         chunks(piece[name].shape, var.dtype.itemsize)
     return pieces
+
+
+def _cuts(years: np.ndarray, step: int) -> list[int]:
+    """Where ``split`` cuts an output with a time step of ``step`` bytes in each of ``years``: the
+    index each file starts at, and the end.
+
+    >>> _cuts(np.array([1858, 1859, 1860]), MAX_FILE_BYTES // 3), _cuts(np.array([1859, 1860]), 1)
+    ([0, 3], [0, 2])
+    >>> _cuts(np.array([1858, 1859, 1860]), MAX_FILE_BYTES // 2)
+    [0, 2, 3]
+    """
+    cuts = [0, len(years)]
+    if len(years) * step > MAX_FILE_BYTES:
+        for block in YEARS_PER_FILE:
+            cuts = [0, *(np.flatnonzero(np.diff(years // block)) + 1).tolist(), len(years)]
+            if max(np.diff(cuts)) * step <= MAX_FILE_BYTES:
+                break
+    return cuts
+
+
+def cut_as_one_run(files: Sequence[Path], name: str, frequency: str) -> bool:
+    """Whether one run over the time of all ``files``, in the order of time, would write variable
+    ``name`` to files with the same time steps. Opens them, but reads only their time."""
+    years, ends, step = [], [0], 0
+    for file in files:
+        with xr.open_dataset(file, engine="netcdf4", mask_and_scale=False) as ds:
+            var = ds[name]
+            step = var.size // ds.sizes["time"] * var.dtype.itemsize
+            years.append(_named_times(ds["time"], frequency).dt.year.values)
+        ends.append(ends[-1] + len(years[-1]))
+    return _cuts(np.concatenate(years), step) == ends
 
 
 def _parts(spec: VariableSpec) -> dict[str, str]:

@@ -10,6 +10,15 @@ After any update, `mipwright status` and `mipwright run --missing` call the file
 out of date, because another version made them. Finish a set of outputs with the version you started
 it with, or write a new `output.version`.
 
+## 0.2.1 (not released yet)
+
+What you may have to change: nothing.
+
+What is corrected:
+
+- `mipwright status` called an output out of date if its files were written by separate runs, one for each
+  year for example, although `run --missing` over all the years kept them. It says `done` now.
+
 ## 0.2.0 (2026-12-24)
 
 What you may have to change:

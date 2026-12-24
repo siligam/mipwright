@@ -17,6 +17,7 @@ from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from functools import partial
+from itertools import pairwise
 from pathlib import Path
 from typing import Any, Literal, get_args
 
@@ -35,7 +36,13 @@ from mipwright.run import (
     planned_record,
     records_folder,
 )
-from mipwright.write import changed_attributes, path, time_ranges, years_in_name
+from mipwright.write import (
+    changed_attributes,
+    cut_as_one_run,
+    path,
+    time_ranges,
+    years_in_name,
+)
 
 State = Literal["done", "running", "out of date", "failed", "missing"]
 STATES: tuple[State, ...] = get_args(State)
@@ -128,7 +135,7 @@ def _one(
     except Exception as err:  # a plugin's bug too: the other outputs have a status
         why = ("a run would stop at once:", *str(reported(err)).splitlines())
         return OutputStatus(branded, "failed", why=why)
-    files, absent, others = _files(runfile, unranged, fixed=spec.frequency == "fx")
+    files, absent, others = _files(runfile, unranged, spec.out_name, spec.frequency)
     if others:
         why = _other_time(runfile, others)
         return OutputStatus(branded, "out of date", (*files, *others), why)
@@ -174,22 +181,42 @@ def _span(runfile: RunFile) -> tuple[str, str]:
 
 
 def _files(
-    runfile: RunFile, unranged: Path, *, fixed: bool
+    runfile: RunFile, unranged: Path, name: str, frequency: str
 ) -> tuple[tuple[Path, ...], list[str], list[Path]]:
     """The output's files over the run's time, the names of those that should be there too, and
     the files over some of that time that belong to another run. A file of several says in its
-    record which ones they are (``output_files``)."""
-    if fixed:
+    record which ones they are (``output_files``). Separate runs, of a year each for example, say
+    it only of their own, so their files are the output's if one run would cut them the same."""
+    if frequency == "fx":
         return ((unranged,) if unranged.is_file() else ()), [], []
-    there = [f for f, time in time_ranges(unranged).items() if _overlaps(runfile, *time)]
+    times = {f: t for f, t in time_ranges(unranged).items() if _overlaps(runfile, *t)}
+    there = [*times]
     for file in there:
-        names = _output_files(records_folder(runfile) / f"{file.stem}.json") or [file.name]
-        start, end = (_FILE_TIME.findall(name) for name in (names[0], names[-1]))
+        listed = _output_files(records_folder(runfile) / f"{file.stem}.json") or [file.name]
+        start, end = (_FILE_TIME.findall(n) for n in (listed[0], listed[-1]))
         if start and end and _is_span(runfile, start[0][0], end[0][1]):
-            files = tuple(f for f in there if f.name in names)
-            absent = [n for n in names if not (unranged.parent / n).is_file()]
-            return files, absent, [f for f in there if f.name not in names]
+            files = tuple(f for f in there if f.name in listed)
+            absent = [n for n in listed if not (unranged.parent / n).is_file()]
+            return files, absent, [f for f in there if f.name not in listed]
+    if _without_gap(runfile, [*times.values()]):
+        try:
+            same = cut_as_one_run(there, name, frequency)
+        except OSError, ValueError, KeyError:
+            same = True  # ``keep`` says which file can't be read
+        if same:
+            return tuple(there), [], []
     return (), [], there
+
+
+def _without_gap(runfile: RunFile, times: list[tuple[str, str]]) -> bool:
+    """Whether files with these ``times`` in their names cover the run's, each from the start of
+    a year to the end of one, apart from the run's own start and end."""
+    if not times or not _is_span(runfile, times[0][0], times[-1][1]):
+        return False
+    return all(
+        int(start[:4]) == int(end[:4]) + 1 and end[4:6] in ("", "12") and start[4:6] in ("", "01")
+        for (_, end), (start, _) in pairwise(times)
+    )
 
 
 def _is_span(runfile: RunFile, start: str, end: str) -> bool:

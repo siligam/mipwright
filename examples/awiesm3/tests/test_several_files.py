@@ -185,6 +185,52 @@ def test_status_of_a_run_that_was_made_longer(tmp_path, two_years):
     assert (now.state, len(now.files), now.why) == ("done", 3, ())
 
 
+def test_status_of_files_written_by_separate_runs(tmp_path, two_years):
+    """Each run lists only its own file, and ``run --missing`` over all the years keeps them."""
+    two_years(tmp_path)
+    for years in ((1849, 1849), (1850, 1851), (1852, 1852)):
+        [part] = run(load(tmp_path, years=years))
+        assert part.error is None
+    [now] = status(load(tmp_path)).outputs
+    assert (now.state, len(now.files), now.why) == ("done", 3, ())
+    [whole] = run(load(tmp_path), missing=True)
+    assert whole.kept and tuple(f.path for f in whole.files) == now.files
+
+
+def test_status_of_separate_runs_with_years_or_months_left_out(tmp_path, two_years):
+    two_years(tmp_path)
+    for years in ((1849, 1849), (1852, 1852)):
+        run(load(tmp_path, years=years))
+    [now] = status(load(tmp_path)).outputs
+    assert now.state == "out of date" and "over another time than this run" in now.why[0]
+    half = {"directory": "outdata", "years": [1850, 1850], "months": [1, 6]}
+    run(RunFile.load(runfile(tmp_path, select=[TAS], input=half)))
+    run(load(tmp_path, years=(1851, 1851)))
+    [now] = status(load(tmp_path)).outputs
+    assert now.state == "out of date" and len(now.files) == 4
+
+
+def test_status_of_separate_runs_when_a_file_is_damaged(tmp_path, two_years):
+    two_years(tmp_path)
+    for years in ((1849, 1849), (1850, 1851), (1852, 1852)):
+        [part] = run(load(tmp_path, years=years))
+    part.files[0].path.write_text("no NetCDF")
+    [now] = status(load(tmp_path)).outputs
+    assert now.state == "out of date"
+    assert any("the file can't be read" in line for line in now.why)
+
+
+def test_status_of_separate_runs_that_one_run_would_cut_elsewhere(tmp_path, two_years):
+    """1850 and 1851 fit into one file, so the two that are there are in the way."""
+    two_years(tmp_path)
+    for year in (1850, 1851):
+        run(load(tmp_path, years=(year, year)))
+    [now] = status(load(tmp_path, years=(1850, 1851))).outputs
+    assert now.state == "out of date"
+    [refused] = run(load(tmp_path, years=(1850, 1851)), missing=True)
+    assert refused.error is not None and "covers time that other files" in str(refused.error)
+
+
 def test_a_longer_run_refuses_a_file_that_would_be_different(tmp_path, two_years):
     two_years(tmp_path)
     run(load(tmp_path, years=(1849, 1851)))
