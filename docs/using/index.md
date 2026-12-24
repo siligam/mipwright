@@ -21,13 +21,13 @@ repository:
 
 ```sh
 uv venv --python 3.14
-uv pip install "mipwright @ git+https://github.com/siligam/mipwright@v0.2.0" \
-  "awiesm3 @ git+https://github.com/siligam/mipwright@v0.2.0#subdirectory=examples/awiesm3"
+uv pip install "mipwright @ git+https://github.com/siligam/mipwright@v0.2.1" \
+  "awiesm3 @ git+https://github.com/siligam/mipwright@v0.2.1#subdirectory=examples/awiesm3"
 source .venv/bin/activate
 mipwright --version
 ```
 
-`v0.2.0` is the version. Keep to one version for a set of outputs: files made by another one count as
+`v0.2.1` is the version. Keep to one version for a set of outputs: files made by another one count as
 [out of date](records.md#after-a-failure).
 
 The CMOR tables mipwright is tested with are part of the package. Two things are not: the CMIP7
