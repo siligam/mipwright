@@ -44,7 +44,7 @@ from datetime import UTC, datetime
 from functools import partial
 from multiprocessing import get_context
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 import xarray as xr
@@ -70,7 +70,7 @@ from mipwright.model import (
 from mipwright.recipe import Operation, Recipe, non_linear_uses, parse
 from mipwright.recipe.evaluate import derive_units, evaluate, time_periods
 from mipwright.recipe.timemean import Periods
-from mipwright.resources import forget_peak, peak_memory
+from mipwright.resources import cores, forget_peak, free_memory, peak_memory
 from mipwright.schedule import Lanes, most_first
 from mipwright.spec import VariableSpec, tables, vocab
 from mipwright.spec.compile import compile_variable
@@ -421,7 +421,7 @@ def run(
     progress: Callable[[str], None] = lambda _: None,
     *,
     finished: Callable[[OutputDone], None] = lambda _: None,
-    jobs: int = 1,
+    jobs: int | Literal["auto"] = 1,
     memory: int | None = None,
     missing: bool = False,
 ) -> list[Outcome]:
@@ -436,6 +436,8 @@ def run(
     ``found`` can't be given then. They import the script that calls this, which so needs its
     ``if __name__ == "__main__":``.
 
+    ``jobs="auto"`` takes as many as there are cores and memory for (``automatic``).
+
     ``memory``, in bytes, is for all these processes together: fewer files are written at a time
     when they need more (ADR 0045). A file whose process is killed is tried once more at the end,
     alone (``progress`` gets a line). With one job, neither is done.
@@ -443,12 +445,15 @@ def run(
     With ``missing``, an output whose file is there is kept, if this run would write the same
     (ADR 0033); without it, or if anything differs, it fails.
     """
-    if jobs < 1:
+    if jobs != "auto" and jobs < 1:
         raise MipwrightError("edge", f"jobs: {jobs}, expected 1 or more")
     if memory is not None and memory < 1:
         raise MipwrightError("edge", f"memory: {memory} bytes, expected 1 or more")
-    if jobs > 1 and found is not None:
+    if jobs != 1 and found is not None:
         raise MipwrightError("edge", "jobs: with plugins given by the caller, only 1 is possible")
+    chosen = ""
+    if jobs == "auto":
+        jobs, memory, chosen = automatic(memory)
     found = found or Plugins.installed()
     model = chosen_model(runfile, found)
     about = {
@@ -462,9 +467,12 @@ def run(
         "version": runfile.version,
         "years": list(runfile.years),
         "jobs": jobs,
+        "memory": memory,
         "missing": missing,
     }
     history = History(runfile.output_root, about, runfile.select, progress)
+    if chosen:
+        progress(chosen)
     since: dict[str, float] = {}
     done = 0
 
@@ -526,6 +534,23 @@ class Planned:
     kept: Mapping[Path, OutputFile]
     warnings: tuple[str, ...]
     units: str
+
+
+def automatic(memory: int | None = None) -> tuple[int, int, str]:
+    """How many files to write at a time, the memory for them, and a line that says why: one per
+    core, but no more than ``memory`` is enough for. Without ``memory``, it is what is free now,
+    except a tenth, since the estimates can be too low and others may use this computer too."""
+    if memory is None:
+        free = free_memory()
+        if free is None:
+            raise MipwrightError(
+                "edge", "jobs: auto needs the free memory, which this system doesn't say; give it"
+            )
+        memory = free * 9 // 10
+    number = cores()
+    jobs = max(1, min(number, memory // PROCESS_MEMORY))
+    why = f"{number} core{'s' * (number > 1)} and {memory / 2**30:.1f} GB of memory to use"
+    return jobs, memory, f"{jobs} job{'s' * (jobs > 1)}: {why}"
 
 
 PROCESS_MEMORY = 1_700_000_000

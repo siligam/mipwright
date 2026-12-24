@@ -199,6 +199,43 @@ def test_what_a_killed_process_did_is_done_again(tmp_path, monkeypatch, stage, k
     assert said.count(RSUT) == 1  # begun once, though started twice
 
 
+@pytest.mark.parametrize(
+    ("cores", "free", "given", "jobs", "line"),
+    [
+        (128, 235, None, 128, "128 jobs: 128 cores and 211.5 GB of memory to use"),
+        (4, 10, None, 4, "4 jobs: 4 cores and 9.0 GB of memory to use"),
+        (128, 10, None, 5, "5 jobs: 128 cores and 9.0 GB of memory to use"),
+        (128, 235, 40, 25, "25 jobs: 128 cores and 40.0 GB of memory to use"),
+        (1, 1, None, 1, "1 job: 1 core and 0.9 GB of memory to use"),
+    ],
+)
+def test_as_many_jobs_as_cores_and_memory_allow(monkeypatch, cores, free, given, jobs, line):
+    monkeypatch.setattr(run_module, "cores", lambda: cores)
+    monkeypatch.setattr(run_module, "free_memory", lambda: free * 2**30)
+    memory = given and given * 2**30
+    chosen = run_module.automatic(memory)
+    assert (chosen[0], chosen[2]) == (jobs, line)
+    assert chosen[1] == (memory or free * 2**30 * 9 // 10)
+
+
+def test_auto_needs_to_know_the_memory(monkeypatch):
+    monkeypatch.setattr(run_module, "free_memory", lambda: None)
+    with pytest.raises(MipwrightError, match="auto needs the free memory"):
+        run_module.automatic()
+    assert run_module.automatic(2**40)[0] >= 1
+
+
+def test_the_command_chooses_the_number_and_says_so(tmp_path, monkeypatch, capsys):
+    outdata(tmp_path)
+    monkeypatch.setattr(run_module, "cores", lambda: 2)
+    path = runfile(tmp_path, select=[RSUT, TAS])
+    assert main(["run", str(path), "--jobs", "auto", "--memory", "8G"]) == 0
+    first = capsys.readouterr().err.splitlines()[0]
+    assert first == "... 2 jobs: 2 cores and 8.0 GB of memory to use"
+    [history] = histories(tmp_path)
+    assert (history["jobs"], history["memory"]) == (2, 8 * 2**30)
+
+
 def test_with_little_memory_the_files_are_the_same(tmp_path):
     outdata(tmp_path)
     rf = RunFile.load(runfile(tmp_path, select=[RSUT, TAS]))

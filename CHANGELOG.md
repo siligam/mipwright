@@ -15,10 +15,14 @@ it with, or write a new `output.version`.
 What you may have to change:
 
 - `mipwright run --jobs N` can need more memory than before, since the largest files are now written at the same
-  time. If a process is killed, use fewer jobs.
+  time. Use `--jobs auto`, or give a limit with `--memory`.
 
 What is new:
 
+- `mipwright run --jobs auto` writes as many files at a time as there are cores and memory for. It respects
+  what a Slurm job or a container gives it. The default is still one file at a time.
+- `--memory 40G` limits the memory of all files being written together, with `auto` or a number.
+- With `--jobs` over 1, a file whose process was killed is tried once more at the end, alone.
 - `mipwright run --jobs N` is faster when a few outputs are much larger than the others: it writes the largest
   files first, and the files of one output side by side.
 - With `--jobs` over 1, every output is prepared before anything is written, so one that can't work fails early.

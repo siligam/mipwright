@@ -2,9 +2,11 @@
 
 import argparse
 import json
+import re
 import sys
 from dataclasses import replace
 from pathlib import Path
+from typing import Literal
 
 from mipwright import __version__
 from mipwright.compare import compare
@@ -28,6 +30,27 @@ def _selected(path: Path, only: list[str] | None) -> RunFile:
             raise MipwrightError("edge", f"--only: no recipe for {', '.join(unknown)}")
         runfile = replace(runfile, select=tuple(dict.fromkeys(only)))
     return runfile
+
+
+def _jobs(text: str) -> int | Literal["auto"]:
+    """``auto``, or a number. ``run`` refuses one below 1."""
+    if text == "auto":
+        return "auto"
+    try:
+        return int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a number or auto") from None
+
+
+def _bytes(text: str) -> int:
+    """An amount of memory as Slurm takes it, but always with its unit.
+
+    >>> _bytes("40G") == 40 * 1024**3, _bytes("1500M") == 1500 * 1024**2
+    (True, True)
+    """
+    if not (match := re.fullmatch(r"([1-9]\d*)([MGT])", text)):
+        raise argparse.ArgumentTypeError(f"{text!r} is not an amount of memory, such as 40G")
+    return int(match[1]) * 1024 ** ("MGT".index(match[2]) + 2)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -91,10 +114,19 @@ def main(argv: list[str] | None = None) -> int:
         )
     run_cmd.add_argument(
         "--jobs",
-        type=int,
+        type=_jobs,
         default=1,
         metavar="N",
-        help="write N files at a time, each in a process of its own, the largest first; default: 1",
+        help="write N files at a time, each in a process of its own, the largest first; auto: as "
+        "many as there are cores and memory for; default: 1",
+    )
+    run_cmd.add_argument(
+        "--memory",
+        type=_bytes,
+        metavar="SIZE",
+        help="with --jobs: the memory for all of them together, such as 40G; fewer files are "
+        "written at a time when they need more; default: with auto, nine tenths of what is free, "
+        "with a number, no limit",
     )
     run_cmd.add_argument(
         "--missing",
@@ -128,6 +160,8 @@ def main(argv: list[str] | None = None) -> int:
         help="only grids with N cells (a regular grid: latitudes times longitudes)",
     )
     args = parser.parse_args(argv)
+    if args.command == "run" and args.memory is not None and args.jobs == 1:
+        run_cmd.error("--memory is for several files at a time: give --jobs auto or --jobs N too")
     try:
         if args.command == "plugins":
             for group in GROUPS:
@@ -177,6 +211,7 @@ def main(argv: list[str] | None = None) -> int:
                 progress=lambda b: print(f"... {b}", file=sys.stderr),
                 finished=lambda one: print(one, file=sys.stderr),
                 jobs=args.jobs,
+                memory=args.memory,
                 missing=args.missing,
             )
             print(report(outcomes))

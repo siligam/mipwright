@@ -70,7 +70,7 @@ each file. There is nothing to set.
 Writing a file uses one core. `--jobs` writes several files side by side:
 
 ```sh
-mipwright run run.yaml --jobs 16
+mipwright run run.yaml --jobs auto
 ```
 
 The files are the same as without it. First every output is prepared, without writing anything, so an output
@@ -78,12 +78,34 @@ that can't work fails before the long ones start. Then the files are written, th
 The files of one output are written side by side too, so an output of many years doesn't keep the run waiting
 ([ADR 0044](../adr/0044-files-side-by-side.md)).
 
-What limits the number is memory, not cores: each file has a process of its own, which needs about 0.3 to 4 GB,
-more for a long run on many levels. The large files come first and at the same time, so the most memory is
-needed at the start. If a process is killed because the memory ran out, its output fails and the others go on.
-What each file needed is in the [history of the run](#what-happened-in-each-run). On one node of Levante, 16 outputs
-(each a month of daily ocean data on all levels) took 40 s together, and one alone takes 38 s. Hourly
-input depends more on how busy the file system is.
+`auto` takes one file per core, but no more than fit into nine tenths of the free memory. It respects what a
+Slurm job or a container gives it, and says at the start what it found:
+
+```text
+... 128 jobs: 128 cores and 211.4 GB of memory to use
+```
+
+If it says 1 core in a Slurm job, the run was started with `srun` without `-c`, which gives a process one core
+only. Start it in the batch script without `srun`, or say `srun -c 128`.
+
+Each file has a process of its own. mipwright expects it to need 1.7 GB, and more if the file is large. Before
+the next file is started, it must fit beside those being written; else it waits. A smaller one doesn't overtake
+it, or the largest could come last ([ADR 0045](../adr/0045-as-many-as-fit.md)).
+
+You can choose the number yourself, with `--jobs 16`. Then 16 files are written at a time, whatever they need.
+Add `--memory 40G` for a limit on all of them together. It works with `auto` too, for a computer you share with
+others.
+
+If a process is killed, most likely because the memory ran out, its file is tried once more after all others,
+alone. If it is killed again, its output fails. Each killed try can leave a
+[hidden `.tmp` file](#each-file-is-checked-twice) behind. Slurm calls a job or step `OUT_OF_MEMORY` once any of its
+processes was killed, even if the second try worked, so a job that waits for it with `afterok` may not start.
+What counts is mipwright's report, or `mipwright status`. What each file really needed is in the
+[history of the run](#what-happened-in-each-run). Hourly input depends more on how busy the file system is
+than on the number of cores.
+
+More jobs don't always make a run faster, since no file is written by more than one process. On a node of
+Levante, 121 outputs of two years took 10 minutes with 48 jobs and with 128: the longest file alone took 9.
 
 `--jobs` stays on one computer. To use several nodes of a cluster, start a run on each with other outputs,
 chosen with `--only`. They can share a run file and an output folder. Set `output.version` in the run file, so
@@ -391,6 +413,7 @@ file per run, named after its start:
   "version": "v20261220",
   "years": [1850, 1851],
   "jobs": 1,
+  "memory": null,
   "missing": false,
   "started": "2026-12-23T08:46:07Z",
   "ended": "2026-12-23T08:46:07Z",
@@ -406,7 +429,8 @@ file per run, named after its start:
 are those that are there; an output of several can have some although it failed.
 `effort` says what each file took that this run wrote: the bytes of its inputs (`read`) and of the file (`size`), both
 not compressed, the `seconds` of writing it, and the most memory its process used, in bytes (`peak_memory`; `null`
-where the system doesn't say, as on macOS). With one job, that process is the whole run.
+where the system doesn't say, as on macOS). With one job, that process is the whole run. `jobs` and `memory` are
+what the run went by: with `--jobs auto`, what it chose. `memory` is in bytes, and `null` without a limit.
 The file is brought up to date when an output is started and when it is finished. With `--jobs`, all outputs are
 prepared first, and are `not reached` until then. If `ended` is `null`, the
 run is still going, or it was killed. If `ended` has a time and an output is still `running`, the run was
