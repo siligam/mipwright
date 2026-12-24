@@ -159,6 +159,8 @@ You will change the plugin after that, and write again. Three commands help with
 - [ ] Time: is a mean stamped in the middle or at the end? Bounds from the file or from the stamps.
 - [ ] Sampling: mean or snapshot, for each stream. `time_review` is empty.
 - [ ] Files: does `{year}` name a year's files, edge months included? If not, `FileFinder`.
+- [ ] Definitions: someone who knows the model has read `definition_review`, and each recipe means what
+  CMIP says.
 - [ ] Signs: someone who knows the model has read `sign_review`, and the fluxes in the test
   files have the model's signs.
 - [ ] Scales: `factor_review` is empty.

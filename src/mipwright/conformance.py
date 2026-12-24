@@ -27,6 +27,8 @@ with every problem found:
 
 - ``sign_review``: the outputs whose CMIP table fixes a sign (``positive``), with their recipes,
   for someone who knows the model's convention to check; files can't tell.
+- ``definition_review``: every output's recipe beside CMIP's description of it, for someone who
+  knows the model to check that they mean the same; a part of a sum passes every other check.
 - ``factor_review``: the outputs with an input whose file units name no scale (``1``), read as
   a plain fraction, for someone who knows the model to check; a dimensionless ``units`` in the
   model description says the scale and takes the output off the list.
@@ -42,6 +44,7 @@ dimensions and coordinates only, never a data variable's values.
 ['lazy: t 1990: loaded']
 """
 
+import textwrap
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from itertools import pairwise
 from pathlib import Path
@@ -125,6 +128,59 @@ def sign_review(
         if spec.positive:
             lines.append(f"{branded}: positive {spec.positive}: {recipes[branded]}")
     return lines
+
+
+def definition_review(
+    model: ModelDescription, recipes: Mapping[str, str], found: Plugins | None = None
+) -> list[str]:
+    """Every output's recipe beside CMIP's long name and description, one block of lines per
+    variable, sorted. Outputs of a variable with the same words and the same recipe share an
+    entry. One without a description stays in and says so; recipes that don't compile are left
+    out (``check_model`` reports them)."""
+    found = found or Plugins.installed()
+    # variable -> (CMIP's words, recipe) -> the outputs they hold for
+    variables: dict[str, dict[tuple[str, str], list[str]]] = {}
+    for branded in sorted(recipes):
+        try:
+            spec = compile_spec(found, needs(recipes, model, found, branded))
+        except MipwrightError:
+            continue
+        realm, name, output = branded.split(".", 2)
+        words = f"{spec.long_name or name}: {spec.comment or '(CMIP has no description)'}"
+        words = " ".join(words.split())  # the same text is spaced differently here and there
+        entries = variables.setdefault(f"{realm}.{name}", {})
+        entries.setdefault((words, recipes[branded]), []).append(output)
+    return [
+        "\n".join(
+            [variable]
+            + [
+                line
+                for (words, recipe), outputs in entries.items()
+                for line in (
+                    *_wrapped("  ", ", ".join(outputs)),
+                    *_wrapped("    CMIP    ", words),
+                    *_wrapped("    recipe  ", recipe),
+                )
+            ]
+        )
+        for variable, entries in variables.items()
+    ]
+
+
+def _wrapped(label: str, text: str) -> list[str]:
+    """``text`` after its label, wrapped below itself.
+
+    >>> _wrapped("  recipe  ", "NPPn + NPPd")
+    ['  recipe  NPPn + NPPd']
+    """
+    return textwrap.wrap(
+        text,
+        88,
+        initial_indent=label,
+        subsequent_indent=" " * len(label),
+        break_long_words=False,
+        break_on_hyphens=False,
+    )
 
 
 def factor_review(

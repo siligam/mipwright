@@ -29,6 +29,7 @@ The test is the same for every model. AWI-ESM3's, shortened:
 from mipwright.conformance import (
     check_model,
     check_reader,
+    definition_review,
     factor_review,
     failures,
     sign_review,
@@ -53,6 +54,12 @@ def test_reader_conforms_for_every_variable(tmp_path):
     assert failures(check_reader(model, tmp_path, YEARS)) == []
     assert factor_review(model, awiesm3.recipes(), tmp_path, YEARS[0]) == []
     assert time_review(model, awiesm3.recipes(), tmp_path, YEARS[0]) == []
+
+
+def test_definitions_to_review():
+    review = definition_review(MODEL, awiesm3.recipes())
+    (intpp,) = (block for block in review if block.startswith("ocnBgchem.intpp\n"))
+    assert "recipe  NPPn + NPPd" in intpp
 
 
 def test_signs_to_review():

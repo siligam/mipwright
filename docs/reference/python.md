@@ -177,11 +177,12 @@ couldn't run on everything, because a read failed for example. Its message says 
 
 ### Reviews
 
-Some facts no file can tell. A review lists the outputs that depend on one, one line each, for
-someone who knows the model to read.
+Some facts no file can tell. A review lists the outputs that depend on one, for someone who
+knows the model to read: one line each, or one block for each variable in `definition_review`.
 
 | Function | Lists outputs | Off the list when |
 |---|---|---|
+| `definition_review(model, recipes)` | all of them, each recipe beside CMIP's description | never: read it once, and again when recipes change |
 | `sign_review(model, recipes)` | whose sign CMIP fixes (`positive`) | never: check the signs once, by hand |
 | `factor_review(model, recipes, directory, year)` | with an input whose units say only `1` | the description gives `units` |
 | `time_review(model, recipes, directory, year)` | with an input whose time method is assumed | the stream gives `time_method` |
