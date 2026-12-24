@@ -5,14 +5,18 @@ import json
 from dataclasses import replace
 from pathlib import Path
 
+import pytest
 import xarray as xr
 import yaml
+from killed_worker import ONCE, diagnosis_killed_at_rsut
 from test_run import ATMOS, RSUT, SICONC_MON, TA, TAS, TASMAX, outdata, runfile
 from xios_files import mesh_diag, write, write_fesom
 
+from mipwright import diagnose as diagnose_module
 from mipwright import write as write_module
 from mipwright.cli import main
 from mipwright.diagnose import diagnose
+from mipwright.errors import MipwrightError
 from mipwright.run import Plugins, RunFile, model_description, run
 
 STAGES = ["recipe", "spec", "identity", "files", "read", "years", "time", "units", "finish"]
@@ -315,3 +319,56 @@ def test_a_run_too_long_for_one_file_fails_its_finish_stage(tmp_path, monkeypatc
     (outcome,) = run(runs)
     assert outcome.error is not None and "with input.months" in str(outcome.error)
     assert not list((tmp_path / "cmorized").rglob("*.nc*"))
+
+
+def test_several_at_a_time_give_the_same_report(tmp_path):
+    outdata(tmp_path, skip={("tsr", 1851)})
+    runfile(tmp_path)
+    with_recipe(tmp_path, TA, "tt")  # no such input
+    rf = RunFile.load(tmp_path / "run.yaml")
+    said: list[str] = []
+    two = diagnose(rf, progress=said.append, jobs=2)
+    assert not two.ok and two == diagnose(rf)
+    assert said == list(rf.select)
+    assert not (tmp_path / "cmorized").exists()
+
+
+def test_a_killed_process_fails_its_output_and_no_other(tmp_path, monkeypatch):
+    outdata(tmp_path)
+    monkeypatch.setattr(diagnose_module, "_one_alone", diagnosis_killed_at_rsut)
+    d = diagnose(RunFile.load(runfile(tmp_path, select=[RSUT, TAS])), jobs=2)
+    assert [(o.branded, o.ok) for o in d.outputs] == [(RSUT, False), (TAS, True)]
+    [stage] = d[RSUT].stages
+    assert (stage.name, stage.status, d[RSUT].would_write) == ("process", "failed", ())
+    assert "killed twice" in stage.problems[0] and ".tmp" not in stage.problems[0]
+
+
+def test_an_output_whose_process_was_killed_is_diagnosed_again(tmp_path, monkeypatch):
+    outdata(tmp_path)
+    monkeypatch.setattr(diagnose_module, "_one_alone", diagnosis_killed_at_rsut)
+    monkeypatch.setenv(ONCE, str(tmp_path / "killed"))
+    said: list[str] = []
+    rf = RunFile.load(runfile(tmp_path, select=[RSUT, TAS]))
+    assert diagnose(rf, progress=said.append, jobs=2).ok and (tmp_path / "killed").exists()
+    [line] = [one for one in said if "was killed" in one]
+    assert "rsut" in line and said.count(RSUT) == 1
+
+
+def test_command_line_several_at_a_time(tmp_path, capsys):
+    outdata(tmp_path)
+    path = str(runfile(tmp_path, select=[RSUT, TAS]))
+    assert main(["diagnose", path, "--jobs", "auto", "--memory", "2G"]) == 0
+    first = capsys.readouterr().err.splitlines()[0]
+    assert first.startswith("... 1 job: ") and first.endswith(" 2.0 GB of memory to use")
+    assert main(["diagnose", path, "--json", "--jobs", "2"]) == 0
+    captured = capsys.readouterr()
+    assert [o["branded"] for o in json.loads(captured.out)["outputs"]] == [RSUT, TAS]
+    assert captured.err == ""
+
+
+def test_jobs_that_make_no_sense_are_refused(tmp_path):
+    rf = RunFile.load(runfile(tmp_path))
+    with pytest.raises(MipwrightError, match="jobs: 0, expected 1 or more"):
+        diagnose(rf, jobs=0)
+    with pytest.raises(MipwrightError, match="plugins given by the caller"):
+        diagnose(rf, Plugins.installed(), jobs=2)

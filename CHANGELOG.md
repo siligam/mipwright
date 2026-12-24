@@ -22,6 +22,8 @@ What is new:
 - `mipwright run --jobs auto` writes as many files at a time as there are cores and memory for. It respects
   what a Slurm job or a container gives it. The default is still one file at a time.
 - `--memory 40G` limits the memory of all files being written together, with `auto` or a number.
+- `mipwright diagnose` takes `--jobs` and `--memory` too, and looks at several outputs at a time. The report
+  is the same.
 - With `--jobs` over 1, a file whose process was killed is tried once more at the end, alone.
 - `mipwright run --jobs N` is faster when a few outputs are much larger than the others: it writes the largest
   files first, and the files of one output side by side.

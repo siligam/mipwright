@@ -24,8 +24,8 @@ usage: mipwright [-h] [--version] {plugins,explain,run,diagnose,status,compare,r
 | Option | On | Meaning |
 |---|---|---|
 | `--only BRANDED` | `run`, `diagnose`, `status`, `compare` | Only this output. Repeat it for several. It replaces the run file's `select`, and the output must have a recipe. For `compare`, it must be in one of the two versions. |
-| `--jobs N` | `run` | Write `N` files at a time, each in a process of its own, the largest first ([how many](../using/records.md#several-at-a-time)). `auto`: as many as there are cores and memory for. Default 1. |
-| `--memory SIZE` | `run` | With `--jobs`: the memory for all of them together, such as `40G` (`M`, `G` or `T`). When the next file needs more, it waits. Default: with `auto`, nine tenths of what is free; with a number, no limit. |
+| `--jobs N` | `run`, `diagnose` | Write `N` files at a time, each in a process of its own, the largest first ([how many](../using/records.md#several-at-a-time)). For `diagnose`: `N` outputs at a time. `auto`: as many as there are cores and memory for. Default 1. |
+| `--memory SIZE` | `run`, `diagnose` | With `--jobs`: the memory for all of them together, such as `40G` (`M`, `G` or `T`). When the next one needs more, it waits. Default: with `auto`, nine tenths of what is free; with a number, no limit. |
 | `--missing` | `run` | Keep outputs that are there already, if this run would make them the same way, and write the others: after a failure, or when the run is longer now ([more](../using/records.md#after-a-failure)). |
 | `--records FOLDER` | `record` | Where to look for the record: `<root>/records` for all versions, or `<root>/records/<version>` for one. Always needed. |
 | `--cells N` | `grids` | Only grids with `N` cells. For a regular grid that is latitudes times longitudes. |
@@ -86,7 +86,7 @@ Each stage has:
 
 | Key | Value |
 |---|---|
-| `name` | `recipe`, `spec`, `identity`, `files`, `read`, `years`, `time`, `units` or `finish`, in this order |
+| `name` | `recipe`, `spec`, `identity`, `files`, `read`, `years`, `time`, `units` or `finish`, in this order. If the output's process was killed, there is only one, `process` ([more](../using/diagnose.md#many-outputs)) |
 | `status` | `ok`, `failed`, or `skipped` when it needs an earlier stage that failed |
 | `problems` | first the message with its [bracket](../using/diagnose.md#the-bracket-says-where-to-look), then the details |
 | `notes` | what is worth knowing though nothing is wrong: the stream chosen, units assumed |

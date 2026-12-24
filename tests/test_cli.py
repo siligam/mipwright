@@ -38,13 +38,14 @@ def test_plugins_lists_every_group(capsys):
 @pytest.mark.parametrize(
     ("options", "said"),
     [
-        (["--memory", "40G"], "--memory is for several files at a time"),
+        (["--memory", "40G"], "--memory is for several at a time"),
         (["--jobs", "auto", "--memory", "40"], "'40' is not an amount of memory, such as 40G"),
         (["--jobs", "auto", "--memory", "0G"], "'0G' is not an amount of memory"),
         (["--jobs", "many"], "'many' is not a number or auto"),
     ],
 )
-def test_jobs_and_memory_that_make_no_sense_are_refused(capsys, options, said):
+@pytest.mark.parametrize("command", ["run", "diagnose"])
+def test_jobs_and_memory_that_make_no_sense_are_refused(capsys, command, options, said):
     with pytest.raises(SystemExit) as err:
-        main(["run", "run.yaml", *options])
+        main([command, "run.yaml", *options])
     assert err.value.code == 2 and said in capsys.readouterr().err

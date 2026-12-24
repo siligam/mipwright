@@ -62,6 +62,19 @@ Not every stage waits for the one before it. `files` and `read` don't need the s
 `time` and `units` don't wait for `years`. So a report often shows several independent
 problems of one output at once. The exit code is 0 when every output is `ok`, 1 otherwise.
 
+## Many outputs
+
+With many outputs, let `diagnose` look at several at a time:
+
+```sh
+mipwright diagnose run.yaml --jobs auto
+```
+
+The report is the same, in the same order. `--jobs` and `--memory` work as for
+[`mipwright run`](records.md#several-at-a-time), and an output whose process is killed is tried once more at the
+end too. If it is killed again, its block has only one stage, `process`, which failed: mipwright can't know
+which stage it was in. The other outputs are reported as always.
+
 ## Read the notes
 
 An `ok` only says nothing went wrong. The notes say what mipwright decided, and a wrong decision
