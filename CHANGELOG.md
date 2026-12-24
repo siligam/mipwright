@@ -10,7 +10,18 @@ After any update, `mipwright status` and `mipwright run --missing` call the file
 out of date, because another version made them. Finish a set of outputs with the version you started
 it with, or write a new `output.version`.
 
-## Not released yet
+## 0.2.0 (2026-12-24)
+
+What you may have to change:
+
+- Your run file and recipes: nothing.
+- A script that reads `mipwright status --json` or the history of runs: `files` (a list) replaces `file`. In
+  Python, `Outcome` and `OutputStatus` have `files` too.
+- A script that expects one file per output: an output of more than 8 GB, uncompressed, is now several files.
+- A plugin with its own operation called `global_mean`, `time_max` or `time_min`: rename it. mipwright has
+  operations with these names now, and refuses a second one.
+
+What is new:
 
 - `mipwright explain <branded name>` shows what CMIP asks for in one output: units, cell methods, sign and
   description. With a run file it adds your recipe and every variable of the model. It doesn't suggest a recipe.
@@ -38,8 +49,6 @@ it with, or write a new `output.version`.
 - `mipwright diagnose --json` lists every file a run would write, as `would_write` of each output.
 - The [Python reference](https://siligam.github.io/mipwright/reference/python/#helpers) lists every name a plugin
   can import. Some that the AWI-ESM3 example uses were missing.
-- In `mipwright status --json` and in the history of runs, `files` (a list) replaces `file`. In Python,
-  `Outcome` and `OutputStatus` have `files` too.
 
 ## 0.1.0 (2026-12-23)
 

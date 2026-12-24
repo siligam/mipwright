@@ -49,9 +49,6 @@ mipwright compare OLD NEW            # what differs between two versions, given 
 mipwright record FILE --records cmorized/records   # how a file was made, even if it was renamed
 ```
 
-This describes `main`. `explain`, `compare` and `record` are newer than the last release, v0.1.0: the
-[install] page says how to get them.
-
 `diagnose` runs the stages `run` runs (recipe, spec, identity, files, read, years, time,
 units, finish), goes on past a failing stage wherever it can, and reports every problem in one pass.
 Start a new model or recipe with it. The run file's `input.years` must be covered by the data

@@ -21,21 +21,14 @@ repository:
 
 ```sh
 uv venv --python 3.14
-uv pip install "mipwright @ git+https://github.com/siligam/mipwright@v0.1.0" \
-  "awiesm3 @ git+https://github.com/siligam/mipwright@v0.1.0#subdirectory=examples/awiesm3"
+uv pip install "mipwright @ git+https://github.com/siligam/mipwright@v0.2.0" \
+  "awiesm3 @ git+https://github.com/siligam/mipwright@v0.2.0#subdirectory=examples/awiesm3"
 source .venv/bin/activate
 mipwright --version
 ```
 
-`v0.1.0` is the version. Keep to one version for a set of outputs: files made by another one count as
+`v0.2.0` is the version. Keep to one version for a set of outputs: files made by another one count as
 [out of date](records.md#after-a-failure).
-
-!!! note "These pages are ahead of v0.1.0"
-
-    They describe `main`. Not in v0.1.0 are `mipwright compare`, `explain` and `record`, the operations `global_mean`, `time_max` and
-    `time_min`, the monthly means of daily extremes, and long runs as several files
-    ([changelog](https://github.com/siligam/mipwright/blob/main/CHANGELOG.md)). To use them, put the hash of a
-    commit on `main` in place of `v0.1.0`, the same one in both lines.
 
 The CMOR tables mipwright is tested with are part of the package. Two things are not: the CMIP7
 vocabulary, and the data request's descriptions, which become each file's `comment`. Install them
