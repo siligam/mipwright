@@ -17,7 +17,7 @@ from mipwright.plugins import GROUPS, load
 from mipwright.record import find_record
 from mipwright.run import RunFile, report, run, untested
 from mipwright.spec import vocab
-from mipwright.status import STATES, status
+from mipwright.status import STATES, SeveralStatus, status
 from mipwright.versions import install, listing, update
 
 
@@ -51,6 +51,20 @@ def _bytes(text: str) -> int:
     if not (match := re.fullmatch(r"([1-9]\d*)([MGT])", text)):
         raise argparse.ArgumentTypeError(f"{text!r} is not an amount of memory, such as 40G")
     return int(match[1]) * 1024 ** ("MGT".index(match[2]) + 2)
+
+
+def _files_and_part(given: list[str]) -> tuple[list[Path], str]:
+    """The run files, and the part of a name if the last one is that.
+
+    >>> _files_and_part(["b1/run.yaml", "b2/run.yaml", "tas"])
+    ([PosixPath('b1/run.yaml'), PosixPath('b2/run.yaml')], 'tas')
+    >>> _files_and_part(["run.yaml"])
+    ([PosixPath('run.yaml')], '')
+    """
+    *files, last = dict.fromkeys(given)
+    if not files or Path(last).suffix in (".yaml", ".yml") or Path(last).is_file():
+        return [*map(Path, files), Path(last)], ""
+    return [*map(Path, files)], last
 
 
 def _states(text: str) -> tuple[str, ...]:
@@ -119,7 +133,8 @@ def main(argv: list[str] | None = None) -> int:
     for cmd in (explain_cmd, diagnose_cmd, status_cmd, compare_cmd):
         cmd.add_argument("--json", action="store_true", help="the report as JSON")
     for cmd in (run_cmd, diagnose_cmd, status_cmd):
-        cmd.add_argument("runfile", type=Path, help="the run file (YAML)")
+        if cmd is not status_cmd:
+            cmd.add_argument("runfile", type=Path, help="the run file (YAML)")
         cmd.add_argument(
             "--only",
             action="append",
@@ -127,12 +142,12 @@ def main(argv: list[str] | None = None) -> int:
             help="only this output (repeatable); default: the run file's select",
         )
     status_cmd.add_argument(
-        "part",
-        nargs="?",
-        default="",
-        metavar="NAME",
-        help="list the outputs with this in their name, such as tas or ocean., with the size of "
-        "their files and the time these took",
+        "given",
+        nargs="+",
+        metavar=("RUNFILE", "RUNFILE|NAME"),
+        help="the run file (YAML), or several, such as b*/run.yaml; with a part of a name after "
+        "them, such as tas or ocean., list the outputs that have it, with the size of their files "
+        "and the time these took",
     )
     status_cmd.add_argument(
         "--state",
@@ -217,13 +232,15 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(diagnosis.as_dict(), indent=2) if args.json else diagnosis)
             return 0 if diagnosis.ok else 1
         elif args.command == "status":
-            now = status(_selected(args.runfile, args.only))
-            if args.part and not now.chosen(args.part):
-                raise MipwrightError("edge", f"no selected output has {args.part!r} in its name")
+            files, part = _files_and_part(args.given)
+            each = tuple(status(_selected(file, args.only)) for file in files)
+            now = each[0] if len(each) == 1 else SeveralStatus(each)
+            if part and not now.chosen(part):
+                raise MipwrightError("edge", f"no selected output has {part!r} in its name")
             if args.json:
-                print(json.dumps(now.as_dict(args.part, args.state), indent=2))
-            elif args.all or args.part or args.state:
-                print(now.listing(args.part, args.state))
+                print(json.dumps(now.as_dict(part, args.state), indent=2))
+            elif args.all or part or args.state:
+                print(now.listing(part, args.state))
             else:
                 print(now)
             return 0 if now.ok else 1

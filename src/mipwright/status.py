@@ -194,11 +194,15 @@ class RunStatus:
         return "\n".join([*lines, *self._totals()])
 
     def __str__(self) -> str:
-        lines = [*_table(self.outputs), ""]
+        return "\n".join([*_table(self.outputs), "", *self.reasons(), *self._totals()])
+
+    def reasons(self, before: str = "") -> list[str]:
+        """Why outputs aren't done, by state, as lines; ``before`` begins each heading."""
+        lines = []
         for state in STATES[1:]:
             if not (those := self.chosen(states=[state])):
                 continue
-            lines.append(f"{state} ({len(those)})")
+            lines.append(f"{before}{state} ({len(those)})")
             for names, why in _by_reason(those):
                 shown = names if len(names) <= _SHOWN else names[: _SHOWN - 1]
                 lines += [f"  {name}" for name in shown]
@@ -206,17 +210,81 @@ class RunStatus:
                     lines.append(f"  and {more} more")
                 lines += [f"    {line}" for line in why]
             lines.append("")
-        return "\n".join([*lines, *self._totals()])
+        return lines
 
     def _totals(self) -> list[str]:
         """The last lines, where they are seen however long the report is."""
-        others = [f"{n} {state}" for state, n in self.counts.items() if n and state != "done"]
-        done = f"{self.counts['done']} of {len(self.outputs)} done"
         return [
             *([f"note: {self.note}"] if self.note else []),
             *([str(self.last_run)] if self.last_run else []),
-            f"{self.run_file}, {self.version}: {', '.join([done, *others])}",
+            f"{self.run_file}, {self.version}: {_summed(self.counts)}",
         ]
+
+
+@dataclass(frozen=True)
+class SeveralStatus:
+    """The status of several run files, such as the batches of a long run: a line for each, why
+    outputs aren't done, and the totals of all.
+
+    >>> a = RunStatus("a.yaml", "v1", (OutputStatus("x", "done"), OutputStatus("y", "done")))
+    >>> b = RunStatus("b.yaml", "v1", (OutputStatus("x", "failed", why=("no input",)),))
+    >>> print(SeveralStatus((a, b)))
+            done  failed
+    a.yaml     2       .
+    b.yaml     .       1
+    <BLANKLINE>
+    b.yaml: failed (1)
+      x
+        no input
+    <BLANKLINE>
+    2 run files: 2 of 3 done, 1 failed
+    """
+
+    runs: tuple[RunStatus, ...]
+
+    @property
+    def ok(self) -> bool:
+        """Whether every output of every run file is done."""
+        return all(run.ok for run in self.runs)
+
+    @property
+    def counts(self) -> dict[str, int]:
+        """How many outputs of all run files are in each state, 0 included."""
+        return {state: sum(run.counts[state] for run in self.runs) for state in STATES}
+
+    def chosen(self, part: str = "", states: Sequence[str] = ()) -> tuple[OutputStatus, ...]:
+        """The outputs of all run files as ``RunStatus.chosen`` has them."""
+        return tuple(o for run in self.runs for o in run.chosen(part, states))
+
+    def as_dict(self, part: str = "", states: Sequence[str] = ()) -> dict[str, Any]:
+        """The same report as plain data: ``run_files`` has that of each."""
+        runs = [run.as_dict(part, states) for run in self.runs]
+        return {"ok": self.ok, "counts": self.counts, "run_files": runs}
+
+    def listing(self, part: str = "", states: Sequence[str] = ()) -> str:
+        """The listing of each run file, and the totals of all."""
+        listings = [run.listing(part, states) for run in self.runs]
+        return "\n\n".join([*listings, self._total()])
+
+    def __str__(self) -> str:
+        states = [s for s in STATES if s == "done" or self.counts[s]]
+        rows: dict[tuple[str, ...], dict[str, int]]
+        rows = {(run.run_file,): run.counts for run in self.runs}
+        lines = [*_columns(rows, states), ""]
+        for run in self.runs:
+            lines += [f"{run.run_file}: note: {run.note}", ""] if run.note else []
+            going = run.last_run is not None and run.last_run.ended is None
+            lines += [f"{run.run_file}: {run.last_run}", ""] if going else []
+            lines += run.reasons(f"{run.run_file}: ")
+        return "\n".join([*lines, self._total()])
+
+    def _total(self) -> str:
+        return f"{len(self.runs)} run files: {_summed(self.counts)}"
+
+
+def _summed(counts: Mapping[str, int]) -> str:
+    others = [f"{n} {state}" for state, n in counts.items() if n and state != "done"]
+    return ", ".join([f"{counts['done']} of {sum(counts.values())} done", *others])
 
 
 def _table(outputs: Sequence[OutputStatus]) -> list[str]:
@@ -228,13 +296,17 @@ def _table(outputs: Sequence[OutputStatus]) -> list[str]:
         key=lambda g: (g[0], _ORDER.index(g[1]) if g[1] in _ORDER else len(_ORDER), g[1]),
     )
     states = [s for s in STATES if s == "done" or any(o.state == s for o in outputs)]
-    left = [max((len(row[i]) for row in rows), default=0) for i in (0, 1)]
-    width = [max(len(s), 4) for s in states]
-    lines = ["  ".join([" " * (sum(left) + 2), *states])]
-    for realm, frequency in rows:
-        cells = [str(count[realm, frequency, s] or ".") for s in states]
-        numbers = [f"{cell:>{w}}" for cell, w in zip(cells, width, strict=True)]
-        lines.append("  ".join([f"{realm:<{left[0]}}", f"{frequency:<{left[1]}}", *numbers]))
+    return _columns({(*g,): {s: count[*g, s] for s in states} for g in rows}, states)
+
+
+def _columns(rows: Mapping[tuple[str, ...], Mapping[str, int]], states: Sequence[str]) -> list[str]:
+    """A table: the parts of each row's name, and its number for each of ``states``."""
+    left = [max(map(len, column)) for column in zip(*rows, strict=True)]
+    lines = ["  ".join([" " * (sum(left) + 2 * (len(left) - 1)), *states])]
+    for name, count in rows.items():
+        parts = [f"{part:<{w}}" for part, w in zip(name, left, strict=True)]
+        numbers = [(str(count[s]) if count[s] else ".").rjust(len(s)) for s in states]
+        lines.append("  ".join([*parts, *numbers]))
     return lines
 
 

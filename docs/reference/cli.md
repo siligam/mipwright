@@ -10,7 +10,7 @@ usage: mipwright [-h] [--version] {plugins,explain,run,diagnose,status,compare,r
 | `mipwright explain BRANDED [RUNFILE]` | shows what CMIP asks for in one output; with a run file, also its recipe and every variable of the model | nothing | no |
 | `mipwright diagnose RUNFILE` | runs every stage of every selected output against the input | nothing | no |
 | `mipwright run RUNFILE` | writes the selected outputs, each with a run record | below `output.root` | no |
-| `mipwright status RUNFILE [NAME]` | says how many selected outputs are done, running, out of date, failed or missing, and why; with a part of a name, lists the outputs that have it | nothing | no |
+| `mipwright status RUNFILE... [NAME]` | says how many selected outputs are done, running, out of date, failed or missing, and why; with a part of a name, lists the outputs that have it. Several run files have a line each | nothing | no |
 | `mipwright compare OLD NEW` | says which outputs differ between two versions, and by how much; each is given by its records folder, `<root>/records/<version>` | nothing | no |
 | `mipwright record FILE --records FOLDER` | shows the run record of a file, or of a `tracking_id` given in its place | nothing | no |
 | `mipwright plugins` | lists the installed plugins, by group | nothing | no |
@@ -103,6 +103,9 @@ Each stage has:
 | `counts` | how many outputs are in each state |
 | `last_run` | of the last run: `started`, `ended` (`null` while it is going, or if it was killed), `killed` (`null` if that can't be said from this computer), `look_for` (its Slurm job and process) and the number of `outputs`; `null` if there was none |
 | `outputs` | a list: `branded`, `state`, `files` (a list, empty if none is there), `why` (a list of lines), `size` (of the files on disk, in bytes) and `seconds` (the time they took, added up; `null` if no history has it) of each output |
+
+For several run files it prints one object with `ok` and `counts` over all of them, and `run_files`, a list of
+the objects above.
 
 With a part of a name or `--state`, only `outputs` is shorter; the rest is still about all of them. `state` is `done`, `running`, `out of date`, `failed` or `missing` ([what they mean](../using/records.md#how-far-is-it)).
 
