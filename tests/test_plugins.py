@@ -45,3 +45,15 @@ def test_broken_plugins_reported_together():
 def test_unknown_group():
     with pytest.raises(MipwrightError, match="unknown group"):
         plugins.load("mipwright.steps")
+
+
+def test_installed_packages_are_listed_once(monkeypatch):
+    asked = []
+    monkeypatch.setattr(plugins, "entry_points", lambda group: asked.append(group) or ())
+    plugins._installed.cache_clear()
+    try:
+        for _ in range(3):
+            plugins.packages("mipwright.kinds", ["time"])
+    finally:
+        plugins._installed.cache_clear()
+    assert asked == ["mipwright.kinds"]

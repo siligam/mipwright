@@ -27,6 +27,7 @@ What is new:
 - With `--jobs` over 1, a file whose process was killed is tried once more at the end, alone.
 - `mipwright run --jobs N` is faster when a few outputs are much larger than the others: it writes the largest
   files first, and the files of one output side by side.
+- `mipwright status` is faster with many outputs.
 - With `--jobs` over 1, every output is prepared before anything is written, so one that can't work fails early.
 - The history of a run says for each file how much was read and written, how long it took and how much memory
   it needed.
