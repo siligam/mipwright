@@ -13,6 +13,7 @@ from mipwright.conformance import (
     READER_CHECKS,
     check_model,
     check_reader,
+    definition_review,
     factor_review,
     failures,
     time_review,
@@ -200,6 +201,67 @@ def test_check_model_names_what_is_not_registered():
     lines = failures(results)
     assert lines[0].startswith("reader_registered: no reader 'nope' registered")
     assert any(line.startswith("recipes: x.y:") for line in lines)
+
+
+# definition_review: every recipe beside CMIP's description
+
+
+def definitions(recipes: dict[str, str]) -> list[str]:
+    found = replace(Plugins.installed(), readers={"toy": Toy(monthly)})
+    return definition_review(MODEL, recipes, found=found)
+
+
+def test_outputs_with_the_same_words_and_recipe_share_an_entry():
+    recipes = {
+        "atmos.tas.tmaxavg-h2m-hxy-u.mon.glb": "time_mean(t)",
+        "atmos.tas.tmaxavg-h2m-hxy-u.mon.30S-90S": "time_mean(t)",
+        "atmos.tas.tavg-h2m-hxy-u.mon.glb": "t",
+        "atmos.ts.tavg-u-hxy-u.mon.glb": "t",
+    }
+    tas, ts = definitions(recipes)
+    assert tas.splitlines() == [
+        "atmos.tas",
+        "  tavg-h2m-hxy-u.mon.glb",
+        "    CMIP    Near-Surface Air Temperature: near-surface (usually, 2 meter) air",
+        "            temperature",
+        "    recipe  t",
+        "  tmaxavg-h2m-hxy-u.mon.30S-90S, tmaxavg-h2m-hxy-u.mon.glb",
+        "    CMIP    Daily Maximum Near-Surface Air Temperature: monthly mean of the",
+        "            daily-maximum near-surface air temperature.",
+        "    recipe  time_mean(t)",
+    ]
+    assert ts.startswith("atmos.ts\n")
+
+
+def test_outputs_with_the_same_words_but_another_recipe_are_apart():
+    recipes = {
+        "atmos.tas.tmaxavg-h2m-hxy-u.mon.glb": "time_mean(t)",
+        "atmos.tas.tmaxavg-h2m-hxy-u.mon.30S-90S": "t",
+    }
+    (tas,) = definitions(recipes)
+    assert tas.count("    recipe  ") == 2
+
+
+def test_an_output_cmip_does_not_describe_stays_on_the_list(monkeypatch):
+    monkeypatch.setattr("mipwright.spec.compile.description", lambda compound: None)
+    (tas,) = definitions({"atmos.tas.tavg-h2m-hxy-u.mon.glb": "t"})
+    assert "Near-Surface Air Temperature: (CMIP has no description)" in tas
+
+
+def test_a_recipe_that_does_not_compile_is_left_to_check_model():
+    recipes = {"x.y": "t", "atmos.tas.tavg-h2m-hxy-u.mon.glb": "nope"}
+    (ts,) = definitions(recipes | {"atmos.ts.tavg-u-hxy-u.mon.glb": "t"})
+    assert ts.startswith("atmos.ts\n")
+
+
+def test_the_same_words_spaced_differently_are_the_same(monkeypatch):
+    spaced = {"glb": "a mean.  Of t", "30S-90S": "a mean. Of t"}
+    monkeypatch.setattr(
+        "mipwright.spec.compile.description", lambda compound: spaced[compound.split(".")[-1]]
+    )
+    name = "atmos.tas.tavg-h2m-hxy-u.mon"
+    (tas,) = definitions({f"{name}.glb": "t", f"{name}.30S-90S": "t"})
+    assert tas.count("    CMIP    Near-Surface Air Temperature: a mean. Of t") == 1
 
 
 # factor_review: dimensionless inputs whose scale is only assumed

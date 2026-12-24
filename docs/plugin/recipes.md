@@ -28,7 +28,42 @@ whole language, the operations and how the stream is chosen, and
 ## What the files can't tell
 
 Some facts are in no file, so mipwright can't check them. The kit lists them, so that someone
-who knows the model reads each line once. There are three such lists.
+who knows the model reads each line once. There are four such lists.
+
+### Definitions
+
+A recipe can pass every check and still make the wrong thing. REcoM has two kinds of phytoplankton. With
+`NPPn` alone as the recipe of `intpp`, the units, the grid and the time mean are all right, and part of the
+production is missing. `definition_review(model, recipes)` puts every recipe beside what CMIP says about the
+output:
+
+```
+ocnBgchem.intpp
+  tavg-u-hxy-sea.day.glb, tavg-u-hxy-sea.mon.glb
+    CMIP    Primary Organic Carbon Production by All Types of Phytoplankton: Vertically
+            integrated total primary (organic carbon) production by phytoplankton. This
+            should equal the sum of intpdiat+intpphymisc, but those individual
+            components may be unavailable in some models.
+    recipe  NPPn + NPPd
+```
+
+There is one block for each variable. Outputs with the same description and the same recipe share an entry, so
+AWI-ESM3's 121 outputs make 50 blocks. To give the list to someone who knows the model but not mipwright, write
+it to a file:
+
+```python
+from pathlib import Path
+
+import awiesm3
+from mipwright.conformance import definition_review
+
+blocks = definition_review(awiesm3.model(), awiesm3.recipes())
+Path("definitions.txt").write_text("\n\n".join(blocks) + "\n")
+```
+
+The question for them is whether each recipe means what CMIP says, word by word. mipwright can't answer it, and
+doesn't record that somebody did. A recipe that doesn't compile is not on the list: `check_model` reports it.
+For one output, [`mipwright explain`](../using/new-recipe.md#4-check-it) shows the same and more.
 
 ### Signs
 
@@ -81,5 +116,5 @@ takes the output off the list.
     `check_model` parses every recipe against the model's variables and compiles it against the
     CMIP7 tables, without reading a file. A misspelled variable or an unknown operation is
     found here. Whether the units convert needs the files' units, so `mipwright diagnose`
-    checks that ([step 6](first-run.md)). `sign_review` is for a person to read.
+    checks that ([step 6](first-run.md)). `definition_review` and `sign_review` are for a person to read.
     `factor_review` and `time_review` should be empty, and the conformance test says so.

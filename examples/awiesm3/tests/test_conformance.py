@@ -18,6 +18,7 @@ from xios_files import (
 from mipwright.conformance import (
     check_model,
     check_reader,
+    definition_review,
     factor_review,
     failures,
     sign_review,
@@ -72,6 +73,14 @@ def test_reader_conforms_for_every_variable(tmp_path):
     assert {r.status for r in results} == {"pass"}
     assert factor_review(model, awiesm3.recipes(), tmp_path, YEARS[0]) == []  # every scale named
     assert time_review(model, awiesm3.recipes(), tmp_path, YEARS[0]) == []  # every method stated
+
+
+def test_definitions_to_review():
+    review = definition_review(MODEL, awiesm3.recipes())
+    assert len(review) == len({tuple(b.split(".")[:2]) for b in awiesm3.recipes()})
+    (intpp,) = (block for block in review if block.startswith("ocnBgchem.intpp\n"))
+    assert "total primary (organic carbon) production" in " ".join(intpp.split())
+    assert "recipe  NPPn + NPPd" in intpp
 
 
 def test_signs_to_review():
