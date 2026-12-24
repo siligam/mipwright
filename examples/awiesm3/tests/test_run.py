@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 import xarray as xr
 import yaml
-from killed_worker import file_killed_at_rsut, plan_killed_at_rsut
+from killed_worker import ONCE, file_killed_at_rsut, plan_killed_at_rsut
 from xios_files import (
     CELL_AREA,
     INTERFACES,
@@ -177,8 +177,33 @@ def test_a_killed_process_fails_its_output_and_no_other(tmp_path, monkeypatch, s
     monkeypatch.setattr(run_module, stage, killed)
     outcomes = run(RunFile.load(runfile(tmp_path, select=[RSUT, TAS, TASMAX])), jobs=2)
     assert [o.branded for o in outcomes] == [RSUT, TAS, TASMAX]
-    assert "killed" in str(outcomes[0].error) and "fewer than 2 jobs" in str(outcomes[0].error)
+    assert "killed twice" in str(outcomes[0].error)
     assert [o.error for o in outcomes[1:]] == [None, None]
+
+
+@pytest.mark.parametrize(
+    ("stage", "killed"),
+    [("_plan_alone", plan_killed_at_rsut), ("_file_alone", file_killed_at_rsut)],
+)
+def test_what_a_killed_process_did_is_done_again(tmp_path, monkeypatch, stage, killed):
+    outdata(tmp_path)
+    monkeypatch.setattr(run_module, stage, killed)
+    monkeypatch.setenv(ONCE, str(tmp_path / "killed"))
+    said: list[str] = []
+    outcomes = run(
+        RunFile.load(runfile(tmp_path, select=[RSUT, TAS])), progress=said.append, jobs=2
+    )
+    assert [o.error for o in outcomes] == [None, None] and (tmp_path / "killed").exists()
+    [line] = [one for one in said if "was killed" in one]
+    assert "rsut" in line and line.endswith("tried once more at the end, alone")
+    assert said.count(RSUT) == 1  # begun once, though started twice
+
+
+def test_with_little_memory_the_files_are_the_same(tmp_path):
+    outdata(tmp_path)
+    rf = RunFile.load(runfile(tmp_path, select=[RSUT, TAS]))
+    outcomes = run(rf, jobs=2, memory=1)  # each needs more, so each runs alone
+    assert [o.error for o in outcomes] == [None, None]
 
 
 def test_jobs_that_make_no_sense_are_refused(tmp_path):
@@ -186,6 +211,8 @@ def test_jobs_that_make_no_sense_are_refused(tmp_path):
     runs = RunFile.load(runfile(tmp_path))
     with pytest.raises(MipwrightError, match="jobs: 0, expected 1 or more"):
         run(runs, jobs=0)
+    with pytest.raises(MipwrightError, match="memory: 0 bytes, expected 1 or more"):
+        run(runs, jobs=2, memory=0)
     with pytest.raises(MipwrightError, match="plugins given by the caller"):
         run(runs, Plugins.installed(), jobs=2)
 

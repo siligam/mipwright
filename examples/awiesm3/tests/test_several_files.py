@@ -163,7 +163,7 @@ def test_a_file_that_fails_leaves_those_written_beside_it(tmp_path, small_files,
 
 def test_every_file_that_failed_is_named(tmp_path):
     first, second = Path("a_1850.nc"), Path("a_1851.nc")
-    plan = run_module.Planned({first: 1, second: 1, Path("a_1852.nc"): 1}, {}, (), "K")
+    plan = run_module.Planned({first: 1, second: 1, Path("a_1852.nc"): 1}, {}, {}, (), "K")
     errors = {
         second: MipwrightError("edge", "disk full"),
         first: MipwrightError("edge", "no", ("because",)),

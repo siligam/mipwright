@@ -32,14 +32,13 @@ uses one version of each, so run files naming different ones need a process each
 """
 
 import json
+import math
 import os
 import re
-import threading
 import time
 import uuid
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
-from concurrent.futures.process import BrokenProcessPool
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from functools import partial
@@ -72,7 +71,7 @@ from mipwright.recipe import Operation, Recipe, non_linear_uses, parse
 from mipwright.recipe.evaluate import derive_units, evaluate, time_periods
 from mipwright.recipe.timemean import Periods
 from mipwright.resources import forget_peak, peak_memory
-from mipwright.schedule import Lane, Lanes, most_first
+from mipwright.schedule import Lanes, most_first
 from mipwright.spec import VariableSpec, tables, vocab
 from mipwright.spec.compile import compile_variable
 from mipwright.summary import Summary, Watch
@@ -81,6 +80,7 @@ from mipwright.write import (
     GridIdentity,
     Identity,
     changed_attributes,
+    chunks,
     new_tracking_id,
     path,
     require_free,
@@ -422,6 +422,7 @@ def run(
     *,
     finished: Callable[[OutputDone], None] = lambda _: None,
     jobs: int = 1,
+    memory: int | None = None,
     missing: bool = False,
 ) -> list[Outcome]:
     """Run every selected output of ``runfile``; nothing raised for one output's failure.
@@ -435,11 +436,17 @@ def run(
     ``found`` can't be given then. They import the script that calls this, which so needs its
     ``if __name__ == "__main__":``.
 
+    ``memory``, in bytes, is for all these processes together: fewer files are written at a time
+    when they need more (ADR 0045). A file whose process is killed is tried once more at the end,
+    alone (``progress`` gets a line). With one job, neither is done.
+
     With ``missing``, an output whose file is there is kept, if this run would write the same
     (ADR 0033); without it, or if anything differs, it fails.
     """
     if jobs < 1:
         raise MipwrightError("edge", f"jobs: {jobs}, expected 1 or more")
+    if memory is not None and memory < 1:
+        raise MipwrightError("edge", f"memory: {memory} bytes, expected 1 or more")
     if jobs > 1 and found is not None:
         raise MipwrightError("edge", "jobs: with plugins given by the caller, only 1 is possible")
     found = found or Plugins.installed()
@@ -458,28 +465,25 @@ def run(
         "missing": missing,
     }
     history = History(runfile.output_root, about, runfile.select, progress)
-    lock = threading.Lock()
     since: dict[str, float] = {}
     done = 0
 
     def begin(branded: str, started: float | None = None) -> None:
-        with lock:
-            since[branded] = time.monotonic() if started is None else started
-            history.add(branded, "running")
-            progress(branded)
+        since[branded] = time.monotonic() if started is None else started
+        history.add(branded, "running")
+        progress(branded)
 
     def end(outcome: Outcome) -> None:
         nonlocal done
-        with lock:
-            seconds = time.monotonic() - since[outcome.branded]
-            done += 1
-            _tell(history, outcome)
-            finished(OutputDone(outcome, seconds, done, len(runfile.select)))
+        seconds = time.monotonic() - since[outcome.branded]
+        done += 1
+        _tell(history, outcome)
+        finished(OutputDone(outcome, seconds, done, len(runfile.select)))
 
     try:
         if jobs > 1:
             progress(f"preparing {len(runfile.select)} output{'s' * (len(runfile.select) > 1)}")
-            return _side_by_side(runfile, jobs, missing, begin, end)
+            return _side_by_side(runfile, jobs, memory, missing, begin, end, progress)
         outcomes = []
         for branded in runfile.select:
             begin(branded)
@@ -514,73 +518,96 @@ def _tell(history: History, outcome: Outcome) -> None:
 @dataclass(frozen=True)
 class Planned:
     """What the preparing of an output says to the process that hands out the work: every file in
-    the order of time, with the work it takes, and those that can stay."""
+    the order of time, with the work it takes and the memory its process will need, and those that
+    can stay."""
 
     work: Mapping[Path, int]
+    memory: Mapping[Path, int]
     kept: Mapping[Path, OutputFile]
     warnings: tuple[str, ...]
     units: str
 
 
+PROCESS_MEMORY = 1_700_000_000
+"""What a process needs, in bytes, however small its file: 0.7 to 1.6 GB for 111 files below 20 GB
+of input and output (Levante, 2026-12-24; ADR 0045)."""
+CHUNKS_IN_MEMORY = 4
+"""How many chunks of its file a process needs on top of that. Measured on files with chunks of
+240 MB: 2.1 GB at most, so this leaves some room."""
+
+
 def _side_by_side(
     runfile: RunFile,
     jobs: int,
+    memory: int | None,
     missing: bool,
     begin: Callable[..., None],
     end: Callable[[Outcome], None],
+    progress: Callable[[str], None],
 ) -> list[Outcome]:
     """The outcomes in the order of ``select``. Every output is prepared before the first file is
     written, so what can't work is said early, and the files with the most work go first, whichever
     output they are of (ADR 0044). An output has begun when its first file is started."""
-    lock = threading.Lock()
     done: dict[str, Outcome] = {}
     plans: dict[str, Planned] = {}
+    started: dict[str, float] = {}
     written: dict[str, dict[Path, OutputFile]] = {}
     failed: dict[str, dict[Path, MipwrightError]] = {}
     left: dict[str, int] = {}
     begun: set[str] = set()
 
-    def prepare(lane: Lane, branded: str) -> None:
-        started = time.monotonic()
-        try:
-            plan = lane.call(_plan_alone, runfile, branded, missing)
-        except BrokenProcessPool:
-            plan = Outcome(branded, error=_died(jobs))
+    def prepare(branded: str) -> Callable[[], Planned | Outcome]:
+        started.setdefault(branded, time.monotonic())
+        return partial(_plan_alone, runfile, branded, missing)
+
+    def prepared(branded: str, plan: Planned | Outcome) -> None:
         if isinstance(plan, Planned):
             plans[branded] = plan
             if len(plan.kept) < len(plan.work):
                 return
             plan = Outcome(branded, tuple(plan.kept.values()), None, plan.warnings, plan.units)
         done[branded] = plan
-        begin(branded, started)
+        begin(branded, started[branded])
         end(plan)
 
-    def write_file(lane: Lane, task: tuple[str, Path]) -> None:
+    def not_prepared(branded: str, again: bool) -> None:
+        if again:
+            progress(_again(branded))
+        else:
+            prepared(branded, Outcome(branded, error=_died()))
+
+    def write_file(task: tuple[str, Path]) -> Callable[[], OutputFile | MipwrightError] | None:
         branded, target = task
-        with lock:
-            stopped = bool(failed[branded])  # --missing goes on from what is there
-            if not stopped and branded not in begun:
-                begun.add(branded)
-                begin(branded)
-        if not stopped:
-            try:
-                one = lane.call(_file_alone, runfile, branded, missing, target)
-            except BrokenProcessPool:
-                one = _died(jobs)
-            with lock:
-                if isinstance(one, OutputFile):
-                    written[branded][target] = one
-                else:
-                    failed[branded][target] = one
-        with lock:
-            left[branded] -= 1
-            last = not left[branded]
-        if last:
+        if failed[branded]:  # --missing goes on from what is there
+            finish_file(branded)
+            return None
+        if branded not in begun:
+            begun.add(branded)
+            begin(branded)
+        return partial(_file_alone, runfile, branded, missing, target)
+
+    def file_done(task: tuple[str, Path], one: OutputFile | MipwrightError) -> None:
+        branded, target = task
+        if isinstance(one, OutputFile):
+            written[branded][target] = one
+        else:
+            failed[branded][target] = one
+        finish_file(branded)
+
+    def file_died(task: tuple[str, Path], again: bool) -> None:
+        if again:
+            progress(_again(task[1].name))
+        else:
+            file_done(task, _died())
+
+    def finish_file(branded: str) -> None:
+        left[branded] -= 1
+        if not left[branded]:
             done[branded] = _together(branded, plans[branded], written[branded], failed[branded])
             end(done[branded])
 
-    with Lanes(jobs, _worker) as lanes:
-        lanes.each(runfile.select, prepare)
+    with Lanes(jobs, _worker, memory) as lanes:
+        lanes.each(runfile.select, prepare, prepared, not_prepared, lambda _: PROCESS_MEMORY)
         work = {
             (branded, target): plans[branded].work[target]
             for branded in runfile.select
@@ -592,7 +619,14 @@ def _side_by_side(
             written.setdefault(branded, {})
             failed.setdefault(branded, {})
             left[branded] = left.get(branded, 0) + 1
-        lanes.each(most_first(work), write_file, last=True)
+        lanes.each(
+            most_first(work),
+            write_file,
+            file_done,
+            file_died,
+            lambda task: plans[task[0]].memory[task[1]],
+            last=True,
+        )
     return [done[branded] for branded in runfile.select]
 
 
@@ -638,7 +672,10 @@ def _plan_alone(runfile: RunFile, branded: str, missing: bool) -> Planned | Outc
         found = Plugins.installed()
         ready = _prepare(runfile, chosen_model(runfile, found), found, branded, missing)
         work = {target: ready.read[target] + ready.size(target) for target in ready.pieces}
-        return Planned(work, ready.kept, ready.warnings, ready.units)
+        memory = {
+            target: PROCESS_MEMORY + CHUNKS_IN_MEMORY * ready.chunk(target) for target in work
+        }
+        return Planned(work, memory, ready.kept, ready.warnings, ready.units)
     except Exception as err:
         return Outcome(branded, error=reported(err))
 
@@ -658,11 +695,19 @@ def _file_alone(
         return reported(err)
 
 
-def _died(jobs: int) -> MipwrightError:
+def _again(name: str) -> str:
+    return (
+        f"{name}: its process was killed, most likely because the memory ran out; it is tried once "
+        "more at the end, alone"
+    )
+
+
+def _died() -> MipwrightError:
     return MipwrightError(
         "edge",
-        "the process writing it was killed, most likely because the memory ran out; run it again "
-        f"with fewer than {jobs} jobs. Its hidden .tmp file may be left in the output folder",
+        "its process was killed twice, the second time with no other beside it, most likely "
+        "because the memory ran out: it needs more than there is here. A hidden .tmp file of each "
+        "try may be left in the output folder",
     )
 
 
@@ -1534,6 +1579,11 @@ class Prepared:
     def size(self, target: Path) -> int:
         """The bytes of one file's variable, not compressed."""
         return self.pieces[target][self.spec.out_name].nbytes
+
+    def chunk(self, target: Path) -> int:
+        """The bytes of one chunk of it, which is what is in memory at a time."""
+        var = self.pieces[target][self.spec.out_name]
+        return math.prod(chunks(var.shape, var.dtype.itemsize)) * var.dtype.itemsize
 
 
 def _one(
