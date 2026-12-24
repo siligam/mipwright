@@ -233,6 +233,26 @@ last run: 3 outputs, 2026-12-23T01:40:03Z, took 2 s
 $ mipwright status run.yaml --state failed,missing
 ```
 
+If you write a long run in batches, with a run file each, give all of them. Each has a line, followed by why
+its outputs aren't done, and the last line has the totals:
+
+```console
+$ mipwright status b*/run.yaml
+                    done  failed
+.../b1991/run.yaml   121       .
+.../b1993/run.yaml   120       1
+
+.../b1993/run.yaml: failed (1)
+  atmos.rsut.tavg-u-hxy-u.mon.glb
+    at 2026-12-23T01:40:05Z:
+    [model] 1 input file(s) missing
+      - .../outdata/oifs/atm_remapped_1m_tsr_1994-1994.nc
+
+2 run files: 241 of 242 done, 1 failed
+```
+
+The last argument is taken as a part of a name if it isn't a file and doesn't end in `.yaml` or `.yml`.
+
 `--all` lists every output. The size is that of the files on disk. The time is what it took to write them, added
 up if there are several; it is left out if no [history](#what-happened-in-each-run) has it.
 

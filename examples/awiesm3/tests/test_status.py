@@ -8,6 +8,7 @@ import socket
 import subprocess
 import sys
 from dataclasses import replace
+from pathlib import Path
 from typing import Any, cast
 
 import pytest
@@ -404,3 +405,33 @@ def test_a_reason_many_outputs_share_is_said_once():
     assert "    at 2026-12-24T10:00:00Z to 2026-12-24T10:00:06Z:" in text
     assert "  and 3 more" in text and "failed (8)" in text
     assert text.index("atmos  mon") < text.index("ocean  day")
+
+
+def test_several_run_files_have_a_line_each(tmp_path, capsys):
+    paths = []
+    for name, select in (("b1", [TAS]), ("b2", [TAS, RSUT])):
+        (tmp_path / name).mkdir()
+        outdata(tmp_path / name)
+        paths.append(str(runfile(tmp_path / name, select=select)))
+    run(RunFile.load(Path(paths[0])))
+
+    def said(*args):
+        code = main(["status", *args])
+        return code, capsys.readouterr().out
+
+    code, text = said(*paths)
+    lines = text.splitlines()
+    assert code == 1 and lines[0].split() == ["done", "missing"]
+    assert [line.split() for line in lines[1:3]] == [[paths[0], "1", "."], [paths[1], ".", "2"]]
+    assert f"{paths[1]}: missing (2)" in lines and f"{paths[0]}: " not in text
+    assert lines[-1] == "2 run files: 1 of 3 done, 2 missing"
+    code, text = said(*paths, "tas", "--state", "done")
+    assert f"done         {TAS}" in text and RSUT not in text
+    assert text.splitlines()[-1] == "2 run files: 1 of 3 done, 2 missing"
+    code, text = said(*paths, "--json")
+    now = json.loads(text)
+    assert code == 1 and not now["ok"] and now["counts"]["missing"] == 2
+    assert [one["ok"] for one in now["run_files"]] == [True, False]
+    assert said(paths[0], paths[0])[0] == 0  # the same one twice is one
+    assert main(["status", *paths, "nosuch.yaml"]) == 1
+    assert "nosuch.yaml" in capsys.readouterr().err

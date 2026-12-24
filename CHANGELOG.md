@@ -33,6 +33,7 @@ What is new:
 - `mipwright status` counts the outputs by realm and frequency, says a reason that many of them share once, and
   when the last run was. `mipwright status run.yaml tas`, `--state failed,missing` and `--all` list single outputs
   with the size of their files and the time these took.
+- `mipwright status b*/run.yaml` takes several run files: a line for each, and the totals of all.
 - `mipwright status` sees that a run was killed, if it ran on the same computer; what it was writing is `failed`
   then, not `running`. For another computer it names the Slurm job and the process to look for. The history of a
   run has both.
