@@ -130,9 +130,24 @@ ocnBgchem.phyc.tavg-ol-hxy-sea.mon.glb: PhyC
 And `diagnose` says `ok`. The variable exists, its units convert, and it is a monthly mean. A
 part of a sum looks just like the whole.
 
-So the last check is yours:
+So the last check is yours. `explain` puts CMIP's description and your recipe on one screen:
 
-- **Read CMIP's description again,** next to the recipe. Does every word of it hold?
+```console
+$ mipwright explain ocnBgchem.phyc.tavg-ol-hxy-sea.mon.glb run.yaml
+...
+  description    sum of phytoplankton carbon component concentrations.  In most (all?)
+                 cases this is the sum of phycdiat and phycmisc (i.e., "Diatom Carbon
+                 Concentration" and "Non-Diatom Phytoplankton Carbon Concentration"
+
+Your recipe
+  PhyC
+...
+```
+
+CMIP wants a sum of two, and the recipe has one of them. With `PhyC + DiaC`, every word holds. For your own
+recipe:
+
+- **Read the description word by word.** Does all of it hold for the recipe?
 - **Look at the values.** After a test run of a few months, `run` prints each output's
   [mean, minimum and maximum](records.md#look-at-the-values). Is that the size and the sign you expect?
 - **Ask someone who knows the model** to read the line. It is one line, so this is quick.
