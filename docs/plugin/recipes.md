@@ -22,7 +22,8 @@ start with a letter, such as `2t`.
 Each recipe reads its variables from one stream: the one it names (`` `NPPn@fesom_day` ``),
 the variable's only stream, or the one at the output's frequency. The run never quietly
 averages a finer stream behind the recipe's back. [Writing recipes](../using/recipes.md) has the
-whole language, the operations and how the stream is chosen.
+whole language, the operations and how the stream is chosen, and
+[From an output to its recipe](../using/new-recipe.md) shows how to find the expression for an output.
 
 ## What the files can't tell
 

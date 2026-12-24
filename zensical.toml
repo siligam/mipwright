@@ -20,6 +20,7 @@ nav = [
   { "Using mipwright" = [
     "using/index.md",
     { "The run file" = "using/run-file.md" },
+    { "From an output to its recipe" = "using/new-recipe.md" },
     { "Writing recipes" = "using/recipes.md" },
     { "Reading a diagnose report" = "using/diagnose.md" },
     { "Files and records" = "using/records.md" },
