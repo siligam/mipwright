@@ -72,3 +72,4 @@ accepted, so an early one may describe something a later one extends.
 | [43](../adr/0043-a-run-says-how-far-it-is.md) | A run says how far it is, while it is going |
 | [44](../adr/0044-files-side-by-side.md) | Files run side by side, the most work first |
 | [45](../adr/0045-as-many-as-fit.md) | As many files at a time as there are cores and memory for |
+| [46](../adr/0046-a-killed-run-is-told-from-one-that-goes-on.md) | A run says where it is, so a killed one can be told from one that goes on |

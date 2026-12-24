@@ -7,6 +7,7 @@ finished, so a run that is killed leaves what it got to.
 
 import json
 import os
+import socket
 import threading
 import uuid
 from collections.abc import Callable, Mapping, Sequence
@@ -42,6 +43,52 @@ def duration(seconds: float) -> str:
     return f"{m} min {s:02d} s" if m else f"{s} s"
 
 
+def _where() -> dict[str, Any]:
+    """The computer, the process and the Slurm job of this run (ADR 0046)."""
+    return {
+        "host": socket.gethostname(),
+        "pid": os.getpid(),
+        "pid_started": _process(os.getpid()),
+        "slurm_job": os.environ.get("SLURM_JOB_ID"),
+    }
+
+
+def _process(pid: int | str) -> str | None:
+    """What tells a process from a later one with the same number: when the computer was started,
+    which processes it counts with (a container can have numbers of its own), and when it was
+    started itself. None where the system doesn't say, which only Linux does."""
+    try:
+        boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+        space = os.readlink("/proc/self/ns/pid")
+        # the name in brackets can have spaces and brackets itself
+        state, *fields = Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()
+        return f"{boot} {space} {'ended' if state in 'ZX' else fields[18]}"
+    except OSError, IndexError, ValueError:
+        return None
+
+
+def _killed(history: Mapping[str, Any]) -> bool | None:
+    """Whether a run without an end was killed: its process is gone. None if that can't be said
+    from here: it was on another computer, or the system doesn't say."""
+    pid, then = history.get("pid"), history.get("pid_started")
+    if history.get("host") != socket.gethostname() or not isinstance(pid, int) or pid < 1:
+        return None
+    here = _process(os.getpid())
+    if isinstance(then, str) and here is not None:
+        if then.split()[0] != here.split()[0]:
+            return True  # the computer was started again since
+        if then.split()[1] != here.split()[1]:
+            return None
+    try:
+        os.kill(pid, 0)  # signal 0 does nothing, it only asks
+    except ProcessLookupError:
+        return True
+    except OSError:
+        pass  # it is there, but another user's
+    now = _process(pid)
+    return None if now is None or then is None else now != then
+
+
 class History:
     """The file of one run. A problem writing it goes to ``say`` once and stops nothing: the
     outputs matter more. Outputs that run side by side may call it at the same time."""
@@ -58,6 +105,7 @@ class History:
         self.file = root / FOLDER / name
         self._content: dict[str, Any] = {
             **about,
+            **_where(),
             "started": started,
             "ended": None,
             "outputs": {branded: {"status": "not reached"} for branded in outputs},
@@ -94,28 +142,54 @@ class History:
 
 
 def histories(root: Path, run_file: Path, version: str) -> list[dict[str, Any]]:
-    """The histories under ``root`` of the runs of ``run_file`` in ``version``, oldest first. A
-    file that can't be read is passed over: the history explains, it decides nothing."""
+    """The histories under ``root`` of the runs of ``run_file`` in ``version``, oldest first, each
+    with ``killed``: whether the run was, or None if that can't be said. A file that can't be read
+    is passed over: the history explains, it decides nothing."""
     found = []
     for file in sorted((root / FOLDER).glob("*.json")):
         try:
-            history = json.loads(file.read_text(encoding="utf-8"))
-            if (history["run_file"], history["version"]) == (str(run_file), version):
-                seconds_since(history["started"])
-                found.append({"ended": None, **history, "outputs": dict(history["outputs"])})
+            history = _read(file)
+            if (history["run_file"], history["version"]) != (str(run_file), version):
+                continue
+            killed = False if history["ended"] else _killed(history)
+            if killed:  # or it came to its end after the file was read
+                history = _read(file)
+                killed = not history["ended"]
+            found.append({**history, "killed": killed})
         except OSError, ValueError, KeyError, TypeError:
             continue
     return found
 
 
+def _read(file: Path) -> dict[str, Any]:
+    history = json.loads(file.read_text(encoding="utf-8"))
+    seconds_since(history["started"])  # a time that can be read
+    return {"ended": None, **history, "outputs": dict(history["outputs"])}
+
+
+def look_for(history: Mapping[str, Any]) -> str:
+    """Where to look for a run, as far as its history says it.
+
+    >>> look_for({"host": "l40012", "pid": 4711, "slurm_job": "30218564"})
+    'Slurm job 30218564, process 4711 on l40012'
+    >>> look_for({})
+    ''
+    """
+    job, pid, host = (history.get(key) for key in ("slurm_job", "pid", "host"))
+    process = [f"process {pid} on {host}"] if pid and host else []
+    return ", ".join([*([f"Slurm job {job}"] if job else []), *process])
+
+
 def last_said(runs: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
-    """What ``runs`` (``histories``) say last about each output: its entry, with ``started`` and
-    ``ended`` of that run. ``effort`` has every file any of them wrote, as it was written last:
-    the run that kept a file doesn't know what it took."""
+    """What ``runs`` (``histories``) say last about each output: its entry, with ``started``,
+    ``ended`` and ``killed`` of that run, and where to ``look_for`` it. ``effort`` has every file
+    any of them wrote, as it was written last: the run that kept a file doesn't know what it
+    took."""
     said: dict[str, dict[str, Any]] = {}
     effort: dict[str, dict[str, Any]] = {}
     for history in runs:
-        run = {"started": history["started"], "ended": history["ended"]}
+        run = {key: history[key] for key in ("started", "ended", "killed")}
+        run["look_for"] = look_for(history)
         for branded, entry in history["outputs"].items():
             try:
                 one = {"at": run["started"], **entry, **run}

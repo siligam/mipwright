@@ -3,6 +3,10 @@
 import json
 import os
 import shutil
+import signal
+import socket
+import subprocess
+import sys
 from dataclasses import replace
 from typing import Any, cast
 
@@ -12,6 +16,7 @@ import yaml
 from test_run import IDENTITY, RSUT, TA, TAS, outdata, runfile
 from xios_files import mesh_diag
 
+from mipwright import history as history_module
 from mipwright import run as run_module
 from mipwright.cli import main
 from mipwright.run import RunFile, run
@@ -170,12 +175,84 @@ def test_a_run_that_was_stopped(tmp_path, monkeypatch):
     assert state == "missing" and why.endswith("while it was writing this")
     [(state, [why])] = states(tmp_path, select=[RSUT]).values()
     assert state == "missing" and why.endswith("was stopped before it")
+
+
+def killed_run(tmp_path):
+    """The history of a run that was killed while it wrote the first of two outputs."""
+    outdata(tmp_path)
+    script = (
+        "import os, signal, sys; from pathlib import Path; from mipwright.run import RunFile, run; "
+        "run(RunFile.load(Path(sys.argv[1])), "
+        "progress=lambda _: os.kill(os.getpid(), signal.SIGKILL))"
+    )
+    path = runfile(tmp_path, select=[TAS, RSUT])
+    done = subprocess.run([sys.executable, "-c", script, str(path)], check=False)
+    assert done.returncode == -signal.SIGKILL
     [history] = (tmp_path / "cmorized" / "records" / "runs").iterdir()
-    history.write_text(json.dumps({**json.loads(history.read_text()), "ended": None}))
-    [(state, [why])] = states(tmp_path, select=[RSUT]).values()
-    assert state == "missing" and why.endswith("is still going, or it was killed")
+    return history
+
+
+def change(history, **changes):
+    history.write_text(json.dumps({**json.loads(history.read_text()), **changes}))
+
+
+def test_a_run_that_was_killed_on_this_computer(tmp_path):
+    history = killed_run(tmp_path)
+    said = json.loads(history.read_text())
+    assert said["host"] == socket.gethostname() and said["ended"] is None
+    now = status(RunFile.load(runfile(tmp_path, select=[TAS, RSUT])))
+    tas, rsut = now.outputs
+    assert tas.state == "failed" and "was killed while it was writing this" in tas.why[0]
+    assert rsut.state == "missing" and rsut.why[0].endswith("was killed before it")
+    assert now.last_run is not None and now.last_run.killed
+    assert str(now.last_run).endswith("and was killed")
+
+
+def test_a_run_on_another_computer_may_have_been_killed(tmp_path):
+    history = killed_run(tmp_path)
+    change(history, host="l40012", pid=4711, slurm_job="123")
+    now = status(RunFile.load(runfile(tmp_path, select=[TAS, RSUT])))
+    tas, rsut = now.outputs
+    look = "; look for Slurm job 123, process 4711 on l40012"
+    assert tas.state == "running" and tas.why[0].endswith("unless the run was killed since" + look)
+    assert rsut.state == "missing" and rsut.why[0].endswith("is still going, or it was killed")
+    assert str(now.last_run).endswith("and not ended, or it was killed" + look)
+    # a history of an older version has none of it
+    old = {"host", "pid", "pid_started", "slurm_job"}
+    content = {k: v for k, v in json.loads(history.read_text()).items() if k not in old}
+    history.write_text(json.dumps(content))
     [(state, [why])] = states(tmp_path, select=[TAS]).values()
     assert state == "running" and why.endswith("unless the run was killed since")
+
+
+def test_a_process_with_the_same_number_is_not_the_run(tmp_path):
+    history = killed_run(tmp_path)
+    me = history_module._process(os.getpid())
+    if me is None:
+        pytest.skip("this system doesn't say when a process was started")
+    boot, space, started = me.split()
+
+    def state(process):
+        change(history, pid=os.getpid(), pid_started=process)
+        return states(tmp_path, select=[TAS])[TAS][0]
+
+    assert state(me) == "running"
+    assert state(f"{boot} {space} {int(started) - 1}") == "failed"
+    assert state(f"another-boot {space} {started}") == "failed"
+    assert state(f"{boot} pid:[1] {started}") == "running"  # in a container, it can't be said
+    assert state(None) == "running"
+
+
+def test_a_run_that_ends_while_status_looks_was_not_killed(tmp_path, monkeypatch):
+    history = killed_run(tmp_path)
+
+    def ends(_):
+        change(history, ended="2099-01-01T00:00:00Z")
+        return True
+
+    monkeypatch.setattr(history_module, "_killed", ends)
+    now = status(RunFile.load(runfile(tmp_path, select=[TAS])))
+    assert now.last_run is not None and now.last_run.killed is False
 
 
 def test_while_a_run_is_going(tmp_path):
@@ -185,6 +262,7 @@ def test_while_a_run_is_going(tmp_path):
     def look(_):
         now = status(RunFile.load(runfile(tmp_path, select=[TAS, RSUT])))
         seen.append([o.state for o in now.outputs])
+        assert not any("killed" in line for o in now.outputs for line in o.why)
         assert not now.ok or seen[-1] == ["done", "done"]
 
     run(RunFile.load(runfile(tmp_path, select=[TAS, RSUT])), progress=look, finished=look)

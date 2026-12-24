@@ -101,7 +101,7 @@ Each stage has:
 | `ok` | true when every output is done |
 | `note` | says so if nothing was written in this version, but in others; else `null` |
 | `counts` | how many outputs are in each state |
-| `last_run` | `started`, `ended` (`null` while it is going, or if it was killed) and the number of `outputs` of the last run; `null` if there was none |
+| `last_run` | of the last run: `started`, `ended` (`null` while it is going, or if it was killed), `killed` (`null` if that can't be said from this computer), `look_for` (its Slurm job and process) and the number of `outputs`; `null` if there was none |
 | `outputs` | a list: `branded`, `state`, `files` (a list, empty if none is there), `why` (a list of lines), `size` (of the files on disk, in bytes) and `seconds` (the time they took, added up; `null` if no history has it) of each output |
 
 With a part of a name or `--state`, only `outputs` is shorter; the rest is still about all of them. `state` is `done`, `running`, `out of date`, `failed` or `missing` ([what they mean](../using/records.md#how-far-is-it)).
