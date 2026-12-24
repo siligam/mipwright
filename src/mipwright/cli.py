@@ -10,6 +10,7 @@ from mipwright import __version__
 from mipwright.compare import compare
 from mipwright.diagnose import diagnose
 from mipwright.errors import MipwrightError
+from mipwright.explain import explain
 from mipwright.plugins import GROUPS, load
 from mipwright.run import RunFile, report, run, untested
 from mipwright.spec import vocab
@@ -34,6 +35,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--version", action="version", version=f"mipwright {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("plugins", help="list installed plugins by group")
+    explain_cmd = sub.add_parser(
+        "explain",
+        help="what CMIP asks for in one output, next to its recipe and the model's variables",
+    )
+    explain_cmd.add_argument("branded", metavar="BRANDED", help="the output's branded name")
+    explain_cmd.add_argument(
+        "runfile",
+        type=Path,
+        nargs="?",
+        help="a run file (YAML), for its recipe, model and tables; default: only CMIP's side",
+    )
     run_cmd = sub.add_parser("run", help="write the outputs a run file selects")
     diagnose_cmd = sub.add_parser(
         "diagnose", help="every stage of every selected output against the input; writes nothing"
@@ -55,7 +67,7 @@ def main(argv: list[str] | None = None) -> int:
         metavar="BRANDED",
         help="only this output (repeatable); default: every output of the two versions",
     )
-    for cmd in (diagnose_cmd, status_cmd, compare_cmd):
+    for cmd in (explain_cmd, diagnose_cmd, status_cmd, compare_cmd):
         cmd.add_argument("--json", action="store_true", help="the report as JSON")
     for cmd in (run_cmd, diagnose_cmd, status_cmd):
         cmd.add_argument("runfile", type=Path, help="the run file (YAML)")
@@ -109,6 +121,9 @@ def main(argv: list[str] | None = None) -> int:
             for group in GROUPS:
                 names = sorted(load(group))
                 print(f"{group}: {', '.join(names) or '-'}")
+        elif args.command == "explain":
+            told = explain(args.branded, RunFile.load(args.runfile) if args.runfile else None)
+            print(json.dumps(told.as_dict(), indent=2) if args.json else told)
         elif args.command == "diagnose":
             progress = (
                 (lambda _: None) if args.json else (lambda b: print(f"... {b}", file=sys.stderr))

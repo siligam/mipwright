@@ -2,11 +2,12 @@
 
 ```console
 $ mipwright --help
-usage: mipwright [-h] [--version] {plugins,run,diagnose,status,compare,versions,grids} ...
+usage: mipwright [-h] [--version] {plugins,explain,run,diagnose,status,compare,versions,grids} ...
 ```
 
 | Command | What it does | Writes | Network |
 |---|---|---|---|
+| `mipwright explain BRANDED [RUNFILE]` | shows what CMIP asks for in one output; with a run file, also its recipe and every variable of the model | nothing | no |
 | `mipwright diagnose RUNFILE` | runs every stage of every selected output against the input | nothing | no |
 | `mipwright run RUNFILE` | writes the selected outputs, each with a run record | below `output.root` | no |
 | `mipwright status RUNFILE` | says which selected outputs are done, running, out of date, failed or missing | nothing | no |
@@ -25,7 +26,7 @@ usage: mipwright [-h] [--version] {plugins,run,diagnose,status,compare,versions,
 | `--jobs N` | `run` | Write `N` outputs at a time, each in a process of its own ([how many](../using/records.md#several-at-a-time)). Default 1. |
 | `--missing` | `run` | Keep outputs that are there already, if this run would make them the same way, and write the others: after a failure, or when the run is longer now ([more](../using/records.md#after-a-failure)). |
 | `--cells N` | `grids` | Only grids with `N` cells. For a regular grid that is latitudes times longitudes. |
-| `--json` | `diagnose`, `status`, `compare` | The report as JSON, without progress lines. |
+| `--json` | `explain`, `diagnose`, `status`, `compare` | The report as JSON, without progress lines. |
 | `--version` | `mipwright` | The version of mipwright. |
 | `--help` | every command | How to use it. |
 
@@ -49,6 +50,20 @@ when each output is finished) and errors that stop the whole command go to stand
 `mipwright diagnose run.yaml > report.txt` keeps only the report.
 
 ## The JSON reports
+
+`mipwright explain --json` prints one object:
+
+| Key | Value |
+|---|---|
+| `branded`, `tables` | the output's name, and the version of the tables |
+| `long_name`, `standard_name`, `units`, `cell_methods`, `positive`, `dimensions` | the table's entry; `null` where the table says nothing |
+| `description` | the data request's description, or `null` |
+| `described_as` | without a description: the names under which the data request has one for the same variable, at another frequency or region |
+| `model` | `null` without a run file; else `run_file`, `model`, `recipe` (`null` if there is none yet), `streams` and `fields` |
+
+`streams` lists every stream of the model: `stream`, `grid`, `frequency`, `time_method`, `accumulated` and
+`variables`, each variable with the units the model description gives it, or `null`. `fields` has the fields
+of each grid.
 
 `mipwright diagnose --json` prints one object
 ([an example](../using/diagnose.md#for-scripts-and-agents-json)):

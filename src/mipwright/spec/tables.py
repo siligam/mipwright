@@ -220,6 +220,15 @@ def description(compound: str) -> str | None:
     return _descriptions().get(compound)
 
 
+def described(variable: str) -> tuple[str, ...]:
+    """The outputs of a variable (``realm.name.branding``) that have a description, sorted.
+
+    >>> described("ocnBgchem.phyc.tavg-ol-hxy-sea")
+    ('ocnBgchem.phyc.tavg-ol-hxy-sea.mon.glb',)
+    """
+    return tuple(sorted(n for n in _descriptions() if n.startswith(f"{variable}.")))
+
+
 def _realm(realm: str) -> str:
     if realm not in realms():
         raise MipwrightError(
