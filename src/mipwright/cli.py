@@ -12,6 +12,7 @@ from mipwright.diagnose import diagnose
 from mipwright.errors import MipwrightError
 from mipwright.explain import explain
 from mipwright.plugins import GROUPS, load
+from mipwright.record import find_record
 from mipwright.run import RunFile, report, run, untested
 from mipwright.spec import vocab
 from mipwright.status import status
@@ -66,6 +67,17 @@ def main(argv: list[str] | None = None) -> int:
         action="append",
         metavar="BRANDED",
         help="only this output (repeatable); default: every output of the two versions",
+    )
+    record_cmd = sub.add_parser(
+        "record", help="the run record of a file, even if the file was copied or renamed"
+    )
+    record_cmd.add_argument("wanted", metavar="FILE", help="the file, or its tracking_id (hdl:...)")
+    record_cmd.add_argument(
+        "--records",
+        type=Path,
+        required=True,
+        metavar="FOLDER",
+        help="where to look: <output root>/records, or one version in it",
     )
     for cmd in (explain_cmd, diagnose_cmd, status_cmd, compare_cmd):
         cmd.add_argument("--json", action="store_true", help="the report as JSON")
@@ -146,6 +158,16 @@ def main(argv: list[str] | None = None) -> int:
             )
             print(json.dumps(compared.as_dict(), indent=2) if args.json else compared)
             return 0 if compared.ok else 1
+        elif args.command == "record":
+            found = find_record(args.wanted, args.records)
+            print(f"record: {found.path}", file=sys.stderr)
+            if found.by_name:
+                print(
+                    "note: this record has no ID, only the file name matched; it may be the record "
+                    "of another file with this name",
+                    file=sys.stderr,
+                )
+            print(json.dumps(found.record, indent=2))
         elif args.command == "run":
             runfile = _selected(args.runfile, args.only)
             if note := untested():

@@ -46,6 +46,7 @@ ALLOWED: dict[str, set[str]] = {
     "explain": {"errors", "model", "run", "spec"},
     "status": {"errors", "history", "run", "write"},
     "compare": {"errors", "run", "summary"},
+    "record": {"errors"},
     "conformance": {"canonical", "errors", "findings", "model", "run", "timemethod", "units"},
     "versions": {"errors", "spec"},
     "cli": {
@@ -55,6 +56,7 @@ ALLOWED: dict[str, set[str]] = {
         "errors",
         "explain",
         "plugins",
+        "record",
         "run",
         "spec",
         "status",

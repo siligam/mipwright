@@ -314,7 +314,7 @@ What each part answers:
 |---|---|
 | `mipwright`, `started`, `written` | which version of mipwright, when it began with this output, and when the file was there |
 | `run_file`, `model`, `branded`, `output` | which run file and model, which output, and the path the file was written to |
-| `tracking_id` | which file: the same ID is in the file's global attributes, and no other file has it. A file that was copied or renamed still has it |
+| `tracking_id` | which file: the same ID is in the file's global attributes, and no other file has it. A file that was copied or renamed still has it, and [`mipwright record`](#the-record-of-a-file) finds its record |
 | `output_files` | only for an output of [several files](#a-long-run-becomes-several-files): the names of all of them, as they were in the run that wrote this file |
 | `cmip` | which CMOR tables, vocabulary and universe the file was written by, and whether that is the tested combination |
 | `code` | which code made it: for mipwright and the model's package, the version, a hash of the Python files, and the git commit where there is one (`+changes`: the files differ from it) |
@@ -339,6 +339,30 @@ vocabulary than the tested ones is marked `tested: false`:
     "tested": false
   },
 ```
+
+## The record of a file
+
+Someone sends you a file and asks how it was made. The file may have been copied or renamed since, but it still
+has its `tracking_id`, and `mipwright record` finds the record with the same one:
+
+```console
+$ mipwright record from_a_colleague.nc --records cmorized/records
+record: cmorized/records/v20261220/tas_tavg-h2m-hxy-u_mon_glb_g271_AWI-ESM3-5-2-cc-LR_esm-hist_r1i1p1f1_185001-185112.json
+{
+  "mipwright": "0.1.0",
+  ...
+}
+```
+
+It looks through the records of all versions in that folder. If you don't have the file, give its ID instead,
+`hdl:21.14107/...`. The first line goes to standard error, so what you send to another program is only the record.
+
+An older mipwright wrote records without an ID. They can only be found by the file's name, and then a
+note says so. Two versions of an output have the same file name. If both have such a record, `mipwright record` lists
+them, and you choose with `--records cmorized/records/<version>`.
+
+If there is no record with the file's ID, it says so and the exit code is 1. A record for a file of the same name but
+with another ID is named, not shown: it belongs to another file.
 
 ## What happened in each run
 

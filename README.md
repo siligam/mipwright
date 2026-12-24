@@ -43,6 +43,7 @@ mipwright run run.yaml --jobs 16     # the same, 16 outputs at a time
 mipwright run run.yaml --missing     # after a failure, or with more years: write only what isn't there yet
 mipwright status run.yaml            # which outputs are done, running, out of date, failed or missing
 mipwright compare OLD NEW            # what differs between two versions, given by their records folders
+mipwright record FILE --records cmorized/records   # how a file was made, even if it was renamed
 mipwright run run.yaml --only atmos.tas.tavg-h2m-hxy-u.mon.glb
 ```
 
