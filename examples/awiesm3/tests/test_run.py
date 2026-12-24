@@ -43,6 +43,7 @@ from mipwright.run import (
     report,
     run,
 )
+from mipwright.status import status
 
 TAS = "atmos.tas.tavg-h2m-hxy-u.mon.glb"
 RSUT = "atmos.rsut.tavg-u-hxy-u.mon.glb"
@@ -344,6 +345,20 @@ def test_a_file_from_before_the_numbers_is_kept(tmp_path):
     [again] = run(rf, missing=True)
     assert again.kept and again.summary is None
     assert report([again]) == f"kept {TAS} -> {again.path}"
+
+
+def test_a_file_from_before_its_id_was_recorded_is_kept(tmp_path):
+    outdata(tmp_path)
+    rf = RunFile.load(runfile(tmp_path, select=[TAS]))
+    [first] = run(rf)
+    assert first.path is not None
+    file = tmp_path / "cmorized" / "records" / "v20261220" / f"{first.path.stem}.json"
+    record = json.loads(file.read_text())
+    del record["tracking_id"]
+    file.write_text(json.dumps(record))
+    assert [o.state for o in status(rf).outputs] == ["done"]
+    [again] = run(rf, missing=True)
+    assert again.kept
 
 
 def histories(tmp_path):

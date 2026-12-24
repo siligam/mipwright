@@ -406,6 +406,11 @@ def chunks(shape: tuple[int, ...], itemsize: int) -> tuple[int, ...]:
     return (min(shape[0], steps), *shape[1:])
 
 
+def new_tracking_id() -> str:
+    """An ID for one file, as CMIP7 wants it: a Handle nobody else has."""
+    return TRACKING_PREFIX + str(uuid.uuid4())
+
+
 def write(
     ds: xr.Dataset,
     spec: VariableSpec,
@@ -417,9 +422,11 @@ def write(
     version: str,
     overwrite: bool = False,
     now: datetime | None = None,
+    tracking_id: str | None = None,
     watch: Callable[[xr.DataArray], xr.DataArray] | None = None,
 ) -> Path:
     """Write finished ``ds`` under ``root``; returns the file's path. Checked after writing.
+    ``tracking_id``: the file's ID, for a caller that keeps it (default: a new one).
     ``watch`` gets the variable as it goes into the file and gives it back unchanged
     (``mipwright.summary``)."""
     target = Path(root) / path(
@@ -433,7 +440,7 @@ def write(
         spec,
         identity,
         grid,
-        tracking_id=TRACKING_PREFIX + str(uuid.uuid4()),
+        tracking_id=tracking_id or new_tracking_id(),
         creation_date=now or datetime.now(UTC),
     )
     var = out[spec.out_name]

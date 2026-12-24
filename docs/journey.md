@@ -212,7 +212,8 @@ This run is short. One of more than 8 GB is written as
 [several files](using/records.md#a-long-run-becomes-several-files), cut between years.
 
 **11. record.** Next to the outputs, under `cmorized/records/v20261221/`, each file gets a run
-record. It says which code and which CMIP7 tables made the file, which files were read and from which
+record. It has the file's `tracking_id`, so the two can be matched even after the file was renamed. It
+says which code and which CMIP7 tables made the file, which files were read and from which
 stream, what the recipe was, how the units were converted, how each input was sampled in time and
 where that came from, the result of every check, and the mean, minimum and maximum of the values.
 Shortened, for a run at the model's real grid size:
@@ -225,6 +226,7 @@ Shortened, for a run at the model's real grid size:
     "awiesm3": {"version": "0.1.0", "source": "sha256:86ac5e5b95377ccf", "commit": "38577ead3214"},
     "mipwright": {"version": "0.1.0", "source": "sha256:21edbef8429d744d", "commit": "38577ead3214"}
   },
+  "tracking_id": "hdl:21.14107/f6635404-8a1a-4aa9-918d-3792e8321f04",
   "branded": "atmos.tas.tavg-h2m-hxy-u.mon.glb",
   "recipe": "`2t`",
   "inputs": {

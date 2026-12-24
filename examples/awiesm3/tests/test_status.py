@@ -238,7 +238,8 @@ def test_what_status_leaves_out_of_a_record_follows_from_the_rest(tmp_path):
     record = json.loads(file.read_text())
     left_out = record.keys() - run_module._planned_part(record).keys()
     assert left_out == {
-        *("run_file", "output", "values", "started", "written"),  # not how it was made
+        # not how it was made
+        *("run_file", "output", "tracking_id", "values", "started", "written"),
         *("derived_units", "output_units", "conversion"),  # from the files' and tables' units
         *("time_method", "checks"),  # from the files and the code
     }

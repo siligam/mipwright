@@ -16,6 +16,8 @@ it with, or write a new `output.version`.
   description. With a run file it adds your recipe and every variable of the model. It doesn't suggest a recipe.
 - The conformance kit has `definition_review(model, recipes)`: every recipe beside CMIP's description, for
   someone who knows the model to read.
+- The run record has the file's `tracking_id`, so it can be matched to a file that was copied or renamed. Files
+  written before have no ID in their record, and `run --missing` still keeps them.
 - `mipwright compare` says which outputs differ between two versions, and by how much.
 - A new operation for recipes, `global_mean(x, area)`. `ssh - global_mean(ssh, cell_area)` gives `zos` the
   global mean of zero that CMIP7 wants.
