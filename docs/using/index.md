@@ -32,7 +32,7 @@ mipwright --version
 
 !!! note "These pages are ahead of v0.1.0"
 
-    They describe `main`. Not in v0.1.0 are `mipwright compare` and `explain`, the operations `global_mean`, `time_max` and
+    They describe `main`. Not in v0.1.0 are `mipwright compare`, `explain` and `record`, the operations `global_mean`, `time_max` and
     `time_min`, the monthly means of daily extremes, and long runs as several files
     ([changelog](https://github.com/siligam/mipwright/blob/main/CHANGELOG.md)). To use them, put the hash of a
     commit on `main` in place of `v0.1.0`, the same one in both lines.
@@ -77,6 +77,7 @@ These help on the way:
 | [`mipwright status`](records.md#how-far-is-it) | see which outputs are done, running, out of date, failed or missing |
 | [`mipwright run --missing`](records.md#after-a-failure) | write the rest after a failure, or the new years when the model has run on |
 | [`mipwright compare`](records.md#what-changed-between-two-versions) | see what changed between two versions of the outputs |
+| [`mipwright record`](records.md#the-record-of-a-file) | see how a file was made, even if it was copied or renamed |
 | [`mipwright versions`](run-file.md#tables-and-vocabulary-versions) | use other CMIP7 tables or another vocabulary |
 | [`mipwright grids`](../plugin/model.md) | find the CMIP7 label of a grid, for a model description |
 

@@ -212,8 +212,8 @@ This run is short. One of more than 8 GB is written as
 [several files](using/records.md#a-long-run-becomes-several-files), cut between years.
 
 **11. record.** Next to the outputs, under `cmorized/records/v20261221/`, each file gets a run
-record. It has the file's `tracking_id`, so the two can be matched even after the file was renamed. It
-says which code and which CMIP7 tables made the file, which files were read and from which
+record. It has the file's `tracking_id`, so [`mipwright record`](using/records.md#the-record-of-a-file)
+finds it even after the file was renamed. It says which code and which CMIP7 tables made the file, which files were read and from which
 stream, what the recipe was, how the units were converted, how each input was sampled in time and
 where that came from, the result of every check, and the mean, minimum and maximum of the values.
 Shortened, for a run at the model's real grid size:

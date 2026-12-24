@@ -2,7 +2,7 @@
 
 ```console
 $ mipwright --help
-usage: mipwright [-h] [--version] {plugins,explain,run,diagnose,status,compare,versions,grids} ...
+usage: mipwright [-h] [--version] {plugins,explain,run,diagnose,status,compare,record,versions,grids} ...
 ```
 
 | Command | What it does | Writes | Network |
@@ -12,6 +12,7 @@ usage: mipwright [-h] [--version] {plugins,explain,run,diagnose,status,compare,v
 | `mipwright run RUNFILE` | writes the selected outputs, each with a run record | below `output.root` | no |
 | `mipwright status RUNFILE` | says which selected outputs are done, running, out of date, failed or missing | nothing | no |
 | `mipwright compare OLD NEW` | says which outputs differ between two versions, and by how much; each is given by its records folder, `<root>/records/<version>` | nothing | no |
+| `mipwright record FILE --records FOLDER` | shows the run record of a file, or of a `tracking_id` given in its place | nothing | no |
 | `mipwright plugins` | lists the installed plugins, by group | nothing | no |
 | `mipwright grids` | lists the grid labels CMIP7 has registered | nothing | no |
 | `mipwright versions` | lists the CMIP7 tables and vocabularies you have | nothing | no |
@@ -25,6 +26,7 @@ usage: mipwright [-h] [--version] {plugins,explain,run,diagnose,status,compare,v
 | `--only BRANDED` | `run`, `diagnose`, `status`, `compare` | Only this output. Repeat it for several. It replaces the run file's `select`, and the output must have a recipe. For `compare`, it must be in one of the two versions. |
 | `--jobs N` | `run` | Write `N` outputs at a time, each in a process of its own ([how many](../using/records.md#several-at-a-time)). Default 1. |
 | `--missing` | `run` | Keep outputs that are there already, if this run would make them the same way, and write the others: after a failure, or when the run is longer now ([more](../using/records.md#after-a-failure)). |
+| `--records FOLDER` | `record` | Where to look for the record: `<root>/records` for all versions, or `<root>/records/<version>` for one. Always needed. |
 | `--cells N` | `grids` | Only grids with `N` cells. For a regular grid that is latitudes times longitudes. |
 | `--json` | `explain`, `diagnose`, `status`, `compare` | The report as JSON, without progress lines. |
 | `--version` | `mipwright` | The version of mipwright. |
@@ -38,7 +40,7 @@ tables in the package.
 
 | Code | Meaning |
 |---|---|
-| `0` | Everything asked for worked. For `diagnose`: every stage of every output is ok. For `status`: every output is done. For `compare`: every output is the same. |
+| `0` | Everything asked for worked. For `diagnose`: every stage of every output is ok. For `status`: every output is done. For `compare`: every output is the same. For `record`: the record was found. |
 | `1` | At least one output failed, or mipwright refused the input: a mistake in the run file, for example. |
 | `2` | The command itself is wrong: an unknown option, or no run file given, for example. |
 
@@ -98,6 +100,9 @@ Each stage has:
 | `outputs` | a list: `branded`, `state`, `files` (a list, empty if none is there) and `why` (a list of lines) of each output |
 
 `state` is `done`, `running`, `out of date`, `failed` or `missing` ([what they mean](../using/records.md#how-far-is-it)).
+
+`mipwright record` always prints JSON, the [run record](../using/records.md#the-run-record) itself. Which file it is in
+goes to standard error.
 
 `mipwright compare --json`:
 
