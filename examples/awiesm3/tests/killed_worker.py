@@ -15,12 +15,19 @@ LIMIT = "MIPWRIGHT_TEST_FILE_BYTES"
 FAILS = "MIPWRIGHT_TEST_FAILS"
 """Set to a part of the name of the files that can't be written."""
 
+ONCE = "MIPWRIGHT_TEST_KILLED_ONCE"
+"""Set to a file that is there from the first time on that a process was killed."""
+
 _plan, _file = run._plan_alone, run._file_alone
 
 
 def _killed(branded: str) -> None:
     """As the system does when the memory runs out."""
     if ".rsut." in branded:
+        if once := os.environ.get(ONCE):
+            if Path(once).exists():
+                return
+            Path(once).touch()
         os.kill(os.getpid(), signal.SIGKILL)
 
 

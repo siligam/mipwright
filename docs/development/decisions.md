@@ -71,3 +71,4 @@ accepted, so an early one may describe something a later one extends.
 | [42](../adr/0042-a-longer-run-keeps-its-files.md) | A longer run keeps the files of the shorter one |
 | [43](../adr/0043-a-run-says-how-far-it-is.md) | A run says how far it is, while it is going |
 | [44](../adr/0044-files-side-by-side.md) | Files run side by side, the most work first |
+| [45](../adr/0045-as-many-as-fit.md) | As many files at a time as there are cores and memory for |
