@@ -16,6 +16,8 @@ What you may have to change:
 
 - `mipwright run --jobs N` can need more memory than before, since the largest files are now written at the same
   time. Use `--jobs auto`, or give a limit with `--memory`.
+- `mipwright status` prints a short report, and the totals are its last line instead of the first. A script that
+  reads the lines of single outputs needs `--all`, or better `--json`, which only has more keys now.
 
 What is new:
 
@@ -28,6 +30,9 @@ What is new:
 - `mipwright run --jobs N` is faster when a few outputs are much larger than the others: it writes the largest
   files first, and the files of one output side by side.
 - `mipwright status` is faster with many outputs.
+- `mipwright status` counts the outputs by realm and frequency, says a reason that many of them share once, and
+  when the last run was. `mipwright status run.yaml tas`, `--state failed,missing` and `--all` list single outputs
+  with the size of their files and the time these took.
 - With `--jobs` over 1, every output is prepared before anything is written, so one that can't work fails early.
 - The history of a run says for each file how much was read and written, how long it took and how much memory
   it needed.

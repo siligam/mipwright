@@ -191,21 +191,50 @@ After a change to the code, write a new version. The old one stays next to it, s
 
 ## How far is it?
 
-`mipwright status` looks at what is there and says it for every selected output:
+`mipwright status` looks at what is there and counts it, by realm and frequency. Below that it says why
+outputs aren't done, and the last line has the totals:
 
 ```console
 $ mipwright status run.yaml
+            done  out of date  failed  missing
+atmos  mon     1            1       1        .
+atmos  day     .            .       .        1
+
+out of date (1)
+  atmos.ta.tavg-p19-hxy-air.mon.glb
+    .../outdata/oifs/atm_remapped_1m_pl_t_1851-1851.nc: changed after the output was started
+
+failed (1)
+  atmos.rsut.tavg-u-hxy-u.mon.glb
+    at 2026-12-23T01:40:05Z:
+    [model] 1 input file(s) missing
+      - .../outdata/oifs/atm_remapped_1m_tsr_1851-1851.nc
+
+missing (1)
+  atmos.tas.tmax-h2m-hxy-u.day.glb
+    no run of this file was asked for it
+
+last run: 3 outputs, 2026-12-23T01:40:03Z, took 2 s
 .../run.yaml, v20261220: 1 of 4 done, 1 out of date, 1 failed, 1 missing
-done         atmos.tas.tavg-h2m-hxy-u.mon.glb
-out of date  atmos.ta.tavg-p19-hxy-air.mon.glb
-  .../outdata/oifs/atm_remapped_1m_pl_t_1851-1851.nc: changed after the output was started
-failed       atmos.rsut.tavg-u-hxy-u.mon.glb
-  at 2026-12-23T01:40:05Z:
-  [model] atmos.rsut.tavg-u-hxy-u.mon.glb: 1 input file(s) missing
-    - .../outdata/oifs/atm_remapped_1m_tsr_1851-1851.nc
+```
+
+A reason that several outputs share is there once, below their names; of more than five, the first four are
+named. If only the time in it differs, it has the first and the last (`at ... to ...`). To see single outputs, give a part of their names, the states you want, or both:
+
+```console
+$ mipwright status run.yaml atmos.tas
+done         atmos.tas.tavg-h2m-hxy-u.mon.glb  82.4 MB  12 s
 missing      atmos.tas.tmax-h2m-hxy-u.day.glb
   no run of this file was asked for it
+
+2 of 4 outputs shown
+last run: 3 outputs, 2026-12-23T01:40:03Z, took 2 s
+.../run.yaml, v20261220: 1 of 4 done, 1 out of date, 1 failed, 1 missing
+$ mipwright status run.yaml --state failed,missing
 ```
+
+`--all` lists every output. The size is that of the files on disk. The time is what it took to write them, added
+up if there are several; it is left out if no [history](#what-happened-in-each-run) has it.
 
 | State | Meaning | What to do |
 |---|---|---|
@@ -218,8 +247,9 @@ missing      atmos.tas.tmax-h2m-hxy-u.day.glb
 While a run is going, `status` shows what it is working on:
 
 ```text
-running      atmos.rsut.tavg-u-hxy-u.mon.glb
-  started 40 s ago, at 2026-12-23T01:40:05Z, unless the run was killed since
+running (1)
+  atmos.rsut.tavg-u-hxy-u.mon.glb
+    started 40 s ago, at 2026-12-23T01:40:05Z, unless the run was killed since
 ```
 
 A run that is killed, by a job's time limit for example, can't say so, and what it was writing stays
@@ -440,8 +470,8 @@ interrupted while it was writing that one.
 change made an output work. Packages that only bring a grid, an operation or an axis kind are in the
 record of each output.
 
-Only `mipwright status` reads these files, to say why an output isn't there. Delete them when you don't
-need them.
+Only `mipwright status` reads these files, to say why an output isn't there, how long the files
+took and when the last run was. Delete them when you don't need them.
 
 ## Assumptions, in the open
 

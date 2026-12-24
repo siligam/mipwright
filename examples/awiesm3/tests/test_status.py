@@ -15,7 +15,7 @@ from xios_files import mesh_diag
 from mipwright import run as run_module
 from mipwright.cli import main
 from mipwright.run import RunFile, run
-from mipwright.status import status
+from mipwright.status import OutputStatus, RunStatus, status
 
 
 def states(tmp_path, **changes):
@@ -40,7 +40,7 @@ def test_done_failed_and_never_asked_for(tmp_path):
     assert (tas.state, tas.files, tas.why) == ("done", (written.path,), ())
     assert rsut.state == "failed" and list(rsut.why[1:]) == str(failed.error).splitlines()
     assert ta.state == "missing" and ta.why == ("no run of this file was asked for it",)
-    assert str(now).splitlines()[0].endswith(": 1 of 3 done, 1 failed, 1 missing")
+    assert str(now).splitlines()[-1].endswith(": 1 of 3 done, 1 failed, 1 missing")
 
 
 def test_a_failure_is_forgotten_once_the_file_is_there(tmp_path):
@@ -260,11 +260,69 @@ def test_the_command_line(tmp_path, capsys):
     assert main(["run", path, "--only", TAS]) == 0
     capsys.readouterr()
     assert main(["status", path]) == 1
-    [head, tas, rsut, _] = capsys.readouterr().out.splitlines()
-    assert head == f"{path}, v20261220: 1 of 2 done, 1 missing"
-    assert (tas.split(), rsut.split()) == (["done", TAS], ["missing", RSUT])
+    lines = capsys.readouterr().out.splitlines()
+    assert [line.split() for line in lines[:2]] == [["done", "missing"], ["atmos", "mon", "1", "1"]]
+    assert TAS not in "".join(lines) and f"  {RSUT}" in lines
+    assert lines[-1] == f"{path}, v20261220: 1 of 2 done, 1 missing"
+    assert lines[-2].startswith("last run: 1 output, ")
     assert main(["status", path, "--only", TAS, "--json"]) == 0
     said = json.loads(capsys.readouterr().out)
     assert said["ok"] and [o["state"] for o in said["outputs"]] == ["done"]
     shutil.rmtree(tmp_path / "cmorized")
     assert main(["status", path, "--only", TAS]) == 1
+
+
+def test_the_command_line_lists_what_is_asked_for(tmp_path, capsys):
+    outdata(tmp_path)
+    [written] = run(RunFile.load(runfile(tmp_path, select=[TAS])))
+    assert written.path is not None
+    path = str(runfile(tmp_path, select=[TAS, RSUT]))
+
+    def listed(*args):
+        assert main(["status", path, *args]) == 1  # of the whole run file, whatever is shown
+        return capsys.readouterr().out.splitlines()
+
+    [tas, _, shown, _, total] = listed("tas")
+    assert tas.startswith(f"done         {TAS}  ") and tas.endswith(" s")
+    assert shown == "1 of 2 outputs shown"
+    assert total == f"{path}, v20261220: 1 of 2 done, 1 missing"
+    assert listed("--state", "missing,failed")[0] == f"missing      {RSUT}"
+    assert [line.split()[0] for line in listed("--all")[:2]] == ["done", "missing"]
+    assert listed("tas", "--state", "failed")[0] == "0 of 2 outputs shown"
+    said = json.loads("\n".join(listed("tas", "--json")))
+    assert said["counts"]["missing"] == 1 and not said["ok"]
+    [one] = said["outputs"]
+    assert one["size"] == written.path.stat().st_size and one["seconds"] >= 0
+    assert said["last_run"]["outputs"] == 1 and said["last_run"]["ended"]
+    assert main(["status", path, "nosuch"]) == 1
+    assert "no selected output has 'nosuch' in its name" in capsys.readouterr().err
+    with pytest.raises(SystemExit):
+        main(["status", path, "--state", "lost"])
+
+
+def test_the_time_is_still_known_after_a_run_that_kept_the_file(tmp_path):
+    outdata(tmp_path)
+    rf = RunFile.load(runfile(tmp_path, select=[TAS]))
+    run(rf)
+    [before] = status(rf).outputs
+    run(rf, missing=True)
+    [after] = status(rf).outputs
+    assert before.seconds is not None and after.seconds == before.seconds
+    for history in (tmp_path / "cmorized" / "records" / "runs").iterdir():
+        history.unlink()
+    now = status(rf)
+    assert now.outputs[0].seconds is None and now.outputs[0].size and now.last_run is None
+
+
+def test_a_reason_many_outputs_share_is_said_once():
+    def failed(i):
+        name = f"ocean.v{i}.tavg-u-hxy-sea.day.glb"
+        why = (f"at 2026-12-24T10:00:0{i}Z:", f"[model] {name}: no input")
+        return OutputStatus(name, "failed", why=why)
+
+    other = OutputStatus("atmos.a.tavg-u-hxy-u.mon.glb", "failed", why=("another",))
+    text = str(RunStatus("run.yaml", "v1", (*map(failed, range(7)), other)))
+    assert text.count("[model] no input") == 1 and text.count("another") == 1
+    assert "    at 2026-12-24T10:00:00Z to 2026-12-24T10:00:06Z:" in text
+    assert "  and 3 more" in text and "failed (8)" in text
+    assert text.index("atmos  mon") < text.index("ocean  day")

@@ -10,7 +10,7 @@ usage: mipwright [-h] [--version] {plugins,explain,run,diagnose,status,compare,r
 | `mipwright explain BRANDED [RUNFILE]` | shows what CMIP asks for in one output; with a run file, also its recipe and every variable of the model | nothing | no |
 | `mipwright diagnose RUNFILE` | runs every stage of every selected output against the input | nothing | no |
 | `mipwright run RUNFILE` | writes the selected outputs, each with a run record | below `output.root` | no |
-| `mipwright status RUNFILE` | says which selected outputs are done, running, out of date, failed or missing | nothing | no |
+| `mipwright status RUNFILE [NAME]` | says how many selected outputs are done, running, out of date, failed or missing, and why; with a part of a name, lists the outputs that have it | nothing | no |
 | `mipwright compare OLD NEW` | says which outputs differ between two versions, and by how much; each is given by its records folder, `<root>/records/<version>` | nothing | no |
 | `mipwright record FILE --records FOLDER` | shows the run record of a file, or of a `tracking_id` given in its place | nothing | no |
 | `mipwright plugins` | lists the installed plugins, by group | nothing | no |
@@ -27,6 +27,8 @@ usage: mipwright [-h] [--version] {plugins,explain,run,diagnose,status,compare,r
 | `--jobs N` | `run`, `diagnose` | Write `N` files at a time, each in a process of its own, the largest first ([how many](../using/records.md#several-at-a-time)). For `diagnose`: `N` outputs at a time. `auto`: as many as there are cores and memory for. Default 1. |
 | `--memory SIZE` | `run`, `diagnose` | With `--jobs`: the memory for all of them together, such as `40G` (`M`, `G` or `T`). When the next one needs more, it waits. Default: with `auto`, nine tenths of what is free; with a number, no limit. |
 | `--missing` | `run` | Keep outputs that are there already, if this run would make them the same way, and write the others: after a failure, or when the run is longer now ([more](../using/records.md#after-a-failure)). |
+| `--state STATES` | `status` | List only the outputs in these states, separated by commas: `--state failed,missing`. `out of date` can be written `out-of-date`. |
+| `--all` | `status` | List every output, with the size of its files and the time they took. |
 | `--records FOLDER` | `record` | Where to look for the record: `<root>/records` for all versions, or `<root>/records/<version>` for one. Always needed. |
 | `--cells N` | `grids` | Only grids with `N` cells. For a regular grid that is latitudes times longitudes. |
 | `--json` | `explain`, `diagnose`, `status`, `compare` | The report as JSON, without progress lines. |
@@ -98,9 +100,11 @@ Each stage has:
 | `run_file`, `version` | the run file's path, the version that was looked at |
 | `ok` | true when every output is done |
 | `note` | says so if nothing was written in this version, but in others; else `null` |
-| `outputs` | a list: `branded`, `state`, `files` (a list, empty if none is there) and `why` (a list of lines) of each output |
+| `counts` | how many outputs are in each state |
+| `last_run` | `started`, `ended` (`null` while it is going, or if it was killed) and the number of `outputs` of the last run; `null` if there was none |
+| `outputs` | a list: `branded`, `state`, `files` (a list, empty if none is there), `why` (a list of lines), `size` (of the files on disk, in bytes) and `seconds` (the time they took, added up; `null` if no history has it) of each output |
 
-`state` is `done`, `running`, `out of date`, `failed` or `missing` ([what they mean](../using/records.md#how-far-is-it)).
+With a part of a name or `--state`, only `outputs` is shorter; the rest is still about all of them. `state` is `done`, `running`, `out of date`, `failed` or `missing` ([what they mean](../using/records.md#how-far-is-it)).
 
 `mipwright record` always prints JSON, the [run record](../using/records.md#the-run-record) itself. Which file it is in
 goes to standard error.
