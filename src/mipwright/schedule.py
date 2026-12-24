@@ -1,5 +1,8 @@
 """What runs next, and where: lanes that each take the next task when they are free (ADR 0044).
 
+The work is done in processes, one per lane. The threads only hand it out and wait for it, so that
+a process that dies takes no other lane's task with it.
+
 Nothing here knows what a task is. ``run.py`` first prepares every output in the lanes, and then
 writes their files in them, the most work first.
 """
