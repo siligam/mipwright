@@ -24,7 +24,7 @@ usage: mipwright [-h] [--version] {plugins,explain,run,diagnose,status,compare,r
 | Option | On | Meaning |
 |---|---|---|
 | `--only BRANDED` | `run`, `diagnose`, `status`, `compare` | Only this output. Repeat it for several. It replaces the run file's `select`, and the output must have a recipe. For `compare`, it must be in one of the two versions. |
-| `--jobs N` | `run` | Write `N` outputs at a time, each in a process of its own ([how many](../using/records.md#several-at-a-time)). Default 1. |
+| `--jobs N` | `run` | Write `N` files at a time, each in a process of its own, the largest first ([how many](../using/records.md#several-at-a-time)). Default 1. |
 | `--missing` | `run` | Keep outputs that are there already, if this run would make them the same way, and write the others: after a failure, or when the run is longer now ([more](../using/records.md#after-a-failure)). |
 | `--records FOLDER` | `record` | Where to look for the record: `<root>/records` for all versions, or `<root>/records/<version>` for one. Always needed. |
 | `--cells N` | `grids` | Only grids with `N` cells. For a regular grid that is latitudes times longitudes. |

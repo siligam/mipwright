@@ -41,7 +41,7 @@ mipwright explain ocean.zos.tavg-u-hxy-sea.mon.glb run.yaml   # what CMIP asks f
 mipwright diagnose run.yaml          # every stage of every output against the input; writes nothing
 mipwright diagnose run.yaml --json   # the same report as data
 mipwright run run.yaml               # write the outputs and a run record for each
-mipwright run run.yaml --jobs 16     # the same, 16 outputs at a time
+mipwright run run.yaml --jobs 16     # the same, 16 files at a time
 mipwright run run.yaml --missing     # after a failure, or with more years: write only what isn't there yet
 mipwright run run.yaml --only atmos.tas.tavg-h2m-hxy-u.mon.glb   # only this output
 mipwright status run.yaml            # which outputs are done, running, out of date, failed or missing

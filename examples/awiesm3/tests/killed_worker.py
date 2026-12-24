@@ -1,13 +1,54 @@
-"""What a worker process of ``run(jobs=...)`` runs in a test; in a module it can import."""
+"""What the worker processes of ``run(jobs=...)`` run in a test; in a module they can import. A
+change made in the test's own process doesn't reach them, but its environment does."""
 
 import os
 import signal
+from pathlib import Path
 
-from mipwright.run import Outcome, RunFile
+from mipwright import run, write
+from mipwright.errors import MipwrightError
+from mipwright.run import Outcome, OutputFile, Planned, RunFile
+
+LIMIT = "MIPWRIGHT_TEST_FILE_BYTES"
+"""Set to the bytes a file may have, before it is cut."""
+
+FAILS = "MIPWRIGHT_TEST_FAILS"
+"""Set to a part of the name of the files that can't be written."""
+
+_plan, _file = run._plan_alone, run._file_alone
 
 
-def killed_at_rsut(runfile: RunFile, branded: str, missing: bool) -> Outcome:
+def _killed(branded: str) -> None:
     """As the system does when the memory runs out."""
     if ".rsut." in branded:
         os.kill(os.getpid(), signal.SIGKILL)
-    return Outcome(branded)
+
+
+def plan_killed_at_rsut(runfile: RunFile, branded: str, missing: bool) -> Planned | Outcome:
+    _killed(branded)
+    return _plan(runfile, branded, missing)
+
+
+def file_killed_at_rsut(
+    runfile: RunFile, branded: str, missing: bool, target: Path
+) -> OutputFile | MipwrightError:
+    _killed(branded)
+    return _file(runfile, branded, missing, target)
+
+
+def _limit() -> None:
+    setattr(write, "MAX_FILE_BYTES", int(os.environ[LIMIT]))  # noqa: B010 (it is a constant)
+
+
+def plan_small_files(runfile: RunFile, branded: str, missing: bool) -> Planned | Outcome:
+    _limit()
+    return _plan(runfile, branded, missing)
+
+
+def write_small_file(
+    runfile: RunFile, branded: str, missing: bool, target: Path
+) -> OutputFile | MipwrightError:
+    _limit()
+    if (part := os.environ.get(FAILS)) and part in target.name:
+        return MipwrightError("edge", "can't write it")
+    return _file(runfile, branded, missing, target)

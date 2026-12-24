@@ -100,7 +100,7 @@ def record_entries() -> set[str]:
             assigned = isinstance(node, ast.Assign) and any(
                 isinstance(t, ast.Name) and t.id == "record" for t in node.targets
             )
-            if (returned or (function.name == "_one" and assigned)) and node.value:
+            if (returned or (function.name == "_prepare" and assigned)) and node.value:
                 found |= entries(node.value)
     return found
 

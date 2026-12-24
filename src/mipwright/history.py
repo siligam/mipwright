@@ -66,7 +66,7 @@ class History:
         self._lock = threading.Lock()
         self._write()
 
-    def add(self, branded: str, status: str, **more: str | list[str]) -> None:
+    def add(self, branded: str, status: str, **more: Any) -> None:
         """What one output is now: ``running``, and then ``written``, ``kept`` or ``failed``."""
         with self._lock:
             self._content["outputs"][branded] = {"status": status, "at": _now(), **more}

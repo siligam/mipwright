@@ -67,15 +67,21 @@ each file. There is nothing to set.
 
 ## Several at a time
 
-One output uses one core. `--jobs` writes several side by side:
+Writing a file uses one core. `--jobs` writes several files side by side:
 
 ```sh
 mipwright run run.yaml --jobs 16
 ```
 
-The files are the same as without it. What limits the number is memory, not cores: each output has a
-process of its own, which needs about 0.3 to 4 GB, more for a long run on many levels. If one is killed
-because the memory ran out, its output fails and the others go on. On one node of Levante, 16 outputs
+The files are the same as without it. First every output is prepared, without writing anything, so an output
+that can't work fails before the long ones start. Then the files are written, those with the most work first.
+The files of one output are written side by side too, so an output of many years doesn't keep the run waiting
+([ADR 0044](../adr/0044-files-side-by-side.md)).
+
+What limits the number is memory, not cores: each file has a process of its own, which needs about 0.3 to 4 GB,
+more for a long run on many levels. The large files come first and at the same time, so the most memory is
+needed at the start. If a process is killed because the memory ran out, its output fails and the others go on.
+What each file needed is in the [history of the run](#what-happened-in-each-run). On one node of Levante, 16 outputs
 (each a month of daily ocean data on all levels) took 40 s together, and one alone takes 38 s. Hourly
 input depends more on how busy the file system is.
 
@@ -390,7 +396,7 @@ file per run, named after its start:
   "ended": "2026-12-23T08:46:07Z",
   "outputs": {
     "atmos.rsut.tavg-u-hxy-u.mon.glb": {"status": "failed", "at": "2026-12-23T08:46:07Z", "error": "...", "files": []},
-    "atmos.tas.tavg-h2m-hxy-u.mon.glb": {"status": "written", "at": "2026-12-23T08:46:07Z", "files": ["..."]}
+    "atmos.tas.tavg-h2m-hxy-u.mon.glb": {"status": "written", "at": "2026-12-23T08:46:07Z", "files": ["..."], "effort": {"tas_....nc": {"read": 7372800, "size": 7372800, "seconds": 0.4, "peak_memory": 312000000}}}
   }
 }
 ```
@@ -398,7 +404,11 @@ file per run, named after its start:
 `status` is `written`, `kept` (with [`--missing`](#after-a-failure)), `failed` with the whole message,
 `running`, or `not reached`. `at` is when the output was finished, or for `running` when it was started. `files`
 are those that are there; an output of several can have some although it failed.
-The file is brought up to date when an output is started and when it is finished. If `ended` is `null`, the
+`effort` says what each file took that this run wrote: the bytes of its inputs (`read`) and of the file (`size`), both
+not compressed, the `seconds` of writing it, and the most memory its process used, in bytes (`peak_memory`; `null`
+where the system doesn't say, as on macOS). With one job, that process is the whole run.
+The file is brought up to date when an output is started and when it is finished. With `--jobs`, all outputs are
+prepared first, and are `not reached` until then. If `ended` is `null`, the
 run is still going, or it was killed. If `ended` has a time and an output is still `running`, the run was
 interrupted while it was writing that one.
 
