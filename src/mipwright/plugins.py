@@ -13,6 +13,7 @@ register the same name in one group are an error naming both, never a silent ove
 """
 
 from collections.abc import Callable, Iterable
+from functools import cache
 from importlib.metadata import EntryPoint, entry_points
 
 from mipwright.errors import MipwrightError
@@ -28,8 +29,11 @@ GROUPS = (
 Finder = Callable[[str], Iterable[EntryPoint]]
 
 
-def _installed(group: str) -> Iterable[EntryPoint]:
-    return entry_points(group=group)
+@cache
+def _installed(group: str) -> tuple[EntryPoint, ...]:
+    """Looked up once per process: it reads the entry points of every installed package, and each
+    output asks several times."""
+    return tuple(entry_points(group=group))
 
 
 def load(group: str, find: Finder = _installed) -> dict[str, object]:
