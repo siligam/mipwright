@@ -14,7 +14,8 @@ if the code that wrote them is the same. So don't release for a change to the do
 
 In a pull request:
 
-1. Set `version` in `pyproject.toml`, and run `uv lock`.
+1. Set `version` in `pyproject.toml` and in `examples/awiesm3/pyproject.toml`, and run `uv lock`. The run
+   records name both.
 2. In `CHANGELOG.md`, give the version its date. Say what people have to change, not only what is new.
 3. Put the new tag into the install commands in [Using mipwright](../using/index.md#install-it), and remove
    the note below them about what isn't released yet. `README.md` has a sentence about that too.
