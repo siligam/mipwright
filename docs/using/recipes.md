@@ -17,6 +17,9 @@ attributes or file name. Those come from the CMIP7 tables, through the branded n
 the same: `ocnBgchem.intpbn.tavg-u-hxy-sea.mon.30S-90S` is cut to south of 30°S because its name
 ends in `30S-90S`, while its recipe, `NNAn + NNAd`, is the same as it would be for the globe.
 
+This page is about the language. If you have an output and wonder what its recipe could be, start with
+[From an output to its recipe](new-recipe.md).
+
 ## The language
 
 A recipe is a small expression, and only these pieces are allowed:

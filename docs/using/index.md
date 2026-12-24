@@ -60,7 +60,8 @@ What is left is two files and a few commands. A round goes like this:
 1. **[The run file](run-file.md)** says whose run it is, where its files are, which years to
    write and where the outputs go. One per run.
 2. **[Recipes](recipes.md)** say how each CMIP7 output is made from the model's variables. The
-   plugin brings a set of them. You add or change recipes when you want other outputs.
+   plugin brings a set of them. You add or change recipes when you want other outputs:
+   [From an output to its recipe](new-recipe.md) shows how to find one.
 3. **`mipwright diagnose`** runs every stage on the real files and writes nothing. It reports
    every problem of every output in one pass. [Reading the report](diagnose.md) explains what
    it says and which file to change for each problem.

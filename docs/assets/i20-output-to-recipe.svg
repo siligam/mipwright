@@ -1,0 +1,75 @@
+<svg class="mw" viewBox="0 0 960 558" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="i20-title i20-desc">
+<title id="i20-title">What lies between the model's variable and CMIP's output, and what to write for it</title>
+<desc id="i20-desc">CMIP's side (the table entry and the description) and the model's side (the model description) are compared, and what is different decides what to write. If nothing is different, it is the same quantity: the variable, as in DIC for dissic. If the model splits it into parts: add them, as in PhyC + DiaC for phyc. If the model has it only as a difference: subtract, and mind the sign, as in tisr - tsr for rsut, with the next row. If it is summed over each model step: divide by the step, as in deaccumulate(tisr - tsr) for rsut. If mol instead of kg, or a density is missing: a factor with units, as in scale(CO2f, factor=12.011, units="g mol-1") for fgco2. If it can be worked out from other variables: an operation, as in wind_speed(`10u`, `10v`) for sfcWind. If only a part of it is wanted: an operation, as in surface_layer(DFe) for dfe at the surface. If it comes more often than the output: average last, around the rest, as in time_mean(a_ice) for siconc.</desc>
+<defs><marker id="i20-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<!-- the two sides -->
+<rect class="spec" x="40" y="10" width="300" height="56" rx="8"/>
+<text class="h spec-t" x="56" y="33">what CMIP asks for</text>
+<text class="s" x="56" y="53">table entry and description</text>
+<rect class="model" x="620" y="10" width="300" height="56" rx="8"/>
+<text class="h model-t" x="636" y="33">what the model has</text>
+<text class="s" x="636" y="53">model description</text>
+<text class="h" x="480" y="34" text-anchor="middle">what is different?</text>
+<path class="line" d="M344,46 H616" marker-start="url(#i20-arrow)" marker-end="url(#i20-arrow)"/>
+<path class="line" d="M480,48 V94" marker-end="url(#i20-arrow)"/>
+<!-- the answers -->
+<text class="s" x="56" y="122">the difference</text>
+<text class="s" x="400" y="122">what to write</text>
+<text class="s" x="920" y="122" text-anchor="end">for</text>
+<rect class="run" x="40" y="138" width="310" height="44" rx="8"/>
+<text x="56" y="165">Nothing: it is the same quantity</text>
+<path class="line" d="M352,160 H380" marker-end="url(#i20-arrow)"/>
+<rect class="recipe" x="384" y="138" width="536" height="44" rx="8"/>
+<text class="code" x="400" y="157">DIC</text>
+<text class="s" x="400" y="174">the variable</text>
+<text class="s" x="904" y="165" text-anchor="end">dissic</text>
+<rect class="run" x="40" y="190" width="310" height="44" rx="8"/>
+<text x="56" y="217">The model splits it into parts</text>
+<path class="line" d="M352,212 H380" marker-end="url(#i20-arrow)"/>
+<rect class="recipe" x="384" y="190" width="536" height="44" rx="8"/>
+<text class="code" x="400" y="209">PhyC + DiaC</text>
+<text class="s" x="400" y="226">add them</text>
+<text class="s" x="904" y="217" text-anchor="end">phyc</text>
+<rect class="run" x="40" y="242" width="310" height="44" rx="8"/>
+<text x="56" y="269">The model has it only as a difference</text>
+<path class="line" d="M352,264 H380" marker-end="url(#i20-arrow)"/>
+<rect class="recipe" x="384" y="242" width="536" height="44" rx="8"/>
+<text class="code" x="400" y="261">tisr - tsr</text>
+<text class="s" x="400" y="278">subtract, and mind the sign</text>
+<text class="s" x="904" y="269" text-anchor="end">rsut, with the next row</text>
+<rect class="run" x="40" y="294" width="310" height="44" rx="8"/>
+<text x="56" y="321">It is summed over each model step</text>
+<path class="line" d="M352,316 H380" marker-end="url(#i20-arrow)"/>
+<rect class="recipe" x="384" y="294" width="536" height="44" rx="8"/>
+<text class="code" x="400" y="313">deaccumulate(tisr - tsr)</text>
+<text class="s" x="400" y="330">divide by the step</text>
+<text class="s" x="904" y="321" text-anchor="end">rsut</text>
+<rect class="run" x="40" y="346" width="310" height="44" rx="8"/>
+<text x="56" y="373">Mol instead of kg, or a density is missing</text>
+<path class="line" d="M352,368 H380" marker-end="url(#i20-arrow)"/>
+<rect class="recipe" x="384" y="346" width="536" height="44" rx="8"/>
+<text class="code" x="400" y="365">scale(CO2f, factor=12.011, units="g mol-1")</text>
+<text class="s" x="400" y="382">a factor with units</text>
+<text class="s" x="904" y="373" text-anchor="end">fgco2</text>
+<rect class="run" x="40" y="398" width="310" height="44" rx="8"/>
+<text x="56" y="425">It can be worked out from other variables</text>
+<path class="line" d="M352,420 H380" marker-end="url(#i20-arrow)"/>
+<rect class="recipe" x="384" y="398" width="536" height="44" rx="8"/>
+<text class="code" x="400" y="417">wind_speed(`10u`, `10v`)</text>
+<text class="s" x="400" y="434">an operation</text>
+<text class="s" x="904" y="425" text-anchor="end">sfcWind</text>
+<rect class="run" x="40" y="450" width="310" height="44" rx="8"/>
+<text x="56" y="477">Only a part of it is wanted</text>
+<path class="line" d="M352,472 H380" marker-end="url(#i20-arrow)"/>
+<rect class="recipe" x="384" y="450" width="536" height="44" rx="8"/>
+<text class="code" x="400" y="469">surface_layer(DFe)</text>
+<text class="s" x="400" y="486">an operation</text>
+<text class="s" x="904" y="477" text-anchor="end">dfe at the surface</text>
+<rect class="run" x="40" y="502" width="310" height="44" rx="8"/>
+<text x="56" y="529">It comes more often than the output</text>
+<path class="line" d="M352,524 H380" marker-end="url(#i20-arrow)"/>
+<rect class="recipe" x="384" y="502" width="536" height="44" rx="8"/>
+<text class="code" x="400" y="521">time_mean(a_ice)</text>
+<text class="s" x="400" y="538">average last, around the rest</text>
+<text class="s" x="904" y="529" text-anchor="end">siconc</text>
+</svg>
