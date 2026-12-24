@@ -14,7 +14,8 @@ not there would work now is ``diagnose``'s question.
 import json
 import re
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
+from contextlib import suppress
 from dataclasses import dataclass, replace
 from functools import partial
 from itertools import pairwise
@@ -22,7 +23,7 @@ from pathlib import Path
 from typing import Any, Literal, get_args
 
 from mipwright.errors import reported
-from mipwright.history import duration, last_said, seconds_since
+from mipwright.history import duration, histories, last_said, seconds_since
 from mipwright.run import (
     Plugins,
     RunFile,
@@ -47,69 +48,226 @@ from mipwright.write import (
 State = Literal["done", "running", "out of date", "failed", "missing"]
 STATES: tuple[State, ...] = get_args(State)
 _FILE_TIME = re.compile(r"_(\d+)-(\d+)\.nc$")
+_MOMENT = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
+
+
+_ORDER = ("fx", "dec", "yr", "mon", "day", "6hr", "3hr", "1hr")
+"""Frequencies as the short report lists them; any other comes after these."""
+_SHOWN = 5
+"""How many outputs with the same reason the short report names."""
 
 
 @dataclass(frozen=True)
 class OutputStatus:
-    """One output: its state, its files that are there, and why it isn't done."""
+    """One output: its state, its files that are there, and why it isn't done. ``size``: of these
+    files on disk, in bytes. ``seconds``: the time it took to write them, added up; None if the
+    histories don't have it for every one."""
 
     branded: str
     state: State
     files: tuple[Path, ...] = ()
     why: tuple[str, ...] = ()
+    size: int = 0
+    seconds: float | None = None
+
+
+@dataclass(frozen=True)
+class LastRun:
+    """The last run of the run file in this version. ``ended`` is None while it is going, and
+    after it was killed. ``outputs``: how many it was asked for."""
+
+    started: str
+    ended: str | None
+    outputs: int
+
+    def __str__(self) -> str:
+        what = f"last run: {self.outputs} output{'s' * (self.outputs != 1)}"
+        since = seconds_since(self.started)
+        if self.ended is None:
+            ago = duration(since)
+            return f"{what}, started {ago} ago, at {self.started}, and not ended, or it was killed"
+        return f"{what}, {self.started}, took {duration(since - seconds_since(self.ended))}"
 
 
 @dataclass(frozen=True)
 class RunStatus:
-    """The status of a run file: one entry per selected output, in its order.
+    """The status of a run file: one entry per selected output, in its order. As text, it is
+    short: how many outputs are in which state, by realm and frequency, and why the others aren't
+    done. ``listing`` has a line for every output.
 
-    >>> outputs = (OutputStatus("a", "done"), OutputStatus("b", "failed", why=("no input",)))
-    >>> print(RunStatus("run.yaml", "v20261220", outputs))
+    >>> outputs = (
+    ...     OutputStatus("atmos.tas.tavg-h2m-hxy-u.mon.glb", "done"),
+    ...     OutputStatus("atmos.rsut.tavg-u-hxy-u.mon.glb", "failed", why=("no input",)),
+    ... )
+    >>> now = RunStatus("run.yaml", "v20261220", outputs)
+    >>> print(now)
+                done  failed
+    atmos  mon     1       1
+    <BLANKLINE>
+    failed (1)
+      atmos.rsut.tavg-u-hxy-u.mon.glb
+        no input
+    <BLANKLINE>
     run.yaml, v20261220: 1 of 2 done, 1 failed
-    done         a
-    failed       b
+    >>> print(now.listing(states=["failed"]))
+    failed       atmos.rsut.tavg-u-hxy-u.mon.glb
       no input
+    <BLANKLINE>
+    1 of 2 outputs shown
+    run.yaml, v20261220: 1 of 2 done, 1 failed
     """
 
     run_file: str
     version: str
     outputs: tuple[OutputStatus, ...]
     note: str | None = None
+    last_run: LastRun | None = None
 
     @property
     def ok(self) -> bool:
         """Whether every output is done."""
         return all(o.state == "done" for o in self.outputs)
 
-    def as_dict(self) -> dict[str, Any]:
-        """The same report as plain data, JSON-ready."""
+    @property
+    def counts(self) -> dict[str, int]:
+        """How many outputs are in each state, 0 included."""
+        count = Counter(o.state for o in self.outputs)
+        return {state: count[state] for state in STATES}
+
+    def chosen(self, part: str = "", states: Sequence[str] = ()) -> tuple[OutputStatus, ...]:
+        """The outputs with ``part`` in their name that are in one of ``states`` (default: any)."""
+        return tuple(
+            o for o in self.outputs if part in o.branded and (not states or o.state in states)
+        )
+
+    def as_dict(self, part: str = "", states: Sequence[str] = ()) -> dict[str, Any]:
+        """The same report as plain data, JSON-ready. Only ``outputs`` is narrowed down by ``part``
+        and ``states`` (``chosen``)."""
+        last = self.last_run
         return {
             "run_file": self.run_file,
             "version": self.version,
             "ok": self.ok,
             "note": self.note,
+            "counts": self.counts,
+            "last_run": last
+            and {"started": last.started, "ended": last.ended, "outputs": last.outputs},
             "outputs": [
                 {
                     "branded": o.branded,
                     "state": o.state,
                     "files": [str(f) for f in o.files],
                     "why": list(o.why),
+                    "size": o.size,
+                    "seconds": o.seconds,
                 }
-                for o in self.outputs
+                for o in self.chosen(part, states)
             ],
         }
 
-    def __str__(self) -> str:
-        count = Counter(o.state for o in self.outputs)
-        others = [f"{count[s]} {s}" for s in STATES[1:] if count[s]]
-        done = f"{count['done']} of {len(self.outputs)} done"
-        lines = [f"{self.run_file}, {self.version}: {', '.join([done, *others])}"]
-        if self.note:
-            lines.append(f"note: {self.note}")
-        for o in self.outputs:
-            lines.append(f"{o.state:<11}  {o.branded}")
+    def listing(self, part: str = "", states: Sequence[str] = ()) -> str:
+        """A line for each output that is ``chosen``: its state, its name, the size of its files
+        and the time they took, and all that is known about why it isn't done."""
+        shown = self.chosen(part, states)
+        lines = []
+        for o in shown:
+            facts = [_size(o.size)] if o.files else []
+            facts += [duration(o.seconds)] if o.seconds is not None else []
+            lines.append("  ".join([f"{o.state:<11}", o.branded, *facts]))
             lines += [f"  {line}" for line in o.why]
-        return "\n".join(lines)
+        lines += [""] if lines else []
+        if len(shown) < len(self.outputs):
+            lines.append(f"{len(shown)} of {len(self.outputs)} outputs shown")
+        return "\n".join([*lines, *self._totals()])
+
+    def __str__(self) -> str:
+        lines = [*_table(self.outputs), ""]
+        for state in STATES[1:]:
+            if not (those := self.chosen(states=[state])):
+                continue
+            lines.append(f"{state} ({len(those)})")
+            for names, why in _by_reason(those):
+                shown = names if len(names) <= _SHOWN else names[: _SHOWN - 1]
+                lines += [f"  {name}" for name in shown]
+                if more := len(names) - len(shown):
+                    lines.append(f"  and {more} more")
+                lines += [f"    {line}" for line in why]
+            lines.append("")
+        return "\n".join([*lines, *self._totals()])
+
+    def _totals(self) -> list[str]:
+        """The last lines, where they are seen however long the report is."""
+        others = [f"{n} {state}" for state, n in self.counts.items() if n and state != "done"]
+        done = f"{self.counts['done']} of {len(self.outputs)} done"
+        return [
+            *([f"note: {self.note}"] if self.note else []),
+            *([str(self.last_run)] if self.last_run else []),
+            f"{self.run_file}, {self.version}: {', '.join([done, *others])}",
+        ]
+
+
+def _table(outputs: Sequence[OutputStatus]) -> list[str]:
+    """How many outputs are in which state: a row for each realm and frequency, long intervals
+    first, and a column for each state there is."""
+    count = Counter((*_group(o.branded), o.state) for o in outputs)
+    rows = sorted(
+        {_group(o.branded) for o in outputs},
+        key=lambda g: (g[0], _ORDER.index(g[1]) if g[1] in _ORDER else len(_ORDER), g[1]),
+    )
+    states = [s for s in STATES if s == "done" or any(o.state == s for o in outputs)]
+    left = [max((len(row[i]) for row in rows), default=0) for i in (0, 1)]
+    width = [max(len(s), 4) for s in states]
+    lines = ["  ".join([" " * (sum(left) + 2), *states])]
+    for realm, frequency in rows:
+        cells = [str(count[realm, frequency, s] or ".") for s in states]
+        numbers = [f"{cell:>{w}}" for cell, w in zip(cells, width, strict=True)]
+        lines.append("  ".join([f"{realm:<{left[0]}}", f"{frequency:<{left[1]}}", *numbers]))
+    return lines
+
+
+def _group(branded: str) -> tuple[str, str]:
+    """The realm and the frequency in a branded name, which may be one CMIP doesn't have."""
+    parts = branded.split(".")
+    return parts[0], parts[3] if len(parts) > 3 else "?"
+
+
+def _by_reason(outputs: Sequence[OutputStatus]) -> list[tuple[list[str], tuple[str, ...]]]:
+    """The names of the outputs with the same reason, and that reason, in the order of the first.
+    An output's own name in it makes no other reason, nor does a time: it becomes the first and
+    the last there are.
+
+    >>> gone = "it was there at 2026-12-24T16:{}:00Z, and is gone"
+    >>> two = [OutputStatus(f"v{m}", "missing", why=(gone.format(m),)) for m in (50, 49)]
+    >>> _by_reason(two)[0][1]
+    ('it was there at 2026-12-24T16:49:00Z to 2026-12-24T16:50:00Z, and is gone',)
+    """
+    groups: dict[str, tuple[list[str], list[list[str]]]] = {}
+    for o in outputs:
+        why = "\n".join(o.why).replace(f"{o.branded}: ", "")
+        names, moments = groups.setdefault(_MOMENT.sub("\0", why), ([], []))
+        names.append(o.branded)
+        moments.append(_MOMENT.findall(why))
+    found = []
+    for why, (names, moments) in groups.items():
+        for times in zip(*moments, strict=True):
+            first, last = min(times), max(times)
+            why = why.replace("\0", first if first == last else f"{first} to {last}", 1)
+        found.append((names, tuple(why.splitlines())))
+    return found
+
+
+def _size(size: int) -> str:
+    """A size to read, in steps of 1000 as disk space is counted.
+
+    >>> _size(700), _size(82_400_000), _size(1_260_000_000_000)
+    ('700 B', '82.4 MB', '1.3 TB')
+    """
+    number, unit = float(size), "B"
+    for larger in ("kB", "MB", "GB", "TB"):
+        if number < 1000:
+            break
+        number, unit = number / 1000, larger
+    return f"{size} B" if unit == "B" else f"{number:.1f} {unit}"
 
 
 def status(runfile: RunFile, found: Plugins | None = None) -> RunStatus:
@@ -117,9 +275,32 @@ def status(runfile: RunFile, found: Plugins | None = None) -> RunStatus:
     is raised, as ``run`` does."""
     found = found or Plugins.installed()
     model = chosen_model(runfile, found)
-    said = last_said(runfile.output_root, runfile.path, runfile.version)
-    outputs = tuple(_one(runfile, model, found, b, said.get(b)) for b in runfile.select)
-    return RunStatus(str(runfile.path), runfile.version, outputs, _other_versions(runfile))
+    runs = histories(runfile.output_root, runfile.path, runfile.version)
+    said = last_said(runs)
+    outputs = tuple(
+        _measured(_one(runfile, model, found, b, said.get(b)), said.get(b)) for b in runfile.select
+    )
+    last = runs[-1] if runs else None
+    return RunStatus(
+        str(runfile.path),
+        runfile.version,
+        outputs,
+        _other_versions(runfile),
+        LastRun(last["started"], last["ended"], len(last["outputs"])) if last else None,
+    )
+
+
+def _measured(one: OutputStatus, said: Mapping[str, Any] | None) -> OutputStatus:
+    """``one`` with the size of its files, and the time they took as the histories have it."""
+    size = 0
+    for file in one.files:
+        with suppress(OSError):  # removed since
+            size += file.stat().st_size
+    seconds = None
+    if one.files and said is not None:
+        with suppress(KeyError, TypeError, ValueError):  # not every file is in a history
+            seconds = sum(float(said["effort"][file.name]["seconds"]) for file in one.files)
+    return replace(one, size=size, seconds=seconds)
 
 
 def _one(

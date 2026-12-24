@@ -17,7 +17,7 @@ from mipwright.plugins import GROUPS, load
 from mipwright.record import find_record
 from mipwright.run import RunFile, report, run, untested
 from mipwright.spec import vocab
-from mipwright.status import status
+from mipwright.status import STATES, status
 from mipwright.versions import install, listing, update
 
 
@@ -51,6 +51,20 @@ def _bytes(text: str) -> int:
     if not (match := re.fullmatch(r"([1-9]\d*)([MGT])", text)):
         raise argparse.ArgumentTypeError(f"{text!r} is not an amount of memory, such as 40G")
     return int(match[1]) * 1024 ** ("MGT".index(match[2]) + 2)
+
+
+def _states(text: str) -> tuple[str, ...]:
+    """States of outputs, as ``status`` names them.
+
+    >>> _states("failed,out of date"), _states("out-of-date")
+    (('failed', 'out of date'), ('out of date',))
+    """
+    states = tuple(s.strip().replace("-", " ") for s in text.split(","))
+    if unknown := [s for s in states if s not in STATES]:
+        raise argparse.ArgumentTypeError(
+            f"no state {', '.join(map(repr, unknown))}; there are: {', '.join(STATES)}"
+        )
+    return states
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -112,6 +126,22 @@ def main(argv: list[str] | None = None) -> int:
             metavar="BRANDED",
             help="only this output (repeatable); default: the run file's select",
         )
+    status_cmd.add_argument(
+        "part",
+        nargs="?",
+        default="",
+        metavar="NAME",
+        help="list the outputs with this in their name, such as tas or ocean., with the size of "
+        "their files and the time these took",
+    )
+    status_cmd.add_argument(
+        "--state",
+        type=_states,
+        default=(),
+        metavar="STATES",
+        help=f"list the outputs in these states, separated by commas: {', '.join(STATES)}",
+    )
+    status_cmd.add_argument("--all", action="store_true", help="list every output")
     for cmd, what in (
         (run_cmd, "write N files at a time, each in a process of its own, the largest first"),
         (diagnose_cmd, "diagnose N outputs at a time, each in a process of its own"),
@@ -188,7 +218,14 @@ def main(argv: list[str] | None = None) -> int:
             return 0 if diagnosis.ok else 1
         elif args.command == "status":
             now = status(_selected(args.runfile, args.only))
-            print(json.dumps(now.as_dict(), indent=2) if args.json else now)
+            if args.part and not now.chosen(args.part):
+                raise MipwrightError("edge", f"no selected output has {args.part!r} in its name")
+            if args.json:
+                print(json.dumps(now.as_dict(args.part, args.state), indent=2))
+            elif args.all or args.part or args.state:
+                print(now.listing(args.part, args.state))
+            else:
+                print(now)
             return 0 if now.ok else 1
         elif args.command == "compare":
             compared = compare(

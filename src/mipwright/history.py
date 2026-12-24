@@ -93,21 +93,35 @@ class History:
             self._say = None
 
 
-def last_said(root: Path, run_file: Path, version: str) -> dict[str, dict[str, Any]]:
-    """What the histories under ``root`` say last about each output of ``run_file`` in
-    ``version``: its entry, with ``started`` and ``ended`` of that run. A file that can't be read
-    is passed over: the history explains, it decides nothing."""
-    said: dict[str, dict[str, Any]] = {}
+def histories(root: Path, run_file: Path, version: str) -> list[dict[str, Any]]:
+    """The histories under ``root`` of the runs of ``run_file`` in ``version``, oldest first. A
+    file that can't be read is passed over: the history explains, it decides nothing."""
+    found = []
     for file in sorted((root / FOLDER).glob("*.json")):
         try:
             history = json.loads(file.read_text(encoding="utf-8"))
-            if (history["run_file"], history["version"]) != (str(run_file), version):
-                continue
-            run = {"started": history["started"], "ended": history["ended"]}
-            for branded, entry in history["outputs"].items():
+            if (history["run_file"], history["version"]) == (str(run_file), version):
+                seconds_since(history["started"])
+                found.append({"ended": None, **history, "outputs": dict(history["outputs"])})
+        except OSError, ValueError, KeyError, TypeError:
+            continue
+    return found
+
+
+def last_said(runs: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
+    """What ``runs`` (``histories``) say last about each output: its entry, with ``started`` and
+    ``ended`` of that run. ``effort`` has every file any of them wrote, as it was written last:
+    the run that kept a file doesn't know what it took."""
+    said: dict[str, dict[str, Any]] = {}
+    effort: dict[str, dict[str, Any]] = {}
+    for history in runs:
+        run = {"started": history["started"], "ended": history["ended"]}
+        for branded, entry in history["outputs"].items():
+            try:
                 one = {"at": run["started"], **entry, **run}
+                effort.setdefault(branded, {}).update(one.get("effort", {}))
                 if branded not in said or said[branded]["at"] <= one["at"]:
                     said[branded] = one
-        except OSError, ValueError, KeyError, TypeError, AttributeError:
-            continue
-    return said
+            except TypeError, ValueError:
+                continue
+    return {branded: {**one, "effort": effort[branded]} for branded, one in said.items()}
