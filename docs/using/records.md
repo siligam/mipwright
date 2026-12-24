@@ -202,6 +202,12 @@ It writes nothing and reads no values of the model output, so it takes seconds w
 minutes. The price: `failed` is what happened then, not what would happen now. That is what
 [`diagnose`](diagnose.md) is for.
 
+You can write an output in separate runs, a year each for example, and ask for all the years with one run
+file. The output is `done` if the files are the ones a single run would write. Years that such a run would put
+into one file are `out of date`, because the shorter files are in its way
+([a long run becomes several files](#a-long-run-becomes-several-files)). So are the files that are there while
+some of the years are still missing.
+
 It looks at one version, `output.version` in the run file. Without one that is today's, and if there are
 only others, a note names them. The exit code is 0 only when everything is done, so a script can wait for
 that.
