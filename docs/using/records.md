@@ -240,8 +240,8 @@ up if there are several; it is left out if no [history](#what-happened-in-each-r
 |---|---|---|
 | `done` | the file is there (of a long run, every file), and `run --missing` would keep it | nothing |
 | `out of date` | a file is there, but this run would make it differently; every difference is listed | write a new version, or remove the file |
-| `running` | no file, or not every one; a run started on it and hasn't said yet that it finished | wait, or see below |
-| `failed` | no file, or not every one; the last run that tried says why | fix the cause, then `run --missing` |
+| `running` | no file, or not every one; a run started on it, and isn't known to have ended | wait, or see below |
+| `failed` | no file, or not every one; the last run that tried says why, or was killed | fix the cause, then `run --missing` |
 | `missing` | no file, or not every one; no run got to it, or a file was removed since | `run --missing` |
 
 While a run is going, `status` shows what it is working on:
@@ -249,12 +249,20 @@ While a run is going, `status` shows what it is working on:
 ```text
 running (1)
   atmos.rsut.tavg-u-hxy-u.mon.glb
-    started 40 s ago, at 2026-12-23T01:40:05Z, unless the run was killed since
+    started 40 s ago, at 2026-12-23T01:40:05Z
 ```
 
-A run that is killed, by a job's time limit for example, can't say so, and what it was writing stays
-`running`. If the time is much longer than the output should take, look whether the job is still there. If it
-isn't, `run --missing` writes the output.
+A run that is killed, by a job's time limit for example, can't say so. On the computer it ran on, `status` sees
+that its process is gone: what it was writing is `failed`, and `run --missing` writes it. On another computer,
+such as a login node, it can't see that. The output stays `running`, and `status` says where to look:
+
+```text
+running (1)
+  atmos.rsut.tavg-u-hxy-u.mon.glb
+    started 2 h 10 min ago, at 2026-12-23T01:40:05Z, unless the run was killed since; look for Slurm job 30218564, process 4711 on l40012
+```
+
+`squeue --job 30218564` shows whether that job is still there. mipwright doesn't ask Slurm itself.
 
 It writes nothing and reads no values of the model output, so it takes seconds where `diagnose` takes
 minutes. The price: `failed` is what happened then, not what would happen now. That is what
@@ -445,6 +453,10 @@ file per run, named after its start:
   "jobs": 1,
   "memory": null,
   "missing": false,
+  "host": "l40012",
+  "pid": 4711,
+  "pid_started": "0b6f... pid:[4026531836] 81234567",
+  "slurm_job": "30218564",
   "started": "2026-12-23T08:46:07Z",
   "ended": "2026-12-23T08:46:07Z",
   "outputs": {
@@ -463,7 +475,9 @@ where the system doesn't say, as on macOS). With one job, that process is the wh
 what the run went by: with `--jobs auto`, what it chose. `memory` is in bytes, and `null` without a limit.
 The file is brought up to date when an output is started and when it is finished. With `--jobs`, all outputs are
 prepared first, and are `not reached` until then. If `ended` is `null`, the
-run is still going, or it was killed. If `ended` has a time and an output is still `running`, the run was
+run is still going, or it was killed: `host`, `pid` (the process) and `slurm_job` (`null` without Slurm) say where to
+look. `pid_started` tells the process from a later one with the same number; it is `null` where the system doesn't
+say. If `ended` has a time and an output is still `running`, the run was
 interrupted while it was writing that one.
 
 `code` has mipwright and the packages of the model and its reader, as in the record, so you can see which

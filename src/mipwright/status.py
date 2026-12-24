@@ -1,11 +1,12 @@
 """How far a run file is: which outputs are done, running, out of date, failed or missing
-(ADRs 0036 and 0043).
+(ADRs 0036, 0043 and 0046).
 
 What is there decides: an output is ``done`` if its file is there and ``mipwright run --missing``
 would keep it, and ``out of date`` if this run would make it differently. A long run has several
 files, and is done when all of them are. If there is no file, or not every one, the
 history of the runs says why: it is ``running``, it ``failed``, or it is ``missing``, because no run
-got to it. A run that was killed can't say so, and what it was writing stays ``running``.
+got to it. A run that was killed can't say so. If its process is known to be gone, what it was
+writing ``failed``; if that can't be said from here, it stays ``running`` (ADR 0046).
 
 Nothing is computed and no model output is opened, so this takes seconds. Whether an output that is
 not there would work now is ``diagnose``'s question.
@@ -23,7 +24,7 @@ from pathlib import Path
 from typing import Any, Literal, get_args
 
 from mipwright.errors import reported
-from mipwright.history import duration, histories, last_said, seconds_since
+from mipwright.history import duration, histories, last_said, look_for, seconds_since
 from mipwright.run import (
     Plugins,
     RunFile,
@@ -74,19 +75,25 @@ class OutputStatus:
 @dataclass(frozen=True)
 class LastRun:
     """The last run of the run file in this version. ``ended`` is None while it is going, and
-    after it was killed. ``outputs``: how many it was asked for."""
+    after it was killed. ``killed`` says which, or is None if that can't be said from here; then
+    ``look_for`` helps. ``outputs``: how many it was asked for."""
 
     started: str
     ended: str | None
     outputs: int
+    killed: bool | None = False
+    look_for: str = ""
 
     def __str__(self) -> str:
         what = f"last run: {self.outputs} output{'s' * (self.outputs != 1)}"
         since = seconds_since(self.started)
-        if self.ended is None:
-            ago = duration(since)
-            return f"{what}, started {ago} ago, at {self.started}, and not ended, or it was killed"
-        return f"{what}, {self.started}, took {duration(since - seconds_since(self.ended))}"
+        if self.ended is not None:
+            return f"{what}, {self.started}, took {duration(since - seconds_since(self.ended))}"
+        what += f", started {duration(since)} ago, at {self.started}"
+        if self.killed is None:
+            look = f"; look for {self.look_for}" if self.look_for else ""
+            return f"{what}, and not ended, or it was killed{look}"
+        return f"{what}, {'and was killed' if self.killed else 'still going'}"
 
 
 @dataclass(frozen=True)
@@ -151,7 +158,13 @@ class RunStatus:
             "note": self.note,
             "counts": self.counts,
             "last_run": last
-            and {"started": last.started, "ended": last.ended, "outputs": last.outputs},
+            and {
+                "started": last.started,
+                "ended": last.ended,
+                "killed": last.killed,
+                "look_for": last.look_for,
+                "outputs": last.outputs,
+            },
             "outputs": [
                 {
                     "branded": o.branded,
@@ -286,7 +299,11 @@ def status(runfile: RunFile, found: Plugins | None = None) -> RunStatus:
         runfile.version,
         outputs,
         _other_versions(runfile),
-        LastRun(last["started"], last["ended"], len(last["outputs"])) if last else None,
+        LastRun(
+            last["started"], last["ended"], len(last["outputs"]), last["killed"], look_for(last)
+        )
+        if last
+        else None,
     )
 
 
@@ -442,11 +459,21 @@ def _not_there(branded: str, said: Mapping[str, Any] | None) -> OutputStatus:
         case "running" if said["ended"]:
             why = (f"the run was stopped at {said['ended']} while it was writing this",)
             return OutputStatus(branded, "missing", why=why)
+        case "running" if said["killed"]:
+            why = (f"the run was killed while it was writing this, started at {said['at']}",)
+            return OutputStatus(branded, "failed", why=why)
         case "running":
-            ago = duration(seconds_since(said["at"]))
-            why = (f"started {ago} ago, at {said['at']}, unless the run was killed since",)
-            return OutputStatus(branded, "running", why=why)
-    how = "was stopped before it" if said["ended"] else "is still going, or it was killed"
+            why = f"started {duration(seconds_since(said['at']))} ago, at {said['at']}"
+            if said["killed"] is None:
+                why += ", unless the run was killed since"
+                why += f"; look for {said['look_for']}" if said["look_for"] else ""
+            return OutputStatus(branded, "running", why=(why,))
+    if said["ended"]:
+        how = "was stopped before it"
+    elif said["killed"] is None:
+        how = "is still going, or it was killed"
+    else:
+        how = "was killed before it" if said["killed"] else "is still going"
     return OutputStatus(branded, "missing", why=(f"the run started at {said['started']} {how}",))
 
 
