@@ -61,6 +61,9 @@ def test_the_files_together_are_the_one_file(tmp_path, two_years, monkeypatch):
     names = [f.path.name for f in several.files]
     assert all(record["output_files"] == names for record in said)
     assert [record["output"] for record in said] == [str(f.path) for f in several.files]
+    ids = [record["tracking_id"] for record in said]
+    assert ids == [xr.open_dataset(f.path).attrs["tracking_id"] for f in several.files]
+    assert len(set(ids)) == len(ids)
     assert len({record["started"] for record in said}) == 1  # the inputs were opened then
     assert [r["values"] for r in said] == [f.summary and f.summary.as_dict() for f in several.files]
 

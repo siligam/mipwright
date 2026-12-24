@@ -268,6 +268,7 @@ time:
   "run_file": ".../run.yaml",
   "model": "awiesm3-lr",
   "output": ".../tas_tavg-h2m-hxy-u_mon_glb_g271_AWI-ESM3-5-2-cc-LR_esm-hist_r1i1p1f1_185001-185112.nc",
+  "tracking_id": "hdl:21.14107/f6635404-8a1a-4aa9-918d-3792e8321f04",
   "branded": "atmos.tas.tavg-h2m-hxy-u.mon.glb",
   "recipe": "`2t`",
   "inputs": {
@@ -313,6 +314,7 @@ What each part answers:
 |---|---|
 | `mipwright`, `started`, `written` | which version of mipwright, when it began with this output, and when the file was there |
 | `run_file`, `model`, `branded`, `output` | which run file and model, which output, and the path the file was written to |
+| `tracking_id` | which file: the same ID is in the file's global attributes, and no other file has it. A file that was copied or renamed still has it |
 | `output_files` | only for an output of [several files](#a-long-run-becomes-several-files): the names of all of them, as they were in the run that wrote this file |
 | `cmip` | which CMOR tables, vocabulary and universe the file was written by, and whether that is the tested combination |
 | `code` | which code made it: for mipwright and the model's package, the version, a hash of the Python files, and the git commit where there is one (`+changes`: the files differ from it) |

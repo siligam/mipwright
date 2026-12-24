@@ -79,6 +79,7 @@ from mipwright.write import (
     GridIdentity,
     Identity,
     changed_attributes,
+    new_tracking_id,
     path,
     require_free,
     split,
@@ -1257,7 +1258,7 @@ def _how_made(record: Mapping[str, Any]) -> dict[str, Any]:
         else:
             flat[prefix] = value
 
-    own = ("run_file", "output", "values", "started", "written")
+    own = ("run_file", "output", "tracking_id", "values", "started", "written")
     add("", {k: v for k, v in record.items() if k not in own})
     return {k: v for k, v in flat.items() if not (k.startswith("code.") and k.endswith(".commit"))}
 
@@ -1526,6 +1527,7 @@ def _write_one(
     """Write one file and its record: both are there afterwards, or neither."""
     records = records_folder(runfile)
     watch = Watch(piece, spec.out_name)
+    tracking_id = new_tracking_id()
     written = write(
         piece,
         spec,
@@ -1534,9 +1536,11 @@ def _write_one(
         found.kinds,
         root=runfile.output_root,
         version=runfile.version,
+        tracking_id=tracking_id,
         watch=watch,
     )
     record["output"] = str(written)
+    record["tracking_id"] = tracking_id
     summary = watch.summary()
     record["values"] = summary.as_dict() if summary else None
     record["written"] = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
