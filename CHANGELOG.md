@@ -10,6 +10,13 @@ After any update, `mipwright status` and `mipwright run --missing` call the file
 out of date, because another version made them. Finish a set of outputs with the version you started
 it with, or write a new `output.version`.
 
+## Unreleased
+
+- `mipwright status` and `mipwright run --missing` notice an input file that was replaced by one with an older
+  date, as `rsync -a` and `cp -p` do it. The run record now has the size and date of each input file and each file
+  of the grid (`input_files`), and the message gives both, before and now.
+- `mipwright compare` names the input files that differ between the two versions.
+
 ## 0.3.0 (2026-12-25)
 
 What you may have to change:

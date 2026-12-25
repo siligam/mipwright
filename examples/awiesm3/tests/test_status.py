@@ -80,6 +80,12 @@ def newer_input(tmp_path):
     return {}
 
 
+def older_input(tmp_path):
+    [file] = (tmp_path / "outdata").rglob("*_2t_1851*.nc")
+    os.utime(file, (file.stat().st_mtime - 86400,) * 2)
+    return {}
+
+
 def another_recipe(tmp_path):
     (tmp_path / "other.yaml").write_text(yaml.safe_dump({TAS: "`2t` * 1.0"}))
     return {"recipes": "other.yaml"}
@@ -111,7 +117,8 @@ def no_input(tmp_path):
 @pytest.mark.parametrize(
     ("change", "said"),
     [
-        (newer_input, "changed after the output was started"),
+        (newer_input, "_2t_1851-1851.nc: was "),
+        (older_input, "_2t_1851-1851.nc: was "),
         (another_recipe, "recipe: was '`2t`', now '`2t` * 1.0'"),
         (another_parent, "branch_time_in_parent: was 1826.0, now 0.0"),
         (no_record, "without a record that can be read"),
@@ -304,7 +311,7 @@ def test_fixed_fields_and_a_changed_mesh(tmp_path):
     assert outcome.error is None
     assert states(tmp_path, select=[area], input=inp) == {area: ("done", ())}
     file = mesh / "mesh.nc"
-    os.utime(file, (file.stat().st_mtime + 60,) * 2)
+    os.utime(file, (file.stat().st_mtime - 60,) * 2)
     [(state, [why])] = states(tmp_path, select=[area], input=inp).values()
     assert state == "out of date" and why.startswith(str(file))
 

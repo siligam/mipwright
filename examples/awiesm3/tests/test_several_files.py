@@ -190,12 +190,11 @@ def test_an_input_changed_between_two_files_is_noticed(tmp_path, two_years, monk
     two_years(tmp_path)
     [first, *_] = run(load(tmp_path))[0].files
     record = tmp_path / "cmorized" / "records" / "v20261220" / f"{first.path.stem}.json"
-    began = datetime.fromisoformat(json.loads(record.read_text())["started"])
     [file] = (tmp_path / "outdata").rglob("*_2t_1852*.nc")
-    later = began.timestamp() + 1
-    os.utime(file, (later, later))
+    assert str(file) in json.loads(record.read_text())["input_files"]
+    os.utime(file, (file.stat().st_mtime - 60,) * 2)
     [again] = run(load(tmp_path), missing=True)
-    assert again.error is not None and "changed after the output was started" in str(again.error)
+    assert again.error is not None and f"{file}: was " in str(again.error)
     [now] = status(load(tmp_path)).outputs
     assert now.state == "out of date"
     assert sum(line.endswith(".nc:") for line in now.why) == 3  # each file says it
@@ -298,12 +297,12 @@ def test_status_of_separate_runs_that_one_run_would_cut_elsewhere(tmp_path, two_
 def test_a_longer_run_refuses_a_file_that_would_be_different(tmp_path, two_years):
     two_years(tmp_path)
     run(load(tmp_path, years=(1849, 1851)))
-    later = datetime.now().timestamp() + 60
     [file] = (tmp_path / "outdata").rglob("*_2t_1850*.nc")
-    os.utime(file, (later, later))
+    os.utime(file, (file.stat().st_mtime - 60,) * 2)
     [long] = run(load(tmp_path), missing=True)
     assert long.error is not None
-    assert long.error.problems == (f"{file}: changed after the output was started",)
+    [problem] = long.error.problems
+    assert problem.startswith(f"{file}: was ")
 
 
 def test_a_file_made_without_an_input_of_its_own_years_is_refused(tmp_path, two_years):

@@ -177,14 +177,19 @@ that is one file always is. `--missing` then names a file to remove.
 
 A file is only kept if this run would make it the same way. `--missing` compares its
 [record](#the-run-record) with the one it would write now: recipe, input files, code, model description,
-tables and vocabulary. It also compares the file's global attributes, and looks whether an input file
-or a file of the grid changed after the output was started. If anything differs, the output fails and
+tables and vocabulary. It also compares the file's global attributes, and the size and date of each input file
+and each file of the grid. If anything differs, the output fails and
 says what:
 
 ```text
 [edge] .../tas_tavg-h2m-hxy-u_mon_glb_g271_AWI-ESM3-5-2-cc-LR_esm-hist_r1i1p1f1_185001-185112.nc is there, but this run would make it differently; write a new version, or remove the file
   - recipe: was '`2t`', now '`2t` * 1.0'
 ```
+
+The date is when a file was last modified. Reading a file doesn't change it, but `touch` does, and so does
+copying without keeping the date. Such a file counts as changed although its content is the same, because
+mipwright doesn't read all the input again to find out. Copy with `cp -p` or `rsync -a`
+([ADR 0048](../adr/0048-the-record-has-size-and-date-of-each-input.md)).
 
 After a change to the code, write a new version. The old one stays next to it, so you can
 [compare the two](#what-changed-between-two-versions).
@@ -202,7 +207,7 @@ atmos  day     .            .       .        1
 
 out of date (1)
   atmos.ta.tavg-p19-hxy-air.mon.glb
-    .../outdata/oifs/atm_remapped_1m_pl_t_1851-1851.nc: changed after the output was started
+    .../outdata/oifs/atm_remapped_1m_pl_t_1851-1851.nc: was 140083200 bytes of 2026-12-20T10:15:00Z, now 140083200 bytes of 2026-12-22T08:30:00Z
 
 failed (1)
   atmos.rsut.tavg-u-hxy-u.mon.glb
@@ -429,6 +434,10 @@ time:
       "units": "K"
     }
   },
+  "input_files": {
+    ".../outdata/oifs/atm_remapped_1m_2t_1850-1850.nc": {"size": 7372800, "modified": "2026-12-20T10:15:00Z"},
+    ".../outdata/oifs/atm_remapped_1m_2t_1851-1851.nc": {"size": 7372800, "modified": "2026-12-20T10:21:00Z"}
+  },
   "derived_units": "K",
   "output_units": "K",
   "conversion": {"scale": 1.0, "offset": 0.0},
@@ -468,6 +477,7 @@ What each part answers:
 | `code` | which code made it: for mipwright and the model's package, the version, a hash of the Python files, and the git commit where there is one (`+changes`: the files differ from it) |
 | `model_facts` | a hash of what the model description says about this output's inputs: units, streams, grid |
 | `recipe`, `inputs` | what was read: each input's stream and why, its files, and what the reader said about it (units and where they came from, time method, accumulation period, what a missing value means) |
+| `input_files` | the size and the date of each input file and each file of the grid, before the first was opened. `status` and `run --missing` see by it that a file was replaced. mipwright fills it in; there is nothing to set |
 | `grid_path` | where the grid's files were, for a grid built from files of its own |
 | `derived_units`, `output_units`, `conversion` | what the recipe gave, what the table asks for, and the factor between them |
 | `time_method` | how each input was sampled, and who said so: `file`, `declared` (the model description) or `assumed` |
