@@ -336,6 +336,62 @@ is in, so a copy of a whole output root works as well. The exit code is 0 only w
 
 It reads both files of every output, so it takes longer than `status`. `--only` picks single outputs.
 
+## Do the outputs fit together?
+
+A file can have the right name, units and axes and still hold wrong numbers. Often the file next to it knows
+better: the monthly mean has to be the mean of the daily values, and no daily maximum can be below the daily mean.
+`mipwright crosscheck` compares all files in a folder that are related like this:
+
+```console
+$ mipwright crosscheck cmorized --jobs auto
+folder: cmorized
+4 outputs, 2 pairs: 1 ok, 1 differs
+1 output has no partner here and was not checked
+differs       tas_tmaxavg-h2m-hxy-u_mon_glb_g1: the mean of tas_tmax-h2m-hxy-u_day_glb_g1
+  largest difference 12.5 K (time 1850-02-15 00:00, lat 50, lon 120), 4.16% of the largest value; on average 10.2 K
+ok            tas_tmax-h2m-hxy-u_day_glb_g1: not below tas_tavg-h2m-hxy-u_day_glb_g1
+```
+
+The month's highest daily maximum was written here, where the mean of the daily maxima belongs. No check of a single
+file can see that.
+
+It works on any folder with CMIP7 files, whoever wrote them. It needs no run file and no records, because the
+names of the files say what is related:
+
+| Compared | With |
+|---|---|
+| a mean over a month, a day, ... | the mean of the next finer output there is |
+| the monthly `tmaxavg` or `tminavg` | the mean of the daily maxima or minima |
+| a maximum or minimum | the highest or lowest value of the finer output |
+| a snapshot | the snapshot of the same time in the finer output |
+| a region such as `30S-90S` | the same cells of the global output |
+| a maximum or minimum | the mean over the same time: not below it, or not above it |
+
+| State | Meaning |
+|---|---|
+| `ok` | no difference, except for rounding: up to 0.00001 of the largest value of the two outputs |
+| `differs` | there is a larger one. The report has the largest and its place, and the difference on average |
+| `not compared` | the two have no time in common, or no value |
+| `failed` | a file can't be read, or the two don't have the same units, calendar or grid; the reason is below |
+
+The difference is the output minus what the other file says it should be. The exit code is 0 if no pair
+`differs` or `failed`.
+
+**A difference is a question, not a verdict.** It doesn't say which of the two files is off, and both can be right.
+The usual harmless reason is the [order of averaging](#averages-in-the-wrong-order): the speed of the monthly
+mean wind is not the monthly mean of the daily wind speed. A small difference on average with larger ones in a few
+places looks like that. One in the same direction everywhere is worth a closer look first.
+
+**No difference is no proof.** If the model's own values are wrong, they are wrong in both files. An output without
+a partner wasn't checked at all; `--json` lists these. And because the limit follows the largest value, an error only
+where values are small can pass.
+
+Values that one of the files doesn't have are left out and counted, as for sea ice that was there for only some days of
+the month. So are months that the daily file doesn't cover. If the folder has several versions of an output, the newest
+one is used.
+
+It reads the finer files in full, so give it `--jobs` for a large folder ([how many](#several-at-a-time)).
+
 ## The run record
 
 Next to the outputs, in `<root>/records/<version>/`, each file gets a record with the same name

@@ -93,3 +93,5 @@ into the output's run record, so it can be reviewed rather than hidden.
   ends with the mean, minimum and maximum of every output.
 - **Runs you can continue and compare.** After a failure, mipwright writes only what is missing. After
   a change, it says which outputs are different, and by how much.
+- **Outputs that are checked against each other.** A monthly mean has to be the mean of its daily values. mipwright
+  checks that, also in files that other tools have written.

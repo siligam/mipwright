@@ -10,6 +10,7 @@ from typing import Literal
 
 from mipwright import __version__
 from mipwright.compare import compare
+from mipwright.crosscheck import crosscheck
 from mipwright.diagnose import diagnose
 from mipwright.errors import MipwrightError
 from mipwright.explain import explain
@@ -119,6 +120,13 @@ def main(argv: list[str] | None = None) -> int:
         metavar="BRANDED",
         help="only this output (repeatable); default: every output of the two versions",
     )
+    crosscheck_cmd = sub.add_parser(
+        "crosscheck",
+        help="whether related outputs fit together, such as a monthly mean and its daily values",
+    )
+    crosscheck_cmd.add_argument(
+        "folder", type=Path, help="a folder with CMIP7 files, in it or below it, from any tool"
+    )
     record_cmd = sub.add_parser(
         "record", help="the run record of a file, even if the file was copied or renamed"
     )
@@ -130,7 +138,7 @@ def main(argv: list[str] | None = None) -> int:
         metavar="FOLDER",
         help="where to look: <output root>/records, or one version in it",
     )
-    for cmd in (explain_cmd, diagnose_cmd, status_cmd, compare_cmd):
+    for cmd in (explain_cmd, diagnose_cmd, status_cmd, compare_cmd, crosscheck_cmd):
         cmd.add_argument("--json", action="store_true", help="the report as JSON")
     for cmd in (run_cmd, diagnose_cmd, status_cmd):
         if cmd is not status_cmd:
@@ -160,6 +168,7 @@ def main(argv: list[str] | None = None) -> int:
     for cmd, what in (
         (run_cmd, "write N files at a time, each in a process of its own, the largest first"),
         (diagnose_cmd, "diagnose N outputs at a time, each in a process of its own"),
+        (crosscheck_cmd, "compare N pairs at a time, each in a process of its own"),
     ):
         cmd.add_argument(
             "--jobs",
@@ -208,7 +217,11 @@ def main(argv: list[str] | None = None) -> int:
         help="only grids with N cells (a regular grid: latitudes times longitudes)",
     )
     args = parser.parse_args(argv)
-    for name, cmd in (("run", run_cmd), ("diagnose", diagnose_cmd)):
+    for name, cmd in (
+        ("run", run_cmd),
+        ("diagnose", diagnose_cmd),
+        ("crosscheck", crosscheck_cmd),
+    ):
         if args.command == name and args.memory is not None and args.jobs == 1:
             cmd.error("--memory is for several at a time: give --jobs auto or --jobs N too")
     try:
@@ -255,6 +268,17 @@ def main(argv: list[str] | None = None) -> int:
             )
             print(json.dumps(compared.as_dict(), indent=2) if args.json else compared)
             return 0 if compared.ok else 1
+        elif args.command == "crosscheck":
+            checked = crosscheck(
+                args.folder,
+                progress=(lambda _: None)
+                if args.json
+                else (lambda b: print(f"... {b}", file=sys.stderr)),
+                jobs=args.jobs,
+                memory=args.memory,
+            )
+            print(json.dumps(checked.as_dict(), indent=2) if args.json else checked)
+            return 0 if checked.ok else 1
         elif args.command == "record":
             found = find_record(args.wanted, args.records)
             print(f"record: {found.path}", file=sys.stderr)

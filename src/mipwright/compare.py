@@ -345,7 +345,7 @@ def _numbers(old: xr.Dataset, new: xr.Dataset, name: str) -> NumbersDiffer | Non
                 place = tuple(s.start + i for s, i in zip(block, at, strict=False))
     if not differ:
         return None
-    where = _where(new, name, place) if largest is not None else ""
+    where = named_place(new, name, place) if largest is not None else ""
     units = str(new[name].attrs.get("units", ""))
     return NumbersDiffer(name, differ, old[name].size, units, largest, where, gone, back)
 
@@ -376,7 +376,7 @@ def _blocks(var: xr.DataArray) -> Iterator[tuple[slice, ...]]:
     return itertools.product(*along)
 
 
-def _where(ds: xr.Dataset, name: str, place: tuple[int, ...]) -> str:
+def named_place(ds: xr.Dataset, name: str, place: tuple[int, ...]) -> str:
     """A place in a variable by its coordinates, else by its number along the dimension."""
     said = []
     for dim, i in zip(ds[name].dims, place, strict=False):
