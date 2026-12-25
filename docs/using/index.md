@@ -28,7 +28,7 @@ mipwright --version
 ```
 
 `v0.4.0` is the version. Keep to one version for a set of outputs: files made by another one count as
-[out of date](records.md#after-a-failure).
+[out of date](running.md#after-a-failure).
 
 The CMOR tables mipwright is tested with are part of the package. Two things are not: the CMIP7
 vocabulary, and the data request's descriptions, which become each file's `comment`. Install them
@@ -59,19 +59,19 @@ What is left is two files and a few commands. A round goes like this:
    every problem of every output in one pass. [Reading the report](diagnose.md) explains what
    it says and which file to change for each problem.
 4. **`mipwright run`** writes the files. Each one gets a run record that says how it was made,
-   including anything mipwright had to assume. [Files and records](records.md) shows what to
-   look at before the files leave your hands.
+   including anything mipwright had to assume. [Running](running.md) shows what to look at when
+   it is done, and what to do after a failure. [The run record](records.md) explains every entry.
 
 These help on the way:
 
 | Command | When you want to |
 |---|---|
 | [`mipwright explain`](new-recipe.md#1-read-what-cmip-asks-for) | read what CMIP asks for in one output, next to what the model has |
-| [`mipwright status`](records.md#how-far-is-it) | see which outputs are done, running, out of date, failed or missing |
-| [`mipwright watch`](records.md#watch-a-run) | follow a run on a full screen (needs `mipwright[tui]`) |
-| [`mipwright run --missing`](records.md#after-a-failure) | write the rest after a failure, or the new years when the model has run on |
-| [`mipwright compare`](records.md#what-changed-between-two-versions) | see what changed between two versions of the outputs |
-| [`mipwright crosscheck`](records.md#do-the-outputs-fit-together) | check related outputs against each other, such as a monthly mean and its daily values |
+| [`mipwright status`](following.md#how-far-is-it) | see which outputs are done, running, out of date, failed or missing |
+| [`mipwright watch`](following.md#watch-a-run) | follow a run on a full screen (needs `mipwright[tui]`) |
+| [`mipwright run --missing`](running.md#after-a-failure) | write the rest after a failure, or the new years when the model has run on |
+| [`mipwright compare`](comparing.md#what-changed-between-two-versions) | see what changed between two versions of the outputs |
+| [`mipwright crosscheck`](comparing.md#do-the-outputs-fit-together) | check related outputs against each other, such as a monthly mean and its daily values |
 | [`mipwright record`](records.md#the-record-of-a-file) | see how a file was made, even if it was copied or renamed |
 | [`mipwright versions`](run-file.md#tables-and-vocabulary-versions) | use other CMIP7 tables or another vocabulary |
 | [`mipwright grids`](../plugin/model.md) | find the CMIP7 label of a grid, for a model description |

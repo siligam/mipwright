@@ -149,7 +149,7 @@ recipe:
 
 - **Read the description word by word.** Does all of it hold for the recipe?
 - **Look at the values.** After a test run of a few months, `run` prints each output's
-  [mean, minimum and maximum](records.md#look-at-the-values). Is that the size and the sign you expect?
+  [mean, minimum and maximum](running.md#look-at-the-values). Is that the size and the sign you expect?
 - **Ask someone who knows the model** to read the line. It is one line, so this is quick. For all the recipes of
   a model at once, there is [`definition_review`](../plugin/recipes.md#definitions).
 - **Write down why,** in a comment above the recipe, if the reason isn't obvious: where a number comes

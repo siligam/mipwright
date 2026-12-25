@@ -27,13 +27,13 @@ mipwright = { git = "https://github.com/siligam/mipwright", tag = "v0.4.0" }
 ```
 
 1. Finish the outputs you are writing. Files made by another version count as
-   [out of date](../using/records.md#after-a-failure), so don't change it in the middle of a set.
+   [out of date](../using/running.md#after-a-failure), so don't change it in the middle of a set.
 2. Read "What you may have to change" in the changelog, for every version in between.
 3. Change the tag, then run `uv sync` and `uv run pytest`. The conformance kit comes with mipwright, so
    your tests now check what the new version expects.
 4. Run `mipwright diagnose` on real output, and give the next run a new `output.version`.
 5. Write a few outputs and compare them with the old ones, using
-   [`mipwright compare`](../using/records.md#what-changed-between-two-versions).
+   [`mipwright compare`](../using/comparing.md#what-changed-between-two-versions).
 
 Most changes show up in step 3, before any real file is read. For example, each grid has to give its
 `nominal_resolution`. A plugin written before that was so doesn't load, and the message says what to add

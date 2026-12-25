@@ -13,7 +13,7 @@ version. So a pull request that changes what people see also changes every page 
 | a stage, or its order | [The journey of one output](../journey.md), [Reading a diagnose report](../using/diagnose.md), the stages picture (`i3`) |
 | a run file key | [Run file](../reference/run-file.md), [The run file](../using/run-file.md), every example run file |
 | a key of the model description | [Model description](../reference/model-description.md), [Describing the model](../plugin/model.md), the picture there (`i5`) |
-| an entry in the run record or the history | [Files and records](../using/records.md), the record in [the journey](../journey.md) |
+| an entry in the run record or the history | [The run record](../using/records.md), the record in [the journey](../journey.md) |
 | an operation or an axis kind | [Recipes](../reference/recipes.md) or [Axis kinds](../concepts/axis-kinds.md) with its picture (`i8`), the list of names in [step 1 of the plugin guide](../plugin/package.md) |
 | a message | [When mipwright says no](../using/refusals.md), and every page that shows it: search for its words |
 | what mipwright can or can't do | [Status](../status.md), and [Why mipwright](../why.md) if it is a reason to use it |
@@ -32,7 +32,7 @@ Change that too.
 - a module is missing from [Design](../design.md) or `AGENTS.md`;
 - `AGENTS.md` names a file that isn't there;
 - an example run file on any page doesn't load;
-- an entry of the run record isn't explained in [Files and records](../using/records.md);
+- an entry of the run record isn't explained in [The run record](../using/records.md);
 - a link in a picture goes nowhere;
 - a word in the glossary is on no page.
 

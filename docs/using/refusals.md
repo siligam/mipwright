@@ -462,7 +462,7 @@ region on a regular grid yet.
 ### A year too large for one file
 
 A long run is written as
-[several files](records.md#a-long-run-becomes-several-files), but a year is never split. The official
+[several files](running.md#a-long-run-becomes-several-files), but a year is never split. The official
 checker wants the index of a file's chunks before the data, which holds for up to 64 chunks, so a
 large year gets large ones. netCDF stores chunks of at most 4.3 GB. Hourly output on all of CORE3's
 levels is too much:
@@ -486,7 +486,7 @@ years or months helps then:
 [edge] .../tas_tavg-h2m-hxy-u_mon_glb_g271_AWI-ESM3-5-2-cc-LR_esm-hist_r1i1p1f1_185001-185112.nc exists; refusing to overwrite it
 ```
 
-Remove the file, or write a new version ([Files and records](records.md#nothing-is-overwritten)).
+Remove the file, or write a new version ([Nothing is overwritten](running.md#nothing-is-overwritten)).
 
 ### Other files cover the same time
 

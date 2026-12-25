@@ -152,7 +152,7 @@ atmos.tas.tavg-h2m-hxy-u.mon.glb       287.7         247       302.2  K
 ```
 
 The table is for you to look at: no check can tell whether a flux has the right sign
-([more](using/records.md#look-at-the-values)).
+([more](using/running.md#look-at-the-values)).
 
 The files are below `cmorized/`, in the directories CMIP7 prescribes. `cmorized/records/` has, by version, a
 record for each: what was read, how it was computed, and the result of every check.

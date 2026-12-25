@@ -24,7 +24,10 @@ nav = [
     { "From an output to its recipe" = "using/new-recipe.md" },
     { "Writing recipes" = "using/recipes.md" },
     { "Reading a diagnose report" = "using/diagnose.md" },
-    { "Files and records" = "using/records.md" },
+    { "Running" = "using/running.md" },
+    { "Following a run" = "using/following.md" },
+    { "Comparing outputs" = "using/comparing.md" },
+    { "The run record" = "using/records.md" },
     { "When mipwright says no" = "using/refusals.md" },
   ] },
   { "Adding your model" = [
