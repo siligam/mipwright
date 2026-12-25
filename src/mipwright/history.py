@@ -182,9 +182,10 @@ def look_for(history: Mapping[str, Any]) -> str:
 
 def last_said(runs: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
     """What ``runs`` (``histories``) say last about each output: its entry, with ``started``,
-    ``ended`` and ``killed`` of that run, and where to ``look_for`` it. ``effort`` has every file
-    any of them wrote, as it was written last: the run that kept a file doesn't know what it
-    took."""
+    ``ended`` and ``killed`` of that run, and where to ``look_for`` it. A run that came to its end
+    or was killed before it reached an output says nothing about it: what an earlier run said
+    stays, with that run as ``later``. ``effort`` has every file any of them wrote, as it was
+    written last: the run that kept a file doesn't know what it took."""
     said: dict[str, dict[str, Any]] = {}
     effort: dict[str, dict[str, Any]] = {}
     for history in runs:
@@ -194,7 +195,14 @@ def last_said(runs: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
             try:
                 one = {"at": run["started"], **entry, **run}
                 effort.setdefault(branded, {}).update(one.get("effort", {}))
-                if branded not in said or said[branded]["at"] <= one["at"]:
+                before = said.get(branded)
+                if before is not None and before["at"] > one["at"]:
+                    continue
+                over = one["ended"] or one["killed"]
+                passed_by = over and one.get("status") == "not reached"
+                if passed_by and before and before.get("status") != "not reached":
+                    said[branded] = {**before, "later": run}
+                else:
                     said[branded] = one
             except TypeError, ValueError:
                 continue

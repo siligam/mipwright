@@ -316,6 +316,14 @@ def test_a_run_too_long_for_one_file_is_refused_before_computing():
         chunks((6593, 47, 220509), 4)
 
 
+@pytest.mark.parametrize("steps", [1, 12])
+def test_a_time_step_too_large_for_a_chunk_is_refused(steps):
+    # 90 levels of a 5 km icosahedral grid: 7.5 GB a step, whatever the number of steps
+    with pytest.raises(MipwrightError, match=r"one time step has 7\.5 GB") as err:
+        chunks((steps, 90, 20971520), 4)
+    assert "steps fit" not in str(err.value)
+
+
 def test_fixed_fields_have_no_time_range():
     spec = compile_variable(
         "ocean.areacello.ti-u-hxy-u.fx.glb", horizontal="regular_xy", kinds=CLAIMS

@@ -420,8 +420,15 @@ def chunks(shape: tuple[int, ...], itemsize: int) -> tuple[int, ...]:
     mipwright.errors.MipwrightError: [edge] 8760 time steps are too many for one file: ...
     """
     step = math.prod(shape[1:]) * itemsize
+    if step > MAX_CHUNK_BYTES:
+        raise MipwrightError(
+            "edge",
+            f"one time step has {step / 1e9:.1f} GB, and netCDF stores at most "
+            f"{MAX_CHUNK_BYTES / 1e9:.1f} GB in one piece; mipwright keeps a time step in one "
+            "piece, so it can't write this output",
+        )
     steps = max(1, math.ceil(MIN_CHUNK_BYTES / step), math.ceil(shape[0] / MAX_CHUNKS))
-    if steps * step > MAX_CHUNK_BYTES and shape[0] > 1:
+    if steps * step > MAX_CHUNK_BYTES:
         raise MipwrightError(
             "edge",
             f"{shape[0]} time steps are too many for one file: in at most {MAX_CHUNKS} chunks, "

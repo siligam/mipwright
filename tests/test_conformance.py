@@ -3,6 +3,7 @@
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -142,6 +143,25 @@ def test_a_year_short_of_december_is_not_covered(tmp_path):
     assert lines == ["year_covered: t 1990: ends 1990-12-01, before 1991-01-01"]
 
 
+def test_data_without_a_time_step_covers_no_year(tmp_path):
+    lines = run(tmp_path, lambda year: monthly(year).isel(time=slice(0)))
+    assert lines == ["year_covered: t 1990: no time steps"]
+
+
+def test_units_said_to_be_the_files_need_no_note(tmp_path):
+    def said(source):
+        def make(year):
+            ds = monthly(year)
+            ds["t"].attrs["units_source"] = source
+            return ds
+
+        return make
+
+    assert run(tmp_path, said("file")) == []
+    [line] = run(tmp_path, said("declared"))
+    assert "units from the declared without a units_note" in line
+
+
 def test_a_time_outside_its_bounds(tmp_path):
     def late(year: int) -> xr.Dataset:
         ds = monthly(year)
@@ -201,6 +221,21 @@ def test_check_model_names_what_is_not_registered():
     lines = failures(results)
     assert lines[0].startswith("reader_registered: no reader 'nope' registered")
     assert any(line.startswith("recipes: x.y:") for line in lines)
+
+
+def test_check_model_wants_a_grid_provider_with_its_own_name():
+    class Other:
+        name = "other"
+
+        def geometry(self, grid, sample):
+            raise NotImplementedError
+
+    for provider, said in ((Other(), "a Other named 'other'"), (object(), "a object named None")):
+        grids: dict[str, Any] = {"in_file": provider}
+        lines = failures(check_model(MODEL, {}, replace(Plugins.installed(), grids=grids)))
+        assert f"grid_providers_registered: grid g: provider 'in_file' is {said}; " in "".join(
+            lines
+        )
 
 
 # definition_review: every recipe beside CMIP's description

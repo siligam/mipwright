@@ -24,7 +24,7 @@ FESOM: dict[str, Any] = {
     },
     "variables": {
         "chl": {"streams": ["mon"], "mask": "sea", "level_kind": "depth"},
-        "fgco2": {"streams": ["mon"], "variable": "CO2f", "units": "mmolC m-2 d-1"},
+        "fgco2": {"streams": ["mon"], "variable": "CO2f", "units": "mmol m-2 d-1"},
     },
 }
 
@@ -64,7 +64,7 @@ def test_a_variable_in_a_stream_has_the_facts_of_both():
     assert (fgco2.name, fgco2.in_file, fgco2.files) == ("fgco2", "CO2f", "CO2f.fesom.{year}.nc")
     assert (fgco2.grid, fgco2.units, fgco2.stream, fgco2.frequency) == (
         "core2",
-        "mmolC m-2 d-1",
+        "mmol m-2 d-1",
         "mon",
         "mon",
     )
@@ -299,3 +299,12 @@ def test_a_duration_or_level_kind_that_doesnt_exist_is_the_descriptions_problem(
     duration, kind = problems(data)
     assert duration.startswith("streams.mon.accumulated: duration '1hr' not understood")
     assert kind == ("variables.chl.level_kind: 'presure', one of pressure, depth, height, model")
+
+
+def test_units_nobody_can_read_are_the_descriptions_problem():
+    """They loaded, and failed only when a file was read."""
+    right = {"found": "mg", "units": "[mg/m3]", "reason": "why"}
+    chl = {**FESOM["variables"]["chl"], "units": "no_such_unit", "units_correction": right}
+    unit, corrected = problems({**FESOM, "variables": {"chl": chl}})
+    assert unit.startswith("variables.chl.units: units 'no_such_unit'")
+    assert corrected.startswith("variables.chl.units_correction.units: units '[mg/m3]' are not CF")

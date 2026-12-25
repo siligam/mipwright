@@ -146,7 +146,7 @@ class RunFile:
         if not (
             isinstance(years, list)
             and len(years) == 2
-            and all(isinstance(y, int) for y in years)
+            and all(_whole(y) for y in years)
             and years[0] <= years[1]
         ):
             problems.append(f"input.years: {years!r}, expected [first, last]")
@@ -154,7 +154,7 @@ class RunFile:
         if not (
             isinstance(months, list)
             and len(months) == 2
-            and all(isinstance(m, int) and 1 <= m <= 12 for m in months)
+            and all(_whole(m) and 1 <= m <= 12 for m in months)
             and not (isinstance(years, list) and years[:1] == years[1:] and months[0] > months[1])
         ):
             problems.append(f"input.months: {months!r}, expected [first, last] in 1-12")
@@ -170,7 +170,7 @@ class RunFile:
             elif not isinstance(value[key], str) or not value[key].strip():
                 problems.append(f"{section}.{key}: {value[key]!r}, expected a path")
         version = out.get("version")
-        if version is not None and not re.fullmatch(r"v\d{8}", str(version)):
+        if version is not None and not _is_version(str(version)):
             problems.append(f"output.version: {version!r}, expected v and a date, like v20261222")
         select = tuple(sorted(recipes))
         if "select" in data:  # an empty list is a mistake, not every output
@@ -228,6 +228,26 @@ def _section(
         if k not in known
     ]
     return section
+
+
+def _whole(value: Any) -> bool:
+    """Whether a run file's value is a whole number; YAML's true is one for Python."""
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _is_version(text: str) -> bool:
+    """Whether ``text`` is v and a date.
+
+    >>> _is_version("v20261222"), _is_version("v20261322"), _is_version("20261222")
+    (True, False, False)
+    """
+    if not re.fullmatch(r"v\d{8}", text):
+        return False
+    try:
+        datetime.strptime(text, "v%Y%m%d")
+    except ValueError:
+        return False
+    return True
 
 
 def _repeated(names: Sequence[Any]) -> list[str]:
