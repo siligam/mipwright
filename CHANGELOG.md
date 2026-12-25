@@ -16,6 +16,8 @@ it with, or write a new `output.version`.
   date, as `rsync -a` and `cp -p` do it. The run record now has the size and date of each input file and each file
   of the grid (`input_files`), and the message gives both, before and now.
 - `mipwright compare` names the input files that differ between the two versions.
+- `mipwright watch run.yaml` shows the status on a full screen and keeps it up to date while a run goes on. It
+  needs Textual, which `mipwright[tui]` installs.
 - Options have to be written in full. `mipwright run --miss` was taken for `--missing` before, and is refused now.
 - The help is easier to read, and a mistyped command or option gets a suggestion. `mipwright` alone shows the help
   and is no error any more.

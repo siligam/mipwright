@@ -303,6 +303,35 @@ It looks at one version, `output.version` in the run file. Without one that is t
 only others, a note names them. The exit code is 0 only when everything is done, so a script can wait for
 that.
 
+## Watch a run
+
+`mipwright watch` shows the same on a full screen and looks again every few seconds, so you can follow a run
+that goes on somewhere else, in a Slurm job for example:
+
+```sh
+mipwright watch run.yaml
+mipwright watch b*/run.yaml --every 30   # several run files, every 30 seconds
+```
+
+![The screen of mipwright watch: the totals, a table of the outputs, and why the chosen one failed](../assets/watch-screen.svg)
+
+Go through the outputs with the arrow keys. Below the table it says why the chosen one isn't done, and which
+files it has. `f` shows only the failed ones, and `f` again all of them; the last line of the screen has the keys
+for the other states. `/` looks for a part of a name, `Esc` shows everything again, `r` looks at once, and `q`
+closes it. The run goes on without it: like `status`, `watch` only reads.
+
+With a few hundred outputs, one look can take ten seconds or more, and the first one longer. The top line says when
+the last one was. `--every` counts from its end. On a shared login node, choose a longer time, such as `--every 60`.
+
+The screen is made with [Textual](https://textual.textualize.io/), which isn't installed with mipwright by
+itself. Write `mipwright[tui]` in place of `mipwright` when you [install it](index.md#install-it):
+
+```sh
+uv pip install "mipwright[tui] @ git+https://github.com/siligam/mipwright"
+```
+
+It needs a terminal. In a script, use `status`.
+
 ## What changed between two versions
 
 You changed a recipe, or updated mipwright, and wrote a new version. `mipwright compare` says which

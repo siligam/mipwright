@@ -78,6 +78,21 @@ def _states(text: str) -> tuple[str, ...]:
     return states
 
 
+def _seconds(text: str) -> float:
+    """How long to wait: half a second or more.
+
+    >>> _seconds("2"), _seconds("0.5")
+    (2.0, 0.5)
+    """
+    try:
+        seconds = float(text)
+    except ValueError:
+        seconds = 0.0
+    if not 0.5 <= seconds < float("inf"):  # nan isn't either
+        raise ValueError(f"{text!r} is not a number of seconds, 0.5 or more")
+    return seconds
+
+
 def _by(convert: Callable[[str], Any]) -> Callable[[Any, Sequence[Token]], Any]:
     """``convert`` as Cyclopts calls it, for an option of one word."""
     return lambda _, tokens: convert(tokens[0].value)
@@ -280,6 +295,43 @@ def status(
     else:
         print(now.listing(part, state) if every or part or state else now)
     return 0 if now.ok else 1
+
+
+@app.command
+def watch(
+    runfile: RunFilePath,
+    /,
+    *more: Annotated[Path, Parameter(name="MORE")],
+    only: Only = None,
+    every: Annotated[
+        float,
+        Parameter(converter=_by(_seconds), n_tokens=1, metavar="SECONDS", show_default=True),
+    ] = 5.0,
+) -> int:
+    """The status on a full screen that keeps itself up to date, while a run goes on.
+
+    Needs mipwright's extra tui, which brings Textual.
+
+    Args:
+        more: More run files, such as b*/run.yaml.
+        every: How long to wait before looking again.
+    """
+    try:
+        from mipwright.watch import Watch
+    except ModuleNotFoundError as err:
+        if (err.name or "").split(".")[0] != "textual":
+            raise
+        raise MipwrightError(
+            "edge", "watch needs Textual: install mipwright with its extra, mipwright[tui]"
+        ) from None
+    files = tuple(dict.fromkeys((runfile, *more)))
+    for file in files:  # a mistake in one is said here, not on the full screen
+        _selected(file, only)
+    if not (sys.stdin.isatty() and sys.stderr.isatty()):  # it would never end, in a job say
+        raise MipwrightError("edge", "watch needs a terminal; mipwright status works without one")
+    screen = Watch(lambda: [status_of(_selected(file, only)) for file in files], every)
+    screen.run()
+    return screen.return_code or 0
 
 
 @app.command

@@ -76,7 +76,9 @@ ALLOWED: dict[str, set[str]] = {
         "spec",
         "status",
         "versions",
+        "watch",
     },
+    "watch": {"errors", "history", "status"},
     "__init__": {"errors"},
     "__main__": {"cli"},
 }

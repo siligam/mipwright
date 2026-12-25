@@ -183,7 +183,7 @@ class RunStatus:
         shown = self.chosen(part, states)
         lines = []
         for o in shown:
-            facts = [_size(o.size)] if o.files else []
+            facts = [readable_size(o.size)] if o.files else []
             facts += [duration(o.seconds)] if o.seconds is not None else []
             lines.append("  ".join([f"{o.state:<11}", o.branded, *facts]))
             lines += [f"  {line}" for line in o.why]
@@ -340,10 +340,10 @@ def _by_reason(outputs: Sequence[OutputStatus]) -> list[tuple[list[str], tuple[s
     return found
 
 
-def _size(size: int) -> str:
+def readable_size(size: int) -> str:
     """A size to read, in steps of 1000 as disk space is counted.
 
-    >>> _size(700), _size(82_400_000), _size(1_260_000_000_000)
+    >>> readable_size(700), readable_size(82_400_000), readable_size(1_260_000_000_000)
     ('700 B', '82.4 MB', '1.3 TB')
     """
     number, unit = float(size), "B"
