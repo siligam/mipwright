@@ -1,6 +1,6 @@
 [project]
 name = "awiesm3"
-version = "0.2.1"
+version = "0.3.0"
 description = "AWI-ESM3 for mipwright: model description, recipes and the XIOS reader (example model package)"
 requires-python = ">=3.14"
 license = "MIT"
