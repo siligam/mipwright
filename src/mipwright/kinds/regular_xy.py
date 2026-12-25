@@ -24,6 +24,7 @@ from mipwright.kinds import (
     bounds_problems,
     coordinate_attrs,
     lat_lon_parts,
+    wrapped,
 )
 from mipwright.spec import AxisSpec, VariableSpec
 
@@ -93,7 +94,7 @@ class RegularXY:
                 "finish", f"{spec.name}: regular_xy needs dimensions lat and lon; missing {missing}"
             )
         lat = as_float64(np.asarray(ds[canonical.LAT].values))
-        lon = as_float64(np.asarray(ds[canonical.LON].values)) % 360.0
+        lon = wrapped(as_float64(np.asarray(ds[canonical.LON].values)))
         out = ds.assign_coords({canonical.LAT: lat, canonical.LON: lon})
         out = out.sortby([canonical.LAT, canonical.LON])
         out = out.rename(

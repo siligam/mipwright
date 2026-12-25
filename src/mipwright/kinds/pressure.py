@@ -1,9 +1,9 @@
 """Kind ``pressure``: pressure levels the table requests (``plev19``...).
 
 Finishing takes the canonical ``level`` (``level_kind: pressure``), converts it to the table's
-units, picks the requested levels in the requested order (within the table's tolerance), and
-writes exactly the requested values. A requested level the data doesn't have is an error that
-lists them all.
+units, picks the level nearest to each requested one (within the table's tolerance) in the
+requested order, and writes exactly the requested values. Requested levels the data doesn't have,
+or has two of that are equally close, are an error that lists them all.
 """
 
 from collections.abc import Mapping, Sequence
@@ -64,19 +64,27 @@ class Pressure:
         have = np.asarray(convert.apply(level).values, dtype="float64")
         want = _requested(spec, axis)
         tolerance = _tolerance(axis)
-        picks, missing = [], []
+        picks, missing, unclear = [], [], []
         for value in want:
-            close = np.flatnonzero(np.abs(have - value) <= tolerance)
-            if close.size:
-                picks.append(int(close[0]))
-            else:
+            off = np.abs(have - value)
+            close = np.flatnonzero(off <= tolerance)
+            if not close.size:
                 missing.append(f"{value:g}")
-        if missing:
-            raise MipwrightError(
-                "finish",
-                f"{spec.name}: {len(missing)} requested level(s) not in the data "
-                f"({axis.units}): {', '.join(missing)}",
+                continue
+            nearest = close[off[close] <= off[close].min() + 1e-9]
+            if nearest.size > 1:
+                unclear.append(f"{value:g}")
+            picks.append(int(nearest[0]))
+        problems = [
+            f"{len(levels)} requested level(s) {what} ({axis.units}): {', '.join(levels)}"
+            for what, levels in (
+                ("not in the data", missing),
+                ("with two equally close in the data", unclear),
             )
+            if levels
+        ]
+        if problems:
+            raise MipwrightError("finish", f"{spec.name}: {'; '.join(problems)}")
         out = ds.isel({canonical.LEVEL: picks})
         out = out.drop_vars([canonical.LEVEL_BOUNDS], errors="ignore")
         out = out.drop_vars(canonical.LEVEL).rename({canonical.LEVEL: axis.out_name})
