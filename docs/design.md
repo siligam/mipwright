@@ -30,7 +30,7 @@ says why.</figcaption>
 | Spec | `spec/` | core | data request, CMOR tables, CVs |
 | Axis kinds | `kinds/` | core or plugin | one kind of axis: finishing and checks |
 | Finishing | `finish.py` | core | the fixed sequence from a result to the output |
-| Edges | `write.py`, `run.py`, `diagnose.py`, `status.py`, `compare.py`, `crosscheck.py`, `explain.py`, `record.py`, `cli.py` | core | files, run files, run records |
+| Edges | `write.py`, `run.py`, `diagnose.py`, `status.py`, `watch.py`, `compare.py`, `crosscheck.py`, `explain.py`, `record.py`, `cli.py` | core | files, run files, run records |
 
 Next to the layers there are small modules with one job each:
 

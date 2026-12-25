@@ -8,6 +8,7 @@
 | `mipwright diagnose RUNFILE` | runs every stage of every selected output against the input | nothing | no |
 | `mipwright run RUNFILE` | writes the selected outputs, each with a run record | below `output.root` | no |
 | `mipwright status RUNFILE... [NAME]` | says how many selected outputs are done, running, out of date, failed or missing, and why; with a part of a name, lists the outputs that have it. Several run files have a line each | nothing | no |
+| `mipwright watch RUNFILE...` | shows the status on a full screen and keeps it up to date ([more](../using/records.md#watch-a-run)). Needs a terminal and the extra `tui` | nothing | no |
 | `mipwright compare OLD NEW` | says which outputs differ between two versions, and by how much; each is given by its records folder, `<root>/records/<version>` | nothing | no |
 | `mipwright crosscheck FOLDER` | checks related outputs against each other, such as a monthly mean and its daily values, in any folder with CMIP7 files | nothing | no |
 | `mipwright record FILE --records FOLDER` | shows the run record of a file, or of a `tracking_id` given in its place | nothing | no |
@@ -21,12 +22,13 @@
 
 | Option | On | Meaning |
 |---|---|---|
-| `--only BRANDED` | `run`, `diagnose`, `status`, `compare` | Only this output. Repeat it for several. It replaces the run file's `select`, and the output must have a recipe. For `compare`, it must be in one of the two versions. |
+| `--only BRANDED` | `run`, `diagnose`, `status`, `watch`, `compare` | Only this output. Repeat it for several. It replaces the run file's `select`, and the output must have a recipe. For `compare`, it must be in one of the two versions. |
 | `--jobs N` | `run`, `diagnose`, `crosscheck` | Write `N` files at a time, each in a process of its own, the largest first ([how many](../using/records.md#several-at-a-time)). For `diagnose`: `N` outputs at a time, for `crosscheck`: `N` pairs. `auto`: as many as there are cores and memory for. Default 1. |
 | `--memory SIZE` | `run`, `diagnose`, `crosscheck` | With `--jobs`: the memory for all of them together, such as `40G` (`M`, `G` or `T`). When the next one needs more, it waits. Default: with `auto`, nine tenths of what is free; with a number, no limit. |
 | `--missing` | `run` | Keep outputs that are there already, if this run would make them the same way, and write the others: after a failure, or when the run is longer now ([more](../using/records.md#after-a-failure)). |
 | `--state STATES` | `status` | List only the outputs in these states, separated by commas: `--state failed,missing`. `out of date` can be written `out-of-date`. |
 | `--all` | `status` | List every output, with the size of its files and the time they took. |
+| `--every SECONDS` | `watch` | How long to wait before looking again, 0.5 or more. Default 5. |
 | `--records FOLDER` | `record` | Where to look for the record: `<root>/records` for all versions, or `<root>/records/<version>` for one. Always needed. |
 | `--cells N` | `grids` | Only grids with `N` cells. For a regular grid that is latitudes times longitudes. |
 | `--json` | `explain`, `diagnose`, `status`, `compare`, `crosscheck` | The report as JSON, without progress lines. |
@@ -43,7 +45,7 @@ tables in the package.
 
 | Code | Meaning |
 |---|---|
-| `0` | Everything asked for worked. For `diagnose`: every stage of every output is ok. For `status`: every output is done. For `compare`: every output is the same. For `crosscheck`: no pair differs, and every pair could be read. For `record`: the record was found. |
+| `0` | Everything asked for worked. For `diagnose`: every stage of every output is ok. For `status`: every output is done. For `compare`: every output is the same. For `crosscheck`: no pair differs, and every pair could be read. For `record`: the record was found. For `watch`: you closed it, whatever the outputs are. |
 | `1` | At least one output failed, or mipwright refused the input: a mistake in the run file, for example. |
 | `2` | The command itself is wrong: an unknown option, or no run file given, for example. For a mistyped name, the message suggests the right one. |
 

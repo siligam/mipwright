@@ -68,6 +68,7 @@ These help on the way:
 |---|---|
 | [`mipwright explain`](new-recipe.md#1-read-what-cmip-asks-for) | read what CMIP asks for in one output, next to what the model has |
 | [`mipwright status`](records.md#how-far-is-it) | see which outputs are done, running, out of date, failed or missing |
+| [`mipwright watch`](records.md#watch-a-run) | follow a run on a full screen |
 | [`mipwright run --missing`](records.md#after-a-failure) | write the rest after a failure, or the new years when the model has run on |
 | [`mipwright compare`](records.md#what-changed-between-two-versions) | see what changed between two versions of the outputs |
 | [`mipwright crosscheck`](records.md#do-the-outputs-fit-together) | check related outputs against each other, such as a monthly mean and its daily values |

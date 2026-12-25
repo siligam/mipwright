@@ -18,6 +18,11 @@ dependencies = [
     "xarray>=2026.12",
 ]
 
+[project.optional-dependencies]
+tui = [
+    "textual>=8.2.8",  # mipwright watch
+]
+
 [dependency-groups]
 dev = [
     "awiesm3",  # the example model package: its tests run with the core's
@@ -26,6 +31,7 @@ dev = [
     "pytest>=9.2",
     "pytest-xdist>=3.8",
     "ruff>=0.17",
+    "textual>=8.2.8",  # the tui extra, for the tests of watch
     "ty>=1.5",
 ]
 docs = [

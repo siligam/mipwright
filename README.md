@@ -46,6 +46,7 @@ mipwright run run.yaml --jobs auto   # the same, as many files at a time as ther
 mipwright run run.yaml --missing     # after a failure, or with more years: write only what isn't there yet
 mipwright run run.yaml --only atmos.tas.tavg-h2m-hxy-u.mon.glb   # only this output
 mipwright status run.yaml            # which outputs are done, running, out of date, failed or missing
+mipwright watch run.yaml             # the same on a full screen, kept up to date while a run goes on
 mipwright compare OLD NEW            # what differs between two versions, given by their records folders
 mipwright crosscheck FOLDER          # whether related outputs fit together, such as a monthly mean and its days
 mipwright record FILE --records cmorized/records   # how a file was made, even if it was renamed
