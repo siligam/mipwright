@@ -1,9 +1,6 @@
 # Command line
 
-```console
-$ mipwright --help
-usage: mipwright [-h] [--version] {plugins,explain,run,diagnose,status,compare,crosscheck,record,versions,grids} ...
-```
+`mipwright` alone lists the commands, and `mipwright COMMAND --help` says how to use one.
 
 | Command | What it does | Writes | Network |
 |---|---|---|---|
@@ -34,7 +31,9 @@ usage: mipwright [-h] [--version] {plugins,explain,run,diagnose,status,compare,c
 | `--cells N` | `grids` | Only grids with `N` cells. For a regular grid that is latitudes times longitudes. |
 | `--json` | `explain`, `diagnose`, `status`, `compare`, `crosscheck` | The report as JSON, without progress lines. |
 | `--version` | `mipwright` | The version of mipwright. |
-| `--help` | every command | How to use it. |
+| `--help`, `-h` | every command | How to use it. |
+
+Options have to be written in full: `--miss` isn't taken for `--missing`.
 
 `VERSION` is a vocabulary (`2.5.12`) or a release of the tables (`DR-1.2.2.5-v1.0.2`). Without
 it, `install` takes the vocabulary your mipwright was tested with, and the descriptions for the
@@ -46,7 +45,7 @@ tables in the package.
 |---|---|
 | `0` | Everything asked for worked. For `diagnose`: every stage of every output is ok. For `status`: every output is done. For `compare`: every output is the same. For `crosscheck`: no pair differs, and every pair could be read. For `record`: the record was found. |
 | `1` | At least one output failed, or mipwright refused the input: a mistake in the run file, for example. |
-| `2` | The command itself is wrong: an unknown option, or no run file given, for example. |
+| `2` | The command itself is wrong: an unknown option, or no run file given, for example. For a mistyped name, the message suggests the right one. |
 
 One failing output doesn't stop the others. `run` writes what it can, then reports every
 failure.

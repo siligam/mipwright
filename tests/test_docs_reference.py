@@ -15,9 +15,10 @@ from typing import Any
 
 import pytest
 import yaml
+from helpers import commands
 
 from mipwright import canonical, conformance, model, timemethod
-from mipwright.cli import main
+from mipwright.cli import app, main
 from mipwright.errors import LAYERS, MipwrightError
 from mipwright.kinds import AxisKind
 from mipwright.model import Fill, Geometry, Grid, ModelDescription
@@ -137,20 +138,15 @@ def test_canonical_names():
 
 def test_cli_commands_and_options(capsys):
     def usage(*command: str) -> str:
-        with pytest.raises(SystemExit):
-            main([*command, "--help"])
+        assert main([*command, "--help"]) == 0
         return capsys.readouterr().out
-
-    def commands(text: str) -> list[str]:
-        found = re.search(r"\{([\w,]+)\}", text)
-        return found.group(1).split(",") if found else []
 
     text = page("cli")
     options = set(re.findall(r"--\w+", usage()))
-    for command in commands(usage()):
+    for command in commands(app):
         assert f"`mipwright {command}" in text
         options |= set(re.findall(r"--\w+", usage(command)))
-        for action in commands(usage(command)):
+        for action in commands(app[command]):
             assert f"`mipwright {command} {action}" in text
             options |= set(re.findall(r"--\w+", usage(command, action)))
     assert {k.split()[0] for k in keys(text) if k.startswith("--")} == options

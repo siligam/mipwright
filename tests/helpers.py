@@ -3,8 +3,15 @@
 import numpy as np
 import pandas as pd
 import xarray as xr
+from cyclopts import App
 
 from mipwright.kinds.unstructured_xy import mesh
+
+
+def commands(app: App) -> list[str]:
+    """The names of the commands of ``app``, without ``--help`` and ``--version``."""
+    return [name for name in app if not name.startswith("-")]
+
 
 # The pressure levels an XIOS "pl" file has, in hPa, top first; 950 hPa isn't in plev19.
 LEVELS_HPA = [

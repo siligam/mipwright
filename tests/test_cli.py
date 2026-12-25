@@ -49,3 +49,27 @@ def test_jobs_and_memory_that_make_no_sense_are_refused(capsys, command, options
     with pytest.raises(SystemExit) as err:
         main([command, "run.yaml", *options])
     assert err.value.code == 2 and said in capsys.readouterr().err
+
+
+def test_without_a_command_it_shows_the_help(capsys):
+    assert main([]) == 0
+    assert "Usage: mipwright COMMAND" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("given", "said"),
+    [
+        (["stauts", "run.yaml"], 'Did you mean "status"?'),
+        (["status", "--jsno", "run.yaml"], "Did you mean --json?"),
+        (["run", "--miss", "run.yaml"], "Did you mean --missing?"),  # not taken for --missing
+        (["run"], "RUNFILE"),
+        (["run", "run.yaml", "more"], "more"),
+    ],
+)
+def test_a_wrong_command_is_said_on_standard_error(capsys, given, said):
+    """A script that reads the report, as JSON perhaps, gets nothing else."""
+    with pytest.raises(SystemExit) as err:
+        main(given)
+    got = capsys.readouterr()
+    assert (err.value.code, got.out) == (2, "")
+    assert said in got.err
