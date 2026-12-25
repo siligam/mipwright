@@ -116,6 +116,25 @@ def test_snapshots_that_stop_early_or_start_late_do_not_cover_the_run():
     )
 
 
+def test_a_snapshot_at_the_very_end_does_not_hide_an_early_stop():
+    # The run doesn't write it: it is cut, and so nothing after it would show the gap.
+    until_november = snapshots("1850-01-01T06:00", "1850-12-01T00:00")
+    data = xr.concat([until_november, snapshots("1851-01-01T00:00", "1851-01-01T00:00")], "time")
+    with pytest.raises(MipwrightError) as err:
+        check_years(run_over((1850, 1850)), SIX_HOURLY, data)
+    assert err.value.problems == ("ends 1850-12-01, more than one step (6 h) before 1851-01-01",)
+
+
+@pytest.mark.parametrize("frequency", ["1hr", "3hr", "6hr", "day", "mon"])
+def test_snapshots_at_the_end_of_each_step_cover_the_run(frequency):
+    step = {"1hr": "1h", "3hr": "3h", "6hr": "6h", "day": "1D", "mon": "MS"}[frequency]
+    times = xr.date_range("1850-01-01", "1851-01-01", freq=step)[1:]
+    data = xr.Dataset({"x": ("time", np.zeros(len(times)))}, coords={"time": times})
+    need = SimpleNamespace(branded="x", variables=(SimpleNamespace(frequency=frequency),))
+    cut = check_years(run_over((1850, 1850)), cast(Needs, need), data)
+    assert cut.sizes["time"] == len(times) - 1
+
+
 def test_a_file_from_the_year_before_does_not_hide_a_late_start():
     before = snapshots("1849-01-01T06:00", "1849-12-31T18:00")
     data = xr.concat([before, snapshots("1850-03-01T00:00", "1851-01-01T00:00")], "time")

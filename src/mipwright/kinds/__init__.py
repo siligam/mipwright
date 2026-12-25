@@ -157,6 +157,16 @@ def as_float64(values: np.ndarray) -> np.ndarray:
     return values.astype("float64")
 
 
+def wrapped(lon: np.ndarray) -> np.ndarray:
+    """Longitudes in [0, 360). ``%`` alone gives 360.0 for one just below zero.
+
+    >>> wrapped(np.array([-120.0, -1e-14, 360.0])).tolist()
+    [240.0, 0.0, 0.0]
+    """
+    turned = lon % 360.0
+    return np.where(turned == 360.0, 0.0, turned)
+
+
 def as_seconds(times: np.ndarray, origin: Any = None) -> np.ndarray:
     """Dates (numpy or cftime) as seconds from ``origin`` (default: the first date)."""
     origin = times.flat[0] if origin is None else origin

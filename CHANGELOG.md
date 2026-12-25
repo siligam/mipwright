@@ -22,6 +22,12 @@ it with, or write a new `output.version`.
 - Options have to be written in full. `mipwright run --miss` was taken for `--missing` before, and is refused now.
 - The help is easier to read, and a mistyped command or option gets a suggestion. `mipwright` alone shows the help
   and is no error any more.
+- Fixed: of several pressure levels within 1 Pa of a requested one, mipwright took the first in the file. It takes
+  the nearest now, and refuses two that are equally close. This only matters for levels up to 2 Pa apart, high in
+  the atmosphere.
+- Fixed: snapshots missing at the end of a run weren't noticed if the file also had one at the very end, such as
+  1851-01-01 00:00 for a run over 1850.
+- Fixed: a longitude just below zero, such as -1e-14, was written as 360 instead of 0.
 
 ## 0.3.0 (2026-12-25)
 

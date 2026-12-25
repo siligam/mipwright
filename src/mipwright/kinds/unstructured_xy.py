@@ -25,7 +25,7 @@ import xarray as xr
 from mipwright import canonical
 from mipwright.errors import MipwrightError
 from mipwright.findings import CheckResult
-from mipwright.kinds import Check, as_float64, attrs_problems, lat_lon_parts
+from mipwright.kinds import Check, as_float64, attrs_problems, lat_lon_parts, wrapped
 from mipwright.spec import AxisSpec, VariableSpec
 
 CELL = "i"
@@ -145,7 +145,8 @@ class UnstructuredXY:
             values = as_float64(np.asarray(ds[centre].values))
             edges = as_float64(np.asarray(ds[vertex].values))
             if wrap:
-                values, edges = values % 360.0, around(edges, values % 360.0)
+                values = wrapped(values)
+                edges = around(edges, values)
             coords[out_name(part)] = xr.Variable(CELL, values, aux_attrs(part))
             corners[vertices_name(part)] = xr.Variable((CELL, VERTICES), edges)
 

@@ -928,10 +928,10 @@ def check_years(runfile: RunFile, need: Needs, data: xr.Dataset) -> xr.Dataset:
     """Stage years: the data covers the run's span, ``input.years`` (and ``input.months``) from
     start to end, and is cut to it. With time bounds, from the first day of the span to the first
     day after it; without (snapshots), the first and the last stamp are at most one time step
-    away from them, since a model may stamp at either end of a step; stamps outside the span,
-    from a file read for its last snapshot, don't count. A file missing at
-    either end leaves no gap in the time series, so the reader can't see it. Data beyond the span
-    is no error: it is cut (``cut_to_run``). No time axis: nothing to cover."""
+    away from them, since a model may stamp at either end of a step; stamps outside the span don't
+    count: one from a file read for its last snapshot, or one at the very end, which is cut. A
+    file missing at either end leaves no gap in the time series, so the reader can't see it. Data
+    beyond the span is no error: it is cut (``cut_to_run``). No time axis: nothing to cover."""
     if canonical.TIME not in data.dims:
         return data
     (first, last), (m1, m2) = runfile.years, runfile.months
@@ -939,7 +939,7 @@ def check_years(runfile: RunFile, need: Needs, data: xr.Dataset) -> xr.Dataset:
     values = (data[canonical.TIME_BOUNDS] if bounded else data[canonical.TIME]).values.ravel()
     since, until = _span(runfile)
     if not bounded:
-        values = [t for t in values if since <= clock(t) <= until] or values
+        values = [t for t in values if since <= clock(t) < until] or values
     start, end = min(values), max(values)
     if bounded:
         late, early = clock(start) > since, clock(end) < until

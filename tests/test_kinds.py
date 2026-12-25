@@ -270,12 +270,25 @@ def test_float32_lat_lon_are_read_as_their_decimals():
     assert done["lon_bnds"].values[0].tolist() == [-59.55, 60.45]
 
 
+def test_a_longitude_just_below_zero_is_zero():
+    """-1e-14 % 360 is 360.0 in floating point: the first column would become the last."""
+    ds = canonical_data()
+    ds = ds.assign_coords(lon=[-1e-14, 120.0, 240.0])
+    done = finish(ds, spec("atmos.rsut.tavg-u-hxy-u.mon.glb"))
+    assert done["lon"].values.tolist() == [0.0, 120.0, 240.0]
+    np.testing.assert_array_equal(
+        done["x"].isel(lon=0).sel(lat=60.0), ds["x"].isel(lon=0).sel(lat=60.0)
+    )
+
+
 def test_edges_of_a_single_point_are_refused():
     with pytest.raises(MipwrightError, match="single grid point"):
         edges(np.array([0.0]))
 
 
 # pressure
+
+P19 = "atmos.ta.tavg-p19-hxy-air.mon.glb"
 
 
 def test_pressure_levels_in_pa_in_table_order_without_extras():
@@ -296,6 +309,32 @@ def test_missing_pressure_levels_are_listed():
         MipwrightError, match=r"2 requested level\(s\) not in the data \(Pa\): 92500, 100$"
     ):
         finish(canonical_data(levels=[v for v in LEVELS_HPA if v not in (925, 1)]), s)
+
+
+@pytest.mark.parametrize("extra", [(1.01, 0.99), (0.99, 1.01)])
+def test_the_nearest_of_several_close_levels_is_taken(extra):
+    """The table's tolerance is 1 Pa: levels at 99, 100 and 101 Pa are all close to 100 Pa."""
+    ds = canonical_data(levels=[extra[0], *LEVELS_HPA, extra[1]])
+    done = finish(ds, spec(P19))
+    np.testing.assert_array_equal(
+        done["x"].sel(plev=100.0, lat=0.0, lon=0.0), ds["x"].sel(level=1.0, lat=0.0, lon=0.0)
+    )
+
+
+def test_two_levels_as_close_as_each_other_are_refused():
+    levels = [v for v in LEVELS_HPA if v not in (925, 1)]
+    with pytest.raises(MipwrightError) as err:
+        finish(canonical_data(levels=[*levels, 0.995, 1.005]), spec(P19))
+    assert err.value.message.endswith(
+        "1 requested level(s) not in the data (Pa): 92500; "
+        "1 requested level(s) with two equally close in the data (Pa): 100"
+    )
+
+
+def test_a_level_without_a_value_is_no_level():
+    levels = [v if v != 925 else np.nan for v in LEVELS_HPA]
+    with pytest.raises(MipwrightError, match=r"not in the data \(Pa\): 92500$"):
+        finish(canonical_data(levels=levels), spec(P19))
 
 
 def test_levels_of_another_kind_are_refused():
@@ -464,6 +503,15 @@ def test_native_cells_across_0e_keep_their_shape():
             "vertices_longitude: 1 cell(s) with a corner over 180 deg away",
         )
     }
+
+
+def test_a_native_longitude_just_below_zero_is_zero():
+    ds = native_data()
+    ds = ds.assign_coords(lon=("cell", [-1e-14, 90.0, 180.0, 270.0]))
+    ds["lon_vertices"] = ("cell", "vertex"), ds["lon"].values[:, None] + [-45.0, 45.0, 45.0, -45.0]
+    done = finish(ds, native_spec())
+    assert done["longitude"].values[0] == 0.0
+    np.testing.assert_allclose(done["vertices_longitude"].values[0], [-45.0, 45.0, 45.0, -45.0])
 
 
 # depth

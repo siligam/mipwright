@@ -284,7 +284,8 @@ complete yet, or the span is wrong. For a test on part of a year, set `input.mon
 
 Snapshots have no time bounds, so their stamps are compared. A model may stamp a snapshot at either
 end of a time step. That is why the first and the last one may be up to one step away from the ends
-of the run, and no more. When one may be missing at the start, `diagnose` and the run record
+of the run, and no more. A snapshot at the very end, 1851-01-01 00:00 for a run over 1850, belongs to
+the next run and doesn't count. When one may be missing at the start, `diagnose` and the run record
 say so ([`assumed_start`](records.md#assumptions-in-the-open)):
 
 ```text

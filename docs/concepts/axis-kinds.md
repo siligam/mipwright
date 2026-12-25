@@ -49,6 +49,8 @@ them. The rows next to the poles reach the poles. A region across 0° E is refus
 0 to 360 it falls into two pieces, and bounds would fill the gap between them. The corners of a mesh cell, the edges of an ocean layer and the interval of a mean can't be
 told from their centres. Those must come from the reader, and a kind that misses them stops the
 output. The same goes for pressure levels: they are picked from the data, never interpolated.
+The nearest level counts if it is within the tolerance of the CMIP table (1 Pa), and two equally close ones are
+refused.
 
 ## Every kind brings its checks
 
