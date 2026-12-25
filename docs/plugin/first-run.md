@@ -153,6 +153,7 @@ You will change the plugin after that, and write again. Five commands help with 
 
 ## Checklist
 
+- [ ] [Looked at the output](output.md): snapshots, missing values, definitions and signs.
 - [ ] Entry points for the model and reader (and grid provider). `mipwright plugins` lists them.
 - [ ] `model.yaml`: grids with registered labels, their nominal resolution and a description, one stream per set of files
   (grid, pattern, frequency), every variable in its streams.

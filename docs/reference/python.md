@@ -113,6 +113,7 @@ From `mipwright.model`:
 | Name | What it is for |
 |---|---|
 | `ModelDescription.from_yaml(path)` | reads the model description, for the function an entry point names |
+| `ModelDescription.readable()` | the variables a reader can be asked for, by name, for a test that calls the reader |
 | `Grid`, `ModelVariable` | what a grid provider and a reader are given. Their attributes are the keys of the [model description](model-description.md). |
 | `by_file_name(variables)` | the variables by their name in the files; refuses two that have the same |
 | `year_files(variable, directory, year)` | the files mipwright looks for by itself, for a `files` method that adds to them |
