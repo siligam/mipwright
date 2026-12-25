@@ -1,6 +1,7 @@
 """``mipwright compare``: which files of two versions differ, and by how much."""
 
 import json
+import os
 import shutil
 
 import netCDF4
@@ -64,6 +65,27 @@ def test_another_recipe_and_by_how_much(tmp_path):
     assert output.values[0] is not None and output.values[1] is not None
     assert output.values[1].mean == pytest.approx(1.5 * output.values[0].mean, rel=1e-6)
     assert output.made == ("recipe: was '`2t`', now '`2t` * 1.5'",)
+
+
+@pytest.mark.parametrize("known", [True, False])
+def test_an_input_that_was_corrected_is_named(tmp_path, known):
+    """Unless one of the records is from before they had the state of the inputs (ADR 0048)."""
+    outdata(tmp_path)
+    old = version(tmp_path, "v20260101", select=[TAS])
+    [file] = (tmp_path / "outdata").rglob("*_2t_1851*.nc")
+    date = file.stat().st_mtime - 3600
+    with netCDF4.Dataset(file, "a") as ds:
+        ds["2t"][0] += 1.0
+    os.utime(file, (date, date))
+    new = version(tmp_path, "v20260102", select=[TAS])
+    if not known:
+        [record] = old.glob("*.json")
+        content = json.loads(record.read_text())
+        del content["input_files"]
+        record.write_text(json.dumps(content))
+    output = only(old, new)
+    assert output.state == "different"
+    assert [line.split(": was ")[0] for line in output.made] == ([str(file)] if known else [])
 
 
 def test_one_value_is_found_with_its_place(tmp_path):

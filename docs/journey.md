@@ -214,7 +214,7 @@ This run is short. One of more than 8 GB is written as
 **11. record.** Next to the outputs, under `cmorized/records/v20261221/`, each file gets a run
 record. It has the file's `tracking_id`, so [`mipwright record`](using/records.md#the-record-of-a-file)
 finds it even after the file was renamed. It says which code and which CMIP7 tables made the file, which files were read and from which
-stream, what the recipe was, how the units were converted, how each input was sampled in time and
+stream, their size and date, what the recipe was, how the units were converted, how each input was sampled in time and
 where that came from, the result of every check, and the mean, minimum and maximum of the values.
 Shortened, for a run at the model's real grid size:
 
@@ -236,6 +236,10 @@ Shortened, for a run at the model's real grid size:
       "units": "K",
       "time_method": "mean"
     }
+  },
+  "input_files": {
+    ".../atm_remapped_1m_2t_1850-1850.nc": {"size": 7372800, "modified": "2026-12-20T10:15:00Z"},
+    "...": "..."
   },
   "derived_units": "K",
   "output_units": "K",

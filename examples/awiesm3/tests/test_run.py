@@ -313,7 +313,6 @@ def test_run_file_problems_all_at_once(tmp_path):
 
 
 def test_version_defaults_to_today(tmp_path):
-    from datetime import UTC, datetime
 
     path = runfile(tmp_path, output={"root": "cmorized"})
     loaded = RunFile.load(path, today=datetime(2027, 1, 15, tzinfo=UTC))
@@ -599,35 +598,93 @@ def test_missing_refuses_a_file_with_another_identity(tmp_path):
     )
 
 
-def test_missing_refuses_a_file_older_than_its_input(tmp_path):
+def said(file):
+    """How a message gives the state of ``file``: its size and its date."""
+    [state] = run_module.input_state([file]).values()
+    return f"{state['size']} bytes of {state['modified']}"
+
+
+@pytest.mark.parametrize("seconds", [60, -86400])
+def test_missing_refuses_a_file_whose_input_has_another_date(tmp_path, seconds):
+    """An older date too: ``rsync -a`` and ``cp -p`` keep the date of what they copy (ADR 0048)."""
     again = written_once(tmp_path)
     [file] = (tmp_path / "outdata").rglob("*_2t_1851*.nc")
-    later = file.stat().st_mtime + 60
-    os.utime(file, (later, later))
-    assert again() == (f"{file}: changed after the output was started",)
+    was, date = said(file), file.stat().st_mtime
+    os.utime(file, (date + seconds,) * 2)
+    assert again() == (f"{file}: was {was}, now {said(file)}",)
+    os.utime(file, (date, date))
+    assert again() == ()
 
 
-def test_missing_refuses_a_file_whose_input_changed_while_it_was_made(tmp_path):
+def test_missing_refuses_a_file_whose_input_has_another_size(tmp_path):
+    again = written_once(tmp_path)
+    [file] = (tmp_path / "outdata").rglob("*_2t_1851*.nc")
+    was, date = said(file), file.stat().st_mtime
+    with netCDF4.Dataset(file, "a") as ds:
+        ds.comment = "corrected " * 1000
+    os.utime(file, (date, date))
+    assert again() == (f"{file}: was {was}, now {said(file)}",)
+
+
+def test_reading_an_input_doesnt_change_it(tmp_path):
+    again = written_once(tmp_path)
+    [file] = (tmp_path / "outdata").rglob("*_2t_1851*.nc")
+    xr.load_dataset(file)
+    os.utime(file, (file.stat().st_atime + 60, file.stat().st_mtime))  # only read later
+    assert again() == ()
+
+
+def test_missing_refuses_a_file_whose_input_changed_while_it_was_made(tmp_path, monkeypatch):
+    """The record has what was there before the first file was opened."""
+    outdata(tmp_path)
+    [file] = (tmp_path / "outdata").rglob("*_2t_1851*.nc")
+    was, real = said(file), run_module.read_inputs
+
+    def replaced(*args):
+        data = real(*args)
+        os.utime(file, (file.stat().st_mtime - 60,) * 2)
+        return data
+
+    rf = RunFile.load(runfile(tmp_path, select=[TAS]))
+    with monkeypatch.context() as m:
+        m.setattr(run_module, "read_inputs", replaced)
+        [outcome] = run(rf)
+    assert outcome.error is None
+    [again] = run(rf, missing=True)
+    assert again.error is not None
+    assert again.error.problems == (f"{file}: was {was}, now {said(file)}",)
+
+
+def test_a_record_without_the_input_files_state_is_refused(tmp_path):
     again = written_once(tmp_path)
     [record] = (tmp_path / "cmorized" / "records").glob("v*/*.json")
     content = json.loads(record.read_text())
-    [other] = (tmp_path / "outdata").rglob("*_2t_1850*.nc")
-    [file] = (tmp_path / "outdata").rglob("*_2t_1851*.nc")
-    changed = file.stat().st_mtime
-    os.utime(other, (changed - 3600, changed - 3600))
-    for name, seconds in (("started", -60), ("written", 60)):
-        content[name] = datetime.fromtimestamp(changed + seconds, UTC).isoformat()
+    del content["input_files"]
     record.write_text(json.dumps(content))
-    assert again() == (f"{file}: changed after the output was started",)
+    assert again() == ("input_files: not in the old record",)
 
 
 def test_a_changed_file_in_a_mesh_folder_is_noticed(tmp_path):
     mesh = mesh_diag(tmp_path / "core3")
+
+    def record():
+        return {"grid_path": str(mesh), "input_files": run_module.input_state([mesh])}
+
+    before = record()
     file = min(p for p in mesh.iterdir() if p.is_file())
-    after = datetime.fromtimestamp(file.stat().st_mtime + 60, UTC).isoformat()
-    assert run_module._newer([mesh], after) == []
-    os.utime(file, (file.stat().st_mtime + 120,) * 2)
-    assert run_module._newer([mesh], after) == [f"{file}: changed after the output was started"]
+    was = said(file)
+    os.utime(file, (file.stat().st_mtime - 120,) * 2)
+    (mesh / "another.nc").touch()
+    (mesh / "a_folder").mkdir()  # only the files directly in it count
+    assert run_module.changed_since(before, record()) == sorted(
+        [
+            f"{file}: was {was}, now {said(file)}",
+            f"{mesh / 'another.nc'}: new in the grid's folder",
+        ]
+    )
+    file.unlink()
+    (mesh / "another.nc").unlink()
+    assert run_module.changed_since(before, record()) == [f"{file}: no longer there"]
 
 
 @pytest.mark.parametrize("content", [None, "{", "[]", '{"recipe": "`2t`"}'])

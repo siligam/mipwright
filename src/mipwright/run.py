@@ -1421,11 +1421,14 @@ def changed_since(old: Mapping[str, Any], new: Mapping[str, Any]) -> list[str]:
             )
         elif then[key] != now[key]:
             problems.append(f"{key}: was {then[key]!r}, now {now[key]!r}")
+    if "input_files" in old and "input_files" in new:
+        problems += _files_changed(old, new)
     return problems
 
 
 def _how_made(record: Mapping[str, Any]) -> dict[str, Any]:
-    """The record without what differs from run to run, its sections as ``inputs.2t.units``."""
+    """The record without what differs from run to run, its sections as ``inputs.2t.units``. The
+    state of the input files is compared by ``_files_changed``."""
     flat: dict[str, Any] = {}
 
     def add(prefix: str, value: Any) -> None:
@@ -1435,28 +1438,57 @@ def _how_made(record: Mapping[str, Any]) -> dict[str, Any]:
         else:
             flat[prefix] = value
 
-    own = ("run_file", "output", "tracking_id", "values", "started", "written")
+    own = ("run_file", "output", "tracking_id", "values", "started", "written", "input_files")
     add("", {k: v for k, v in record.items() if k not in own})
     return {k: v for k, v in flat.items() if not (k.startswith("code.") and k.endswith(".commit"))}
 
 
-def _newer(paths: Sequence[Path], started: str) -> list[str]:
-    """The files changed after ``started``, the time in a record: one that changed while the
-    output was made may have been read before. Of a folder (a mesh), the files in it."""
-    then = datetime.fromisoformat(started).timestamp()
-    return [
-        f"{file}: changed after the output was started"
-        for path in paths
-        for file in (sorted(path.iterdir()) if path.is_dir() else [path])
-        if file.is_file() and int(file.stat().st_mtime) > then
-    ]
+def input_state(paths: Iterable[Path]) -> dict[str, dict[str, Any]]:
+    """The size and the modification time, to the second, of each file (ADR 0048); of a folder (a
+    mesh), of the files in it. What isn't there is left out: whoever opens it says so."""
+    state = {}
+    for given in paths:
+        for file in sorted(given.iterdir()) if given.is_dir() else [given]:
+            if file.is_file():
+                stat = file.stat()
+                modified = datetime.fromtimestamp(int(stat.st_mtime), UTC)
+                state[str(file)] = {
+                    "size": stat.st_size,
+                    "modified": modified.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                }
+    return state
+
+
+def _files_changed(then: Mapping[str, Any], now: Mapping[str, Any]) -> list[str]:
+    """The input files of two records that aren't the same any more, by ``input_state``. A file
+    that only one of them has counts if it is in the grid's folder: ``inputs`` lists the others.
+
+    >>> old = {"input_files": {"a.nc": {"size": 5, "modified": "2026-12-20T10:15:00Z"}}}
+    >>> new = {"input_files": {"a.nc": {"size": 5, "modified": "2026-12-01T08:00:00Z"}}}
+    >>> _files_changed(old, new)
+    ['a.nc: was 5 bytes of 2026-12-20T10:15:00Z, now 5 bytes of 2026-12-01T08:00:00Z']
+    """
+    old, new = then["input_files"], now["input_files"]
+    folder = now.get("grid_path")
+    same_grid = folder is not None and folder == then.get("grid_path")
+    problems = []
+    for file in sorted(old.keys() | new.keys()):
+        if file in old and file in new:
+            if old[file] != new[file]:
+                was, is_now = (
+                    f"{s['size']} bytes of {s['modified']}" for s in (old[file], new[file])
+                )
+                problems.append(f"{file}: was {was}, now {is_now}")
+        elif same_grid and Path(folder) in (Path(file), Path(file).parent):
+            how = "new in the grid's folder" if file in new else "no longer there"
+            problems.append(f"{file}: {how}")
+    return problems
 
 
 def keep(
     target: Path,
     record_file: Path,
     record: Mapping[str, Any],
-    inputs: Sequence[Path],
     changed: Callable[[], list[str]],
     own_files: Callable[[], Mapping[str, Sequence[Path]]],
     *,
@@ -1468,15 +1500,16 @@ def keep(
     ``record`` is ``planned_record``'s, so only what that says is compared."""
     try:
         old = json.loads(record_file.read_text(encoding="utf-8"))
-        if not isinstance(old, dict):
+        if not isinstance(old, dict) or "inputs" not in old:
             raise ValueError("not a record")
         then = _planned_part(old) if planned else old
         if later := _added_since(then, record):
             own = {str(f) for files in own_files().values() for f in files}
             if not own & later:
                 record = _as_shorter_run(then, record)
-                inputs = [f for f in inputs if str(f) not in later]
-        problems = changed_since(then, record) + _newer(inputs, old["started"])
+        problems = changed_since(then, record)
+        if "input_files" not in old:
+            problems.append("input_files: not in the old record")
     except (OSError, ValueError, KeyError, TypeError) as err:
         raise MipwrightError(
             "edge",
@@ -1531,7 +1564,10 @@ def _as_shorter_run(then: Mapping[str, Any], now: Mapping[str, Any]) -> dict[str
     return {**same, "inputs": inputs}
 
 
-_PLANNED = ("mipwright", "cmip", "code", "model_facts", "model", "branded", "recipe", "grid_path")
+_PLANNED = (
+    *("mipwright", "cmip", "code", "model_facts", "model", "branded", "recipe"),
+    *("grid_path", "input_files"),
+)
 _PLANNED_INPUT = ("stream", "files", "grid", "path")
 
 
@@ -1579,6 +1615,7 @@ def planned_record(
             **{f: {"grid": grid.name, "path": str(grid.path)} for f in need.fields},
         },
         **({"grid_path": str(grid.path)} if grid.path else {}),
+        "input_files": input_state(files_read(need, by_variable)),
     }
 
 
@@ -1635,7 +1672,7 @@ def _one(
     forget_peak()
     ready = _prepare(runfile, model, found, branded, missing)
     for target in ready.pieces:
-        # ``started`` stays the output's: its inputs were opened then, for the last file too
+        # ``started`` and ``input_files`` stay the output's: its inputs were opened then
         there.append(ready.kept.get(target) or _write_one(runfile, found, ready, target))
     return Outcome(branded, tuple(there), warnings=ready.warnings, units=ready.units)
 
@@ -1655,6 +1692,7 @@ def _prepare(
     need = needs(runfile.recipes, model, found, branded)
     spec = compile_spec(found, need)
     by_variable = find_files(runfile, model, found, need)
+    planned = planned_record(runfile, model, found, need, by_variable)  # before a file is opened
     data = read_inputs(model, found, need, by_variable)
     data = check_years(runfile, need, data)
     timing = check_time(found, need, data, spec)
@@ -1663,7 +1701,6 @@ def _prepare(
     finished = finish_output(found, need, data, spec, timing)
     assumed_start = start_assumption(runfile, need, data)
     assumed_time = [a for n, m in methods.items() if (a := timemethod.assumption(n, m))]
-    planned = planned_record(runfile, model, found, need, by_variable)
     record = {
         **planned,
         "inputs": {
@@ -1704,7 +1741,6 @@ def _prepare(
                 target,
                 records / f"{target.stem}.json",
                 record,
-                files_read(need, by_variable),
                 partial(changed_attributes, target, spec, runfile.identity, grid_said),
                 partial(find_files, runfile, model, found, need, years_in_name(target)),
             )
