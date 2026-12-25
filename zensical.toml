@@ -10,6 +10,7 @@ edit_uri = "edit/main/docs/"
 docs_dir = "docs"
 site_dir = "site"
 extra_css = ["stylesheets/extra.css"]
+extra_javascript = ["javascripts/version.js"]
 nav = [
   { "Home" = "index.md" },
   { "Getting started" = [
