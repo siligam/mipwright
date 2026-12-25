@@ -4,7 +4,7 @@ Readers bring model output to this form; recipes and finishing only ever see it.
 names and quirks stop at the reader. The form, by role:
 
 - **time**: dimension and coordinate ``time``; optional ``time_bounds`` (``time``, ``bound``).
-- **horizontal**, one of two layouts:
+- **horizontal**, in degrees, one of two layouts:
   regular: dimensions ``lat`` and ``lon`` with 1-D coordinates of the same name;
   unstructured: dimension ``cell`` with coordinates ``lat(cell)`` and ``lon(cell)``, optional
   ``lat_vertices`` and ``lon_vertices`` (``cell``, ``vertex``).
@@ -174,7 +174,7 @@ def problems(ds: xr.Dataset) -> list[str]:
     for dim in sorted(str(d) for d in ds.dims):
         if dim not in DIMS:
             found.append(f"dimension {dim!r} is not canonical (known: {', '.join(sorted(DIMS))})")
-    found += _time(ds) + _horizontal(ds) + _vertical(ds) + _variables(ds)
+    found += _time(ds) + _horizontal(ds) + _degrees(ds) + _vertical(ds) + _variables(ds)
     return found
 
 
@@ -217,6 +217,25 @@ def _horizontal(ds: xr.Dataset) -> list[str]:
                 found.append(f"dimension {name!r} needs a 1-D coordinate {name}({name})")
         return found
     return []
+
+
+def _degrees(ds: xr.Dataset) -> list[str]:
+    """Coordinates that look like radians (ICON writes them). Finishing calls every number degrees,
+    and turns negative longitudes to just below 360, so it has to be noticed before."""
+    if LAT not in ds.variables or LON not in ds.variables:
+        return []
+    lat, lon = (np.asarray(ds[name].values) for name in (LAT, LON))
+    lat, lon = lat[np.isfinite(lat)], lon[np.isfinite(lon)]
+    if not lat.size or not lon.size:
+        return []
+    south, north, west, east = lat.min(), lat.max(), lon.min(), lon.max()
+    slack = 1e-6  # float32 rounds pi up
+    if max(-south, north) > np.pi / 2 + slack or not np.pi < east - west <= 2 * np.pi + slack:
+        return []
+    return [
+        f"{LAT} spans {south:.3g} to {north:.3g} and {LON} {west:.3g} to {east:.3g}: "
+        "radians? (a global grid in degrees spans more)"
+    ]
 
 
 def _vertical(ds: xr.Dataset) -> list[str]:

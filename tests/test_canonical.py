@@ -60,6 +60,28 @@ def test_both_layouts_at_once_is_a_problem():
     assert any("both 'cell' and 'lat'" in p for p in canonical.problems(ds))
 
 
+@pytest.mark.parametrize("dtype", ["float64", "float32"])
+@pytest.mark.parametrize("make", [regular, unstructured])
+def test_a_global_grid_in_radians_is_a_problem(make, dtype):
+    ds = make()
+    turned = {n: ds[n].copy(data=np.radians(ds[n].values).astype(dtype)) for n in ("lat", "lon")}
+    [found] = canonical.problems(ds.assign_coords(turned))
+    assert "radians? (a global grid in degrees spans more)" in found
+
+
+def test_radians_from_pole_to_pole_around_the_globe_are_noticed_in_float32():
+    ds = unstructured()
+    ds["lat"] = "cell", np.linspace(-np.pi / 2, np.pi / 2, 4, dtype="float32")
+    ds["lon"] = "cell", np.linspace(-np.pi, np.pi, 4, dtype="float32")
+    assert len(canonical.problems(ds)) == 1
+
+
+def test_a_small_region_in_degrees_and_missing_centres_are_not_radians():
+    ds = regular()
+    assert canonical.problems(ds.assign_coords(lat=[0.0, 1.0], lon=[10.0, 11.0, 12.0])) == []
+    assert canonical.problems(ds.assign_coords(lat=[np.nan] * 2)) == []
+
+
 def test_level_needs_kind_and_direction():
     ds = ocean()
     ds["level"].attrs = {"units": "m"}

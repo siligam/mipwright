@@ -166,14 +166,14 @@ couldn't run on everything, because a read failed for example. Its message says 
 |---|---|
 | `files_found` | the year's files exist |
 | `read` | the reader reads them without an error |
-| `canonical` | the dataset is canonical, on the grid's layout |
+| `canonical` | the dataset is canonical, on the grid's layout, and not in radians |
 | `lazy` | no data was loaded into memory |
 | `units` | units are CF, and units not from the file say why |
 | `model_facts` | `accumulated` and `mask` reached the data, and the file's calendar and time method are the description's |
 | `time_order` | times increase |
 | `time_bounds` | each time is inside its bounds, without gaps between them; instantaneous data has none |
 | `year_covered` | the data covers the year from its first day to its last |
-| `coordinates` | latitudes and longitudes are in range, and not in radians |
+| `coordinates` | latitudes and longitudes are in range |
 
 ### Reviews
 

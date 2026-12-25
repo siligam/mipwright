@@ -260,6 +260,17 @@ One of the two is wrong. Find out which calendar the model ran with. If it's the
 files, correct `calendar` in the model description. If the files name it wrongly, the reader has
 to set the right one.
 
+### Coordinates in radians
+
+```text
+  read     failed
+    [canonical] the xios reader returned a dataset that isn't canonical
+    lat spans -1.56 to 1.56 and lon 0.00785 to 6.28: radians? (a global grid in degrees spans more)
+```
+
+The reader has to convert the centres and corners of the cells to degrees. mipwright can only tell for a
+grid that goes around the globe.
+
 ### The run file doesn't say where a grid's files are
 
 ```text

@@ -56,7 +56,8 @@ The rows that aren't plain renames are the interesting ones:
 - **Carry the model facts.** Copy `accumulated` and `mask` from the description onto the data
   variable, and the file's time method to `time_method`. (A run refuses a variable with a mask
   for now; set values that aren't valid to missing.)
-- **Coordinates in degrees.** If your model writes radians, convert centres and corners.
+- **Coordinates in degrees.** If your model writes radians, convert centres and corners. A run
+  refuses a global grid in radians.
 - **End with `canonical.require(ds, "the <name> reader")`.** It lists every way the dataset
   isn't canonical, all at once.
 
@@ -139,14 +140,14 @@ and it is all AWI-ESM3's means need.
     |-------|---------------|
     | `files_found` | the files for the year exist |
     | `read` | the reader reads them without an error |
-    | `canonical` | the dataset is canonical, and its layout is the grid's |
+    | `canonical` | the dataset is canonical, its layout is the grid's, and its coordinates aren't in radians |
     | `lazy` | `read` loaded no data into memory |
     | `units` | every unit parses, and units not from the file say why |
     | `model_facts` | `accumulated` and `mask` reach the data, and the file's calendar and time method are the description's |
     | `time_order` | time stamps strictly increase |
     | `time_bounds` | each step lies in its bounds, the intervals join without gaps, and only snapshots go without bounds |
     | `year_covered` | the data covers the whole year, January 1st to January 1st; without time bounds, no step is missing |
-    | `coordinates` | latitudes, longitudes and corners are in range, and not in radians |
+    | `coordinates` | latitudes, longitudes and corners are in range |
 
     A reader that misses the December file fails `year_covered` with "ends 1990-12-01, before
     1991-01-01". The checks read attributes and coordinates only, never data values, so they

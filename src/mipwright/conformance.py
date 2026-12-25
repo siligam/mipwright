@@ -10,7 +10,8 @@ with every problem found:
 
   ``files_found``  the files for the year exist (``FileFinder``, or ``files`` with ``{year}``);
   ``read``         the reader reads them without an error;
-  ``canonical``    the dataset is canonical and its layout is the grid's;
+  ``canonical``    the dataset is canonical and its layout is the grid's; a global grid in
+                   radians isn't (ICON writes radians; mipwright's canonical form is degrees);
   ``lazy``         no data variable is loaded into memory by ``read``;
   ``units``        every data variable's units parse, and units not from the file say why;
   ``model_facts``  ``accumulated`` and ``mask`` from the description reach the data, and a
@@ -22,8 +23,7 @@ with every problem found:
   ``year_covered`` the year is covered from its first to its last day: a model that stamps a
                    mean at the end of its interval keeps December in next year's first file,
                    and its reader must find it there;
-  ``coordinates``  latitudes and longitudes (and cell corners) are in range, and a global grid
-                   isn't in radians (ICON writes radians; mipwright's canonical form is degrees).
+  ``coordinates``  latitudes and longitudes (and cell corners) are in range.
 
 - ``sign_review``: the outputs whose CMIP table fixes a sign (``positive``), with their recipes,
   for someone who knows the model's convention to check; files can't tell.
@@ -497,7 +497,6 @@ def _covered_by_stamps(
 
 def _coordinates(data: xr.Dataset) -> list[str]:
     found = []
-    spans: dict[str, tuple[float, float]] = {}
     for names, low, high in (
         ((canonical.LAT, canonical.VERTICES[0]), -90.0, 90.0),
         ((canonical.LON, canonical.VERTICES[1]), -360.0, 360.0),
@@ -508,15 +507,9 @@ def _coordinates(data: xr.Dataset) -> list[str]:
             values = np.asarray(data[name].values, dtype="float64")
             if not values.size:
                 continue
-            spans[name] = lo, hi = float(np.nanmin(values)), float(np.nanmax(values))
+            lo, hi = float(np.nanmin(values)), float(np.nanmax(values))
             if not (lo >= low and hi <= high):
                 found.append(f"{name} spans {lo:g} to {hi:g}, outside [{low:g}, {high:g}]")
-    lat, lon = spans.get(canonical.LAT), spans.get(canonical.LON)
-    if lat and lon and max(map(abs, lat)) <= np.pi / 2 and np.pi < lon[1] - lon[0] <= 2 * np.pi:
-        found.append(
-            f"lat spans {lat[0]:.3g} to {lat[1]:.3g} and lon {lon[0]:.3g} to {lon[1]:.3g}: "
-            "radians? (a global grid in degrees spans more)"
-        )
     return found
 
 
