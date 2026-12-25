@@ -10,31 +10,39 @@ After any update, `mipwright status` and `mipwright run --missing` call the file
 out of date, because another version made them. Finish a set of outputs with the version you started
 it with, or write a new `output.version`.
 
-## Unreleased
+## 0.4.0 (2026-12-25)
 
+What you may have to change:
+
+- Options have to be written in full. `mipwright run --miss` was taken for `--missing` before, and is refused now.
+- Mistakes are found earlier: units that can't be read in a model description, `true` or `None` in a recipe, `true`
+  as a year or month, and an `output.version` that is no date, such as `v20261322`.
+- The conformance kit also checks that each grid provider is one and has the name it is registered under. It accepts
+  `units_source: file` without a note, and says when the data has no time steps.
+
+What is new:
+
+- `mipwright watch run.yaml` shows the status on a full screen and keeps it up to date while a run goes on. It
+  needs Textual, which `mipwright[tui]` installs.
 - `mipwright status` and `mipwright run --missing` notice an input file that was replaced by one with an older
   date, as `rsync -a` and `cp -p` do it. The run record now has the size and date of each input file and each file
   of the grid (`input_files`), and the message gives both, before and now.
 - `mipwright compare` names the input files that differ between the two versions.
-- `mipwright watch run.yaml` shows the status on a full screen and keeps it up to date while a run goes on. It
-  needs Textual, which `mipwright[tui]` installs.
-- `mipwright status` and `mipwright run --missing` are faster when many outputs are there already.
-- Options have to be written in full. `mipwright run --miss` was taken for `--missing` before, and is refused now.
-- The help is easier to read, and a mistyped command or option gets a suggestion. `mipwright` alone shows the help
-  and is no error any more.
 - `mipwright status` still shows why an output failed, or that its file is gone, if a later run was stopped or killed
   before it got to that output.
-- Mistakes are found earlier: units that can't be read in a model description, `true` or `None` in a recipe, `true`
-  as a year or month, and an `output.version` that is no date, such as `v20261322`.
+- `mipwright status` and `mipwright run --missing` are faster when many outputs are there already.
+- The help is easier to read, and a mistyped command or option gets a suggestion. `mipwright` alone shows the help
+  and is no error any more.
 - An output with more than 4.3 GB in one time step is refused with a message that says so.
-- The conformance kit also checks that each grid provider is one and has the name it is registered under. It accepts
-  `units_source: file` without a note, and says when the data has no time steps.
-- Fixed: of several pressure levels within 1 Pa of a requested one, mipwright took the first in the file. It takes
+
+What is fixed:
+
+- Of several pressure levels within 1 Pa of a requested one, mipwright took the first in the file. It takes
   the nearest now, and refuses two that are equally close. This only matters for levels up to 2 Pa apart, high in
   the atmosphere.
-- Fixed: snapshots missing at the end of a run weren't noticed if the file also had one at the very end, such as
+- Snapshots missing at the end of a run weren't noticed if the file also had one at the very end, such as
   1851-01-01 00:00 for a run over 1850.
-- Fixed: a longitude just below zero, such as -1e-14, was written as 360 instead of 0.
+- A longitude just below zero, such as -1e-14, was written as 360 instead of 0.
 
 ## 0.3.0 (2026-12-25)
 
