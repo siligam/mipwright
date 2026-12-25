@@ -33,8 +33,7 @@ Change that too.
 - `AGENTS.md` names a file that isn't there;
 - an example run file on any page doesn't load;
 - an entry of the run record isn't explained in [Files and records](../using/records.md);
-- a link in a picture goes nowhere, or is written `href` and not `xlink:href`, which breaks the site's
-  navigation;
+- a link in a picture goes nowhere;
 - a word in the glossary is on no page.
 
 `examples/awiesm3/tests/test_quickstart.py` runs the [quick start](../quickstart.md) and compares what is

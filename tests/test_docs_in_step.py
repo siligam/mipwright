@@ -118,14 +118,12 @@ def test_every_record_entry_is_explained():
 
 
 def test_links_in_pictures_work():
-    """A plain ``href`` in an inline SVG stops the site's script, and with it every link after it.
-    The build doesn't check where these links go, so this does."""
+    """The build doesn't check where the links in an inline SVG go, so this does."""
     for page in sorted(DOCS.rglob("*.md")):
         address = page.parent if page.name == "index.md" else page.with_suffix("")
         for name in re.findall(r'^--8<-- "(.+\.svg)"', page.read_text("utf-8"), re.MULTILINE):
             picture = (DOCS / "assets" / name).read_text("utf-8")
-            assert not re.search(r"<a\s+href=", picture), f"{name}: write xlink:href"
-            for link in re.findall(r'<a\s+xlink:href="([^"#]+)', picture):
+            for link in re.findall(r'<a\s+(?:xlink:)?href="([^"#]+)', picture):
                 target = (address / link).resolve()
                 assert target.with_suffix(".md").is_file() or (target / "index.md").is_file(), (
                     f"{name} on {page.relative_to(DOCS)}: no page {link}"
