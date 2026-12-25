@@ -17,10 +17,12 @@ import yaml
 from test_run import IDENTITY, RSUT, TA, TAS, outdata, runfile
 from xios_files import mesh_diag
 
+from mipwright import fingerprint, provenance, stages
 from mipwright import history as history_module
 from mipwright import run as run_module
 from mipwright.cli import main
-from mipwright.run import RunFile, run
+from mipwright.run import run
+from mipwright.runfile import RunFile
 from mipwright.status import OutputStatus, RunStatus, status
 
 
@@ -68,7 +70,7 @@ def test_no_input_is_read(tmp_path, monkeypatch):
         return real(file, **kwargs)
 
     monkeypatch.setattr(xr, "open_dataset", noted)
-    monkeypatch.setattr(run_module, "read_inputs", lambda *a: pytest.fail("input was read"))
+    monkeypatch.setattr(stages, "read_inputs", lambda *a: pytest.fail("input was read"))
     states(tmp_path, select=[TAS])
     assert opened == [outcome.path]
 
@@ -139,9 +141,9 @@ def test_out_of_date_is_what_missing_refuses(tmp_path, change, said):
 def test_other_code_is_out_of_date(tmp_path, monkeypatch):
     outdata(tmp_path)
     run(RunFile.load(runfile(tmp_path, select=[TAS])))
-    real = run_module.fingerprint.of_package
+    real = fingerprint.of_package
     monkeypatch.setattr(
-        run_module.fingerprint, "of_package", lambda name: {**real(name), "source": "sha256:new"}
+        fingerprint, "of_package", lambda name: {**real(name), "source": "sha256:new"}
     )
     [(state, why)] = states(tmp_path, select=[TAS]).values()
     assert state == "out of date"
@@ -340,7 +342,7 @@ def test_what_status_leaves_out_of_a_record_follows_from_the_rest(tmp_path):
     run(RunFile.load(runfile(tmp_path, select=[RSUT])))
     [file] = (tmp_path / "cmorized" / "records").glob("v*/*.json")
     record = json.loads(file.read_text())
-    left_out = record.keys() - run_module._planned_part(record).keys()
+    left_out = record.keys() - provenance._planned_part(record).keys()
     assert left_out == {
         # not how it was made
         *("run_file", "output", "tracking_id", "values", "started", "written"),

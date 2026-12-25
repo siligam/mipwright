@@ -13,8 +13,8 @@ from helpers import canonical_data, native_data
 from mipwright.errors import MipwrightError
 from mipwright.kinds.time import STEP_DAYS
 from mipwright.model import FREQUENCIES, ModelDescription
-from mipwright.run import Needs, Plugins, check_frequency, check_steps, needs
 from mipwright.spec import VariableSpec
+from mipwright.stages import Needs, Plugins, check_frequency, check_steps, needs
 
 
 class Unused:

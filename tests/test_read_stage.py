@@ -12,7 +12,7 @@ from helpers import canonical_data
 
 from mipwright.errors import MipwrightError
 from mipwright.model import Geometry, ModelDescription
-from mipwright.run import Needs, Plugins, _with_fields, needs, read_inputs
+from mipwright.stages import Needs, Plugins, _with_fields, needs, read_inputs
 
 
 class WithGaps:
@@ -137,7 +137,7 @@ def test_problems_of_several_plugin_groups_are_reported_together(monkeypatch):
             raise MipwrightError("plugin", f"{group}: plugins that don't load", ("x: ImportError",))
         return {}
 
-    monkeypatch.setattr("mipwright.run.plugins.load", load)
+    monkeypatch.setattr("mipwright.plugins.load", load)
     with pytest.raises(MipwrightError) as err:
         Plugins.installed()
     assert [p.split(":")[0] for p in err.value.problems] == ["mipwright.readers", "mipwright.kinds"]

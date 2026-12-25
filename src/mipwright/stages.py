@@ -1,0 +1,737 @@
+"""The stages of one output, from its recipe to the finished dataset; nothing is written here.
+
+``run`` and ``diagnose`` call the same stages in the same order (ADR 0012): recipe parsed against
+the model's variables (``needs``), spec compiled with the horizontal kind of the grid's layout
+(``compile_spec``), files found (``find_files``), read by the model's reader (``read_inputs``),
+checked to cover the run's years and cut to them (``check_years``), time steps and time methods
+checked (``check_time``), units checked against the spec before computing (``check_units``), recipe
+evaluated and finished (``finish_output``). Each raises one ``MipwrightError`` with every problem
+it found.
+"""
+
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import xarray as xr
+
+from mipwright import canonical, plugins, timemethod
+from mipwright.canonical import Clock, clock, days_from
+from mipwright.errors import MipwrightError
+from mipwright.finish import Finished, finish
+from mipwright.kinds import AxisKind, as_seconds
+from mipwright.kinds.time import STEP_DAYS, step_days
+from mipwright.model import (
+    IN_FILE,
+    Geometry,
+    Grid,
+    GridProvider,
+    ModelDescription,
+    ModelVariable,
+    Reader,
+    file_finder,
+)
+from mipwright.recipe import Operation, Recipe, non_linear_uses, parse
+from mipwright.recipe.evaluate import derive_units, evaluate, time_periods
+from mipwright.recipe.timemean import Periods
+from mipwright.runfile import RunFile
+from mipwright.spec import VariableSpec
+from mipwright.spec.compile import compile_variable
+from mipwright.units import Conversion, Unit, conversion, scale_assumption, to_cf
+from mipwright.write import GridIdentity, path, split, time_range
+
+
+@dataclass(frozen=True)
+class Plugins:
+    """Everything a run looks up by name."""
+
+    models: Mapping[str, object]
+    readers: Mapping[str, Reader]
+    grids: Mapping[str, GridProvider]
+    kinds: Mapping[str, AxisKind]
+    operations: Mapping[str, Operation]
+
+    @classmethod
+    def installed(cls) -> Plugins:
+        """The plugins of every installed package; the problems of all groups are raised at once."""
+        loaded: dict[str, dict[str, Any]] = {}
+        errors: list[MipwrightError] = []
+        for group in ("models", "readers", "grids", "kinds", "operations"):
+            try:
+                loaded[group] = plugins.load(f"mipwright.{group}")
+            except MipwrightError as err:
+                errors.append(err)
+        if len(errors) == 1:
+            raise errors[0]
+        if errors:
+            raise MipwrightError(
+                "plugin",
+                f"{len(errors)} plugin groups with problems",
+                tuple(f"{e.message}: {p}" for e in errors for p in e.problems),
+            )
+        return cls(**loaded)
+
+
+def model_description(found: object, name: str) -> ModelDescription:
+    """A registered model is a description or a function returning one."""
+    model = found() if callable(found) else found
+    if not isinstance(model, ModelDescription):
+        raise MipwrightError(
+            "plugin", f"model {name!r} is a {type(model).__name__}, not a ModelDescription"
+        )
+    return model
+
+
+def chosen_model(runfile: RunFile, found: Plugins) -> ModelDescription:
+    """The model the run file names, with the grid paths it gives."""
+    if runfile.model not in found.models:
+        raise MipwrightError(
+            "plugin",
+            f"no model {runfile.model!r}; registered: {', '.join(sorted(found.models)) or 'none'}",
+        )
+    model = model_description(found.models[runfile.model], runfile.model)
+    from_files = sorted(n for n, g in model.grids.items() if g.provider != IN_FILE.name)
+    known = ", ".join(from_files) or "none"
+    problems = tuple(
+        f"input.grids.{name}: {model.name} has no grid of that name built from files of its own "
+        f"(such grids: {known})"
+        for name in runfile.grid_paths
+        if name not in from_files
+    )
+    if problems:
+        raise MipwrightError("edge", f"{runfile.path}: problems in the run file", problems)
+    given = {n: replace(model.grids[n], path=str(p)) for n, p in runfile.grid_paths.items()}
+    return replace(model, grids={**model.grids, **given})
+
+
+@dataclass(frozen=True)
+class Needs:
+    """What one output needs from the model: its recipe, the model variables and grid fields it
+    reads, and the one grid they are on. ``streams`` says, for each variable, which stream it is
+    read from and why (ADR 0020)."""
+
+    branded: str
+    recipe: Recipe
+    variables: tuple[ModelVariable, ...]
+    fields: tuple[str, ...]
+    grid: Grid
+    streams: Mapping[str, str] = field(default_factory=dict)
+
+
+# The stages of one output, in order. ``run`` stops an output at the first stage that raises;
+# each stage raises one MipwrightError with every problem it found.
+
+
+def needs(
+    recipes: Mapping[str, str], model: ModelDescription, found: Plugins, branded: str
+) -> Needs:
+    """Stage recipe: parse the output's recipe, choose the stream each variable is read from
+    (by the output's frequency, the fourth part of its branded name; ADR 0020), find its grid
+    and the plugins it needs."""
+    recipe = parse(recipes[branded], model.inputs(), found.operations)
+    fields = tuple(n for n in recipe.inputs if model.field_grid(n))
+    parts = branded.split(".")
+    frequency = parts[3] if len(parts) == 5 else None
+    chosen: dict[str, tuple[str, str]] = {}
+    unchosen: list[str] = []
+    for n in recipe.inputs:
+        if n not in fields:
+            try:
+                chosen[n] = model.choose_stream(n, frequency)
+            except MipwrightError as err:
+                unchosen.append(err.message)
+    if unchosen:
+        raise MipwrightError("recipe", f"{branded}: no stream for an input", tuple(unchosen))
+    variables = tuple(model.resolve(n, frequency) for n in chosen)
+    _refuse_masks(branded, {v.name: v.mask for v in variables})
+    on = {v.grid for v in variables} | {g.name for f in fields if (g := model.field_grid(f))}
+    if len(on) != 1:
+        raise MipwrightError(
+            "model", f"{branded}: inputs on {len(on)} grids ({', '.join(sorted(on))})"
+        )
+    grid = model.grids[on.pop()]
+    absent = []
+    if variables and model.reader not in found.readers:
+        absent.append(f"no reader {model.reader!r} for model {model.name!r}")
+    if grid.provider not in found.grids:
+        absent.append(f"no grid provider {grid.provider!r} for grid {grid.name!r}")
+    if absent:
+        raise MipwrightError("plugin", "; ".join(absent))
+    streams = {n: f"{s} ({why})" for n, (s, why) in chosen.items()}
+    return Needs(branded, recipe, variables, fields, grid, streams)
+
+
+def _refuse_masks(branded: str, masks: Mapping[str, str | None]) -> None:
+    """Refuse inputs that are valid only where a mask is true: nothing applies the mask yet, so
+    what the model wrote outside it would be written as data."""
+    masked = tuple(f"{n}: mask {m!r}" for n, m in sorted(masks.items()) if m is not None)
+    if masked:
+        raise MipwrightError(
+            "model",
+            f"{branded}: masks are not applied yet; the reader must leave out (set to missing) the "
+            "values that are not valid, and the model description must name no mask",
+            masked,
+        )
+
+
+def find_files(
+    runfile: RunFile,
+    model: ModelDescription,
+    found: Plugins,
+    need: Needs,
+    years: tuple[int, int] | None = None,
+) -> dict[str, list[Path]]:
+    """Stage files: each model variable's files for the run's years, or for ``years`` of them;
+    all must exist."""
+    first, last = years or runfile.years
+    reader = found.readers.get(model.reader)
+    find = file_finder(reader)
+    by_variable = {
+        v.name: list(  # each file once: a year's files may include one of the year before
+            dict.fromkeys(
+                f for y in range(first, last + 1) for f in find(v, runfile.input_directory, y)
+            )
+        )
+        for v in need.variables
+    }
+    missing = [f for f in _distinct(by_variable) if not f.is_file()]
+    if missing:
+        raise MipwrightError(
+            "model",
+            f"{need.branded}: {len(missing)} input file(s) missing",
+            tuple(str(f) for f in missing),
+        )
+    return by_variable
+
+
+def read_inputs(
+    model: ModelDescription, found: Plugins, need: Needs, by_variable: Mapping[str, list[Path]]
+) -> xr.Dataset:
+    """Stage read: the reader's dataset with the grid's fields, required canonical. Where the
+    model description says what a missing value means (``missing_means``), it is filled in,
+    lazily, and the variable says so (``missing_means``, ``missing_note``; ADR 0016). The files'
+    calendar must be the description's (``canonical.calendar_problem``)."""
+    geometry = found.grids[need.grid.provider].geometry(need.grid, None)
+    absent = [f for f in need.fields if f not in geometry.fields]
+    if absent:
+        raise MipwrightError(
+            "plugin",
+            f"{need.branded}: grid provider {need.grid.provider!r} gave no {', '.join(absent)}",
+        )
+    if need.variables:
+        data = found.readers[model.reader].read(_distinct(by_variable), need.variables, geometry)
+        data = _with_fields(data, geometry, need)
+    else:  # a fixed field: the grid is all there is
+        data = _grid_only(geometry, need.fields)
+    data = canonical.require(data, f"grid {need.grid.name!r} with fields")
+    _refuse_masks(need.branded, {v.name: data[v.name].attrs.get("mask") for v in need.variables})
+    if problem := canonical.calendar_problem(data, model.calendar):
+        raise MipwrightError("model", f"{need.branded}: {problem}")
+    for v in need.variables:
+        if v.missing_means is not None:
+            attrs = dict(data[v.name].attrs)
+            attrs |= {
+                "missing_means": v.missing_means.value,
+                "missing_note": v.missing_means.reason,
+            }
+            data[v.name] = data[v.name].fillna(v.missing_means.value).assign_attrs(attrs)
+    if canonical.layout(data) != need.grid.layout:
+        raise MipwrightError(
+            "model",
+            f"{need.branded}: grid {need.grid.name!r} is {need.grid.layout}, "
+            f"the data read is {canonical.layout(data) or 'without a horizontal dimension'}",
+        )
+    return data
+
+
+def _with_fields(data: xr.Dataset, geometry: Geometry, need: Needs) -> xr.Dataset:
+    """``data`` with the grid's fields, cell by cell and level by level. xarray would line them up
+    by exact coordinate value and leave a level out where the file's (float32) and the grid's
+    differ in the last digit; here the sizes must be the same and the coordinates agree."""
+    problems = []
+    fields = {}
+    for name in need.fields:
+        given = geometry.fields[name]
+        for dim in map(str, given.dims):
+            if dim not in data.dims:
+                continue
+            if data.sizes[dim] != given.sizes[dim]:
+                problems.append(f"{name}: {given.sizes[dim]} on {dim}, the data {data.sizes[dim]}")
+            elif dim in data.coords and dim in given.coords:
+                have, want = (np.asarray(x[dim].values, "float64") for x in (data, given))
+                if not np.allclose(have, want, rtol=1e-6, atol=1e-6):
+                    problems.append(f"{name}: its {dim} values are not the data's")
+        ours = [c for c in given.coords if c in data.coords]
+        fields[name] = given.drop_vars(ours)
+    if problems:
+        raise MipwrightError(
+            "model",
+            f"{need.branded}: the fields of grid {need.grid.name!r} don't fit the data",
+            tuple(problems),
+        )
+    return data.assign(fields)
+
+
+def longest_step(frequencies: Iterable[str], calendar: str | None) -> float:
+    """The longest time step of any of ``frequencies``, in days.
+
+    >>> longest_step(["mon", "day"], "standard"), longest_step(["mon"], "360_day")
+    (31.0, 30.0)
+    """
+    return max(step_days(f, calendar)[1] for f in frequencies)
+
+
+def check_years(runfile: RunFile, need: Needs, data: xr.Dataset) -> xr.Dataset:
+    """Stage years: the data covers the run's span, ``input.years`` (and ``input.months``) from
+    start to end, and is cut to it. With time bounds, from the first day of the span to the first
+    day after it; without (snapshots), the first and the last stamp are at most one time step
+    away from them, since a model may stamp at either end of a step; stamps outside the span don't
+    count: one from a file read for its last snapshot, or one at the very end, which is cut. A
+    file missing at either end leaves no gap in the time series, so the reader can't see it. Data
+    beyond the span is no error: it is cut (``cut_to_run``). No time axis: nothing to cover."""
+    if canonical.TIME not in data.dims:
+        return data
+    (first, last), (m1, m2) = runfile.years, runfile.months
+    bounded = canonical.TIME_BOUNDS in data
+    values = (data[canonical.TIME_BOUNDS] if bounded else data[canonical.TIME]).values.ravel()
+    since, until = _span(runfile)
+    if not bounded:
+        values = [t for t in values if since <= clock(t) < until] or values
+    start, end = min(values), max(values)
+    if bounded:
+        late, early = clock(start) > since, clock(end) < until
+        far = ""
+    else:
+        frequencies = [v.frequency for v in need.variables if v.frequency in STEP_DAYS]
+        step = longest_step(frequencies, canonical.calendar(data))
+        late, early = (
+            days_from(since, start) > step,
+            days_from(until, end) < -step,
+        )
+        far = f"more than one step ({step * 24:g} h) " if step < 1 else "more than one step "
+    problems = []
+    if late:
+        problems.append(f"starts {_day(clock(start))}, {far}after {_day(since)}")
+    if early:
+        problems.append(f"ends {_day(clock(end))}, {far}before {_day(until)}")
+    if problems:
+        span = f"{first}-{last}" + ("" if (m1, m2) == (1, 12) else f", months {m1}-{m2}")
+        raise MipwrightError(
+            "model",
+            f"{need.branded}: the data doesn't cover the run ({span}; "
+            f"{'time bounds' if bounded else 'time stamps, no bounds'}): missing files?",
+            tuple(problems),
+        )
+    return cut_to_run(runfile, need, data)
+
+
+def start_assumption(runfile: RunFile, need: Needs, data: xr.Dataset) -> str:
+    """Why the run is only assumed to have its first snapshot, or ``""``: the first one read (of
+    the data cut to the run) comes a whole time step or more after the start, so one at the start
+    itself may be missing. A model that stamps at the end of each step writes that one into the
+    file before; one that starts there never wrote it. The files read can't tell."""
+    if canonical.TIME not in data.dims or canonical.TIME_BOUNDS in data:
+        return ""
+    since, _until = _span(runfile)
+    after = days_from(since, min(data[canonical.TIME].values))
+    calendar = canonical.calendar(data)
+    step = min(
+        step_days(v.frequency, calendar)[0] for v in need.variables if v.frequency in STEP_DAYS
+    )
+    if after < step - 1e-6:
+        return ""
+    later = f"{after * 24:g} h" if after <= 1 else f"{after:g} days"
+    return (
+        f"the run starts at {_day(since)} 00:00, its first snapshot is {later} later; "
+        "one at the start may be in an earlier file"
+    )
+
+
+def cut_to_run(runfile: RunFile, need: Needs, data: xr.Dataset) -> xr.Dataset:
+    """The time steps inside the run's span. With time bounds, a step whose interval lies inside
+    it (so a mean stamped at the end of its interval stays); without, a step stamped in one of
+    its months. A step reaching across either end is cut too."""
+    if canonical.TIME not in data.dims:
+        return data
+    (first, last), (m1, m2) = runfile.years, runfile.months
+    if canonical.TIME_BOUNDS in data:
+        start, after = _span(runfile)
+        bounds = data[canonical.TIME_BOUNDS].values
+        keep = [start <= clock(lo) and clock(hi) <= after for lo, hi in bounds]
+    else:
+        keep = [(first, m1) <= clock(t)[:2] <= (last, m2) for t in data[canonical.TIME].values]
+    if all(keep):
+        return data
+    if not any(keep):
+        raise MipwrightError(
+            "model", f"{need.branded}: no time step lies inside the run ({first}-{last})"
+        )
+    return data.isel({canonical.TIME: np.flatnonzero(keep)})
+
+
+def _span(runfile: RunFile) -> tuple[Clock, Clock]:
+    """The start of the run's first day and of the first day after it, as ``clock`` gives it."""
+    (first, last), (m1, m2) = runfile.years, runfile.months
+    after = (last + 1, 1) if m2 == 12 else (last, m2 + 1)
+    return (first, m1, 1, 0, 0, 0), (*after, 1, 0, 0, 0)
+
+
+def _day(t: Clock) -> str:
+    """``1851-10-01``, with the hour (``T18``, ``T18:30``) unless it is midnight.
+
+    >>> _day((1851, 10, 1, 0, 0, 0)), _day((1851, 10, 1, 18, 30, 0))
+    ('1851-10-01', '1851-10-01T18:30')
+    """
+    date = "-".join(f"{x:02d}" for x in t[:3])
+    if not any(t[3:]):
+        return date
+    return f"{date}T{t[3]:02d}" + (f":{t[4]:02d}" if any(t[4:]) else "")
+
+
+@dataclass(frozen=True)
+class Timing:
+    """What the time stage found: each input's time method and, for a recipe with
+    ``time_mean`` (or ``time_max``, ``time_min``), the output periods (None otherwise).
+    ``warnings`` don't stop the output."""
+
+    methods: dict[str, timemethod.Method]
+    periods: Periods | None
+    steps: dict[str, str] = field(default_factory=dict)
+    warnings: tuple[str, ...] = ()
+
+
+def check_time(found: Plugins, need: Needs, data: xr.Dataset, spec: VariableSpec) -> Timing:
+    """Stage time: how each input with a time axis was sampled (the file's ``time_method``, else
+    the model description's, else assumed ``mean``) fits the output's ``cell_methods``. Point
+    data has no time bounds: bounds on it mean the reader read it as a mean (ADR 0015). A recipe
+    with ``time_mean`` gets its periods from the time bounds here, so a gap or a partial month
+    is refused before any value is computed (ADR 0017). First, each input's time steps are as
+    long as its stream's frequency says (ADR 0020), and at the output's frequency, unless the
+    recipe takes their mean, maximum or minimum, whichever the output is (``check_frequency``).
+    Last, a warning where an operation that is not linear gets averages (``averaging_order``)."""
+    steps = check_steps(need, data)
+    methods = {
+        v.name: timemethod.resolve(v.name, data[v.name].attrs.get(timemethod.ATTR), v.time_method)
+        for v in need.variables
+        if canonical.TIME in data[v.name].dims
+    }
+    if canonical.TIME_BOUNDS in data and any(m.method == "point" for m in methods.values()):
+        raise MipwrightError(
+            "model",
+            f"{need.branded}: point (instantaneous) inputs with time bounds: the reader treats "
+            "them as means",
+            tuple(sorted(n for n, m in methods.items() if m.method == "point")),
+        )
+    timemethod.fits(need.branded, methods, spec.cell_methods)
+    check_frequency(found, need, data, spec)
+    periods = time_periods(need.recipe, data, found.operations, spec.frequency)
+    return Timing(methods, periods, steps, averaging_order(found, need, data, methods))
+
+
+LONGEST_SINGLE_STEP = 3600.0
+"""Seconds. A mean over at most this long is taken for a single model step, which is as good as an
+instantaneous value. Files don't say how long a model's step is: where it is shorter, an hourly mean
+is an average of several steps, and passes without a warning (ADR 0030)."""
+
+
+def averaging_order(
+    found: Plugins, need: Needs, data: xr.Dataset, methods: Mapping[str, timemethod.Method]
+) -> tuple[str, ...]:
+    """Warnings where an operation that is not linear works on averages: the speed of the mean wind
+    is not the mean speed (ADR 0030). Either the recipe averages inside the operation, or the
+    model wrote the input as a mean, maximum, minimum or sum over more than a single step. Not
+    refused: monthly means may be all there is."""
+    longest = _longest_steps(data)
+    warnings = []
+    over_time = _over_time(found, need)
+    for use in non_linear_uses(need.recipe, found.operations):
+        op = use.operation
+        last = f"average last: time_mean({op}(...))"
+        if use.averaged:
+            names = ", ".join(use.averaged)
+            made = found.operations[over_time[0]].time_method
+            warnings.append(
+                f"{op}: the recipe averages {names} before {op}, which is not "
+                f"linear, so the result is not the mean of {op}; {last}"
+                if made == "mean"
+                else f"{op}: the recipe takes the time {made} of {names} before {op}, which is not "
+                f"linear, so the result is not the time {made} of {op}; take it last: "
+                f"{over_time[0]}({op}(...))"
+            )
+        if longest is None:
+            continue
+        for method in sorted({m.method for m in methods.values()} - {"point"}):
+            names = [n for n in use.inputs if n in methods and methods[n].method == method]
+            if not names:
+                continue
+            instead = f"; if the model has means over an hour or less, {last}"
+            warnings.append(
+                f"{op}: in the files, each value of {', '.join(names)} is a time {method} over "
+                f"{longest}; {op} is not linear, so the result is not the time {method} of {op}"
+                + (instead if method == "mean" else "")
+            )
+    return tuple(warnings)
+
+
+def _longest_steps(data: xr.Dataset) -> str | None:
+    """How long the time steps are, by their bounds, when one is longer than a single model step
+    (``LONGEST_SINGLE_STEP``); else None. Data without time bounds is instantaneous, or refused
+    later."""
+    if canonical.TIME_BOUNDS not in data or not data.sizes[canonical.TIME]:
+        return None
+    edges = as_seconds(np.asarray(data[canonical.TIME_BOUNDS].values))
+    seconds = edges[:, 1] - edges[:, 0]
+    low, high = float(seconds.min()), float(seconds.max())
+    if high <= LONGEST_SINGLE_STEP + 0.1:
+        return None
+    size, unit = (86400.0, "day") if high >= 86400 else (3600.0, "hour")
+    low, high = low / size, high / size
+    span = f"{high:g}" if round(low, 4) == round(high, 4) else f"{low:g} to {high:g}"
+    return f"{span} {unit}{'s' * (span != '1')}"
+
+
+def check_steps(need: Needs, data: xr.Dataset) -> dict[str, str]:
+    """Each input's time steps against its stream's declared frequency (ADR 0020): a step's
+    length from the time bounds, else from the spacing of the times. A single time without
+    bounds can't be measured and passes. Returns, per input, the frequency and its stream."""
+    timed = [
+        (v, v.frequency)
+        for v in need.variables
+        if v.frequency is not None and canonical.TIME in data[v.name].dims
+    ]
+    if not timed:
+        return {}
+    if canonical.TIME_BOUNDS in data:
+        edges = as_seconds(np.asarray(data[canonical.TIME_BOUNDS].values))
+        days = (edges[:, 1] - edges[:, 0]) / 86400.0
+        measured = "time bounds"
+    elif data.sizes[canonical.TIME] > 1:
+        days = np.diff(as_seconds(np.asarray(data[canonical.TIME].values))) / 86400.0
+        measured = "time spacing"
+    else:
+        return {v.name: f"{f} (stream {v.stream}; one time, not measured)" for v, f in timed}
+    problems = []
+    for v, frequency in timed:
+        low, high = step_days(frequency, canonical.calendar(data))
+        bad = days[(days < low - 1e-6) | (days > high + 1e-6)]
+        if bad.size:
+            allowed = f"{low:g} day" if low == high else f"{low:g}-{high:g} days"
+            found = ", ".join(f"{d:g}" for d in np.unique(np.round(bad, 4))[:3])
+            problems.append(
+                f"{v.name}: stream {v.stream} is {frequency} ({allowed}), "
+                f"{bad.size} of {days.size} steps are not ({found} days)"
+            )
+    if problems:
+        raise MipwrightError(
+            "model",
+            f"{need.branded}: time steps ({measured}) don't fit the declared frequency",
+            tuple(problems),
+        )
+    return {v.name: f"{f} (stream {v.stream}, {measured})" for v, f in timed}
+
+
+def check_frequency(found: Plugins, need: Needs, data: xr.Dataset, spec: VariableSpec) -> None:
+    """Each input with a time axis comes at the output's ``frequency``, or the recipe takes it there
+    with the operation that makes the output's time method: ``time_mean`` for a mean, ``time_max``
+    for a maximum, ``time_min`` for a minimum (ADR 0039). Finer inputs would otherwise reach the
+    output step by step and fail only when finished; coarser ones can't make the output at all.
+    Said here, before computing, with what to write instead. Outputs or streams without a known
+    step length are left alone.
+
+    The mean of daily maxima has the time axis, units and input method of a monthly maximum, so no
+    later check would tell them apart. An output made of daily values also needs steps of one day
+    (``check_daily``).
+    """
+    check_daily(need, data, spec)
+    frequency = spec.frequency
+    method = timemethod.last_method(spec.cell_methods)
+    maker = {"maximum": "time_max", "minimum": "time_min", "mean": "time_mean", None: "time_mean"}
+    right = maker.get(method)
+    if over_time := _over_time(found, need):
+        wrong = [op for op in over_time if found.operations[op].time_method != method]
+        if method is not None and wrong:
+            instead = (
+                f"use {right}"
+                if right
+                else f"read a {frequency} stream of time method {method}, without {wrong[0]}"
+            )
+            raise MipwrightError(
+                "recipe",
+                f"{need.branded}: the output is a time {method} ({spec.cell_methods!r}); "
+                f"{', '.join(wrong)} can't make it; {instead}",
+            )
+        return
+    if frequency not in STEP_DAYS:
+        return
+    low, high = STEP_DAYS[frequency]
+    finer, coarser = [], []
+    for v in need.variables:
+        if v.frequency not in STEP_DAYS or canonical.TIME not in data[v.name].dims:
+            continue
+        if v.frequency == frequency:
+            continue
+        if STEP_DAYS[v.frequency][1] < low:
+            finer.append(f"{v.name}: stream {v.stream} is {v.frequency}")
+        elif STEP_DAYS[v.frequency][0] > high:
+            coarser.append(f"{v.name}: stream {v.stream} is {v.frequency}")
+    if finer and right is None:
+        raise MipwrightError(
+            "recipe",
+            f"{need.branded}: the output is {frequency}, its input comes more often, and no "
+            f"operation makes a time {method} ({spec.cell_methods!r}) from it; read a "
+            f"{frequency} stream of time method {method}",
+            tuple(finer),
+        )
+    if finer:
+        raise MipwrightError(
+            "recipe",
+            f"{need.branded}: the output is {frequency}, its input comes more often; "
+            f"{'average it' if right == 'time_mean' else f'take the {method}'} in the recipe: "
+            f"{right}({need.recipe.text})",
+            tuple(finer),
+        )
+    if coarser:
+        raise MipwrightError(
+            "recipe",
+            f"{need.branded}: the output is {frequency}, its input comes less often and can't "
+            "make it; read a stream at the output's frequency or finer",
+            tuple(coarser),
+        )
+
+
+def check_daily(need: Needs, data: xr.Dataset, spec: VariableSpec) -> None:
+    """The mean of daily maxima (``time: maximum within days time: mean over days``) needs inputs
+    whose steps are days. The mean of hourly maxima is lower, a monthly maximum is higher, and both
+    have the right units, input method and time axis (ADR 0041)."""
+    daily = timemethod.of_daily_values(spec.cell_methods)
+    if daily is None or canonical.TIME_BOUNDS not in data:
+        return
+    edges = as_seconds(np.asarray(data[canonical.TIME_BOUNDS].values))
+    days = (edges[:, 1] - edges[:, 0]) / 86400.0
+    bad = days[np.abs(days - 1) > 1e-6]
+    if bad.size:
+        raise MipwrightError(
+            "recipe",
+            f"{need.branded}: the output is made of the {daily} of each day "
+            f"({spec.cell_methods!r}), and the input's steps are not days, e.g. {bad[0]:.4g} days; "
+            f"read a daily stream of time method {daily}",
+        )
+
+
+def _over_time(found: Plugins, need: Needs) -> list[str]:
+    """The recipe's operations that make a new time axis (``time_mean``, ``time_max``), sorted."""
+    return [op for op in need.recipe.operations if found.operations[op].resamples_time]
+
+
+def over_time_summary(periods: Periods | None) -> dict[str, dict[str, Any]]:
+    """The run record's (and diagnose's) account of a ``time_mean``, ``time_max`` or ``time_min``,
+    under the operation's name; empty without one."""
+    if periods is None:
+        return {}
+    first, last = clock(periods.bounds[0, 0]), clock(periods.bounds[-1, 1])
+    return {
+        periods.operation: {
+            "to": periods.frequency,
+            "periods": len(periods.steps),
+            "input_steps": int(periods.weights.size),
+            "from": _day(first),
+            "until": _day(last),
+        }
+    }
+
+
+def compile_spec(found: Plugins, need: Needs) -> VariableSpec:
+    """Stage spec: what CMIP asks for the output, with the horizontal kind of the grid's layout
+    (as the model description declares it, so no file is read)."""
+    layout = need.grid.layout
+    horizontal = [
+        k
+        for k, kind in sorted(found.kinds.items())
+        if tuple(kind.canonical_dims) == canonical.LAYOUT_DIMS[layout]
+    ]
+    if len(horizontal) != 1:
+        raise MipwrightError(
+            "plugin", f"{need.branded}: {len(horizontal)} kinds for the {layout} layout"
+        )
+    claims = {name: kind.claims for name, kind in found.kinds.items()}
+    return compile_variable(
+        need.branded, horizontal=horizontal[0], kinds=claims, levels=need.grid.levels
+    )
+
+
+def check_units(
+    found: Plugins, need: Needs, data: xr.Dataset, spec: VariableSpec
+) -> tuple[Unit, Conversion, list[str]]:
+    """Stage units: the recipe's units from its inputs', convertible to the spec's; no values
+    computed. Also the inputs whose scale is only assumed (``units.scale_assumption``). A result
+    that can't convert is the recipe's to fix (a missing ``deaccumulate``), so ``[recipe]``."""
+    inputs = sorted(need.recipe.inputs)
+    units = derive_units(need.recipe, {n: data[n].attrs["units"] for n in inputs}, found.operations)
+    assumed = [
+        note
+        for n in inputs
+        if (note := scale_assumption(n, data[n].attrs["units"], data[n].attrs.get("units_source")))
+    ]
+    convert = conversion(to_cf(units), spec.units, layer="recipe", what=spec.out_name)
+    return units, convert, assumed
+
+
+def finish_output(
+    found: Plugins, need: Needs, data: xr.Dataset, spec: VariableSpec, timing: Timing
+) -> Finished:
+    """Stage finish: evaluate the recipe and finish the result; every check runs. ``timing`` is
+    the time stage's result: its output periods are not worked out again."""
+    result = evaluate(
+        need.recipe, data, found.operations, spec.out_name, spec.frequency, timing.periods
+    )
+    return finish(result, spec, found.kinds)
+
+
+def files_read(need: Needs, by_variable: Mapping[str, list[Path]]) -> list[Path]:
+    """Every file an output is made from, and the folder of its grid's files."""
+    return [*_distinct(by_variable), *([Path(need.grid.path)] if need.grid.path else [])]
+
+
+def grid_identity(grid: Grid) -> GridIdentity:
+    """What an output's file name and attributes say about its grid."""
+    return GridIdentity(grid.label, grid.nominal_resolution, grid.description)
+
+
+def output_files(
+    runfile: RunFile, spec: VariableSpec, grid: GridIdentity, finished: xr.Dataset
+) -> dict[Path, xr.Dataset]:
+    """The files the ``finished`` output is written to, each with its part of the time."""
+    return {
+        runfile.output_root
+        / path(
+            spec,
+            runfile.identity,
+            grid,
+            time_range=time_range(piece, spec.frequency),
+            version=runfile.version,
+        ): piece
+        for piece in split(finished, spec.out_name, spec.frequency)
+    }
+
+
+def _distinct(by_variable: Mapping[str, list[Path]]) -> list[Path]:
+    """Every file once, in order: one file may hold several variables (ICON) and is read once."""
+    return list(dict.fromkeys(f for files in by_variable.values() for f in files))
+
+
+def _grid_only(geometry: Geometry, fields: Sequence[str]) -> xr.Dataset:
+    """The grid's ``fields`` with the coordinates they need (bounds and corners included), and
+    ``level_bounds`` as a variable, the way readers give it."""
+    used = {d for f in fields for d in geometry.fields[f].dims} | {
+        canonical.BOUND,
+        canonical.VERTEX,
+    }
+    coords = geometry.coords.drop_vars(
+        [n for n, v in geometry.coords.variables.items() if not set(v.dims) <= used]
+    )
+    coords = coords.drop_dims([d for d in coords.dims if d not in used])
+    if canonical.LEVEL_BOUNDS in coords.coords:
+        coords = coords.reset_coords(canonical.LEVEL_BOUNDS)
+    return coords.assign({f: geometry.fields[f].variable for f in fields})

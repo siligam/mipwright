@@ -17,7 +17,8 @@ import requests
 from mipwright import versions
 from mipwright.cli import main
 from mipwright.errors import MipwrightError
-from mipwright.run import RunFile, _use_cmip, cmip_versions, untested
+from mipwright.provenance import cmip_versions, untested
+from mipwright.runfile import RunFile, _use_cmip
 from mipwright.spec import tables, tables_install, vocab
 
 OTHER = "99.0.0"  # knows an institution AWX in place of AWI
@@ -62,9 +63,9 @@ def upstream(monkeypatch) -> dict[str, bytes]:
 
 ANSWERS = """
 import json, os, sys
-from mipwright.run import cmip_versions, untested
+from mipwright.provenance import cmip_versions, untested
 from mipwright.spec import tables, vocab
-from mipwright.run import _use_cmip
+from mipwright.runfile import _use_cmip
 assert _use_cmip(json.loads(sys.argv[1])) == []
 print("ready", flush=True)
 sys.stdin.readline()   # until the other process has chosen too

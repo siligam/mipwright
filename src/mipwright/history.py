@@ -1,7 +1,7 @@
 """What happened in each run, failures included: one small file per run (ADR 0034).
 
-A record (``run.py``) says how a file was made; an output that failed has none. The history has
-every output a run was asked for, and is brought up to date when one is started and when it is
+A record (``provenance.py``) says how a file was made; an output that failed has none. The history
+has every output a run was asked for, and is brought up to date when one is started and when it is
 finished, so a run that is killed leaves what it got to.
 """
 

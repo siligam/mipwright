@@ -13,7 +13,8 @@ from test_run import RSUT, TA, TAS, outdata, runfile
 from mipwright.cli import main
 from mipwright.compare import compare
 from mipwright.errors import MipwrightError
-from mipwright.run import RunFile, run
+from mipwright.run import run
+from mipwright.runfile import RunFile
 
 
 def version(tmp_path, name, root="cmorized", **changes):

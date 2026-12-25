@@ -12,7 +12,8 @@ from test_official_checker import KNOWN, KNOWN_IN_A_REGION, entry, findings
 from test_run import runfile
 from xios_files import CORE3, CORE3_NODES, mesh_diag, write_fesom
 
-from mipwright.run import RunFile, run
+from mipwright.run import run
+from mipwright.runfile import RunFile
 
 # REcoM on CORE3 (g236): the model description's mesh path is on Levante, so the run gets the
 # same description with the path of a mesh written here.

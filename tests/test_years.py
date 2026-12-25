@@ -10,7 +10,8 @@ import xarray as xr
 from helpers import canonical_data
 
 from mipwright.errors import MipwrightError
-from mipwright.run import Needs, RunFile, check_years, cut_to_run, find_files, start_assumption
+from mipwright.runfile import RunFile
+from mipwright.stages import Needs, check_years, cut_to_run, find_files, start_assumption
 
 monthly = SimpleNamespace(frequency="mon")
 NEED = cast(Needs, SimpleNamespace(branded="atmos.x.tavg-u-hxy-u.mon.glb", variables=(monthly,)))

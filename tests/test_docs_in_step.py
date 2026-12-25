@@ -12,7 +12,7 @@ from helpers import commands
 import mipwright
 from mipwright.cli import app
 from mipwright.recipe.operations import BUILTIN
-from mipwright.run import RunFile
+from mipwright.runfile import RunFile
 
 ROOT = Path(__file__).parents[1]
 DOCS = ROOT / "docs"
@@ -90,7 +90,8 @@ def record_entries() -> set[str]:
         return found
 
     found = set()
-    for function in ast.walk(ast.parse((SRC / "run.py").read_text("utf-8"))):
+    modules = [ast.parse((SRC / f).read_text("utf-8")) for f in ("provenance.py", "run.py")]
+    for function in (node for module in modules for node in ast.walk(module)):
         if not isinstance(function, ast.FunctionDef):
             continue
         for node in ast.walk(function):

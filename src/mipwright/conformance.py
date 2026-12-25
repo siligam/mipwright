@@ -58,7 +58,7 @@ from mipwright.canonical import Clock, clock, days_from
 from mipwright.errors import MipwrightError, reported
 from mipwright.findings import CheckResult
 from mipwright.model import GridProvider, ModelDescription, ModelVariable, Reader, file_finder
-from mipwright.run import Plugins, compile_spec, longest_step, needs
+from mipwright.stages import Plugins, compile_spec, longest_step, needs
 from mipwright.units import parse, scale_assumption
 
 READER_CHECKS = (

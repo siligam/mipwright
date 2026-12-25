@@ -30,7 +30,7 @@ says why.</figcaption>
 | Spec | `spec/` | core | data request, CMOR tables, CVs |
 | Axis kinds | `kinds/` | core or plugin | one kind of axis: finishing and checks |
 | Finishing | `finish.py` | core | the fixed sequence from a result to the output |
-| Edges | `write.py`, `run.py`, `diagnose.py`, `status.py`, `watch.py`, `compare.py`, `crosscheck.py`, `explain.py`, `record.py`, `cli.py` | core | files, run files, run records |
+| Edges | `runfile.py`, `stages.py`, `write.py`, `run.py`, `diagnose.py`, `status.py`, `watch.py`, `compare.py`, `crosscheck.py`, `explain.py`, `record.py`, `cli.py` | core | files, run files, run records |
 
 Next to the layers there are small modules with one job each:
 
@@ -38,8 +38,8 @@ Next to the layers there are small modules with one job each:
 |--------|-----|
 | `units.py`, `timemethod.py` | the rules for units and for how a value was sampled in time |
 | `region.py` | the cut to a latitude band |
-| `summary.py`, `fingerprint.py`, `history.py` | what goes into the records: the values, which code it was, what each run did |
-| `schedule.py`, `resources.py` | which file is written next and in which process, and how much memory a process used |
+| `provenance.py`, `summary.py`, `fingerprint.py`, `history.py` | what goes into the records: how a file was made and whether it can stay, the values, which code it was, what each run did |
+| `schedule.py`, `workers.py`, `resources.py` | which file is written next and in which process, how many processes fit, and how much memory one used |
 | `versions.py` | installing and choosing the CMIP7 tables and the vocabulary |
 | `plugins.py`, `conformance.py` | finding plugins, and checking a model plugin |
 | `errors.py`, `findings.py` | how a problem and the result of a check are reported |

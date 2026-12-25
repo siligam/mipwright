@@ -14,8 +14,9 @@ from typing import Any
 
 from mipwright.errors import MipwrightError
 from mipwright.model import ModelDescription
-from mipwright.run import Plugins, RunFile, chosen_model
+from mipwright.runfile import RunFile
 from mipwright.spec import tables
+from mipwright.stages import Plugins, chosen_model
 
 WIDTH = 88
 KEEP = "\N{NO-BREAK SPACE}"  # in units, so that no line ends inside them

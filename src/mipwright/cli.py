@@ -17,9 +17,11 @@ from mipwright.diagnose import diagnose as diagnose_outputs
 from mipwright.errors import MipwrightError
 from mipwright.explain import explain as explain_output
 from mipwright.plugins import GROUPS, load
+from mipwright.provenance import untested
 from mipwright.record import find_record
-from mipwright.run import RunFile, report, untested
+from mipwright.run import report
 from mipwright.run import run as run_outputs
+from mipwright.runfile import RunFile
 from mipwright.spec import vocab
 from mipwright.status import STATES, SeveralStatus
 from mipwright.status import status as status_of

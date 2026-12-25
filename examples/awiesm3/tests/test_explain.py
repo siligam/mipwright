@@ -11,7 +11,7 @@ from test_run import RSUT, runfile
 from mipwright.cli import main
 from mipwright.errors import MipwrightError
 from mipwright.explain import explain
-from mipwright.run import RunFile
+from mipwright.runfile import RunFile
 
 ZOS = "ocean.zos.tavg-u-hxy-sea.mon.glb"
 PHYC = "ocnBgchem.phyc.tavg-ol-hxy-sea.mon.glb"

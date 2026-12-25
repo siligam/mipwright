@@ -25,8 +25,8 @@ import xarray as xr
 
 from mipwright.compare import named_place
 from mipwright.errors import MipwrightError, reported
-from mipwright.run import PROCESS_MEMORY, how_many, killed_twice, tried_again
 from mipwright.schedule import Lanes, most_first
+from mipwright.workers import PROCESS_MEMORY, how_many, killed_twice, tried_again
 
 Rule = Literal["mean", "maximum", "minimum", "snapshot", "region", "not below", "not above"]
 State = Literal["ok", "differs", "failed", "not compared"]
@@ -330,7 +330,7 @@ def crosscheck(
 
 
 def _new_worker() -> ProcessPoolExecutor:
-    """One new process. Not ``run``'s, which needs a vocabulary to be installed."""
+    """One new process. Not the one in ``workers.py``, which needs a vocabulary to be installed."""
     return ProcessPoolExecutor(1, mp_context=get_context("spawn"))
 
 
