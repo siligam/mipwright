@@ -31,6 +31,7 @@ part of an earlier one (`time_mean`: 8, then 17), so where two differ, the later
 | What CMIP asks for in one output, next to its recipe and the model's variables | `src/mipwright/explain.py` | `examples/awiesm3/tests/test_explain.py` |
 | How far a run file is: done, running, out of date, failed, missing (ADRs 0036, 0043, 0046) | `src/mipwright/status.py` | `examples/awiesm3/tests/test_status.py` |
 | What differs between two versions, and by how much (ADR 0037) | `src/mipwright/compare.py` | `examples/awiesm3/tests/test_compare.py` |
+| Whether related outputs fit together, such as a monthly mean and its days (ADR 0047) | `src/mipwright/crosscheck.py` | `tests/test_crosscheck.py` |
 | The run record of a file, found by its `tracking_id` | `src/mipwright/record.py` | `examples/awiesm3/tests/test_record.py` |
 | Writing: identity, global attributes, DRS paths, checked atomic write | `src/mipwright/write.py` | `tests/test_write.py` |
 | Mean, minimum and maximum of each output, seen while it is written (ADR 0035) | `src/mipwright/summary.py` | `tests/test_summary.py` |

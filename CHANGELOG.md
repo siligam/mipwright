@@ -38,6 +38,9 @@ What is new:
   then, not `running`. For another computer it names the Slurm job and the process to look for. The history of a
   run has both.
 - With `--jobs` over 1, every output is prepared before anything is written, so one that can't work fails early.
+- `mipwright crosscheck FOLDER` checks related outputs against each other: a monthly mean has to be the mean of its
+  daily values, a region a piece of the globe, a maximum not below the mean. It works on any folder with CMIP7
+  files, also from other tools.
 - The history of a run says for each file how much was read and written, how long it took and how much memory
   it needed.
 

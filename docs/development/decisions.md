@@ -73,3 +73,4 @@ accepted, so an early one may describe something a later one extends.
 | [44](../adr/0044-files-side-by-side.md) | Files run side by side, the most work first |
 | [45](../adr/0045-as-many-as-fit.md) | As many files at a time as there are cores and memory for |
 | [46](../adr/0046-a-killed-run-is-told-from-one-that-goes-on.md) | A run says where it is, so a killed one can be told from one that goes on |
+| [47](../adr/0047-related-outputs-are-checked-against-each-other.md) | Related outputs, such as a monthly mean and its days, are checked against each other |

@@ -141,13 +141,14 @@ Both commands take `--only <branded name>` (repeatable) to work on one output at
 line. A flux with the wrong sign or a factor that is off passes every check, and shows here
 ([Look at the values](../using/records.md#look-at-the-values)).
 
-You will change the plugin after that, and write again. Three commands help with it:
+You will change the plugin after that, and write again. Four commands help with it:
 
 - `mipwright status run.yaml` says which outputs are done, and which were made before your last change.
 - `mipwright run run.yaml --missing` writes only what isn't there yet, after a failure for example.
 - `mipwright compare` takes two versions of the outputs and says what your change did to the values.
+- `mipwright crosscheck` checks related outputs against each other: is the monthly mean the mean of the daily values?
 
-[Files and records](../using/records.md) explains all three.
+[Files and records](../using/records.md) explains all four.
 
 ## Checklist
 
@@ -166,4 +167,5 @@ You will change the plugin after that, and write again. Three commands help with
 - [ ] Scales: `factor_review` is empty.
 - [ ] Conformance test over two years passes, plus one test per fact found the hard way.
 - [ ] `mipwright diagnose` is clean on real output, then `mipwright run`.
+- [ ] `mipwright crosscheck` finds no difference, or none that you can't explain.
 - [ ] Someone who knows the model has looked at the table of values.

@@ -2,7 +2,7 @@
 
 ```console
 $ mipwright --help
-usage: mipwright [-h] [--version] {plugins,explain,run,diagnose,status,compare,record,versions,grids} ...
+usage: mipwright [-h] [--version] {plugins,explain,run,diagnose,status,compare,crosscheck,record,versions,grids} ...
 ```
 
 | Command | What it does | Writes | Network |
@@ -12,6 +12,7 @@ usage: mipwright [-h] [--version] {plugins,explain,run,diagnose,status,compare,r
 | `mipwright run RUNFILE` | writes the selected outputs, each with a run record | below `output.root` | no |
 | `mipwright status RUNFILE... [NAME]` | says how many selected outputs are done, running, out of date, failed or missing, and why; with a part of a name, lists the outputs that have it. Several run files have a line each | nothing | no |
 | `mipwright compare OLD NEW` | says which outputs differ between two versions, and by how much; each is given by its records folder, `<root>/records/<version>` | nothing | no |
+| `mipwright crosscheck FOLDER` | checks related outputs against each other, such as a monthly mean and its daily values, in any folder with CMIP7 files | nothing | no |
 | `mipwright record FILE --records FOLDER` | shows the run record of a file, or of a `tracking_id` given in its place | nothing | no |
 | `mipwright plugins` | lists the installed plugins, by group | nothing | no |
 | `mipwright grids` | lists the grid labels CMIP7 has registered | nothing | no |
@@ -24,14 +25,14 @@ usage: mipwright [-h] [--version] {plugins,explain,run,diagnose,status,compare,r
 | Option | On | Meaning |
 |---|---|---|
 | `--only BRANDED` | `run`, `diagnose`, `status`, `compare` | Only this output. Repeat it for several. It replaces the run file's `select`, and the output must have a recipe. For `compare`, it must be in one of the two versions. |
-| `--jobs N` | `run`, `diagnose` | Write `N` files at a time, each in a process of its own, the largest first ([how many](../using/records.md#several-at-a-time)). For `diagnose`: `N` outputs at a time. `auto`: as many as there are cores and memory for. Default 1. |
-| `--memory SIZE` | `run`, `diagnose` | With `--jobs`: the memory for all of them together, such as `40G` (`M`, `G` or `T`). When the next one needs more, it waits. Default: with `auto`, nine tenths of what is free; with a number, no limit. |
+| `--jobs N` | `run`, `diagnose`, `crosscheck` | Write `N` files at a time, each in a process of its own, the largest first ([how many](../using/records.md#several-at-a-time)). For `diagnose`: `N` outputs at a time, for `crosscheck`: `N` pairs. `auto`: as many as there are cores and memory for. Default 1. |
+| `--memory SIZE` | `run`, `diagnose`, `crosscheck` | With `--jobs`: the memory for all of them together, such as `40G` (`M`, `G` or `T`). When the next one needs more, it waits. Default: with `auto`, nine tenths of what is free; with a number, no limit. |
 | `--missing` | `run` | Keep outputs that are there already, if this run would make them the same way, and write the others: after a failure, or when the run is longer now ([more](../using/records.md#after-a-failure)). |
 | `--state STATES` | `status` | List only the outputs in these states, separated by commas: `--state failed,missing`. `out of date` can be written `out-of-date`. |
 | `--all` | `status` | List every output, with the size of its files and the time they took. |
 | `--records FOLDER` | `record` | Where to look for the record: `<root>/records` for all versions, or `<root>/records/<version>` for one. Always needed. |
 | `--cells N` | `grids` | Only grids with `N` cells. For a regular grid that is latitudes times longitudes. |
-| `--json` | `explain`, `diagnose`, `status`, `compare` | The report as JSON, without progress lines. |
+| `--json` | `explain`, `diagnose`, `status`, `compare`, `crosscheck` | The report as JSON, without progress lines. |
 | `--version` | `mipwright` | The version of mipwright. |
 | `--help` | every command | How to use it. |
 
@@ -43,7 +44,7 @@ tables in the package.
 
 | Code | Meaning |
 |---|---|
-| `0` | Everything asked for worked. For `diagnose`: every stage of every output is ok. For `status`: every output is done. For `compare`: every output is the same. For `record`: the record was found. |
+| `0` | Everything asked for worked. For `diagnose`: every stage of every output is ok. For `status`: every output is done. For `compare`: every output is the same. For `crosscheck`: no pair differs, and every pair could be read. For `record`: the record was found. |
 | `1` | At least one output failed, or mipwright refused the input: a mistake in the run file, for example. |
 | `2` | The command itself is wrong: an unknown option, or no run file given, for example. |
 
@@ -132,3 +133,29 @@ Each output has:
 | `values` | `old` and `new`: mean, minimum and maximum from the records, for an output that isn't the same |
 | `made` | what the records say was done differently, for an output that isn't the same |
 | `problems` | why it `failed` |
+
+`mipwright crosscheck --json`:
+
+| Key | Value |
+|---|---|
+| `folder` | the folder |
+| `ok` | true when no pair differs and every pair could be read. It says nothing about the outputs in `alone` |
+| `outputs` | how many outputs there are |
+| `pairs` | a list, one entry per pair of related outputs |
+| `alone` | the outputs without a partner, which were not checked |
+| `other_versions`, `other_files` | files that were left out: of older versions, and without a CMIP7 name |
+
+Each pair has:
+
+| Key | Value |
+|---|---|
+| `rule` | what `output` has to be: the `mean`, `maximum` or `minimum` of `source`, the same `snapshot`, a `region` of it, `not below` or `not above` it |
+| `source`, `output` | the two outputs, by the first five parts of their file names; with the source, experiment and variant if the folder has several |
+| `state` | `ok`, `differs`, `failed` or `not compared` ([what they mean](../using/records.md#do-the-outputs-fit-together)) |
+| `values`, `left_out` | how many values were compared, and how many were not because one of the two files has none there |
+| `steps`, `steps_not_covered` | how many time steps of `output` were compared, and how many `source` doesn't cover |
+| `largest`, `where` | the largest difference, `output` minus what `source` says, and its place |
+| `mean` | the mean difference over all values |
+| `relative` | the size of `largest`, as a part of the largest value |
+| `units` | of `largest` and `mean`; empty for numbers without a unit |
+| `problems` | why it `failed` or was `not compared` |
