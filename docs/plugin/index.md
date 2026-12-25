@@ -13,8 +13,9 @@ native grid. The ocean writes on FESOM's unstructured mesh. So one plugin has to
 grids, files from hourly to monthly, accumulated fields and units that aren't CF. That covers most
 of what you'll meet in your own model.
 
-The finished plugin is `examples/awiesm3` in the repository. Every snippet and every output on
-these pages comes from it, run on a small sample laid out like the real files.
+The finished plugin is `examples/awiesm3` in the repository. The snippets and outputs on these
+pages come from it, run on a small sample laid out like the real files. Only the files
+to start from in step 1 are for a model of your own, `mymodel`.
 
 ## What you write
 
@@ -43,7 +44,8 @@ go round this loop until both are clean:
 brackets which part is at fault, so you know which file to open.</figcaption>
 </figure>
 
-Before the first step, [look at the output](output.md): it says what neither check can find.
+Before the first step, [look at the output](output.md): it says what neither check can find. You need
+mipwright for some of it, so [install it](../using/index.md#install-it) first.
 
 The guide follows the loop:
 

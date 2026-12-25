@@ -22,9 +22,9 @@ input:
   directory: outdata              # (5)!
   years: [1850, 1851]
   grids:
-    core3: /path/to/fesom2/core3  # (7)!
+    core3: /path/to/fesom2/core3  # (6)!
 output:
-  root: cmorized                  # (6)!
+  root: cmorized                  # (7)!
 ```
 
 1.  The model, by the name its plugin registers. `mipwright plugins` lists them.
@@ -33,9 +33,9 @@ output:
 4.  Only for an experiment that has a parent. The vocabulary names the parent experiment;
     you describe the branch.
 5.  Relative to the run file. The model description's file patterns start here.
-6.  Relative to the run file. Outputs go below it, in the CMIP7 directory layout, and the run
+6.  Where the ocean mesh is on this machine. Only outputs on that grid need it.
+7.  Relative to the run file. Outputs go below it, in the CMIP7 directory layout, and the run
     records in `records/<version>/`.
-7.  Where the ocean mesh is on this machine. Only outputs on that grid need it.
 
 ## The sections
 

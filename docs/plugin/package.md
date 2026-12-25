@@ -1,7 +1,78 @@
 # 1. A package with entry points
 
-A plugin is an installed Python package. mipwright doesn't import it by name. It looks up
-**entry points**, which the package declares in its `pyproject.toml`. AWI-ESM3's declares three:
+A plugin is an installed Python package. This is all of it, for a model called `mymodel`:
+
+```text
+mymodel/
+├── pyproject.toml
+├── src/
+│   └── mymodel/
+│       ├── __init__.py     # model() and recipes(), below
+│       ├── model.yaml      # step 2
+│       ├── reader.py       # step 3
+│       └── recipes.yaml    # step 4
+├── tests/                  # step 5
+└── run.yaml                # step 6
+```
+
+## The `pyproject.toml`
+
+```toml title="pyproject.toml"
+[project]
+name = "mymodel"
+version = "0.1.0"
+requires-python = ">=3.14"
+dependencies = ["mipwright"]
+
+[project.entry-points."mipwright.models"]
+mymodel = "mymodel:model"
+
+[project.entry-points."mipwright.readers"]
+mymodel = "mymodel.reader:READER"
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.uv.sources]
+mipwright = { git = "https://github.com/siligam/mipwright", tag = "v0.4.0" }
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14"]
+build-backend = "uv_build"
+```
+
+mipwright isn't on PyPI, so `[tool.uv.sources]` says where it comes from, and which version.
+[When mipwright changes](versions.md) is about moving to the next one.
+
+## The two functions
+
+`__init__.py` loads the two YAML files that are in the package:
+
+```python title="src/mymodel/__init__.py"
+from importlib.resources import files
+
+import yaml
+
+from mipwright.model import ModelDescription
+
+_HERE = files(__name__)
+
+
+def model() -> ModelDescription:
+    return ModelDescription.from_yaml(_HERE.joinpath("model.yaml"))
+
+
+def recipes() -> dict[str, str]:
+    return yaml.safe_load(_HERE.joinpath("recipes.yaml").read_text(encoding="utf-8"))
+```
+
+mipwright calls `model()`. Runs don't need `recipes()`, because a run file names its recipes file
+directly. The tests use it.
+
+## Entry points
+
+mipwright doesn't import a plugin by name. It looks up **entry points**, which the package declares
+in its `pyproject.toml`. AWI-ESM3's declares three:
 
 ```toml title="pyproject.toml"
 [project.entry-points."mipwright.models"]
@@ -24,13 +95,14 @@ fesom_mesh = "awiesm3.fesom_mesh:FESOM_MESH"     # builds FESOM's grid from its 
   mesh files.
   A grid whose coordinates are in every file uses `in_file`, which comes with mipwright.
 
-The package also has a `recipes()` function that loads its `recipes.yaml`. Runs don't need it,
-because a run file names its recipes file directly. The tests use it.
+## Install it
 
-Install the package next to mipwright and ask what is registered:
+In the package's folder, `uv sync` installs the plugin together with mipwright. You can go on editing
+the files; there is no need to install again unless `pyproject.toml` changes. Then ask what is
+registered. For AWI-ESM3:
 
 ```console
-$ mipwright plugins
+$ uv run mipwright plugins
 mipwright.models: awiesm3-lr
 mipwright.readers: xios
 mipwright.grids: fesom_mesh, in_file

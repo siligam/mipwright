@@ -43,6 +43,6 @@ almost nothing on large files.
 
 If you write recipes, you never see it: use the model's variable names and forget the
 files. If you add a model, it is your target, and [The reader](../plugin/reader.md) shows how to
-get there. The full definition is in `mipwright/canonical.py`.
+get there. The [reference](../reference/canonical-form.md) has the full definition.
 
 More: [ADR 0002](../adr/0002-canonical-form.md).

@@ -22,9 +22,10 @@ the canonical form gives each a fixed name by its role:
 <figure class="mw-figure">
 --8<-- "i6-canonical-form.svg"
 <figcaption>What AWI-ESM3's XIOS reader does, by role. Most rows are renames. A few things are
-dropped, and a few are added from the model description. The full list of canonical names is in
-<code>mipwright/canonical.py</code>.</figcaption>
+dropped, and a few are added from the model description.</figcaption>
 </figure>
+
+[Canonical form](../reference/canonical-form.md) in the reference lists every canonical name.
 
 The rows that aren't plain renames are the interesting ones:
 
