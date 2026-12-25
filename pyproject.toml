@@ -28,7 +28,7 @@ dev = [
     "ty>=1.5",
 ]
 docs = [
-    "zensical>=0.1.7",
+    "zensical>=0.1.8",
 ]
 
 [project.scripts]
