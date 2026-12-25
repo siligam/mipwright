@@ -10,6 +10,12 @@ After any update, `mipwright status` and `mipwright run --missing` call the file
 out of date, because another version made them. Finish a set of outputs with the version you started
 it with, or write a new `output.version`.
 
+## Unreleased
+
+- A global grid whose latitudes and longitudes are in radians is refused when it is read. Before, a mesh in
+  radians was written as if it were in degrees. The conformance kit now reports it under `canonical` instead of
+  `coordinates`.
+
 ## 0.4.0 (2026-12-25)
 
 What you may have to change:

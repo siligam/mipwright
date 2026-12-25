@@ -128,7 +128,7 @@ def test_missing_files_are_named_and_later_checks_dont_apply(tmp_path):
         (lambda ds: ds.assign_coords(lat=[-100.0, 100.0]), "coordinates: t 1990: lat spans -100"),
         (
             lambda ds: ds.assign_coords(lat=np.radians(ds["lat"]), lon=np.radians(ds["lon"])),
-            "coordinates: t 1990: lat spans -0.785 to 0.785 and lon 0 to 4.19: radians?",
+            "canonical: t 1990: lat spans -0.785 to 0.785 and lon 0 to 4.19: radians?",
         ),
         (lambda ds: ds.rename(lat="latitude"), "canonical: t 1990: dimension 'latitude'"),
     ],

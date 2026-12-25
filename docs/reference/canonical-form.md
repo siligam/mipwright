@@ -60,6 +60,7 @@ what a missing value stands for. A reader doesn't set those.
 
 ## What isn't checked here
 
-The check reads names, attributes and types, never the data's values. Whether latitudes are
-really in degrees, time has no gaps and the data is still lazy is for the
+The check reads names, attributes, types and coordinates, never the data's values. It refuses a
+global grid in radians. Whether latitudes and longitudes are in range, time has no gaps and the data
+is still lazy is for the
 [conformance kit](python.md#the-conformance-kit).
