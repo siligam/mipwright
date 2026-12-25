@@ -29,6 +29,7 @@ dev = [
     "cc-plugin-wcrp>=2.4.0",
     "pre-commit>=4.7.0",
     "pytest>=9.2",
+    "pytest-cov>=7",
     "pytest-xdist>=3.8",
     "ruff>=0.17",
     "textual>=8.2.8",  # the tui extra, for the tests of watch
@@ -88,6 +89,18 @@ doctest_optionflags = ["ELLIPSIS"]
 filterwarnings = ["error"]
 # A full run writes 4 GB, and pytest would keep the last three runs: enough to fill /tmp.
 tmp_path_retention_policy = "failed"
+
+# Only with --cov. Files side by side are written by worker processes, and those count too.
+[tool.coverage.run]
+source_pkgs = ["mipwright"]
+branch = true
+parallel = true
+concurrency = ["multiprocessing", "thread"]
+patch = ["subprocess"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
 
 [tool.ruff]
 line-length = 100

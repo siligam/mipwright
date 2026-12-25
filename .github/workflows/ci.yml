@@ -28,7 +28,11 @@ jobs:
       - run: uv run ruff check
       - run: uv run ruff format --check
       - run: uv run ty check
-      - run: uv run pytest -n 4 --dist loadfile
+      - run: uv run pytest -n 4 --dist loadfile --cov --cov-report=
+      - name: Show which lines no test reaches
+        run: |
+          echo "## Test coverage" >> "$GITHUB_STEP_SUMMARY"
+          uv run coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
       # The tests use the source tree. This finds what is missing from the packages themselves.
       - name: Run the quick start with the built packages
         run: |
