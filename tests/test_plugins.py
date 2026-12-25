@@ -1,4 +1,4 @@
-from importlib.metadata import EntryPoint
+from importlib.metadata import Distribution, EntryPoint
 
 import pytest
 
@@ -57,3 +57,14 @@ def test_installed_packages_are_listed_once(monkeypatch):
     finally:
         plugins._installed.cache_clear()
     assert asked == ["mipwright.kinds"]
+
+
+def test_the_version_of_a_package_is_read_once(monkeypatch):
+    """Each output asks for it, and ``status`` for all outputs."""
+    read = []
+    version = Distribution.version.fget
+    monkeypatch.setattr(Distribution, "version", property(lambda d: read.append(d) or version(d)))
+    plugins._version.cache_clear()
+    first = plugins.packages("mipwright.kinds", ["time", "depth"])
+    assert plugins.packages("mipwright.kinds", ["time", "depth"]) == first
+    assert len(read) == 1
