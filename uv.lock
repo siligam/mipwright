@@ -42,7 +42,7 @@ wheels = [
 
 [[package]]
 name = "awiesm3"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "examples/awiesm3" }
 dependencies = [
     { name = "mipwright" },
@@ -698,7 +698,7 @@ wheels = [
 
 [[package]]
 name = "mipwright"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "." }
 dependencies = [
     { name = "cyclopts" },
