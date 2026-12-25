@@ -14,7 +14,7 @@ register the same name in one group are an error naming both, never a silent ove
 
 from collections.abc import Callable, Iterable
 from functools import cache
-from importlib.metadata import EntryPoint, entry_points
+from importlib.metadata import Distribution, EntryPoint, entry_points
 
 from mipwright.errors import MipwrightError
 
@@ -71,10 +71,16 @@ def packages(group: str, names: Iterable[str], find: Finder = _installed) -> dic
     """
     wanted = set(names)
     return {
-        ep.module.split(".")[0]: ep.dist.version if ep.dist is not None else "?"
+        ep.module.split(".")[0]: _version(ep.dist) if ep.dist is not None else "?"
         for ep in find(group)
         if ep.name in wanted
     }
+
+
+@cache
+def _version(dist: Distribution) -> str:
+    """Looked up once per process, like ``_installed``: it reads a file of the distribution."""
+    return dist.version
 
 
 def _origin(ep: EntryPoint) -> str:

@@ -187,6 +187,37 @@ def test_written_files_pass_every_check_read_back(tmp_path, branded):
     assert [p.name for p in path.parent.iterdir()] == [path.name]  # no temporary left
 
 
+def test_a_name_is_asked_of_esgvoc_once(monkeypatch):
+    """``watch`` needs the names of all outputs at each look. A refusal isn't remembered."""
+    spec, _ = finished("atmos.tas.tavg-h2m-hxy-u.mon.glb")
+    asked = []
+    generator = vocab._generator()
+
+    class Counting:
+        def __getattr__(self, name):
+            asked.append(name)
+            return getattr(generator, name)
+
+    monkeypatch.setattr(vocab, "_generator", Counting)
+    vocab._drs.cache_clear()
+
+    def name(version: str, time_range: str | None = None, **changed: str) -> Path:
+        return path(spec, ident(**changed), GRID, time_range=time_range, version=version)
+
+    first = name("v20261220")
+    assert name("v20261220") == first
+    assert len(asked) == 2  # the folder and the file
+    others = [
+        name("v20261221"),
+        name("v20261220", "185001-185012"),
+        name("v20261220", variant_label="r2i1p1f1"),
+    ]
+    assert len({first, *others}) == 4
+    for _ in range(2):
+        with pytest.raises(MipwrightError, match="directory: "):
+            name("yesterday")
+
+
 def test_written_data_is_compressed_in_large_enough_chunks(tmp_path):
     spec, ds = finished("atmos.ta.tavg-p19-hxy-air.mon.glb", LEVELS_HPA)
     path = write(ds, spec, ident(), GRID, KINDS, root=tmp_path, version="v20261220", now=NOW)

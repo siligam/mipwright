@@ -298,14 +298,27 @@ def parent(experiment: str) -> tuple[str, str, str] | None:
 
 
 def drs(kind: str, mapping: Mapping[str, str]) -> str:
-    """A directory or file name (``kind``) from its DRS parts, by esgvoc's generator."""
-    from esgvoc.apps.drs.generator import DrsGenerator
+    """A directory or file name (``kind``) from its DRS parts, by esgvoc's generator. It is
+    remembered: esgvoc asks its database for every part, and ``watch`` needs the same names at
+    each look."""
+    return _drs(kind, tuple(sorted(mapping.items())))
 
-    _api()
-    report = getattr(DrsGenerator(PROJECT), f"generate_{kind}_from_mapping")(dict(mapping))
+
+@cache
+def _drs(kind: str, parts: tuple[tuple[str, str], ...]) -> str:
+    report = getattr(_generator(), f"generate_{kind}_from_mapping")(dict(parts))
     if report.errors:
         raise MipwrightError("edge", f"{kind}: " + "; ".join(str(e) for e in report.errors))
     return report.generated_drs_expression
+
+
+@cache
+def _generator() -> Any:
+    """esgvoc's generator of names. It reads the project's naming rules when it is made."""
+    from esgvoc.apps.drs.generator import DrsGenerator
+
+    _api()
+    return DrsGenerator(PROJECT)
 
 
 def fits(name: str, value: str) -> bool:
