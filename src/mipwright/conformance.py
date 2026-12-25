@@ -48,6 +48,7 @@ import textwrap
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from itertools import pairwise
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import xarray as xr
@@ -56,7 +57,7 @@ from mipwright import canonical, timemethod
 from mipwright.canonical import Clock, clock, days_from
 from mipwright.errors import MipwrightError, reported
 from mipwright.findings import CheckResult
-from mipwright.model import ModelDescription, ModelVariable, Reader, file_finder
+from mipwright.model import GridProvider, ModelDescription, ModelVariable, Reader, file_finder
 from mipwright.run import Plugins, compile_spec, longest_step, needs
 from mipwright.units import parse, scale_assumption
 
@@ -84,21 +85,11 @@ def check_model(
 ) -> list[CheckResult]:
     """The description's plugins are registered, and every recipe parses and compiles."""
     found = found or Plugins.installed()
-    reader = found.readers.get(model.reader)
-    if reader is None:
-        known = ", ".join(sorted(found.readers)) or "none"
-        reader_problems = [f"no reader {model.reader!r} registered (registered: {known})"]
-    elif not isinstance(reader, Reader) or reader.name != model.reader:
-        reader_problems = [
-            f"reader {model.reader!r} is a {type(reader).__name__} named "
-            f"{getattr(reader, 'name', None)!r}; a Reader named {model.reader!r} is expected"
-        ]
-    else:
-        reader_problems = []
+    reader_problems = _registered("reader", model.reader, found.readers, Reader)
     grid_problems = [
-        f"grid {g.name}: no grid provider {g.provider!r} registered"
+        f"grid {g.name}: {problem}"
         for g in sorted(model.grids.values(), key=lambda g: g.name)
-        if g.provider not in found.grids
+        for problem in _registered("grid provider", g.provider, found.grids, GridProvider)
     ]
     recipe_problems = []
     for branded in sorted(recipes):
@@ -111,6 +102,20 @@ def check_model(
         CheckResult.from_problems("grid_providers_registered", grid_problems),
         CheckResult.from_problems("recipes", recipe_problems),
     ]
+
+
+def _registered(what: str, name: str, plugins: Mapping[str, Any], kind: type) -> list[str]:
+    """What is wrong with the plugin a description names: it isn't there, or is something else."""
+    plugin = plugins.get(name)
+    if plugin is None:
+        known = ", ".join(sorted(plugins)) or "none"
+        return [f"no {what} {name!r} registered (registered: {known})"]
+    if not isinstance(plugin, kind) or getattr(plugin, "name", None) != name:
+        return [
+            f"{what.split()[-1]} {name!r} is a {type(plugin).__name__} named "
+            f"{getattr(plugin, 'name', None)!r}; a {kind.__name__} named {name!r} is expected"
+        ]
+    return []
 
 
 def sign_review(
@@ -377,7 +382,7 @@ def _checks(
             except MipwrightError as err:
                 out["units"].append(_line(name, err))
         source = da.attrs.get("units_source")
-        if source is not None and not da.attrs.get("units_note"):
+        if source not in (None, "file") and not da.attrs.get("units_note"):
             out["units"].append(f"{name}: units from the {source} without a units_note saying why")
     if variable.name not in data:
         out["model_facts"].append(f"{variable.name} is not in the dataset read")
@@ -441,6 +446,8 @@ def _time(
 ) -> tuple[list[str], list[str]]:
     times = data[canonical.TIME].values
     stamps = [clock(t) for t in times]
+    if not stamps:
+        return [], ["no time steps"]
     first, after = (year, 1, 1, 0, 0, 0), (year + 1, 1, 1, 0, 0, 0)
     if canonical.TIME_BOUNDS not in data:
         return [], _covered_by_stamps(times, stamps, first, after, frequency, calendar)

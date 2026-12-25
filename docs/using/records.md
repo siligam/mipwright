@@ -287,6 +287,17 @@ running (1)
     started 2 h 10 min ago, at 2026-12-23T01:40:05Z, unless the run was killed since; look for Slurm job 30218564, process 4711 on l40012
 ```
 
+A run that ended or was killed before it got to an output doesn't hide what an earlier one said about it. `status`
+still shows that error, or that the file was there and is gone, and then the later run:
+
+```text
+failed (1)
+  atmos.rsut.tavg-u-hxy-u.mon.glb
+    at 2026-12-22T17:12:44Z:
+    [model] atmos.rsut.tavg-u-hxy-u.mon.glb: 2 file(s) not found
+    the run started at 2026-12-23T01:40:05Z was killed before it
+```
+
 `squeue --job 30218564` shows whether that job is still there. mipwright doesn't ask Slurm itself.
 
 It writes nothing and reads no values of the model output, so it takes seconds where `diagnose` takes

@@ -46,7 +46,7 @@ import yaml
 
 from mipwright import canonical, timemethod
 from mipwright.errors import MipwrightError
-from mipwright.units import Correction, seconds
+from mipwright.units import Correction, parse, seconds
 
 LAYOUTS = ("regular", "unstructured")
 FREQUENCIES = ("1hr", "3hr", "6hr", "day", "mon", "yr")
@@ -408,6 +408,8 @@ class ModelDescription:
             rest = {k: x for k, x in v.items() if k not in misplaced}
             got = _fields(rest, where, ("streams",), VARIABLE_FACTS[1:], problems)
             _text(got, where, ("units", "mask", "level_kind"), problems)
+            if "units" in got:
+                problems += _units(got["units"], f"{where}units")
             kind = got.get("level_kind")
             if isinstance(kind, str) and kind not in canonical.LEVEL_KINDS:
                 problems.append(
@@ -572,7 +574,18 @@ def _correction(data: Any, where: str, problems: list[str]) -> Correction | None
     got = _fields(data, f"{where}.", ("found", "units", "reason"), (), problems)
     bad = sorted(k for k, v in got.items() if not isinstance(v, str) or not v.strip())
     problems += [f"{where}.{k}: expected a non-empty string" for k in bad]
+    if "units" in got and "units" not in bad:
+        problems += _units(got["units"], f"{where}.units")
     return Correction(**got) if len(got) == 3 and not bad else None
+
+
+def _units(text: str, where: str) -> list[str]:
+    """The problem with units nobody can read; none if they are fine."""
+    try:
+        parse(text, layer="model")
+    except MipwrightError as err:
+        return [f"{where}: {err.message}"]
+    return []
 
 
 def _fill(data: Any, where: str, problems: list[str]) -> Fill | None:

@@ -312,6 +312,18 @@ def test_run_file_problems_all_at_once(tmp_path):
     )
 
 
+def test_a_run_file_wants_numbers_and_a_real_date(tmp_path):
+    given = {"directory": "outdata", "years": [False, True], "months": [True, 12]}
+    out = {"root": "cmorized", "version": "v20261322"}
+    with pytest.raises(MipwrightError) as err:
+        RunFile.load(runfile(tmp_path, input=given, output=out))
+    assert err.value.problems == (
+        "input.years: [False, True], expected [first, last]",
+        "input.months: [True, 12], expected [first, last] in 1-12",
+        "output.version: 'v20261322', expected v and a date, like v20261222",
+    )
+
+
 def test_version_defaults_to_today(tmp_path):
 
     path = runfile(tmp_path, output={"root": "cmorized"})

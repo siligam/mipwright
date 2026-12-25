@@ -460,6 +460,13 @@ levels is too much:
 [edge] 8760 time steps are too many for one file: in at most 64 chunks, each would be 5.7 GB, and netCDF stores at most 4.3 GB; at most 6592 steps fit. A year is not split over files: write it in parts, with input.months in several run files
 ```
 
+A single time step can be too large as well, such as 90 levels of a grid with 5 km cells. No choice of
+years or months helps then:
+
+```text
+[edge] one time step has 7.5 GB, and netCDF stores at most 4.3 GB in one piece; mipwright keeps a time step in one piece, so it can't write this output
+```
+
 ## write (run only)
 
 ### The file is already there

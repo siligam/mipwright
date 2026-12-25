@@ -131,7 +131,7 @@ def _walk(
                 used_inputs.add(name)
             else:
                 problems.append(f"no input {name!r}; {_hint(name, inputs, 'inputs')}")
-        case ast.Constant(value=int() | float()):
+        case ast.Constant(value=int() | float() as number) if not isinstance(number, bool):
             pass
         case ast.BinOp(op=op, left=left, right=right) if isinstance(op, _ARITHMETIC):
             walk(left)
@@ -147,7 +147,8 @@ def _walk(
             for arg in args:
                 walk(arg)
             for kw in keywords:
-                if not isinstance(kw.value, ast.Constant) or isinstance(kw.value.value, bool):
+                value = kw.value.value if isinstance(kw.value, ast.Constant) else None
+                if isinstance(value, bool) or not isinstance(value, int | float | str):
                     problems.append(f"{func}({kw.arg}=...): keyword values must be numbers or text")
         case _:
             problems.append(f"not allowed in a recipe: {_source(node, names)!r}")

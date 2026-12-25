@@ -515,36 +515,41 @@ def _other_time(runfile: RunFile, files: list[Path]) -> tuple[str, ...]:
 
 
 def _not_there(branded: str, said: Mapping[str, Any] | None) -> OutputStatus:
-    """No file: what the last run that was asked for the output says."""
+    """No file: what the last run that got to the output says, and a later one that didn't."""
     if said is None:
         return OutputStatus(branded, "missing", why=("no run of this file was asked for it",))
+    later = (_not_reached(said["later"]),) if "later" in said else ()
     match said.get("status"):
         case "failed":
-            why = (f"at {said['at']}:", *str(said.get("error", "")).splitlines())
+            why = (f"at {said['at']}:", *str(said.get("error", "")).splitlines(), *later)
             return OutputStatus(branded, "failed", why=why)
         case "written" | "kept":
-            return OutputStatus(
-                branded, "missing", why=(f"it was there at {said['at']}, and is gone",)
-            )
+            why = (f"it was there at {said['at']}, and is gone", *later)
+            return OutputStatus(branded, "missing", why=why)
         case "running" if said["ended"]:
-            why = (f"the run was stopped at {said['ended']} while it was writing this",)
+            why = (f"the run was stopped at {said['ended']} while it was writing this", *later)
             return OutputStatus(branded, "missing", why=why)
         case "running" if said["killed"]:
-            why = (f"the run was killed while it was writing this, started at {said['at']}",)
+            why = (f"the run was killed while it was writing this, started at {said['at']}", *later)
             return OutputStatus(branded, "failed", why=why)
         case "running":
-            why = f"started {duration(seconds_since(said['at']))} ago, at {said['at']}"
+            going = f"started {duration(seconds_since(said['at']))} ago, at {said['at']}"
             if said["killed"] is None:
-                why += ", unless the run was killed since"
-                why += f"; look for {said['look_for']}" if said["look_for"] else ""
-            return OutputStatus(branded, "running", why=(why,))
-    if said["ended"]:
+                going += ", unless the run was killed since"
+                going += f"; look for {said['look_for']}" if said["look_for"] else ""
+            return OutputStatus(branded, "running", why=(going, *later))
+    return OutputStatus(branded, "missing", why=(_not_reached(said),))
+
+
+def _not_reached(run: Mapping[str, Any]) -> str:
+    """What became of a run that didn't get to an output."""
+    if run["ended"]:
         how = "was stopped before it"
-    elif said["killed"] is None:
+    elif run["killed"] is None:
         how = "is still going, or it was killed"
     else:
-        how = "was killed before it" if said["killed"] else "is still going"
-    return OutputStatus(branded, "missing", why=(f"the run started at {said['started']} {how}",))
+        how = "was killed before it" if run["killed"] else "is still going"
+    return f"the run started at {run['started']} {how}"
 
 
 def _other_versions(runfile: RunFile) -> str | None:

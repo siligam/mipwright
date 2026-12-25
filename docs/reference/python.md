@@ -157,7 +157,7 @@ couldn't run on everything, because a read failed for example. Its message says 
 | Check | Passes when |
 |---|---|
 | `reader_registered` | the reader is registered, under its own name |
-| `grid_providers_registered` | every grid's provider is |
+| `grid_providers_registered` | every grid's provider is, under its own name |
 | `recipes` | every recipe parses and fits the CMIP7 tables |
 
 `check_reader` checks:

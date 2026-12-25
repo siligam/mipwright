@@ -29,6 +29,15 @@ def test_unknown_names_and_syntax_reported_together():
     )
 
 
+def test_true_and_none_are_no_numbers():
+    with pytest.raises(MipwrightError) as err:
+        parse("phyn + True + integrate(phyn, how=None)", REcoM, OPS)
+    assert err.value.problems == (
+        "not allowed in a recipe: 'True'",
+        "integrate(how=...): keyword values must be numbers or text",
+    )
+
+
 def test_not_an_expression():
     with pytest.raises(MipwrightError, match=r"not an expression"):
         parse("chl = 1", REcoM, OPS)

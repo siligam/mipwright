@@ -216,6 +216,24 @@ def test_a_run_that_was_killed_on_this_computer(tmp_path):
     assert str(now.last_run).endswith("and was killed")
 
 
+def test_a_killed_run_does_not_hide_what_was_said_before(tmp_path):
+    killed = json.loads(killed_run(tmp_path).read_text())
+    runs = tmp_path / "cmorized" / "records" / "runs"
+
+    def before(entry):
+        said = {TAS: entry, RSUT: {"at": "2020-01-01T00:00:00Z", **entry}}
+        times = {"started": "2020-01-01T00:00:00Z", "ended": "2020-01-01T00:01:00Z"}
+        (runs / "0.json").write_text(json.dumps({**killed, **times, "outputs": said}))
+        return states(tmp_path, select=[RSUT])[RSUT]
+
+    later = f"the run started at {killed['started']} was killed before it"
+    failed = before({"status": "failed", "error": "no input"})
+    assert failed == ("failed", ("at 2020-01-01T00:00:00Z:", "no input", later))
+    gone = "it was there at 2020-01-01T00:00:00Z, and is gone"
+    assert before({"status": "written"}) == ("missing", (gone, later))
+    assert before({"status": "not reached"}) == ("missing", (later,))
+
+
 def test_a_run_on_another_computer_may_have_been_killed(tmp_path):
     history = killed_run(tmp_path)
     change(history, host="l40012", pid=4711, slurm_job="123")

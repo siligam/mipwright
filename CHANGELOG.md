@@ -22,6 +22,13 @@ it with, or write a new `output.version`.
 - Options have to be written in full. `mipwright run --miss` was taken for `--missing` before, and is refused now.
 - The help is easier to read, and a mistyped command or option gets a suggestion. `mipwright` alone shows the help
   and is no error any more.
+- `mipwright status` still shows why an output failed, or that its file is gone, if a later run was stopped or killed
+  before it got to that output.
+- Mistakes are found earlier: units that can't be read in a model description, `true` or `None` in a recipe, `true`
+  as a year or month, and an `output.version` that is no date, such as `v20261322`.
+- An output with more than 4.3 GB in one time step is refused with a message that says so.
+- The conformance kit also checks that each grid provider is one and has the name it is registered under. It accepts
+  `units_source: file` without a note, and says when the data has no time steps.
 - Fixed: of several pressure levels within 1 Pa of a requested one, mipwright took the first in the file. It takes
   the nearest now, and refuses two that are equally close. This only matters for levels up to 2 Pa apart, high in
   the atmosphere.
