@@ -58,12 +58,12 @@ nav = [
   ] },
   { "Development" = [
     "development/index.md",
+    { "Design" = "design.md" },
     { "What the tests protect" = "development/tests.md" },
     { "A new operation" = "development/new-operation.md" },
     { "A new axis kind" = "development/new-axis-kind.md" },
     { "Keeping the docs in step" = "development/docs.md" },
     { "Making a release" = "development/releasing.md" },
-    { "Design" = "design.md" },
     { "Decisions" = "development/decisions.md" },
   ] },
   { "Status" = "status.md" },
@@ -128,6 +128,7 @@ pymdownx.highlight.pygments_lang_class = true
 pymdownx.inlinehilite = {}
 pymdownx.superfences = {}
 pymdownx.tabbed.alternate_style = true
+pymdownx.tasklist.custom_checkbox = true
 # Diagrams are SVG files in docs/assets/, included inline so they follow the light/dark scheme.
 # The glossary goes at the end of every page, so its words get a tooltip there.
 pymdownx.snippets.base_path = ["docs/assets", "includes"]
