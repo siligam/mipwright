@@ -28,6 +28,10 @@ as `test_subdaily.py` and `test_subdaily_others.py`.
 
 CI runs all of this on every push to `main` and on every pull request (`.github/workflows/ci.yml`).
 
+To see which lines of the core no test reaches, add `--cov` to the command for everything. CI does
+this too and puts the table in the summary of each run. No percentage is required: use the table to
+find a check or a refusal that nothing tests.
+
 The tests of the official checker write files at real grid sizes and are among the slowest. If
 tests say that the vocabulary isn't installed or that the descriptions are missing, run
 `uv run mipwright versions install`.

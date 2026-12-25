@@ -281,6 +281,27 @@ def test_a_longitude_just_below_zero_is_zero():
     )
 
 
+def test_a_longitude_given_twice_fails_the_check():
+    """0 and 360 are the same column: some files repeat it to close the circle."""
+    s = spec("atmos.rsut.tavg-u-hxy-u.mon.glb")
+    ds = canonical_data().isel(lon=[0, 1, 2, 0]).assign_coords(lon=[0.0, 120.0, 240.0, 360.0])
+    assert failures(finish(ds, s), s) == {"regular_xy.values": ("lon: not strictly increasing",)}
+
+
+def test_latitudes_beyond_the_poles_fail_the_check():
+    s = spec("atmos.rsut.tavg-u-hxy-u.mon.glb")
+    ds = canonical_data().assign_coords(lat=[95.0, 0.0, -95.0])
+    found = failures(finish(ds, s), s)
+    assert found["regular_xy.values"] == ("lat: -95 below -90", "lat: 95 above 90")
+
+
+def test_regular_xy_refuses_a_native_mesh():
+    with pytest.raises(
+        MipwrightError, match=r"needs dimensions lat and lon; missing \['lat', 'lon'"
+    ):
+        finish(native_data(), spec("atmos.rsut.tavg-u-hxy-u.mon.glb"))
+
+
 def test_edges_of_a_single_point_are_refused():
     with pytest.raises(MipwrightError, match="single grid point"):
         edges(np.array([0.0]))
@@ -376,6 +397,12 @@ def test_wrong_scalar_value_fails_the_check():
 
 
 DFE_SURFACE = "ocnBgchem.dfe.tavg-ols-hxy-sea.mon.glb"
+
+
+def test_a_height_dimension_is_no_scalar():
+    ds = canonical_data().expand_dims(height=[2.0])
+    with pytest.raises(MipwrightError, match="'height' is a dimension, the table wants a scalar"):
+        finish(ds, spec("atmos.tas.tavg-h2m-hxy-u.mon.glb"))
 
 
 def test_ocean_surface_is_a_character_scalar():
@@ -476,6 +503,55 @@ def test_native_checks_find_a_centre_outside_its_cell_and_an_axis_attribute():
     assert found["unstructured_xy.attrs"] == (
         "longitude: has an axis attribute, but it is auxiliary",
     )
+
+
+def test_native_latitudes_beyond_the_poles_fail_the_check():
+    s = native_spec()
+    ds = native_data()
+    shift = np.array([95.0, -95.0, 0.0, 0.0])
+    ds = ds.assign_coords(lat=("cell", shift))
+    ds["lat_vertices"] = ds["lat_vertices"] + xr.DataArray(shift, dims="cell")
+    assert failures(finish(ds, s), s) == {
+        "unstructured_xy.values": ("latitude: -95 below -90", "latitude: 95 above 90"),
+        "unstructured_xy.vertices": ("vertices_latitude: values beyond +-90",),
+    }
+
+
+def test_native_cells_need_three_corners():
+    s = native_spec()
+    found = failures(finish(native_data().isel(vertex=[0, 1]), s), s)
+    assert found == {
+        "unstructured_xy.vertices": tuple(
+            f"vertices_{name}: dimensions ('i', 'vertices') (4, 2), expected (i, >=3)"
+            for name in ("latitude", "longitude")
+        )
+    }
+
+
+def test_a_lost_or_shuffled_cell_index_fails_the_check():
+    s = native_spec()
+    done = finish(native_data(), s)
+    for changed in (done.drop_vars("i"), done.assign_coords(i=("i", [1, 0, 2, 3]))):
+        assert failures(changed, s)["unstructured_xy.values"] == ("i: not the index 0 .. n-1",)
+
+
+def test_unstructured_xy_lists_everything_a_regular_grid_lacks():
+    with pytest.raises(MipwrightError) as refused:
+        finish(canonical_data(), native_spec())
+    assert refused.value.problems == (
+        "no dimension 'cell'",
+        "lat: dimensions ('lat',), expected ('cell',)",
+        "lon: dimensions ('lon',), expected ('cell',)",
+        "no 'lat_vertices': cell corners can't be inferred, the reader must provide them",
+        "no 'lon_vertices': cell corners can't be inferred, the reader must provide them",
+    )
+
+
+def test_native_corners_in_the_wrong_order_of_dimensions_are_refused():
+    ds = native_data()
+    ds["lat_vertices"] = ds["lat_vertices"].T
+    with pytest.raises(MipwrightError, match=r"expected \('cell', 'vertex'\)"):
+        finish(ds, native_spec())
 
 
 def test_native_checks_never_read_the_data(no_reads):
@@ -600,6 +676,22 @@ def test_depth_checks_find_gaps_and_negative_depths():
         "depth.values": ("lev_bnds: -1 below 0.0",),
         "depth.bounds": ("lev_bnds: cells don't touch (upper bound != next lower bound)",),
     }
+
+
+def test_depth_refuses_data_without_levels():
+    ds = ocean_data(bounds=False).isel(level=0, drop=True)
+    with pytest.raises(MipwrightError, match="needs depth levels; the data has none"):
+        finish(ds, ocean_spec())
+
+
+def test_depth_checks_find_a_repeated_and_a_far_too_deep_level():
+    s = ocean_spec()
+    ds = ocean_data()
+    ds = ds.assign_coords(level=("level", [2.5, 2.5, 20000.0], ds["level"].attrs))
+    assert failures(finish(ds, s), s)["depth.values"] == (
+        "lev: not strictly increasing",
+        "lev: 20000 above 12000.0",
+    )
 
 
 def test_a_cell_around_the_pole_reaches_beyond_its_corners():
