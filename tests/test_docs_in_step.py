@@ -7,9 +7,10 @@ import re
 from pathlib import Path
 
 import pytest
+from helpers import commands
 
 import mipwright
-from mipwright.cli import main
+from mipwright.cli import app
 from mipwright.recipe.operations import BUILTIN
 from mipwright.run import RunFile
 
@@ -33,16 +34,13 @@ def modules() -> list[str]:
     return sorted(files + [f"{p.parent.name}/" for p in SRC.glob("*/__init__.py")])
 
 
-def test_every_command_is_in_the_guide_and_the_readme(capsys):
-    with pytest.raises(SystemExit):
-        main(["--help"])
-    found = re.search(r"\{([\w,]+)\}", capsys.readouterr().out)
-    assert found
+def test_every_command_is_in_the_guide_and_the_readme():
     guide = "".join(p.read_text("utf-8") for p in sorted((DOCS / "using").glob("*.md")))
     readme = (ROOT / "README.md").read_text("utf-8")
-    commands = [f"mipwright {c}" for c in found[1].split(",")]
-    assert {"guide": [c for c in commands if c not in guide]} == {"guide": []}
-    assert {"README": [c for c in commands if c not in readme]} == {"README": []}
+    names = [f"mipwright {c}" for c in commands(app)]
+    assert "mipwright run" in names
+    assert {"guide": [c for c in names if c not in guide]} == {"guide": []}
+    assert {"README": [c for c in names if c not in readme]} == {"README": []}
 
 
 def test_every_module_is_in_the_design_and_in_agents_md():
