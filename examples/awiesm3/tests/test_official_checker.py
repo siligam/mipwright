@@ -14,7 +14,8 @@ import pytest
 from test_run import ATMOS, runfile
 from xios_files import PLEV19, write, write_native
 
-from mipwright.run import RunFile, run
+from mipwright.run import run
+from mipwright.runfile import RunFile
 from mipwright.spec import vocab
 
 pytest.importorskip("compliance_checker")

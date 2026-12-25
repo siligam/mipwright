@@ -27,22 +27,16 @@ from xios_files import (
     write_native,
 )
 
+from mipwright import fingerprint, provenance, workers
 from mipwright import run as run_module
 from mipwright.cli import main
 from mipwright.diagnose import diagnose
 from mipwright.errors import MipwrightError
+from mipwright.provenance import model_facts
 from mipwright.recipe import timemean
-from mipwright.run import (
-    OutputDone,
-    Plugins,
-    RunFile,
-    compile_spec,
-    model_description,
-    model_facts,
-    needs,
-    report,
-    run,
-)
+from mipwright.run import OutputDone, report, run
+from mipwright.runfile import RunFile
+from mipwright.stages import Plugins, compile_spec, model_description, needs
 from mipwright.status import status
 
 TAS = "atmos.tas.tavg-h2m-hxy-u.mon.glb"
@@ -210,24 +204,24 @@ def test_what_a_killed_process_did_is_done_again(tmp_path, monkeypatch, stage, k
     ],
 )
 def test_as_many_jobs_as_cores_and_memory_allow(monkeypatch, cores, free, given, jobs, line):
-    monkeypatch.setattr(run_module, "cores", lambda: cores)
-    monkeypatch.setattr(run_module, "free_memory", lambda: free * 2**30)
+    monkeypatch.setattr(workers, "cores", lambda: cores)
+    monkeypatch.setattr(workers, "free_memory", lambda: free * 2**30)
     memory = given and given * 2**30
-    chosen = run_module.automatic(memory)
+    chosen = workers.automatic(memory)
     assert (chosen[0], chosen[2]) == (jobs, line)
     assert chosen[1] == (memory or free * 2**30 * 9 // 10)
 
 
 def test_auto_needs_to_know_the_memory(monkeypatch):
-    monkeypatch.setattr(run_module, "free_memory", lambda: None)
+    monkeypatch.setattr(workers, "free_memory", lambda: None)
     with pytest.raises(MipwrightError, match="auto needs the free memory"):
-        run_module.automatic()
-    assert run_module.automatic(2**40)[0] >= 1
+        workers.automatic()
+    assert workers.automatic(2**40)[0] >= 1
 
 
 def test_the_command_chooses_the_number_and_says_so(tmp_path, monkeypatch, capsys):
     outdata(tmp_path)
-    monkeypatch.setattr(run_module, "cores", lambda: 2)
+    monkeypatch.setattr(workers, "cores", lambda: 2)
     path = runfile(tmp_path, select=[RSUT, TAS])
     assert main(["run", str(path), "--jobs", "auto", "--memory", "8G"]) == 0
     first = capsys.readouterr().err.splitlines()[0]
@@ -570,14 +564,14 @@ def test_missing_refuses_a_file_made_from_another_recipe(tmp_path):
 def test_missing_says_shortly_that_the_input_files_are_others():
     old = {"inputs": {"2t": {"files": ["a_1850.nc", "a_1851.nc"]}}}
     new = {"inputs": {"2t": {"files": ["b_1850.nc", "a_1851.nc"]}}}
-    assert run_module.changed_since(old, new) == [
+    assert provenance.changed_since(old, new) == [
         "inputs.2t.files: another list, 1 no longer there and 1 new, such as b_1850.nc"
     ]
 
 
 def test_missing_refuses_a_file_made_by_other_code(tmp_path, monkeypatch):
     again = written_once(tmp_path)
-    real = run_module.fingerprint.of_package
+    real = fingerprint.of_package
 
     def another_commit(name):
         return {**real(name), "commit": "0123456789ab"}
@@ -585,9 +579,9 @@ def test_missing_refuses_a_file_made_by_other_code(tmp_path, monkeypatch):
     def corrected(name):
         return {**real(name), **({"source": "sha256:new"} if name == "awiesm3" else {})}
 
-    monkeypatch.setattr(run_module.fingerprint, "of_package", another_commit)
+    monkeypatch.setattr(fingerprint, "of_package", another_commit)
     assert again() == ()  # the same source
-    monkeypatch.setattr(run_module.fingerprint, "of_package", corrected)
+    monkeypatch.setattr(fingerprint, "of_package", corrected)
     [problem] = again()
     assert problem.startswith("code.awiesm3.source: was 'sha256:")
 
@@ -612,7 +606,7 @@ def test_missing_refuses_a_file_with_another_identity(tmp_path):
 
 def said(file):
     """How a message gives the state of ``file``: its size and its date."""
-    [state] = run_module.input_state([file]).values()
+    [state] = provenance.input_state([file]).values()
     return f"{state['size']} bytes of {state['modified']}"
 
 
@@ -680,7 +674,7 @@ def test_a_changed_file_in_a_mesh_folder_is_noticed(tmp_path):
     mesh = mesh_diag(tmp_path / "core3")
 
     def record():
-        return {"grid_path": str(mesh), "input_files": run_module.input_state([mesh])}
+        return {"grid_path": str(mesh), "input_files": provenance.input_state([mesh])}
 
     before = record()
     file = min(p for p in mesh.iterdir() if p.is_file())
@@ -688,7 +682,7 @@ def test_a_changed_file_in_a_mesh_folder_is_noticed(tmp_path):
     os.utime(file, (file.stat().st_mtime - 120,) * 2)
     (mesh / "another.nc").touch()
     (mesh / "a_folder").mkdir()  # only the files directly in it count
-    assert run_module.changed_since(before, record()) == sorted(
+    assert provenance.changed_since(before, record()) == sorted(
         [
             f"{file}: was {was}, now {said(file)}",
             f"{mesh / 'another.nc'}: new in the grid's folder",
@@ -696,7 +690,7 @@ def test_a_changed_file_in_a_mesh_folder_is_noticed(tmp_path):
     )
     file.unlink()
     (mesh / "another.nc").unlink()
-    assert run_module.changed_since(before, record()) == [f"{file}: no longer there"]
+    assert provenance.changed_since(before, record()) == [f"{file}: no longer there"]
 
 
 @pytest.mark.parametrize("content", [None, "{", "[]", '{"recipe": "`2t`"}'])
@@ -1118,7 +1112,7 @@ def test_one_outputs_crash_does_not_stop_the_others(tmp_path, error, said):
 
 def test_no_output_is_published_when_its_record_cant_be_written(tmp_path, monkeypatch):
     outdata(tmp_path)
-    monkeypatch.setattr("mipwright.run.cmip_versions", lambda: {"tables": np.float32(1)})
+    monkeypatch.setattr("mipwright.provenance.cmip_versions", lambda: {"tables": np.float32(1)})
     [outcome] = run(RunFile.load(runfile(tmp_path, select=[TAS])))
     assert "not JSON serializable" in str(outcome.error)
     assert not list((tmp_path / "cmorized").rglob("*.nc"))

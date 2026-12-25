@@ -9,7 +9,8 @@ from pathlib import Path
 from mipwright import diagnose, run, write
 from mipwright.diagnose import OutputDiagnosis
 from mipwright.errors import MipwrightError
-from mipwright.run import Outcome, OutputFile, Planned, RunFile
+from mipwright.run import Outcome, OutputFile, Planned
+from mipwright.runfile import RunFile
 
 LIMIT = "MIPWRIGHT_TEST_FILE_BYTES"
 """Set to the bytes a file may have, before it is cut."""

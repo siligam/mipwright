@@ -1,8 +1,8 @@
 """Diagnose a run file against the real input: every problem ``mipwright run`` would meet, in one
 pass, with nothing written.
 
-``run`` stops an output at its first failing stage. ``diagnose`` runs the same stages (``run``'s
-own functions) and goes on with every stage whose inputs exist, so a new model or recipe can be
+``run`` stops an output at its first failing stage. ``diagnose`` runs the same stages
+(``stages.py``) and goes on with every stage whose inputs exist, so a new model or recipe can be
 fixed in one pass instead of one error at a time:
 
 1. **recipe**: the recipe parses against the model's inputs; one grid; reader and grid provider
@@ -38,36 +38,31 @@ import xarray as xr
 
 from mipwright import canonical
 from mipwright.errors import MipwrightError, reported
-from mipwright.run import (
-    PROCESS_MEMORY,
-    Finished,
+from mipwright.finish import Finished
+from mipwright.provenance import cmip_versions, untested
+from mipwright.runfile import RunFile
+from mipwright.schedule import Lanes
+from mipwright.spec import vocab
+from mipwright.stages import (
     Needs,
     Plugins,
-    RunFile,
     Timing,
     check_time,
     check_units,
     check_years,
     chosen_model,
-    cmip_versions,
     compile_spec,
     find_files,
     finish_output,
-    how_many,
-    killed_twice,
     needs,
-    new_worker,
     output_files,
     over_time_summary,
     read_inputs,
     start_assumption,
-    tried_again,
-    untested,
 )
-from mipwright.schedule import Lanes
-from mipwright.spec import vocab
 from mipwright.timemethod import assumption
 from mipwright.units import to_cf
+from mipwright.workers import PROCESS_MEMORY, how_many, killed_twice, new_worker, tried_again
 from mipwright.write import (
     TRACKING_PREFIX,
     GridIdentity,

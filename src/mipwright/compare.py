@@ -22,7 +22,7 @@ import numpy as np
 import xarray as xr
 
 from mipwright.errors import MipwrightError, reported
-from mipwright.run import changed_since
+from mipwright.provenance import changed_since
 from mipwright.summary import Summary
 
 State = Literal["same", "attributes", "different", "only in old", "only in new", "failed"]

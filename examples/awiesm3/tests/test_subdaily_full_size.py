@@ -15,7 +15,8 @@ from test_subdaily import JANUARY, MODEL, SEA_LEVEL, SNAPSHOTS
 from xios_files import SUBDAILY_UNITS, native, subdaily
 
 from mipwright.diagnose import diagnose
-from mipwright.run import RunFile, run
+from mipwright.run import run
+from mipwright.runfile import RunFile
 
 HOURLY = "atmos.tas.tavg-h2m-hxy-u.1hr.glb"
 AVERAGED = "atmos.tas.tavg-h2m-hxy-u.6hr.glb"

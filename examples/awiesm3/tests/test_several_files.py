@@ -11,13 +11,15 @@ import xarray as xr
 from killed_worker import FAILS, LIMIT, plan_small_files, write_small_file
 from test_run import TA, TAS, TASMAX, outdata, runfile
 
+from mipwright import provenance
 from mipwright import run as run_module
 from mipwright import status as status_module
 from mipwright import write as write_module
 from mipwright.cli import main
 from mipwright.diagnose import diagnose
 from mipwright.errors import MipwrightError
-from mipwright.run import RunFile, report, run
+from mipwright.run import report, run
+from mipwright.runfile import RunFile
 from mipwright.status import status
 
 YEARS = (1849, 1850, 1851, 1852)
@@ -142,7 +144,7 @@ def test_files_side_by_side_are_the_ones_written_one_by_one(tmp_path, small_file
                 for v, f in (("v20261220", old), ("v20261221", new))
             )
             assert was["output_files"] == now["output_files"]
-            assert run_module.changed_since(was, now) == []
+            assert provenance.changed_since(was, now) == []
     [again, _] = run(load(tmp_path, (TAS, TASMAX)), missing=True, jobs=2)
     assert again.kept
     assert {o.state for o in status(load(tmp_path, (TAS, TASMAX))).outputs} == {"done"}

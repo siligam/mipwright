@@ -21,7 +21,7 @@ from mipwright.conformance import (
 )
 from mipwright.errors import MipwrightError
 from mipwright.model import Geometry, ModelDescription, ModelVariable
-from mipwright.run import Plugins
+from mipwright.stages import Plugins
 
 MODEL = ModelDescription.from_mapping(
     {

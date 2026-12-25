@@ -17,7 +17,9 @@ from mipwright import write as write_module
 from mipwright.cli import main
 from mipwright.diagnose import diagnose
 from mipwright.errors import MipwrightError
-from mipwright.run import Plugins, RunFile, model_description, run
+from mipwright.run import run
+from mipwright.runfile import RunFile
+from mipwright.stages import Plugins, model_description
 
 STAGES = ["recipe", "spec", "identity", "files", "read", "years", "time", "units", "finish"]
 

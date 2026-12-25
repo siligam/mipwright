@@ -25,9 +25,10 @@ from mipwright.model import Fill, Geometry, Grid, ModelDescription
 from mipwright.plugins import GROUPS
 from mipwright.recipe import Operation, parse
 from mipwright.recipe.operations import BUILTIN
-from mipwright.run import Plugins, RunFile
+from mipwright.runfile import RunFile
 from mipwright.spec import tables
 from mipwright.spec.compile import Claim, compile_variable
+from mipwright.stages import Plugins
 from mipwright.units import Correction
 from mipwright.write import _TIME_RANGE, Identity, Parent
 

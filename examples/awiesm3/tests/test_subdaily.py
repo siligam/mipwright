@@ -21,7 +21,9 @@ from mipwright.cli import main
 from mipwright.diagnose import diagnose
 from mipwright.errors import MipwrightError
 from mipwright.recipe import non_linear_uses, parse
-from mipwright.run import Plugins, RunFile, run
+from mipwright.run import run
+from mipwright.runfile import RunFile
+from mipwright.stages import Plugins
 
 MODEL = awiesm3.model()
 SUBDAILY = [k for k in awiesm3.recipes() if k.split(".")[3] in ("1hr", "3hr", "6hr")]

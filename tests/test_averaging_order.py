@@ -11,7 +11,7 @@ import xarray as xr
 
 from mipwright.recipe import non_linear_uses, parse
 from mipwright.recipe.evaluate import evaluate
-from mipwright.run import Needs, Plugins, averaging_order
+from mipwright.stages import Needs, Plugins, averaging_order
 from mipwright.timemethod import Method
 
 FOUND = Plugins.installed()
