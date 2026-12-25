@@ -15,6 +15,9 @@ it with, or write a new `output.version`.
 - A global grid whose latitudes and longitudes are in radians is refused when it is read. Before, a mesh in
   radians was written as if it were in degrees. The conformance kit now reports it under `canonical` instead of
   `coordinates`.
+- Two new pages for people who write a plugin:
+  [Before you write: look at the output](https://siligam.github.io/mipwright/plugin/output/) and
+  [When mipwright changes](https://siligam.github.io/mipwright/plugin/versions/).
 
 ## 0.4.0 (2026-12-25)
 
@@ -155,5 +158,6 @@ What is missing is on the [status page](https://siligam.github.io/mipwright/stat
 If you used mipwright before it had a version number:
 
 - Remove `nominal_resolution` from `identity` in your run files. It belongs to each grid in the
-  model description now, and a run file that still has it is refused.
+  model description now, and a run file that still has it is refused. If you have a
+  plugin, add it to each of its grids.
 - Two files with some of the same years can't be in one output version any more.

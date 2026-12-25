@@ -61,5 +61,4 @@ numbers are counted by a test, not by hand.</figcaption>
 
 ## Next
 
-- A template for a model plugin.
 - The [open issues](https://github.com/siligam/mipwright/issues), among them the first point above.

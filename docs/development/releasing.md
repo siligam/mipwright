@@ -17,7 +17,8 @@ In a pull request:
 1. Set `version` in `pyproject.toml` and in `examples/awiesm3/pyproject.toml`, and run `uv lock`. The run
    records name both.
 2. In `CHANGELOG.md`, give the version its date. Say what people have to change, not only what is new.
-3. Put the new tag into the install commands in [Using mipwright](../using/index.md#install-it), and remove
+3. Put the new tag into the install commands in [Using mipwright](../using/index.md#install-it) and the example
+   in [When mipwright changes](../plugin/versions.md#moving-to-a-new-version), and remove
    the note below them about what isn't released yet. `README.md` has a sentence about that too.
 4. Read the overview pages and look at the pictures, next to the changelog
    ([the list](docs.md#before-a-release)). The tests can't see an outdated sentence.

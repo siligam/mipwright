@@ -43,6 +43,8 @@ go round this loop until both are clean:
 brackets which part is at fault, so you know which file to open.</figcaption>
 </figure>
 
+Before the first step, [look at the output](output.md): it says what neither check can find.
+
 The guide follows the loop:
 
 1. [A package with entry points](package.md): how mipwright finds your plugin.
@@ -51,3 +53,5 @@ The guide follows the loop:
 4. [Recipes and reviews](recipes.md): the science, and the things files can't tell.
 5. [Test files and the conformance kit](testing.md): the fast half of the loop.
 6. [The first real run](first-run.md): `mipwright diagnose` on real output, then `mipwright run`.
+
+Later, [When mipwright changes](versions.md) says how to move the plugin to a new version.

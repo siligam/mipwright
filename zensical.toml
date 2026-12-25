@@ -29,12 +29,14 @@ nav = [
   ] },
   { "Adding your model" = [
     "plugin/index.md",
+    { "Before you write: look at the output" = "plugin/output.md" },
     { "1. A package with entry points" = "plugin/package.md" },
     { "2. Describing the model" = "plugin/model.md" },
     { "3. The reader" = "plugin/reader.md" },
     { "4. Recipes and reviews" = "plugin/recipes.md" },
     { "5. Test files and the conformance kit" = "plugin/testing.md" },
     { "6. The first real run" = "plugin/first-run.md" },
+    { "When mipwright changes" = "plugin/versions.md" },
   ] },
   { "Concepts" = [
     "concepts/index.md",
