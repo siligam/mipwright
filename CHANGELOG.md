@@ -17,7 +17,8 @@ it with, or write a new `output.version`.
   `coordinates`.
 - Two new pages for people who write a plugin:
   [Before you write: look at the output](https://siligam.github.io/mipwright/plugin/output/) and
-  [When mipwright changes](https://siligam.github.io/mipwright/plugin/versions/).
+  [When mipwright changes](https://siligam.github.io/mipwright/plugin/versions/). The guide also says
+  [where a plugin lives, and who looks after it](https://siligam.github.io/mipwright/plugin/#where-it-lives-and-who-looks-after-it).
 - The page "Files and records" is now four: [Running](https://siligam.github.io/mipwright/using/running/),
   [Following a run](https://siligam.github.io/mipwright/using/following/),
   [Comparing outputs](https://siligam.github.io/mipwright/using/comparing/) and

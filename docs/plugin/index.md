@@ -31,6 +31,30 @@ to start from in step 1 are for a model of your own, `mymodel`.
 Only `reader.py` is real code, and a model with an unusual grid adds a grid provider next to it.
 The rest is data, so the people who know the model can read and check it.
 
+## Where it lives, and who looks after it
+
+Keep your plugin in a repository of its own, wherever your group keeps its code. It doesn't have to be
+public, and nothing has to change in mipwright: once the package is installed, mipwright finds it.
+
+| Who | Looks after |
+|---|---|
+| mipwright | the framework, what CMIP7 asks for, the conformance kit and these pages |
+| your group | the reader, the model description, the recipes, and whether the values are right |
+
+The line is drawn there because only people who know the model can say what a variable means, which
+sign it has, or whether it is a mean or a snapshot. mipwright's checks find many mistakes, but not all of
+those. That is also why each plugin stays with the group that knows the model, and not in mipwright's
+repository.
+
+Have you written one? [Open an issue](https://github.com/siligam/mipwright/issues) with the model, a link and
+someone to contact, and we'll list it here, so that others with the same model can find it.
+
+`examples/awiesm3` is there because this guide and mipwright's own tests use it. It is an example, not an
+official plugin of AWI.
+
+If something in mipwright stops you, such as a kind of axis it doesn't know,
+[open an issue](https://github.com/siligam/mipwright/issues). That part belongs in mipwright.
+
 ## How it goes
 
 You won't get a plugin right on the first try, and you don't have to. mipwright gives you two

@@ -17,6 +17,15 @@ While the version starts with 0, these can change too, but only in a new minor v
 the [changelog](https://github.com/siligam/mipwright/blob/main/CHANGELOG.md) says what you have to do. A
 patch version (0.4.0 to 0.4.1) never asks you to change anything.
 
+## Your plugin's own version
+
+Your plugin's version number is independent of mipwright's. Raise it when the plugin changes, not because
+mipwright has a new release. The run record names both, so you can always see which two made a file.
+As with mipwright, a new number makes the files you already have count as out of date.
+
+The example in mipwright's repository has the same number as mipwright only because the two are released
+together.
+
 ## Moving to a new version
 
 A plugin asks for one version of mipwright, so nothing changes until you decide it does:
