@@ -12,6 +12,9 @@ it with, or write a new `output.version`.
 
 ## Unreleased
 
+- A grid with another number of cells than its CMIP7 label is registered with is refused when it is read. Before,
+  a wrong but registered `label` in the model description went into the files. See
+  [When mipwright says no](https://siligam.github.io/mipwright/using/refusals/#a-grid-with-another-number-of-cells-than-its-label).
 - A global grid whose latitudes and longitudes are in radians is refused when it is read. Before, a mesh in
   radians was written as if it were in degrees. The conformance kit now reports it under `canonical` instead of
   `coordinates`.

@@ -12,6 +12,7 @@ from helpers import canonical_data
 
 from mipwright.errors import MipwrightError
 from mipwright.model import Geometry, ModelDescription
+from mipwright.spec import vocab
 from mipwright.stages import Needs, Plugins, _with_fields, needs, read_inputs
 
 
@@ -27,7 +28,7 @@ class WithGaps:
         return ds.assign(x=ds["x"].copy(data=x).chunk({"time": 1}))
 
 
-def model(**variable) -> ModelDescription:
+def model(label="gn", **variable) -> ModelDescription:
     return ModelDescription.from_mapping(
         {
             "name": "toy",
@@ -37,7 +38,7 @@ def model(**variable) -> ModelDescription:
                 "g": {
                     "provider": "in_file",
                     "layout": "regular",
-                    "label": "gn",
+                    "label": label,
                     "nominal_resolution": "100 km",
                 }
             },
@@ -72,6 +73,24 @@ def test_a_calendar_that_is_not_the_descriptions_is_refused():
     assert str(err.value) == (
         "[model] out: the model description says calendar 'noleap', the files 'standard'"
     )
+
+
+def test_a_label_registered_with_another_number_of_cells_is_refused():
+    with pytest.raises(MipwrightError) as err:
+        read(model(label="g271"))
+    assert str(err.value) == (
+        "[model] out: grid 'g' has 9 cells (3 x 3) in the data, but its label g271 is registered "
+        "with 76800; to find the right label: mipwright grids --cells 9"
+    )
+
+
+def test_a_label_registered_with_the_same_number_of_cells_is_fine(monkeypatch):
+    monkeypatch.setattr(vocab, "cells", {"g271": 9}.get)
+    assert read(model(label="g271")).sizes["time"] == 3
+
+
+def test_a_label_registered_without_a_number_of_cells_is_fine():
+    assert read(model(label="g013")).sizes["time"] == 3
 
 
 @pytest.mark.parametrize("same", ["standard", "gregorian", "Gregorian", "proleptic_gregorian"])

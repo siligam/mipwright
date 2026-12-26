@@ -271,6 +271,17 @@ to set the right one.
 The reader has to convert the centres and corners of the cells to degrees. mipwright can only tell for a
 grid that goes around the globe.
 
+### A grid with another number of cells than its label
+
+```text
+  read     failed
+    [model] atmos.tas.tavg-h2m-hxy-u.mon.glb: grid 'oifs_remapped' has 64800 cells (180 x 360) in the data, but its label g271 is registered with 76800; to find the right label: mipwright grids --cells 64800
+```
+
+CMIP7 registers each grid label with its number of cells, and the data has another one. Either `label` in the
+model description is wrong, or the files are on another grid than you think. If no registered grid has your number
+of cells, the grid has to be registered first ([ADR 0049](../adr/0049-as-many-cells-as-the-label-says.md)).
+
 ### The run file doesn't say where a grid's files are
 
 ```text

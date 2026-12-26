@@ -266,6 +266,16 @@ def grids(cells: int | None = None) -> list[tuple[str, int | None, str, str]]:
     return found
 
 
+def cells(label: str) -> int | None:
+    """The number of cells a grid label is registered with; None if it isn't a term, or is
+    registered without one.
+
+    >>> cells("g271"), cells("g013"), cells("nothing")
+    (76800, None, None)
+    """
+    return getattr(terms("grid_label").get(label), "n_cells", None)
+
+
 def cell_measures(entry: str) -> str | None:
     """A variable's ``cell_measures`` (``area: areacella``); the CMOR tables leave it empty."""
     term = terms("branded_variable").get(entry)
