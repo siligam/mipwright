@@ -187,8 +187,18 @@ def test_every_problem_at_once():
         "variables.no3: expected a mapping",
         "variables.chl.streams: missing",
         "variables.chl.stream: unknown key"
-        " (known: level_kind, mask, missing_means, streams, units, units_correction, variable)",
+        " (known: level_kind, mask, missing_means, one_number_for, streams, units,"
+        " units_correction, variable)",
     ]
+
+
+def test_one_number_is_for_a_region_of_cmip7():
+    number = {**FESOM, "variables": {"ice": {"streams": ["mon"], "one_number_for": "nh"}}}
+    assert ModelDescription.from_mapping(number).resolve("ice", "mon").one_number_for == "nh"
+    number["variables"]["ice"]["one_number_for"] = "north"
+    assert problems(number) == (
+        "variables.ice.one_number_for: 'north', one of glb, 30S-90S, nh, sh, ata, grl",
+    )
 
 
 def test_the_name_in_the_file_may_differ_from_the_key():

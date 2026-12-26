@@ -23,6 +23,8 @@ What XIOS writes and what this reader does with it:
   the field has no level (ADR 0018), once its depth is the mesh's top layer's. The files have
   no level bounds and open cells at the coast: bounds, centres and corners come from the
   grid's geometry (``fesom_mesh``), whose levels and centres must match the files'.
+- FESOM's means and sums over the globe or a hemisphere (``volo``, ``siarean``) have only
+  ``time``. The model description names their region (``one_number_for``), and they get no cells.
 - XIOS's ``online_operation`` says how a variable was sampled in time: it becomes the canonical
   ``time_method`` (``average`` mean, ``instant`` point, ``maximum``, ``minimum``, ``accumulate``
   sum; ``once``, for fields without time, none). Other XIOS attributes (``interval_*``, its
@@ -376,7 +378,8 @@ class XiosReader:
             merged[name].attrs = a
         if geometry is not None and canonical.LEVEL in merged.dims:
             merged = with_level_bounds(merged, geometry.coords)
-        if geometry is not None and canonical.VERTICES[0] in geometry.coords:
+        on_cells = any(v.one_number_for is None for v in variables)
+        if on_cells and geometry is not None and canonical.VERTICES[0] in geometry.coords:
             merged = with_cells(merged, geometry.coords)
         return canonical.require(merged, "the xios reader")
 

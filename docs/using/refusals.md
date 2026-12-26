@@ -62,6 +62,21 @@ Name the stream, and average it if it is finer than the output: `` time_mean(`NP
 A stream the variable isn't in is refused too
 ([ADR 0020](../adr/0020-streams.md); see [Writing recipes](recipes.md#which-stream-an-input-is-read-from)).
 
+### A number for another region
+
+Some models write their own mean or sum over a region. The model description says which region it is, with
+`one_number_for`, and the output has to be for the same one:
+
+```text
+  recipe   failed
+    [recipe] seaIce.siarea.tavg-u-hm-u.mon.sh: inputs that don't fit the output's region
+    siarean: the model's number for nh, the output is for sh
+```
+
+Take the variable for the right region. If the message says `a field; no operation makes one number for nh from it yet`,
+the model has to write that number itself: `global_mean` is only for the globe
+([ADR 0052](../adr/0052-numbers-the-model-has-made.md)).
+
 ## spec
 
 What CMIP7 asks for the output, from its branded name.
@@ -281,6 +296,16 @@ grid that goes around the globe.
 CMIP7 registers each grid label with its number of cells, and the data has another one. Either `label` in the
 model description is wrong, or the files are on another grid than you think. If no registered grid has your number
 of cells, the grid has to be registered first ([ADR 0049](../adr/0049-as-many-cells-as-the-label-says.md)).
+
+### A variable without cells
+
+```text
+  - volo: no horizontal dimension; if it is the model's mean or sum over a region, say which: one_number_for
+```
+
+If the model wrote one number for a region, give the variable its region in the model description. If it should be a
+field, the reader has lost its cells. When no input has cells, the message is `the data read is without a horizontal
+dimension`.
 
 ### The run file doesn't say where a grid's files are
 

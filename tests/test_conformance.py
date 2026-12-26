@@ -395,6 +395,15 @@ def test_data_without_a_horizontal_dimension_is_not_the_grids(tmp_path):
     assert lines == ["canonical: t 1990: no horizontal dimension, the grid's layout is regular"]
 
 
+def test_one_number_for_a_region_has_no_cells(tmp_path):
+    number = replace(MODEL.variables["t"], one_number_for="glb")
+    model = replace(MODEL, variables={"t": number})
+    alone = lambda year: monthly(year).isel(lat=0, lon=0, drop=True)  # noqa: E731
+    assert run(tmp_path, alone, model=model) == []
+    lines = run(tmp_path, monthly, model=model)
+    assert lines == ["canonical: t 1990: layout regular, but one_number_for says glb"]
+
+
 def test_time_bounds_the_wrong_way_round_are_a_result_not_an_exception(tmp_path):
     found = run(tmp_path, lambda y: monthly(y).transpose("bound", ...))
     assert any(f.startswith("canonical: t 1990: time_bounds has dimensions") for f in found)

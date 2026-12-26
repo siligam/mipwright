@@ -24,7 +24,9 @@ Five parts, joined by dots: `realm.variable.branding.frequency.region`.
 | frequency | `mon` | the output's time steps, and which stream an input is read from |
 | region | `glb` | the whole grid, or the band to cut: `30S-90S` |
 
-`30S-90S` is the only band so far ([ADR 0021](../adr/0021-regions.md)). Outputs can be `1hr`,
+`30S-90S` is the only band so far ([ADR 0021](../adr/0021-regions.md)). An output that is one number (`hm` in the
+branding) can also be for `nh`, `sh`, `ata` or `grl`, if the model wrote that number itself
+([`one_number_for`](model-description.md#variables)). Outputs can be `1hr`,
 `3hr`, `6hr`, `day`, `mon`, `yr` or `fx` (fixed).
 
 ## The language
@@ -171,7 +173,8 @@ whole mean missing.
 
 An output that is the mean itself has `hm` in its branded name, as in `ocean.thetao.tavg-u-hm-sea.mon.glb`. Its file
 has the grid label `g010`, CMIP7's label for a single cell around the globe, and not the one of the model's grid
-([ADR 0050](../adr/0050-the-label-of-one-number.md)).
+([ADR 0050](../adr/0050-the-label-of-one-number.md)). If the model has written that number itself, the recipe is just its
+name, as in `ocean.volo.tavg-u-hm-sea.mon.glb: volo`.
 
 ### `wind_speed(u, v)`
 

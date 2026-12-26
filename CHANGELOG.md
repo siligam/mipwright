@@ -10,6 +10,21 @@ After any update, `mipwright status` and `mipwright run --missing` call the file
 out of date, because another version made them. Finish a set of outputs with the version you started
 it with, or write a new `output.version`.
 
+## Unreleased
+
+What you may have to change:
+
+- In a recipe with several inputs, one without cells next to one with cells is refused now, unless the model
+  description says `one_number_for`. Before, it passed.
+
+What is new:
+
+- Means and sums that the model has already made, such as the sea-ice area of a hemisphere. The model description says
+  for which region they are, with [`one_number_for`](https://siligam.github.io/mipwright/reference/model-description/#variables),
+  and an output for another region is refused. Outputs for `nh` and `sh` can be written this way.
+- AWI-ESM3: FESOM's mean ocean temperature and salinity, ocean volume, and the area, extent and volume of sea ice in each
+  hemisphere.
+
 ## 0.5.0 (2026-12-26)
 
 What you may have to change:

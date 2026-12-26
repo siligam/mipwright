@@ -156,6 +156,9 @@ The other facts are for what the files get wrong or leave out:
   such a variable is refused. Set the values that aren't valid to missing in the reader instead.
 - `missing_means`: what a missing value stands for, and why.
 - `variable`: the name in the files, where it isn't the key.
+- `one_number_for`: the region, where the model has already taken the mean or the sum. FESOM writes the sea-ice
+  area of each hemisphere, one number for each month: `siarean` has `one_number_for: nh`, `siareas` has `sh`. A
+  recipe that takes the wrong one is refused. Without this key, a variable without cells is refused as well.
 
 Put a fact in the wrong place and loading stops, saying where it belongs:
 

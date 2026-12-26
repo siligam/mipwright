@@ -44,7 +44,7 @@ from typing import Any, Protocol, runtime_checkable
 import xarray as xr
 import yaml
 
-from mipwright import canonical, timemethod
+from mipwright import canonical, region, timemethod
 from mipwright.errors import MipwrightError
 from mipwright.units import Correction, parse, seconds
 
@@ -60,6 +60,7 @@ VARIABLE_FACTS = (
     "mask",
     "missing_means",
     "level_kind",
+    "one_number_for",
 )
 
 
@@ -126,6 +127,7 @@ class Quantity:
     mask: str | None = None
     missing_means: Fill | None = None
     level_kind: str | None = None
+    one_number_for: str | None = None
 
     @property
     def in_file(self) -> str:
@@ -152,6 +154,8 @@ class ModelVariable:
     ``sum``), for files that don't say (``mipwright.timemethod``, ADR 0015).
     ``missing_means``: what a missing value (the file's fill) stands for, with its reason
     (``Fill``); the run fills it in after reading, for this variable only (ADR 0016).
+    ``one_number_for``: the CMIP7 region (``glb``, ``nh``) this is the model's own mean or sum over:
+    one number per time step, without cells (ADR 0052).
     """
 
     name: str
@@ -167,6 +171,7 @@ class ModelVariable:
     variable: str | None = None
     stream: str | None = None
     frequency: str | None = None
+    one_number_for: str | None = None
 
     @property
     def in_file(self) -> str:
@@ -312,6 +317,7 @@ class ModelDescription:
             variable=q.in_file if q.in_file != name else None,
             stream=stream.name,
             frequency=stream.frequency,
+            one_number_for=q.one_number_for,
         )
 
     @classmethod
@@ -407,13 +413,18 @@ class ModelDescription:
             ]
             rest = {k: x for k, x in v.items() if k not in misplaced}
             got = _fields(rest, where, ("streams",), VARIABLE_FACTS[1:], problems)
-            _text(got, where, ("units", "mask", "level_kind"), problems)
+            _text(got, where, ("units", "mask", "level_kind", "one_number_for"), problems)
             if "units" in got:
                 problems += _units(got["units"], f"{where}units")
             kind = got.get("level_kind")
             if isinstance(kind, str) and kind not in canonical.LEVEL_KINDS:
                 problems.append(
                     f"{where}level_kind: {kind!r}, one of {', '.join(canonical.LEVEL_KINDS)}"
+                )
+            covers = got.get("one_number_for")
+            if isinstance(covers, str) and covers not in region.REGIONS:
+                problems.append(
+                    f"{where}one_number_for: {covers!r}, one of {', '.join(region.REGIONS)}"
                 )
             if "units_correction" in got:
                 got["units_correction"] = _correction(

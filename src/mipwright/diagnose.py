@@ -367,6 +367,7 @@ def _file_notes(by_variable: Mapping[str, list[Any]]) -> list[str]:
 
 def _read_notes(data: xr.Dataset, need: Needs, years: tuple[int, int]) -> list[str]:
     notes = []
+    covers = {v.name: v.one_number_for for v in need.variables}
     for name in sorted(need.recipe.inputs):
         var = data[name]
         sizes = ", ".join(f"{d}={n}" for d, n in var.sizes.items())
@@ -380,7 +381,8 @@ def _read_notes(data: xr.Dataset, need: Needs, years: tuple[int, int]) -> list[s
             if fill is not None
             else ""
         )
-        notes.append(f"{name}: {sizes}; units {units}{filled}")
+        number = f"; the model's number for {covers[name]}" if covers.get(name) else ""
+        notes.append(f"{name}: {sizes}; units {units}{filled}{number}")
     if canonical.TIME in data.dims:
         times = [canonical.timestamp(t) for t in data[canonical.TIME].values]
         bounds = "with" if canonical.TIME_BOUNDS in data else "without"

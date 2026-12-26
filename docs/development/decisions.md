@@ -78,3 +78,4 @@ accepted, so an early one may describe something a later one extends.
 | [49](../adr/0049-as-many-cells-as-the-label-says.md) | A grid has as many cells as its label is registered with |
 | [50](../adr/0050-the-label-of-one-number.md) | An output that is one number for its region has the label of a single cell |
 | [51](../adr/0051-step-by-step-in-python.md) | An output can be made step by step in Python, and only a run writes files |
+| [52](../adr/0052-numbers-the-model-has-made.md) | The model description says for which region a model's own mean or sum is |

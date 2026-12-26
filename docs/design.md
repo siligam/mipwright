@@ -37,7 +37,7 @@ Next to the layers there are small modules with one job each:
 | Module | Job |
 |--------|-----|
 | `units.py`, `timemethod.py` | the rules for units and for how a value was sampled in time |
-| `region.py` | the cut to a latitude band |
+| `region.py` | CMIP7's regions, and the cut to a latitude band |
 | `provenance.py`, `summary.py`, `fingerprint.py`, `history.py` | what goes into the records: how a file was made and whether it can stay, the values, which code it was, what each run did |
 | `schedule.py`, `workers.py`, `resources.py` | which file is written next and in which process, how many processes fit, and how much memory one used |
 | `versions.py` | installing and choosing the CMIP7 tables and the vocabulary |

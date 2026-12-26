@@ -469,7 +469,8 @@ def mesh_diag(directory, interfaces=INTERFACES, nodes=6, shift=0.0):
 def write_fesom(directory, name, units, **kwargs):
     """A FESOM file where the model description puts it (``fesom/<VAR>.fesom.<year>.nc``), with
     the variable under its name in the files; ``name`` as ``variable`` takes it. Files of a daily
-    stream are daily; those of ``fesom_day_sfc`` hold the uppermost layer on ``nz_sfc``."""
+    stream are daily; those of ``fesom_day_sfc`` hold the uppermost layer on ``nz_sfc``. A
+    variable that is one number for a region has no nodes."""
     v = variable(name)
     path = directory / v.files.format(year=kwargs.get("year", 1850))
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -477,5 +478,9 @@ def write_fesom(directory, name, units, **kwargs):
     kwargs.setdefault("daily", v.frequency == "day")
     kwargs.setdefault("surface", surface)
     levels = v.level_kind is not None and not surface
-    fesom(v.in_file, units, levels=levels, **kwargs).to_netcdf(path, engine="netcdf4")
+    ds = fesom(v.in_file, units, levels=levels, **kwargs)
+    if v.one_number_for:  # only time and its bounds (headers read on Levante, 2026-12-26)
+        number = ds[v.in_file].isel(nod2=0, drop=True)
+        ds = ds.drop_dims(["nod2"]).assign({v.in_file: number})
+    ds.to_netcdf(path, engine="netcdf4")
     return path
