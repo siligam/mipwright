@@ -1,6 +1,6 @@
 <svg class="mw" viewBox="0 0 960 580" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="i5-title i5-desc">
 <title id="i5-title">The anatomy of model.yaml</title>
-<desc id="i5-desc">Three parts, linked left to right. Variables are quantities: 2t, tisr, tsr, NPPn, DIC and a_ice. Each is in one or more streams: 2t in oifs_1m; tisr and tsr in oifs_1m_accumulated; NPPn in fesom_mon and fesom_day; DIC in fesom_mon; a_ice in fesom_ice_day. Streams are sets of files the model writes, each on a grid: the two OpenIFS streams on oifs_remapped (in the files, regular, label g271), the three FESOM streams on core3 (from the FESOM mesh, unstructured, label g236). Below each part, the facts that belong there. Variables: streams, units, units_correction, level_kind, mask, missing_means, variable. Streams: grid, files, frequency, time_method, accumulated. Grids: provider, layout, label, path, levels, fields, description.</desc>
+<desc id="i5-desc">Three parts, linked left to right. Variables are quantities: 2t, tisr, tsr, NPPn, DIC and a_ice. Each is in one or more streams: 2t in oifs_1m; tisr and tsr in oifs_1m_accumulated; NPPn in fesom_mon and fesom_day; DIC in fesom_mon; a_ice in fesom_ice_day. Streams are sets of files the model writes, each on a grid: the two OpenIFS streams on oifs_remapped (in the files, regular, label g271), the three FESOM streams on core3 (from the FESOM mesh, unstructured, label g236). Below each part, the facts that belong there. Variables: streams, units, units_correction, level_kind, mask, missing_means, variable. Streams: grid, files, frequency, time_method, accumulated. Grids: provider, layout, label, nominal_resolution, path, levels, fields, description.</desc>
 <defs><marker id="i5-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <!-- column headers -->
 <text class="big model-t" x="40" y="32">variables</text>
@@ -70,6 +70,7 @@
 <rect class="model" x="690" y="452" width="250" height="116" rx="10"/>
 <text class="code" x="706" y="476">provider  layout</text>
 <text class="code" x="706" y="496">label  <tspan class="s">(CMIP7 grid label)</tspan></text>
-<text class="code" x="706" y="516">path  levels  fields</text>
-<text class="code" x="706" y="536">description</text>
+<text class="code" x="706" y="516">nominal_resolution</text>
+<text class="code" x="706" y="536">path  levels  fields</text>
+<text class="code" x="706" y="556">description</text>
 </svg>

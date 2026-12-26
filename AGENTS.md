@@ -13,7 +13,7 @@ part of an earlier one (`time_mean`: 8, then 17), so where two differ, the later
 | Units: CF strings, conversions, where a variable's units come from | `src/mipwright/units.py` | `tests/test_units.py` |
 | Canonical form (names by role, masks, levels) | `src/mipwright/canonical.py` | `tests/test_canonical.py` |
 | Model description (YAML catalogue), readers, grid providers | `src/mipwright/model/` | `tests/test_model.py` |
-| Recipes (expressions, units, evaluation, built-in operations) | `src/mipwright/recipe/` | `tests/test_recipe.py`, `tests/test_evaluate.py` |
+| Recipes (expressions, units, evaluation, built-in operations) | `src/mipwright/recipe/` | `tests/test_recipe.py`, `tests/test_evaluate.py`, `tests/test_timemean.py`, `tests/test_air.py` |
 | What CMIP asks for one variable (vendored tables in `spec/data/`) | `src/mipwright/spec/` | `tests/test_spec.py` |
 | Finishing: the fixed sequence and the variable checks | `src/mipwright/finish.py` | `tests/test_finish.py` |
 | Time methods: how an input was sampled, against the output's `cell_methods` (ADR 0015) | `src/mipwright/timemethod.py` | `tests/test_timemethod.py` |
@@ -26,7 +26,7 @@ part of an earlier one (`time_mean`: 8, then 17), so where two differ, the later
 | The run file: its keys and the checks on them | `src/mipwright/runfile.py` | `tests/test_docs_reference.py`, `examples/awiesm3/tests/test_run.py` |
 | The stages of one output, from its recipe to the finished dataset; `run` and `diagnose` share them (ADR 0012) | `src/mipwright/stages.py` | `tests/test_read_stage.py`, `tests/test_years.py`, `tests/test_streams.py`, `tests/test_averaging_order.py` |
 | Running a run file (`mipwright run`): preparing, writing, side by side, the report | `src/mipwright/run.py` | `examples/awiesm3/tests/test_run.py`, `examples/awiesm3/tests/test_several_files.py` |
-| How a file was made (the run record), and whether one that is there can stay (ADRs 0032, 0033) | `src/mipwright/provenance.py` | `examples/awiesm3/tests/test_run.py` |
+| How a file was made (the run record), and whether one that is there can stay (ADRs 0032, 0033, 0048) | `src/mipwright/provenance.py` | `examples/awiesm3/tests/test_run.py` |
 | The command line: a function per command, read by Cyclopts | `src/mipwright/cli.py` | `tests/test_cli.py` |
 | What each run did, failures included, and whether it was killed (ADRs 0034, 0046) | `src/mipwright/history.py` | `examples/awiesm3/tests/test_run.py` |
 | Files side by side: lanes, the order of the work, memory used (ADR 0044); how many fit, a second try after a kill (ADR 0045) | `src/mipwright/schedule.py`, `src/mipwright/workers.py`, `src/mipwright/resources.py` | `tests/test_schedule.py`, `tests/test_resources.py`, `examples/awiesm3/tests/test_several_files.py` |
@@ -54,12 +54,14 @@ uv run mipwright versions install  # once: the CMIP7 vocabulary and descriptions
 uv run pytest tests src            # while editing: the core and its docstring examples, seconds
 uv run pytest -n 8 --dist loadfile # everything, eight files at a time: before every commit
 uv run pre-commit run --all-files  # ruff check, ruff format --check, ty
+uv run --group docs zensical build --strict  # after a change in docs/: a broken link fails it
 ```
 
 Run `uv run pre-commit install` once per clone and NEVER commit with `--no-verify`.
 
 ## Rules
 
+- NEVER push to `main`, it is protected: work on a branch and open a pull request. Its checks have to pass.
 - NEVER import against the layer direction; when `tests/test_layers.py` fails, move the code,
   don't widen `ALLOWED` without an ADR.
 - NEVER branch on a model or a layout in core code. A model difference goes in its reader or

@@ -84,4 +84,5 @@ stage, with what to do about each one.
 
 !!! tip "Start small"
     `--only <branded name>` (repeatable) works on one output at a time, and `input.months` in
-    the run file narrows a test to a few months. `diagnose`, `run`, `status` and `compare` all take `--only`.
+    the run file narrows a test to a few months. `diagnose`, `run`, `status`, `watch` and
+    `compare` all take `--only`.
