@@ -12,7 +12,8 @@ fixed in one pass instead of one error at a time:
    attributes against the CMIP7 vocabularies (as ``write`` makes them; nothing written).
 4. **files**: every file the run needs; all missing ones listed.
 5. **read**: the reader's canonical dataset; per input its dimensions, units (and where they came
-   from when not the file), time steps and bounds; years read that the run leaves out.
+   from when not the file), time steps and bounds; years read that the run leaves out. The grid
+   has the number of cells its label is registered with (ADR 0049).
 6. **years**: the data covers the run's years from start to end (a file missing at either end
    leaves no gap for the reader to see). Time, units and finish don't wait for it.
 7. **time**: each input's time method (the file's, the model description's, or assumed

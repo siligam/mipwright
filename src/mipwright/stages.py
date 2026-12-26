@@ -11,6 +11,7 @@ it found.
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
+from math import prod
 from pathlib import Path
 from typing import Any
 
@@ -37,7 +38,7 @@ from mipwright.recipe import Operation, Recipe, non_linear_uses, parse
 from mipwright.recipe.evaluate import derive_units, evaluate, time_periods
 from mipwright.recipe.timemean import Periods
 from mipwright.runfile import RunFile
-from mipwright.spec import VariableSpec
+from mipwright.spec import VariableSpec, vocab
 from mipwright.spec.compile import compile_variable
 from mipwright.units import Conversion, Unit, conversion, scale_assumption, to_cf
 from mipwright.write import GridIdentity, path, split, time_range
@@ -212,7 +213,8 @@ def read_inputs(
     """Stage read: the reader's dataset with the grid's fields, required canonical. Where the
     model description says what a missing value means (``missing_means``), it is filled in,
     lazily, and the variable says so (``missing_means``, ``missing_note``; ADR 0016). The files'
-    calendar must be the description's (``canonical.calendar_problem``)."""
+    calendar must be the description's (``canonical.calendar_problem``), and the grid must have
+    as many cells as its label is registered with (``check_cells``)."""
     geometry = found.grids[need.grid.provider].geometry(need.grid, None)
     absent = [f for f in need.fields if f not in geometry.fields]
     if absent:
@@ -243,7 +245,25 @@ def read_inputs(
             f"{need.branded}: grid {need.grid.name!r} is {need.grid.layout}, "
             f"the data read is {canonical.layout(data) or 'without a horizontal dimension'}",
         )
+    check_cells(need, data)
     return data
+
+
+def check_cells(need: Needs, data: xr.Dataset) -> None:
+    """The data has as many cells as CMIP7 has registered for the grid's label (ADR 0049), before
+    a region is cut out. A label registered without a number passes, and so does one that isn't
+    registered: the identity stage refuses that."""
+    registered = vocab.cells(need.grid.label)
+    sizes = [data.sizes[d] for d in canonical.LAYOUT_DIMS[need.grid.layout]]
+    if registered is None or registered == prod(sizes):
+        return
+    shape = f" ({' x '.join(map(str, sizes))})" if len(sizes) > 1 else ""
+    raise MipwrightError(
+        "model",
+        f"{need.branded}: grid {need.grid.name!r} has {prod(sizes)} cells{shape} in the data, but "
+        f"its label {need.grid.label} is registered with {registered}; to find the right label: "
+        f"mipwright grids --cells {prod(sizes)}",
+    )
 
 
 def _with_fields(data: xr.Dataset, geometry: Geometry, need: Needs) -> xr.Dataset:

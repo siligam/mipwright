@@ -15,6 +15,8 @@ from xios_files import CORE3, CORE3_NODES, mesh_diag, write_fesom
 from mipwright.run import run
 from mipwright.runfile import RunFile
 
+FULL_SIZE = True  # the grids have as many cells as their labels say (conftest.py)
+
 # REcoM on CORE3 (g236): the model description's mesh path is on Levante, so the run gets the
 # same description with the path of a mesh written here.
 

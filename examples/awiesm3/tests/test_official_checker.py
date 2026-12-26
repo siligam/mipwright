@@ -21,6 +21,7 @@ from mipwright.spec import vocab
 pytest.importorskip("compliance_checker")
 from compliance_checker.suite import CheckSuite
 
+FULL_SIZE = True  # the grids have as many cells as their labels say (conftest.py)
 SUITE = "wcrp_cmip7:1.0"
 WARNING = 2  # the checker's weights: 3 mandatory, 2 warning, 1 information
 G271 = (192, 400)

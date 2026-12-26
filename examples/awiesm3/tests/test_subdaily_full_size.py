@@ -18,6 +18,7 @@ from mipwright.diagnose import diagnose
 from mipwright.run import run
 from mipwright.runfile import RunFile
 
+FULL_SIZE = True  # the grids have as many cells as their labels say (conftest.py)
 HOURLY = "atmos.tas.tavg-h2m-hxy-u.1hr.glb"
 AVERAGED = "atmos.tas.tavg-h2m-hxy-u.6hr.glb"
 LEVELS = "atmos.hus.tpt-p7h-hxy-air.6hr.glb"

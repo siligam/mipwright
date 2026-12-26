@@ -75,3 +75,4 @@ accepted, so an early one may describe something a later one extends.
 | [46](../adr/0046-a-killed-run-is-told-from-one-that-goes-on.md) | A run says where it is, so a killed one can be told from one that goes on |
 | [47](../adr/0047-related-outputs-are-checked-against-each-other.md) | Related outputs, such as a monthly mean and its days, are checked against each other |
 | [48](../adr/0048-the-record-has-size-and-date-of-each-input.md) | The record has the size and date of each input file |
+| [49](../adr/0049-as-many-cells-as-the-label-says.md) | A grid has as many cells as its label is registered with |

@@ -15,6 +15,7 @@ import pytest
 from mipwright.cli import main
 from mipwright.spec import vocab
 
+FULL_SIZE = True  # the grids have as many cells as their labels say (conftest.py)
 ROOT = Path(__file__).parents[3]
 SAMPLE = ROOT / "examples" / "quickstart"
 PAGE = (ROOT / "docs" / "quickstart.md").read_text(encoding="utf-8")

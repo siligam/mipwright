@@ -59,7 +59,7 @@ g236     220509  glb        Horizontal grid cell with a unstructured triangular 
 ```
 
 If several fit, compare the description and the region. If none does, the grid has to be registered
-with CMIP7 first. `description` goes into each written file's `grid` attribute.
+with CMIP7 first. When the files are read, a grid with another number of cells than its label is refused. `description` goes into each written file's `grid` attribute.
 
 `levels` says what CMIP7's generic ocean level (`olevel`) is on this grid: depth. `fields` lists what the grid provider can give besides coordinates. Recipes use those like
 variables: alone for fixed fields such as `areacello`, or together with variables, for a mean weighted
