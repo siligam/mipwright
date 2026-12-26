@@ -71,7 +71,7 @@ mipwright diagnose run.yaml --jobs auto
 ```
 
 The report is the same, in the same order. `--jobs` and `--memory` work as for
-[`mipwright run`](records.md#several-at-a-time), and an output whose process is killed is tried once more at the
+[`mipwright run`](running.md#several-at-a-time), and an output whose process is killed is tried once more at the
 end too. If it is killed again, its block has only one stage, `process`, which failed: mipwright can't know
 which stage it was in. The other outputs are reported as always.
 
@@ -94,7 +94,7 @@ can still pass. Things worth a look in every new setup:
 | finish | `would write .../tas_..._185001-185112.nc` | the path, and whether that file exists already; for a long run how many files, the first and the last |
 
 An `assumed` anywhere is mipwright telling you it had to guess. Each such guess is also written
-into the run record, so it can be reviewed later ([Files and records](records.md)).
+into the run record, so it can be reviewed later ([Assumptions, in the open](records.md#assumptions-in-the-open)).
 
 ## The bracket says where to look
 

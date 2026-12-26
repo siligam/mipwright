@@ -18,6 +18,11 @@ it with, or write a new `output.version`.
 - Two new pages for people who write a plugin:
   [Before you write: look at the output](https://siligam.github.io/mipwright/plugin/output/) and
   [When mipwright changes](https://siligam.github.io/mipwright/plugin/versions/).
+- The page "Files and records" is now four: [Running](https://siligam.github.io/mipwright/using/running/),
+  [Following a run](https://siligam.github.io/mipwright/using/following/),
+  [Comparing outputs](https://siligam.github.io/mipwright/using/comparing/) and
+  [The run record](https://siligam.github.io/mipwright/using/records/). Links to a section of the old page may need
+  changing.
 
 ## 0.4.0 (2026-12-25)
 

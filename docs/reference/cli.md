@@ -8,7 +8,7 @@
 | `mipwright diagnose RUNFILE` | runs every stage of every selected output against the input | nothing | no |
 | `mipwright run RUNFILE` | writes the selected outputs, each with a run record | below `output.root` | no |
 | `mipwright status RUNFILE... [NAME]` | says how many selected outputs are done, running, out of date, failed or missing, and why; with a part of a name, lists the outputs that have it. Several run files have a line each | nothing | no |
-| `mipwright watch RUNFILE...` | shows the status on a full screen and keeps it up to date ([more](../using/records.md#watch-a-run)). Needs a terminal and the extra `tui` | nothing | no |
+| `mipwright watch RUNFILE...` | shows the status on a full screen and keeps it up to date ([more](../using/following.md#watch-a-run)). Needs a terminal and the extra `tui` | nothing | no |
 | `mipwright compare OLD NEW` | says which outputs differ between two versions, and by how much; each is given by its records folder, `<root>/records/<version>` | nothing | no |
 | `mipwright crosscheck FOLDER` | checks related outputs against each other, such as a monthly mean and its daily values, in any folder with CMIP7 files | nothing | no |
 | `mipwright record FILE --records FOLDER` | shows the run record of a file, or of a `tracking_id` given in its place | nothing | no |
@@ -23,9 +23,9 @@
 | Option | On | Meaning |
 |---|---|---|
 | `--only BRANDED` | `run`, `diagnose`, `status`, `watch`, `compare` | Only this output. Repeat it for several. It replaces the run file's `select`, and the output must have a recipe. For `compare`, it must be in one of the two versions. |
-| `--jobs N` | `run`, `diagnose`, `crosscheck` | Write `N` files at a time, each in a process of its own, the largest first ([how many](../using/records.md#several-at-a-time)). For `diagnose`: `N` outputs at a time, for `crosscheck`: `N` pairs. `auto`: as many as there are cores and memory for. Default 1. |
+| `--jobs N` | `run`, `diagnose`, `crosscheck` | Write `N` files at a time, each in a process of its own, the largest first ([how many](../using/running.md#several-at-a-time)). For `diagnose`: `N` outputs at a time, for `crosscheck`: `N` pairs. `auto`: as many as there are cores and memory for. Default 1. |
 | `--memory SIZE` | `run`, `diagnose`, `crosscheck` | With `--jobs`: the memory for all of them together, such as `40G` (`M`, `G` or `T`). When the next one needs more, it waits. Default: with `auto`, nine tenths of what is free; with a number, no limit. |
-| `--missing` | `run` | Keep outputs that are there already, if this run would make them the same way, and write the others: after a failure, or when the run is longer now ([more](../using/records.md#after-a-failure)). |
+| `--missing` | `run` | Keep outputs that are there already, if this run would make them the same way, and write the others: after a failure, or when the run is longer now ([more](../using/running.md#after-a-failure)). |
 | `--state STATES` | `status` | List only the outputs in these states, separated by commas: `--state failed,missing`. `out of date` can be written `out-of-date`. |
 | `--all` | `status` | List every output, with the size of its files and the time they took. |
 | `--every SECONDS` | `watch` | How long to wait before looking again, 0.5 or more. Default 5. |
@@ -109,9 +109,9 @@ Each stage has:
 For several run files it prints one object with `ok` and `counts` over all of them, and `run_files`, a list of
 the objects above.
 
-With a part of a name or `--state`, only `outputs` is shorter; the rest is still about all of them. `state` is `done`, `running`, `out of date`, `failed` or `missing` ([what they mean](../using/records.md#how-far-is-it)).
+With a part of a name or `--state`, only `outputs` is shorter; the rest is still about all of them. `state` is `done`, `running`, `out of date`, `failed` or `missing` ([what they mean](../using/following.md#how-far-is-it)).
 
-`mipwright record` always prints JSON, the [run record](../using/records.md#the-run-record) itself. Which file it is in
+`mipwright record` always prints JSON, the [run record](../using/records.md) itself. Which file it is in
 goes to standard error.
 
 `mipwright compare --json`:
@@ -127,7 +127,7 @@ Each output has:
 | Key | Value |
 |---|---|
 | `branded`, `time` | its name, and the time range in the file name (`null` for a fixed field) |
-| `state` | `same`, `attributes`, `different`, `only in old`, `only in new` or `failed` ([what they mean](../using/records.md#what-changed-between-two-versions)) |
+| `state` | `same`, `attributes`, `different`, `only in old`, `only in new` or `failed` ([what they mean](../using/comparing.md#what-changed-between-two-versions)) |
 | `numbers` | a list, one entry per variable with other values: `name`, `differ` (how many), `values` (out of how many), `units`, `largest` (new minus old, or `null`), `where`, `now_missing`, `no_longer_missing` |
 | `structure` | variables, dimensions and types that differ, as lines |
 | `attributes` | attributes that differ, as lines |
@@ -152,7 +152,7 @@ Each pair has:
 |---|---|
 | `rule` | what `output` has to be: the `mean`, `maximum` or `minimum` of `source`, the same `snapshot`, a `region` of it, `not below` or `not above` it |
 | `source`, `output` | the two outputs, by the first five parts of their file names; with the source, experiment and variant if the folder has several |
-| `state` | `ok`, `differs`, `failed` or `not compared` ([what they mean](../using/records.md#do-the-outputs-fit-together)) |
+| `state` | `ok`, `differs`, `failed` or `not compared` ([what they mean](../using/comparing.md#do-the-outputs-fit-together)) |
 | `values`, `left_out` | how many values were compared, and how many were not because one of the two files has none there |
 | `steps`, `steps_not_covered` | how many time steps of `output` were compared, and how many `source` doesn't cover |
 | `largest`, `where` | the largest difference, `output` minus what `source` says, and its place |

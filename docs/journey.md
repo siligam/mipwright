@@ -209,7 +209,7 @@ cmorized/MIP-DRS7/CMIP7/CMIP/AWI/AWI-ESM3-5-2-cc-LR/esm-hist/r1i1p1f1/glb/mon/ta
 ```
 
 This run is short. One of more than 8 GB is written as
-[several files](using/records.md#a-long-run-becomes-several-files), cut between years.
+[several files](using/running.md#a-long-run-becomes-several-files), cut between years.
 
 **11. record.** Next to the outputs, under `cmorized/records/v20261221/`, each file gets a run
 record. It has the file's `tracking_id`, so [`mipwright record`](using/records.md#the-record-of-a-file)
@@ -251,7 +251,7 @@ Shortened, for a run at the model's real grid size:
 ```
 
 `run` ends with a table of these values, for someone who knows the model to look at: no check can tell
-that a flux has the wrong sign. [Files and records](using/records.md) explains every entry.
+that a flux has the wrong sign. [The run record](using/records.md) explains every entry.
 
 When mipwright had to assume something, the record says so in its own entry
 (`assumed_time_method`, `assumed_scale`), so that it can be reviewed later.

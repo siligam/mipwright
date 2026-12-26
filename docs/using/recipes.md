@@ -123,7 +123,7 @@ So `PhyC + DiaC` is in `mmol m-3`, and the finish stage converts it to the table
 per m² and day, and the finish stage converts that to the table's `kg m-2 s-1`. Getting the
 science wrong in a way the units can see is caught, as on the right of the picture. Getting it
 wrong in a way they can't see (a wrong sign, a factor of 2) is not. That is what the review lists
-are for ([Files and records](records.md)).
+are for ([What no file can tell](comparing.md#what-no-file-can-tell)).
 
 ## Which stream an input is read from
 

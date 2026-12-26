@@ -139,7 +139,7 @@ Both commands take `--only <branded name>` (repeatable) to work on one output at
 
 `run` ends with a table of each output's mean, minimum and maximum. For a new plugin, read it line by
 line. A flux with the wrong sign or a factor that is off passes every check, and shows here
-([Look at the values](../using/records.md#look-at-the-values)).
+([Look at the values](../using/running.md#look-at-the-values)).
 
 You will change the plugin after that, and write again. Five commands help with it:
 
@@ -149,7 +149,8 @@ You will change the plugin after that, and write again. Five commands help with 
 - `mipwright compare` takes two versions of the outputs and says what your change did to the values.
 - `mipwright crosscheck` checks related outputs against each other: is the monthly mean the mean of the daily values?
 
-[Files and records](../using/records.md) explains all five.
+[Following a run](../using/following.md) explains the first two, [Running](../using/running.md#after-a-failure) the
+third, and [Comparing outputs](../using/comparing.md) the last two.
 
 ## Checklist
 
