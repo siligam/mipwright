@@ -2,13 +2,21 @@
 
 A release is a tag on `main` and a page on GitHub with the wheel. mipwright isn't on PyPI.
 
+## When
+
+A merge to `main` is no reason for a release. Every new number makes the files people already have out of date
+for `status` and `run --missing`, even if the code that wrote them is the same. Good reasons are:
+
+- a mistake that can give a wrong file is fixed: release soon;
+- someone needs something that is only on `main`;
+- something has to name a fixed version, such as a production run or a talk.
+
+Otherwise let the changes collect. Don't release for a change to the documentation only.
+
 ## Which number
 
 While the version starts with 0, a new minor version (0.1 to 0.2) may ask people to change their run
 file, recipes or plugin. A new patch version (0.1.0 to 0.1.1) must not.
-
-Every new number makes the files people already have out of date for `status` and `run --missing`, even
-if the code that wrote them is the same. So don't release for a change to the documentation only.
 
 ## Before
 
