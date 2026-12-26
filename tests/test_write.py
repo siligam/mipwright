@@ -19,6 +19,7 @@ from mipwright.kinds import AxisKind
 from mipwright.spec import vocab
 from mipwright.spec.compile import compile_variable
 from mipwright.write import (
+    ONE_CELL,
     GridIdentity,
     Identity,
     chunks,
@@ -346,6 +347,12 @@ def test_the_time_range_of_hours_is_the_first_and_last_stamp_to_the_minute(frequ
     assert time_range(xr.Dataset(coords={"time": noleap}), frequency) == (
         "000101010000-000201010000"
     )
+
+
+@pytest.mark.parametrize(("region", "label"), sorted(ONE_CELL.items()))
+def test_the_label_for_one_number_is_registered_with_one_cell_in_that_region(region, label):
+    assert vocab.cells(label) == 1
+    assert vocab.terms("grid_label")[label].region.drs_name == region
 
 
 @pytest.mark.parametrize("label", ["r1i196011p1f1", "r1i196011ap1f1"])

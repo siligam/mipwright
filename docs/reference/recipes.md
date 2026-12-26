@@ -169,6 +169,10 @@ The mean over all cells, weighted by their area. `x - global_mean(x, area)` has 
 Missing values are left out, together with their area. A cell with a value but no area makes the
 whole mean missing.
 
+An output that is the mean itself has `hm` in its branded name, as in `ocean.thetao.tavg-u-hm-sea.mon.glb`. Its file
+has the grid label `g010`, CMIP7's label for a single cell around the globe, and not the one of the model's grid
+([ADR 0050](../adr/0050-the-label-of-one-number.md)).
+
 ### `wind_speed(u, v)`
 
 The speed of the wind from its two components.

@@ -55,6 +55,7 @@ from mipwright.stages import (
     compile_spec,
     find_files,
     finish_output,
+    grid_identity,
     needs,
     output_files,
     over_time_summary,
@@ -66,7 +67,6 @@ from mipwright.units import to_cf
 from mipwright.workers import PROCESS_MEMORY, how_many, killed_twice, new_worker, tried_again
 from mipwright.write import (
     TRACKING_PREFIX,
-    GridIdentity,
     global_attributes,
     overlapping,
     path,
@@ -336,7 +336,7 @@ def _finished(found: Plugins, need: Needs, data: xr.Dataset, spec: Any, timing: 
 def _identity(runfile: RunFile, need: Needs, spec: Any) -> None:
     """The DRS path and global attributes ``write`` would make, checked against the
     vocabularies; raises with every attribute problem."""
-    grid = GridIdentity(need.grid.label, need.grid.nominal_resolution, need.grid.description)
+    grid = grid_identity(need.grid, spec)
     problems = []
     try:
         path(spec, runfile.identity, grid, time_range=None, version=runfile.version)
@@ -436,7 +436,7 @@ def _time_notes(timing: Timing) -> list[str]:
 def _output_notes(
     runfile: RunFile, need: Needs, spec: Any, ds: xr.Dataset, targets: list[Path]
 ) -> list[str]:
-    grid = GridIdentity(need.grid.label, need.grid.nominal_resolution, need.grid.description)
+    grid = grid_identity(need.grid, spec)
     targets += output_files(runfile, spec, grid, ds)
     if len(targets) == 1:
         notes = [f"would write {targets[0]}"]

@@ -388,7 +388,7 @@ def _one(
     try:
         need = needs(runfile.recipes, model, found, branded)
         spec = compile_spec(found, need)
-        grid = grid_identity(need.grid)
+        grid = grid_identity(need.grid, spec)
         unranged = runfile.output_root / path(
             spec, runfile.identity, grid, time_range=None, version=runfile.version
         )
