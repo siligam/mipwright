@@ -288,7 +288,7 @@ def _stages(
         attempt("identity", lambda: _identity(runfile, need, spec), none)
 
     by_variable = attempt(
-        "files", lambda: find_files(runfile, model, found, need), lambda f: _file_notes(f)
+        "files", lambda: find_files(runfile, found, need), lambda f: _file_notes(f)
     )
     data = None
     if by_variable is None:

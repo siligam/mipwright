@@ -77,6 +77,19 @@ Take the variable for the right region. If the message says `a field; no operati
 the model has to write that number itself: `global_mean` is only for the globe
 ([ADR 0052](../adr/0052-numbers-the-model-has-made.md)).
 
+### Inputs that need two readers
+
+A stream can have a reader of its own, but one output is read by one reader:
+
+```text
+  recipe   failed
+    [model] atmos.tas.tavg-h2m-hxy-u.mon.glb: its inputs need 2 readers; an output is read by one
+    air: stream a, reader netcdf
+    land: stream l, reader text
+```
+
+Look for an input from the same part of the model ([ADR 0053](../adr/0053-a-stream-can-name-its-reader.md)).
+
 ## spec
 
 What CMIP7 asks for the output, from its branded name.

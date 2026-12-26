@@ -403,7 +403,7 @@ def _one(
         return _not_there(branded, said)
     differs: list[str] = []
     try:
-        by_variable = find_files(runfile, model, found, need)
+        by_variable = find_files(runfile, found, need)
         planned = planned_record(runfile, model, found, need, by_variable)
     except Exception as err:
         why = tuple(str(reported(err)).splitlines())
@@ -415,7 +415,7 @@ def _one(
                 records_folder(runfile) / f"{file.stem}.json",
                 planned,
                 partial(changed_attributes, file, spec, runfile.identity, grid),
-                partial(find_files, runfile, model, found, need, years_in_name(file)),
+                partial(find_files, runfile, found, need, years_in_name(file)),
                 planned=True,
             )
         except Exception as err:
