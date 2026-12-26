@@ -10,7 +10,10 @@ at a time. You can look at the values after each of them, try another recipe, or
 The example uses the data of the [quick start](../quickstart.md). Follow it up to step 1, then start Python in the
 same folder with `uv run python`.
 
-## Four steps
+## One output, step by step
+
+The output is `rsut`, the sunlight sent back to space. Its recipe is `deaccumulate(tisr - tsr)`: what came in minus what
+stayed. This is one of the two files, as the model wrote it:
 
 ```python
 from pathlib import Path
@@ -21,23 +24,143 @@ import yaml
 from mipwright.interactive import Workbench
 
 rsut = "atmos.rsut.tavg-u-hxy-u.mon.glb"
-recipes = yaml.safe_load(Path("recipes.yaml").read_text())
 folder = "outdata/oifs/atm_remapped_1m"
 files = [f"{folder}_tisr_1850-1850.nc", f"{folder}_tsr_1850-1850.nc"]
 
-bench = Workbench("awiesm3-lr", recipes)
-data = bench.read(rsut, files)
-made = bench.make(rsut, data)
-out = made.mip.view(rsut)
+raw = xr.open_dataset(files[0])
+print(raw)
 ```
 
-| Step | What you get |
-|---|---|
-| `bench.read` | the model's variables, still with their own names, in the [canonical form](../concepts/canonical-form.md) |
-| `bench.make` | the recipe's result, one variable |
-| `made.mip.view` | the same data as CMIP asks for it: names, units, axes and attributes |
+```text
+<xarray.Dataset> Size: 4MB
+Dimensions:              (time_counter: 12, lat: 192, lon: 400, axis_nbounds: 2)
+Coordinates:
+  * time_counter         (time_counter) datetime64[ns] 96B 1850-01-16T12:00:0...
+  * lat                  (lat) float32 768B -89.53 -88.59 -87.66 ... 88.59 89.53
+  * lon                  (lon) float32 2kB 0.45 1.35 2.25 ... 357.8 358.6 359.5
+Dimensions without coordinates: axis_nbounds
+Data variables:
+    tisr                 (time_counter, lat, lon) float32 4MB ...
+    time_counter_bounds  (time_counter, axis_nbounds) datetime64[ns] 192B ...
+Attributes:
+    title:    Made-up data for mipwright's quick start, not output of any model
+```
 
-Each result is a normal `xarray.Dataset`, and nothing is computed before you ask for values:
+### 1. Read
+
+`read` brings the variables of the recipe together in the [canonical form](../concepts/canonical-form.md):
+
+```python
+recipes = yaml.safe_load(Path("recipes.yaml").read_text())
+bench = Workbench("awiesm3-lr", recipes)
+
+data = bench.read(rsut, files)
+print(data)
+```
+
+```text
+<xarray.Dataset> Size: 7MB
+Dimensions:      (time: 12, lat: 192, lon: 400, bound: 2)
+Coordinates:
+  * time         (time) datetime64[ns] 96B 1850-01-16T12:00:00 ... 1850-12-16...
+  * lat          (lat) float32 768B -89.53 -88.59 -87.66 ... 87.66 88.59 89.53
+  * lon          (lon) float32 2kB 0.45 1.35 2.25 3.15 ... 357.8 358.6 359.5
+Dimensions without coordinates: bound
+Data variables:
+    tisr         (time, lat, lon) float32 4MB dask.array<chunksize=(1, 192, 400), meta=np.ndarray>
+    time_bounds  (time, bound) datetime64[ns] 192B 1850-01-01 ... 1851-01-01
+    tsr          (time, lat, lon) float32 4MB dask.array<chunksize=(1, 192, 400), meta=np.ndarray>
+```
+
+`time_counter` is now `time`, and its bounds are `time_bounds`. The variables still have the model's names. `dask.array`
+means that no values were read yet. What the model description knows has been added to each variable:
+
+```python
+print(data["tisr"].attrs)
+```
+
+```text
+{'units': 'J m-2', 'accumulated': '1h', 'time_method': 'mean'}
+```
+
+The file doesn't say that `tisr` is summed up over each hour (`accumulated`). The recipe needs to know it.
+
+### 2. Make
+
+`make` evaluates the recipe. Two variables become one:
+
+```python
+made = bench.make(rsut, data)
+print(made)
+print(made["rsut"].attrs)
+```
+
+```text
+<xarray.Dataset> Size: 4MB
+Dimensions:      (lat: 192, lon: 400, time: 12, bound: 2)
+Coordinates:
+  * lat          (lat) float32 768B -89.53 -88.59 -87.66 ... 87.66 88.59 89.53
+  * lon          (lon) float32 2kB 0.45 1.35 2.25 3.15 ... 357.8 358.6 359.5
+  * time         (time) datetime64[ns] 96B 1850-01-16T12:00:00 ... 1850-12-16...
+Dimensions without coordinates: bound
+Data variables:
+    rsut         (time, lat, lon) float32 4MB dask.array<chunksize=(1, 192, 400), meta=np.ndarray>
+    time_bounds  (time, bound) datetime64[ns] 192B 1850-01-01 ... 1851-01-01
+{'units': 'J m-2 s-1'}
+```
+
+The units follow from the recipe: `J m-2` divided by the seconds of an hour.
+
+### 3. View
+
+`view` shows the result as CMIP asks for it:
+
+```python
+out = made.mip.view(rsut)
+print(out)
+```
+
+```text
+<xarray.Dataset> Size: 4MB
+Dimensions:    (time: 12, lat: 192, lon: 400, bnds: 2)
+Coordinates:
+  * time       (time) datetime64[ns] 96B 1850-01-16T12:00:00 ... 1850-12-16T1...
+  * lat        (lat) float64 2kB -89.53 -88.59 -87.66 ... 87.66 88.59 89.53
+  * lon        (lon) float64 3kB 0.45 1.35 2.25 3.15 ... 356.9 357.8 358.6 359.6
+Dimensions without coordinates: bnds
+Data variables:
+    rsut       (time, lat, lon) float32 4MB dask.array<chunksize=(1, 192, 400), meta=np.ndarray>
+    lat_bnds   (lat, bnds) float64 3kB -90.0 -89.06 -89.06 ... 89.06 89.06 90.0
+    lon_bnds   (lon, bnds) float64 6kB 0.0 0.9 0.9 1.8 ... 359.1 359.1 360.0
+    time_bnds  (time, bnds) datetime64[ns] 192B 1850-01-01 ... 1851-01-01
+```
+
+The bounds have CMIP's names, and latitude and longitude have got theirs. The variable has everything the CMIP7 table says
+about it, and its values are in `W m-2`:
+
+```python
+print(out["rsut"])
+```
+
+```text
+<xarray.DataArray 'rsut' (time: 12, lat: 192, lon: 400)> Size: 4MB
+dask.array<getitem, shape=(12, 192, 400), dtype=float32, chunksize=(1, 192, 400), chunktype=numpy.ndarray>
+Coordinates:
+  * time     (time) datetime64[ns] 96B 1850-01-16T12:00:00 ... 1850-12-16T12:...
+  * lat      (lat) float64 2kB -89.53 -88.59 -87.66 -86.72 ... 87.66 88.59 89.53
+  * lon      (lon) float64 3kB 0.45 1.35 2.25 3.15 ... 356.9 357.8 358.6 359.6
+Attributes:
+    standard_name:  toa_outgoing_shortwave_flux
+    long_name:      TOA Outgoing Shortwave Radiation
+    comment:        at the top of the atmosphere
+    units:          W m-2
+    cell_methods:   area: time: mean
+    cell_measures:  area: areacella
+    positive:       up
+```
+
+Each step gives a normal `xarray.Dataset`, so you can select, calculate and plot as always. Values are computed when you
+ask for them:
 
 ```python
 out["rsut"].mean("time").plot()
@@ -48,10 +171,9 @@ every dataset.
 
 ## What is missing?
 
-`check` works on any dataset, at any step. It reads no values. For a file as the model wrote it:
+`check` works on any dataset, at any step. It reads no values. For the file as the model wrote it:
 
 ```python
-raw = xr.open_dataset(files[0])
 print(raw.mip.check(rsut))
 ```
 

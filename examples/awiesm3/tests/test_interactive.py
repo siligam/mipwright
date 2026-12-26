@@ -108,7 +108,7 @@ def test_the_page(tmp_path, monkeypatch):
         if shown:
             assert printed.getvalue().startswith(shown), code
             compared += 1
-    assert compared == 3
+    assert compared == 9
     again, made = names["again"], names["made"]
     assert isinstance(again, xr.Dataset) and isinstance(made, xr.Dataset)
     xr.testing.assert_allclose(again, made)
