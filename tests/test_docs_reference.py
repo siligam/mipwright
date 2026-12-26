@@ -33,6 +33,7 @@ from mipwright.units import Correction
 from mipwright.write import _TIME_RANGE, Identity, Parent
 
 PAGES = Path(__file__).parents[1] / "docs" / "reference"
+AWIESM3_RECIPES = PAGES.parents[1] / "examples/awiesm3/src/awiesm3/recipes.yaml"
 
 # Each RunFile field and the run file key it is read from. A new field fails the test below
 # until it has its key here, and the key its row on the page.
@@ -221,12 +222,28 @@ def test_status_counts():
     found = Counter(missing(b, kinds) for b in outputs)
     status = (PAGES.parent / "status.md").read_text(encoding="utf-8")
     assert f"has {len(outputs)} outputs. For {found['']} of them" in status
-    rows = [int(n) for n in re.findall(r"^\| (\d+) \| \*\*", status, flags=re.MULTILINE)]
+    describe = status.split("## What it can describe")[1]
+    rows = [int(n) for n in re.findall(r"^\| (\d+) \| \*\*", describe, flags=re.MULTILINE)]
     parts = [found[k] for k in ("table", "axis or region", "model levels", "frequency")]
     assert rows == parts
     picture = (PAGES.parent / "assets" / "i17-coverage.svg").read_text(encoding="utf-8")
     drawn = re.findall(r'<text class="h"[^>]*>(\d+)</text>', picture)
     assert [int(n) for n in drawn] == [found[""], *parts]
+
+
+def test_status_evidence_adds_up():
+    """The table of what was written against AWI-ESM3's recipes, and the totals above it."""
+    status = (PAGES.parent / "status.md").read_text(encoding="utf-8")
+    section = status.split("## What it has written")[1].split("## What it can describe")[0]
+    written = sum(int(n) for n in re.findall(r"^\| (\d+) ", section, flags=re.MULTILINE))
+    recipes = yaml.safe_load(AWIESM3_RECIPES.read_text(encoding="utf-8"))
+    assert written == len(recipes)
+    kinds = {name: kind.claims for name, kind in Plugins.installed().kinds.items()}
+    assert [b for b in recipes if b not in tables._descriptions() or missing(b, kinds)] == []
+    levels = status.split("## How far each output has been tried")[1].split("## What it has")[0]
+    counted = [int(n) for n in re.findall(r"^\| (\d+)", levels, flags=re.MULTILINE)]
+    described = int(re.findall(r"For (\d+) of them", status)[0])
+    assert counted == [described, written]
 
 
 def test_every_decision_is_listed():
