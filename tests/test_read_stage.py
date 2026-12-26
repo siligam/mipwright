@@ -160,3 +160,71 @@ def test_problems_of_several_plugin_groups_are_reported_together(monkeypatch):
     with pytest.raises(MipwrightError) as err:
         Plugins.installed()
     assert [p.split(":")[0] for p in err.value.problems] == ["mipwright.readers", "mipwright.kinds"]
+
+
+class WithoutCells(WithGaps):
+    """A reader whose ``x`` is one number for each month; ``y``, if asked for, has cells."""
+
+    def read(self, files, variables, geometry):
+        ds = super().read(files, variables, geometry)
+        number = ds["x"].isel(lat=0, lon=0, drop=True)
+        if len(variables) == 1:
+            return ds.drop_dims(["lat", "lon"]).assign(x=number)
+        return ds.assign(x=number, y=ds["x"])
+
+
+def read_numbers(reader, recipe="x", **variable):
+    description = model(**variable)
+    x = description.variables["x"]
+    both = {"x": x, "y": replace(x, name="y", one_number_for=None)}
+    description = replace(description, variables=both)
+    found = replace(Plugins.installed(), readers={"gaps": reader})
+    need = needs({"out": recipe}, description, found, "out")
+    return read_inputs(description, found, need, {"x": []})
+
+
+def test_one_number_for_a_region_needs_no_cells(monkeypatch):
+    monkeypatch.setattr(vocab, "cells", lambda label: 9)  # nothing to count
+    assert read_numbers(WithoutCells(), one_number_for="glb")["x"].dims == ("time",)
+
+
+def test_a_reader_that_loses_the_cells_is_noticed():
+    with pytest.raises(MipwrightError, match="without a horizontal dimension"):
+        read_numbers(WithoutCells())
+
+
+def test_one_number_with_cells_is_refused():
+    with pytest.raises(MipwrightError) as err:
+        read_numbers(WithGaps(), one_number_for="glb")
+    assert err.value.problems == ("x: one_number_for says glb, the data has lat, lon",)
+
+
+def test_a_number_and_a_field_together_are_checked_one_by_one():
+    assert read_numbers(WithoutCells(), "y - x", one_number_for="glb")["y"].ndim == 3
+    with pytest.raises(MipwrightError) as err:
+        read_numbers(WithoutCells(), "y - x")
+    assert err.value.problems[0].startswith("x: no horizontal dimension; if it is")
+
+
+ICE = "seaIce.siarea.tavg-u-hm-u.mon"
+
+
+@pytest.mark.parametrize(
+    ("region", "output", "problem"),
+    [
+        ("nh", f"{ICE}.nh", None),
+        ("sh", f"{ICE}.nh", "x: the model's number for sh, the output is for nh"),
+        ("nh", f"{ICE}.glb", "x: the model's number for nh, the output is for glb"),
+        (None, f"{ICE}.nh", "x: a field; no operation makes one number for nh from it yet"),
+        (None, f"{ICE}.glb", None),  # with global_mean
+    ],
+)
+def test_a_number_goes_only_into_an_output_for_its_region(region, output, problem):
+    description = model(**({"one_number_for": region} if region else {}))
+    found = replace(Plugins.installed(), readers={"gaps": WithGaps()})
+    if problem is None:
+        assert needs({output: "x"}, description, found, output).branded == output
+        return
+    with pytest.raises(MipwrightError) as err:
+        needs({output: "x"}, description, found, output)
+    assert err.value.layer == "recipe" and err.value.problems == (problem,)

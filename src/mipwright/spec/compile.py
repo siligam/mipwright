@@ -108,7 +108,9 @@ def compile_variable(
     if len(plane) == 1:
         (only,) = plane.values()
         problems.append(f"axis {only.table_axis!r} without its pair: no kind for a lone X or Y yet")
-    region_problem = regions.problem(region, has_plane=len(plane) == 2)
+    region_problem = regions.problem(
+        region, has_plane=len(plane) == 2, one_number=regions.is_one_number(branded)
+    )
     if region_problem:
         problems.append(region_problem)
 

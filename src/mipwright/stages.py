@@ -18,7 +18,7 @@ from typing import Any
 import numpy as np
 import xarray as xr
 
-from mipwright import canonical, plugins, timemethod
+from mipwright import canonical, plugins, region, timemethod
 from mipwright.canonical import Clock, clock, days_from
 from mipwright.errors import MipwrightError
 from mipwright.finish import Finished, finish
@@ -156,6 +156,7 @@ def needs(
         raise MipwrightError("recipe", f"{branded}: no stream for an input", tuple(unchosen))
     variables = tuple(model.resolve(n, frequency) for n in chosen)
     _refuse_masks(branded, {v.name: v.mask for v in variables})
+    _check_region(branded, variables, fields)
     on = {v.grid for v in variables} | {g.name for f in fields if (g := model.field_grid(f))}
     if len(on) != 1:
         raise MipwrightError(
@@ -171,6 +172,32 @@ def needs(
         raise MipwrightError("plugin", "; ".join(absent))
     streams = {n: f"{s} ({why})" for n, (s, why) in chosen.items()}
     return Needs(branded, recipe, variables, fields, grid, streams)
+
+
+def _check_region(branded: str, variables: Sequence[ModelVariable], fields: Sequence[str]) -> None:
+    """A number the model made for a region (``one_number_for``) goes only into an output for that
+    region: nothing in the files would show a mix-up. The other way round, an output that is one
+    number for a region other than the globe needs such inputs, because no operation makes it from
+    a field yet (ADR 0052)."""
+    parts = branded.split(".")
+    if len(parts) != 5:
+        return
+    wanted = parts[4]
+    problems = [
+        f"{v.name}: the model's number for {v.one_number_for}, the output is for {wanted}"
+        for v in variables
+        if v.one_number_for not in (None, wanted)
+    ]
+    if region.is_one_number(branded) and wanted != region.GLOBAL and wanted in region.REGIONS:
+        with_cells = [*(v.name for v in variables if v.one_number_for is None), *fields]
+        problems += [
+            f"{name}: a field; no operation makes one number for {wanted} from it yet"
+            for name in with_cells
+        ]
+    if problems:
+        raise MipwrightError(
+            "recipe", f"{branded}: inputs that don't fit the output's region", tuple(problems)
+        )
 
 
 def _refuse_masks(branded: str, masks: Mapping[str, str | None]) -> None:
@@ -222,8 +249,9 @@ def read_inputs(
     """Stage read: the reader's dataset with the grid's fields, required canonical. Where the
     model description says what a missing value means (``missing_means``), it is filled in,
     lazily, and the variable says so (``missing_means``, ``missing_note``; ADR 0016). The files'
-    calendar must be the description's (``canonical.calendar_problem``), and the grid must have
-    as many cells as its label is registered with (``check_cells``)."""
+    calendar must be the description's (``canonical.calendar_problem``), the variables must be on
+    the grid's cells or be one number (``check_layout``), and the grid must have as many cells as
+    its label is registered with (``check_cells``)."""
     geometry = found.grids[need.grid.provider].geometry(need.grid, None)
     absent = [f for f in need.fields if f not in geometry.fields]
     if absent:
@@ -248,14 +276,41 @@ def read_inputs(
                 "missing_note": v.missing_means.reason,
             }
             data[v.name] = data[v.name].fillna(v.missing_means.value).assign_attrs(attrs)
-    if canonical.layout(data) != need.grid.layout:
+    check_layout(need, data)
+    if canonical.layout(data) is not None:
+        check_cells(need, data)
+    return data
+
+
+def check_layout(need: Needs, data: xr.Dataset) -> None:
+    """Each variable has the horizontal dimensions of its grid, or none where the description says
+    that it is the model's one number for a region (``one_number_for``, ADR 0052)."""
+    has = canonical.layout(data)
+    numbers = [v.name for v in need.variables if v.one_number_for is not None]
+    if has != need.grid.layout and (has or need.fields or len(numbers) < len(need.variables)):
         raise MipwrightError(
             "model",
             f"{need.branded}: grid {need.grid.name!r} is {need.grid.layout}, "
-            f"the data read is {canonical.layout(data) or 'without a horizontal dimension'}",
+            f"the data read is {has or 'without a horizontal dimension'}",
         )
-    check_cells(need, data)
-    return data
+    problems = []
+    for v in need.variables:
+        over = [str(d) for d in data[v.name].dims if d in canonical.HORIZONTAL]
+        if v.name in numbers and over:
+            problems.append(
+                f"{v.name}: one_number_for says {v.one_number_for}, the data has {', '.join(over)}"
+            )
+        elif v.name not in numbers and not over:
+            problems.append(
+                f"{v.name}: no horizontal dimension; if it is the model's mean or sum over a "
+                "region, say which: one_number_for"
+            )
+    if problems:
+        raise MipwrightError(
+            "model",
+            f"{need.branded}: variables that don't fit the model description",
+            tuple(problems),
+        )
 
 
 def check_cells(need: Needs, data: xr.Dataset) -> None:

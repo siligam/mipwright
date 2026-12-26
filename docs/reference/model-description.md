@@ -76,6 +76,7 @@ The key is the name recipes use.
 | `mask` | no | Where values are valid, like `sea`. The reader must then give a `mask_sea`. Masks are not applied yet, so an output that needs the variable is refused. |
 | `missing_means` | no | What a missing value stands for: [below](#missing_means). |
 | `level_kind` | if it has levels | `pressure`, `depth`, `height` or `model`. |
+| `one_number_for` | if it has no cells | The region the model took a mean or sum over: `glb`, `nh`, `sh`, `30S-90S`, `ata` or `grl`. Only an output for the same region can use it ([ADR 0052](../adr/0052-numbers-the-model-has-made.md)). |
 
 Two variables in one stream can't have the same name in the files.
 

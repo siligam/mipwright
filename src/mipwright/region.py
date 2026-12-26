@@ -12,6 +12,9 @@ Regions that need more than a band are refused when the spec is compiled, so ``d
 them before anything is read: ``ata`` and ``grl`` need a model's mask, and ``nh``/``sh`` label
 hemisphere sums in CMIP7 (``siarean``), which are reductions, not cuts.
 
+An output that is one number for its region (``hm`` in its branded name) has no cells to cut. It can
+be for any region, if the model wrote that number itself (ADR 0052); the recipe stage checks that.
+
 >>> band("30S-90S")
 (-90.0, -30.0)
 >>> band("glb") is None
@@ -33,23 +36,36 @@ NOT_YET = {
     "ata": "Antarctica needs a model's land ice mask, which mipwright has no place for yet",
     "grl": "Greenland needs a model's land ice mask, which mipwright has no place for yet",
 }
-"""CMIP7 regions (esgvoc ``region``) mipwright refuses, and why."""
+"""CMIP7 regions (esgvoc ``region``) mipwright can't cut out of a field, and why."""
+REGIONS = (GLOBAL, *BANDS, *NOT_YET)
+"""CMIP7's regions."""
 CHECK = "region"
 
 
-def problem(region: str, *, has_plane: bool) -> str | None:
+def is_one_number(branded: str) -> bool:
+    """Whether the output is one number for its whole region: ``hm`` in its branded name.
+
+    >>> is_one_number("seaIce.siarea.tavg-u-hm-u.mon.nh"), is_one_number("out")
+    (True, False)
+    """
+    parts = branded.split(".")
+    return len(parts) == 5 and parts[2].split("-")[2:3] == ["hm"]
+
+
+def problem(region: str, *, has_plane: bool, one_number: bool = False) -> str | None:
     """Why ``region`` can't be written for an output, or None if it can. ``has_plane``: the
-    output has a horizontal plane to cut (not a scalar or a zonal mean).
+    output has a horizontal plane to cut (not a scalar or a zonal mean). ``one_number``: it is a
+    single number for the region (``is_one_number``), so nothing is cut.
 
     >>> problem("sh", has_plane=True)
     "region 'sh' is a hemisphere: CMIP7 uses it for hemisphere sums, which mipwright doesn't ..."
     """
-    if region == GLOBAL:
+    if region == GLOBAL or (one_number and region in REGIONS):
         return None
     if region in NOT_YET:
         return f"region {region!r} is {NOT_YET[region]}"
     if region not in BANDS:
-        known = ", ".join([GLOBAL, *BANDS, *NOT_YET])
+        known = ", ".join(REGIONS)
         return f"region {region!r} is not a CMIP7 region ({known})"
     if not has_plane:
         return f"region {region!r} needs a horizontal plane to cut; this output has none"

@@ -100,4 +100,15 @@ def test_regions_mipwright_cannot_cut_are_refused_by_the_spec(region, why):
 
 def test_a_band_needs_a_plane():
     with pytest.raises(MipwrightError, match="needs a horizontal plane"):
-        spec("ocean.bigthetao.tavg-u-hm-sea.mon.30S-90S")
+        spec("ocean.mfo.tavg-u-ht-sea.mon.30S-90S")
+
+
+@pytest.mark.parametrize("region", ["glb", "nh", "sh", "30S-90S", "ata", "grl"])
+def test_one_number_can_be_for_any_region(region):
+    """Nothing is cut; whether the inputs fit the region, the recipe stage says (ADR 0052)."""
+    assert spec(f"seaIce.siarea.tavg-u-hm-u.mon.{region}").region == region
+
+
+def test_one_number_for_no_region_of_cmip7():
+    with pytest.raises(MipwrightError, match="not a CMIP7 region"):
+        spec("seaIce.siarea.tavg-u-hm-u.mon.north")

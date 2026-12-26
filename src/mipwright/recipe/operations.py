@@ -54,8 +54,6 @@ from mipwright.recipe.air import RELATIVE_HUMIDITY, SPECIFIC_HUMIDITY, WIND_SPEE
 from mipwright.recipe.timemean import Periods, extreme, mean
 from mipwright.units import Unit, conversion, parse, seconds, to_cf
 
-HORIZONTAL = frozenset(d for dims in canonical.LAYOUT_DIMS.values() for d in dims)
-
 
 def deaccumulate(x: xr.DataArray, period: str | None = None) -> xr.DataArray:
     """``x`` divided by its accumulation period; the result is no longer accumulated."""
@@ -167,7 +165,7 @@ def global_mean(x: xr.DataArray, area: xr.DataArray) -> xr.DataArray:
     A missing value is left out together with its area. A cell that has a value but no area makes
     the mean missing, so it is noticed. Without any value the mean is missing too."""
     what = f"global_mean({x.name or 'expression'})"
-    over = [d for d in x.dims if d in HORIZONTAL]
+    over = [d for d in x.dims if d in canonical.HORIZONTAL]
     if not over:
         raise MipwrightError("recipe", f"{what}: the input has no horizontal dimension")
     if not set(over) <= set(area.dims) <= set(x.dims):

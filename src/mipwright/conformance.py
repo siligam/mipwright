@@ -10,7 +10,8 @@ with every problem found:
 
   ``files_found``  the files for the year exist (``FileFinder``, or ``files`` with ``{year}``);
   ``read``         the reader reads them without an error;
-  ``canonical``    the dataset is canonical and its layout is the grid's; a global grid in
+  ``canonical``    the dataset is canonical and its layout is the grid's, or it has no cells if
+                   the variable is one number for a region (``one_number_for``); a global grid in
                    radians isn't (ICON writes radians; mipwright's canonical form is degrees);
   ``lazy``         no data variable is loaded into memory by ``read``;
   ``units``        every data variable's units parse, and units not from the file say why;
@@ -331,7 +332,8 @@ def check_reader(
                 continue
             ran = True
             try:
-                checked, not_run = _checks(data, variable, model.calendar, grid.layout, year)
+                layout = None if variable.one_number_for else grid.layout
+                checked, not_run = _checks(data, variable, model.calendar, layout, year)
             except Exception as err:  # data so far from canonical that a check can't read it
                 checked = {"canonical": [_line("the checks stopped", reported(err))]}
                 not_run = dict.fromkeys(READER_CHECKS[3:], "the checks stopped, see canonical")
@@ -351,7 +353,7 @@ def check_reader(
 
 
 def _checks(
-    data: xr.Dataset, variable: ModelVariable, calendar: str, layout: str, year: int
+    data: xr.Dataset, variable: ModelVariable, calendar: str, layout: str | None, year: int
 ) -> tuple[dict[str, list[str]], dict[str, str]]:
     """The problems each check found, and why a check didn't run."""
     not_run = {}
@@ -367,7 +369,9 @@ def _checks(
     }
     if (have := canonical.layout(data)) != layout:
         out["canonical"].append(
-            f"layout {have}, the grid's is {layout}"
+            f"layout {have}, but one_number_for says {variable.one_number_for}"
+            if not layout
+            else f"layout {have}, the grid's is {layout}"
             if have
             else f"no horizontal dimension, the grid's layout is {layout}"
         )

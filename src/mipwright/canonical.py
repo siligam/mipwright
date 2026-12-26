@@ -50,6 +50,8 @@ BOUND = "bound"
 DIMS = frozenset({TIME, LAT, LON, CELL, VERTEX, LEVEL, BOUND})
 LAYOUT_DIMS = {"regular": (LAT, LON), "unstructured": (CELL,)}
 """The horizontal dimensions of each layout."""
+HORIZONTAL = frozenset(d for dims in LAYOUT_DIMS.values() for d in dims)
+"""The horizontal dimensions of any layout."""
 
 TIME_BOUNDS = "time_bounds"
 LEVEL_BOUNDS = "level_bounds"

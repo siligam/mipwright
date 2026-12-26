@@ -320,3 +320,35 @@ variables:
     missing_means:
       value: 0
       reason: FESOM writes a_ice only where there is ice, so a missing value is ice-free water (about 70% of the nodes each day in 1850; AWI's own CMIP7 rules set it to 0, lr_ice_free_zero)
+  # FESOM's own means and sums: one number each month, no cells. Only long_name says for which region.
+  thetaoga:  # mean potential temperature of the ocean
+    streams: [fesom_mon]
+    one_number_for: glb
+  soga:  # mean salinity of the ocean
+    streams: [fesom_mon]
+    one_number_for: glb
+    units_correction:
+      found: psu
+      units: "1E-03"
+      reason: practical salinity, which CMIP writes in 1E-03; psu is not a CF unit
+  volo:  # volume of the ocean
+    streams: [fesom_mon]
+    one_number_for: glb
+  siarean:  # sea-ice area, northern hemisphere
+    streams: [fesom_mon]
+    one_number_for: nh
+  siextentn:  # sea-ice extent, northern hemisphere
+    streams: [fesom_mon]
+    one_number_for: nh
+  sivoln:  # sea-ice volume, northern hemisphere
+    streams: [fesom_mon]
+    one_number_for: nh
+  siareas:  # sea-ice area, southern hemisphere
+    streams: [fesom_mon]
+    one_number_for: sh
+  siextents:  # sea-ice extent, southern hemisphere
+    streams: [fesom_mon]
+    one_number_for: sh
+  sivols:  # sea-ice volume, southern hemisphere
+    streams: [fesom_mon]
+    one_number_for: sh

@@ -72,7 +72,8 @@ def finish(result: xr.Dataset, spec: VariableSpec, kinds: Mapping[str, AxisKind]
             "finish",
             f"{spec.name}: no axis kind ({used_by}) used {', '.join(left)}",
         )
-    ds = region.cut(ds, spec.region, what=spec.name)
+    if not region.is_one_number(spec.name):
+        ds = region.cut(ds, spec.region, what=spec.name)
 
     var = ds[spec.out_name]
     order = sorted(var.dims, key=lambda d: _AXIS_ORDER.get(ds[d].attrs.get("axis", ""), 4))
@@ -115,7 +116,8 @@ def check(
 ) -> tuple[CheckResult, ...]:
     """Every check for ``spec`` on ``ds``: the variable's own, then each axis's kind's."""
     _require_kinds(spec, kinds)
-    results = [_variable(ds, spec), _dimensions(ds, spec, kinds), region.check(ds, spec.region)]
+    covered = region.GLOBAL if region.is_one_number(spec.name) else spec.region  # no cells to check
+    results = [_variable(ds, spec), _dimensions(ds, spec, kinds), region.check(ds, covered)]
     for axis in spec.axes:
         results += [c(ds, spec, axis) for c in kinds[axis.kind].checks()]
     return tuple(results)
