@@ -221,8 +221,56 @@ It also works on a CMIP file that is already there, whoever made it.
     sign. A dataset doesn't say how it was calculated. Look at the values, and put the formula into a recipe, where
     someone else can review it.
 
-    xarray keeps the attributes when you calculate: after `x / 3600` the units are the old ones. Set
-    them yourself, or leave the calculation to a recipe, which works the units out.
+    Look at the units as well: xarray doesn't work them out ([below](#calculate-with-units)).
+
+## Calculate with units
+
+A recipe works out the units by itself. When you calculate by hand, xarray doesn't. It keeps the old ones, so the
+values change and the units don't:
+
+```python
+gone = data["tisr"] - data["tsr"]  # J m-2, summed up over an hour
+print((gone / 3600).attrs["units"])
+```
+
+```text
+J m-2
+```
+
+Here `check` would notice, because `J m-2` can't become `W m-2`. After `x * 2`, nobody would.
+
+[pint-xarray](https://pint-xarray.readthedocs.io/) can work them out, if the number has units too. Import
+`cf_xarray.units` first: it teaches pint to read units as CF writes them, such as `J m-2`.
+
+```python
+import cf_xarray.units
+import pint_xarray
+
+hour = cf_xarray.units.units.Quantity(3600, "s")
+flux = (gone.pint.quantify() / hour).pint.dequantify("cf")
+print(flux.attrs["units"])
+
+mine = data[["time_bounds"]].assign(rsut=flux)
+print(mine.mip.check(rsut))
+```
+
+```text
+J m-2 s-1
+atmos.rsut.tavg-u-hxy-u.mon.glb: canonical form, no problems
+  next: ds.mip.view shows it as CMIP wants it
+```
+
+`quantify` moves the units from the attributes into the data, and `dequantify("cf")` moves them back. Do that before you go
+on with `check` or `view`, which read the attributes. A plot made before `dequantify` has the units on its axis.
+
+These packages and matplotlib, for the plots, don't come with mipwright. The quick start's `uv sync` installs them. In an
+environment of your own, add `pint-xarray cf-xarray matplotlib`.
+
+!!! warning "Salinity"
+
+    For `cf_xarray`, `psu` is the same as `1`. For CMIP, salinity is in `1E-03`, grams per kilogram. So 35 psu turned into `1`
+    becomes 35000 in the output. Don't convert salinity with pint. The number is right already, only its units need another
+    name: `so.assign_attrs(units="1E-03")`.
 
 ## Try another recipe
 

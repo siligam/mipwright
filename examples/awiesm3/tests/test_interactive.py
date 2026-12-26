@@ -18,6 +18,7 @@ from mipwright.errors import MipwrightError
 from mipwright.interactive import Workbench
 from mipwright.run import run
 from mipwright.runfile import RunFile
+from mipwright.units import conversion
 
 ROOT = Path(__file__).parents[3]
 PAGE = (ROOT / "docs" / "using" / "python.md").read_text("utf-8")
@@ -88,19 +89,32 @@ def test_what_can_go_wrong(tmp_path):
         Workbench("awiesm3-lr", {}, grids={"nope": tmp_path})
 
 
+def test_salinity_in_psu():
+    """What the page warns about: with cf-xarray, 35 psu is 35 and not 35 grams per kilogram."""
+    pytest.importorskip("cf_xarray.units")
+    pytest.importorskip("pint_xarray")
+    psu = xr.DataArray([35.0], dims="time", attrs={"units": "psu"})
+    one = psu.pint.quantify().pint.to("1").pint.dequantify("cf")
+    assert (one.item(), one.attrs["units"]) == (35.0, "1")
+    assert conversion("1", "1E-03", layer="finish").scale == pytest.approx(1000)
+    with pytest.raises(MipwrightError, match="practical salinity is 1E-03"):
+        conversion("psu", "1E-03", layer="finish")
+
+
 def test_the_page(tmp_path, monkeypatch):
     """The code on docs/using/python.md runs, and prints what the page shows."""
     for path in (ROOT / "examples" / "quickstart").iterdir():
         if path.is_file():
             shutil.copy(path, tmp_path)
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("MPLBACKEND", "Agg")  # the plot needs no screen
     subprocess.run([sys.executable, "make_sample.py"], check=True, capture_output=True)
     names: dict[str, object] = {}
     compared = 0
     for code, shown in re.findall(
         r"^```python\n(.*?)^```\n(?:\n```text\n(.*?)^```)?", PAGE, re.DOTALL | re.MULTILINE
     ):
-        if ".plot(" in code or "/path/to" in code:
+        if "/path/to" in code:
             continue
         printed = io.StringIO()
         with contextlib.redirect_stdout(printed):
@@ -108,7 +122,7 @@ def test_the_page(tmp_path, monkeypatch):
         if shown:
             assert printed.getvalue().startswith(shown), code
             compared += 1
-    assert compared == 9
+    assert compared == 11
     again, made = names["again"], names["made"]
     assert isinstance(again, xr.Dataset) and isinstance(made, xr.Dataset)
     xr.testing.assert_allclose(again, made)

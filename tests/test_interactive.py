@@ -70,6 +70,14 @@ def test_what_is_wrong_is_said():
     assert changed.problems == ("variable.attrs: units is 'degC', expected 'K'",)
 
 
+def test_missing_units_are_the_only_problem():
+    """Also when the variable has CMIP's name already, as after a calculation by hand."""
+    ds = canonical_data().rename(x="tas")
+    ds["tas"].attrs = {}
+    report = ds.mip.check(TAS)
+    assert (report.form, report.problems) == ("canonical", ("tas: no units",))
+
+
 def test_depth_levels_need_no_model():
     out = depths().mip.view(THETAO)
     assert list(out["lev"].values) == [5, 20] and out.mip.check(THETAO).ok
