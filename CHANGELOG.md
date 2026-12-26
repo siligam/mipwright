@@ -16,6 +16,8 @@ What you may have to change:
 
 - In a recipe with several inputs, one without cells next to one with cells is refused now, unless the model
   description says `one_number_for`. Before, it passed.
+- If you installed another release of the CMIP7 tables than the one that comes with mipwright, install it again with
+  `mipwright versions install <tag>`. mipwright calls it damaged, because it has no tables for land and land ice.
 
 What is new:
 
@@ -24,6 +26,8 @@ What is new:
   and an output for another region is refused. Outputs for `nh` and `sh` can be written this way.
 - AWI-ESM3: FESOM's mean ocean temperature and salinity, ocean volume, and the area, extent and volume of sea ice in each
   hemisphere.
+- The CMIP7 tables for land and land ice. mipwright knows every axis for 281 of their 415 outputs. The others need land use or
+  vegetation types, soil pools, soil layers, or a cut to Antarctica or Greenland.
 
 ## 0.5.0 (2026-12-26)
 

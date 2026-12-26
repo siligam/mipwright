@@ -276,10 +276,24 @@ def cells(label: str) -> int | None:
     return getattr(terms("grid_label").get(label), "n_cells", None)
 
 
+ICE_SHEET_CELLS = "area: areacellg"
+
+
 def cell_measures(entry: str) -> str | None:
-    """A variable's ``cell_measures`` (``area: areacella``); the CMOR tables leave it empty."""
+    """A variable's ``cell_measures`` (``area: areacella``); the CMOR tables leave it empty.
+
+    Ice sheet variables list two to choose from, the cells of the atmosphere's grid
+    (``areacella``) and of an ice sheet model's own (``areacellg``). A file can name only one. It is
+    the atmosphere's: outputs on an ice sheet model's grid are for Antarctica or Greenland, which
+    mipwright can't cut out yet.
+
+    >>> cell_measures("acabf_tavg-u-hxy-is"), cell_measures("thetao_tavg-ol-hxy-sea")
+    ('area: areacella', 'area: areacello volume: volcello')
+    """
     term = terms("branded_variable").get(entry)
-    measures = getattr(term, "cell_measures", None) or ()
+    measures = list(getattr(term, "cell_measures", None) or ())
+    if "area: areacella" in measures and ICE_SHEET_CELLS in measures:
+        measures.remove(ICE_SHEET_CELLS)
     return " ".join(measures) or None
 
 
