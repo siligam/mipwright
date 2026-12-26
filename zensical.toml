@@ -28,6 +28,7 @@ nav = [
     { "Following a run" = "using/following.md" },
     { "Comparing outputs" = "using/comparing.md" },
     { "The run record" = "using/records.md" },
+    { "Step by step in Python" = "using/python.md" },
     { "When mipwright says no" = "using/refusals.md" },
   ] },
   { "Adding your model" = [

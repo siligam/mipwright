@@ -76,7 +76,8 @@ These help on the way:
 | [`mipwright versions`](run-file.md#tables-and-vocabulary-versions) | use other CMIP7 tables or another vocabulary |
 | [`mipwright grids`](../plugin/model.md) | find the CMIP7 label of a grid, for a model description |
 
-[Command line](../reference/cli.md) lists every command and option.
+[Command line](../reference/cli.md) lists every command and option. To look at the values on the way, or to try
+a recipe in a notebook, take the same steps [in Python](python.md).
 
 When mipwright refuses something, it says why and names the part at fault.
 [When mipwright says no](refusals.md) collects the refusals you are most likely to meet, by

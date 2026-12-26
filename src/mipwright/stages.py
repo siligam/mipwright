@@ -87,23 +87,32 @@ def model_description(found: object, name: str) -> ModelDescription:
 
 def chosen_model(runfile: RunFile, found: Plugins) -> ModelDescription:
     """The model the run file names, with the grid paths it gives."""
-    if runfile.model not in found.models:
+    said = (f"{runfile.path}: problems in the run file", "input.grids")
+    return model_with_grids(runfile.model, runfile.grid_paths, found, said)
+
+
+def model_with_grids(
+    name: str, grid_paths: Mapping[str, Path], found: Plugins, said: tuple[str, str]
+) -> ModelDescription:
+    """The registered model ``name``, its grids read from ``grid_paths``. ``said``: how an error
+    about the paths starts, and what they are called where they were given."""
+    if name not in found.models:
         raise MipwrightError(
             "plugin",
-            f"no model {runfile.model!r}; registered: {', '.join(sorted(found.models)) or 'none'}",
+            f"no model {name!r}; registered: {', '.join(sorted(found.models)) or 'none'}",
         )
-    model = model_description(found.models[runfile.model], runfile.model)
+    model = model_description(found.models[name], name)
     from_files = sorted(n for n, g in model.grids.items() if g.provider != IN_FILE.name)
     known = ", ".join(from_files) or "none"
     problems = tuple(
-        f"input.grids.{name}: {model.name} has no grid of that name built from files of its own "
+        f"{said[1]}.{grid}: {model.name} has no grid of that name built from files of its own "
         f"(such grids: {known})"
-        for name in runfile.grid_paths
-        if name not in from_files
+        for grid in grid_paths
+        if grid not in from_files
     )
     if problems:
-        raise MipwrightError("edge", f"{runfile.path}: problems in the run file", problems)
-    given = {n: replace(model.grids[n], path=str(p)) for n, p in runfile.grid_paths.items()}
+        raise MipwrightError("edge", said[0], problems)
+    given = {n: replace(model.grids[n], path=str(p)) for n, p in grid_paths.items()}
     return replace(model, grids={**model.grids, **given})
 
 
@@ -665,7 +674,11 @@ def over_time_summary(periods: Periods | None) -> dict[str, dict[str, Any]]:
 def compile_spec(found: Plugins, need: Needs) -> VariableSpec:
     """Stage spec: what CMIP asks for the output, with the horizontal kind of the grid's layout
     (as the model description declares it, so no file is read)."""
-    layout = need.grid.layout
+    return spec_on(found, need.branded, need.grid.layout, need.grid.levels)
+
+
+def spec_on(found: Plugins, branded: str, layout: str, levels: Mapping[str, str]) -> VariableSpec:
+    """What CMIP asks for ``branded`` on a grid of this ``layout`` and these ``levels``."""
     horizontal = [
         k
         for k, kind in sorted(found.kinds.items())
@@ -673,12 +686,10 @@ def compile_spec(found: Plugins, need: Needs) -> VariableSpec:
     ]
     if len(horizontal) != 1:
         raise MipwrightError(
-            "plugin", f"{need.branded}: {len(horizontal)} kinds for the {layout} layout"
+            "plugin", f"{branded}: {len(horizontal)} kinds for the {layout} layout"
         )
     claims = {name: kind.claims for name, kind in found.kinds.items()}
-    return compile_variable(
-        need.branded, horizontal=horizontal[0], kinds=claims, levels=need.grid.levels
-    )
+    return compile_variable(branded, horizontal=horizontal[0], kinds=claims, levels=levels)
 
 
 def check_units(

@@ -12,6 +12,9 @@ it with, or write a new `output.version`.
 
 ## Unreleased
 
+- New, and experimental: make an output [step by step in Python](https://siligam.github.io/mipwright/using/python/), for
+  example in a notebook. `Workbench` reads a model's files and evaluates recipes, `ds.mip.check` says what a dataset still
+  lacks for an output, and `ds.mip.view` shows it as CMIP wants it. Files are still written by `mipwright run` only.
 - An output that is one number for the globe, such as `ocean.thetao.tavg-u-hm-sea.mon.glb`, has the grid label `g010` in
   its file name and attributes. Before, it had the label of the model's grid, which CMIP7's checker advises against.
 - A grid with another number of cells than its CMIP7 label is registered with is refused when it is read. Before,
