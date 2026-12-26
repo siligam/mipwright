@@ -18,6 +18,7 @@ version. So a pull request that changes what people see also changes every page 
 | a message | [When mipwright says no](../using/refusals.md), and every page that shows it: search for its words |
 | what mipwright can or can't do | [Status](../status.md), and [Why mipwright](../why.md) if it is a reason to use it |
 | what one layer expects from another | a [decision record](index.md#when-to-write-a-decision-record) |
+| the version of the vocabulary or the tables that mipwright is tested with | `spec/vocab.py` and `spec/tables.py`, the data and `README.md` in `spec/data/`, the cache key in `.github/workflows/ci.yml`, the `esgvoc use` line in the [quick start](../quickstart.md), and every page that shows the old number: search for it |
 | what a word means, or a new word readers may not know | `includes/glossary.md`, for the tooltips |
 | anything a user notices | `CHANGELOG.md` |
 

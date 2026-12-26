@@ -148,7 +148,7 @@ The screen is made with [Textual](https://textual.textualize.io/), which isn't i
 itself. Write `mipwright[tui]` in place of `mipwright` when you [install it](index.md#install-it):
 
 ```sh
-uv pip install "mipwright[tui] @ git+https://github.com/siligam/mipwright"
+uv pip install "mipwright[tui] @ git+https://github.com/siligam/mipwright@v0.4.0"
 ```
 
 It needs a terminal. In a script, use `status`.

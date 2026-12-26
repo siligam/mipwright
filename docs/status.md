@@ -68,4 +68,5 @@ Most of the 897 have never been tried with a real model.
 
 ## Next
 
-- The [open issues](https://github.com/siligam/mipwright/issues), among them the first point above.
+- The [open issues](https://github.com/siligam/mipwright/issues): the tables for land and aerosol, and
+  the atmosphere's model levels. Both wait for a model that needs them.
