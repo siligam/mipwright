@@ -23,6 +23,8 @@ it with, or write a new `output.version`.
   [Comparing outputs](https://siligam.github.io/mipwright/using/comparing/) and
   [The run record](https://siligam.github.io/mipwright/using/records/). Links to a section of the old page may need
   changing.
+- The [Status](https://siligam.github.io/mipwright/status/) page says how far the outputs have been tried:
+  described, or also written from real output and checked.
 
 ## 0.4.0 (2026-12-25)
 

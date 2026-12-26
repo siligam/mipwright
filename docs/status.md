@@ -3,9 +3,16 @@
 mipwright is an early version: names and file formats can still change. The
 [changelog](https://github.com/siligam/mipwright/blob/main/CHANGELOG.md) says when they do.
 
-## What it has written
+## How far each output has been tried
 
-121 outputs, from the real output of AWI-ESM3:
+| Outputs | How far |
+|---|---|
+| 897 | **Described.** mipwright knows every axis and can write the file, if a model provides the input. |
+| 121 of them | **Written from real output**, of AWI-ESM3, and checked with the official CMIP7 checker. |
+
+The checker looks at names, attributes and coordinates. It can't say whether the values are right.
+
+## What it has written
 
 | Outputs | Which |
 |---|---|
@@ -37,7 +44,7 @@ numbers are counted by a test, not by hand.</figcaption>
 | 173 | **Model levels.** The atmosphere's own hybrid levels need their coefficients in the file, and there is no axis kind for that yet. |
 | 11 | **A file name for the frequency.** Ocean outputs every ten years. The axes are known, but mipwright doesn't yet name such files; `diagnose` says so in its finish stage. |
 
-"Can describe" isn't "has written". Most of the 897 have never been tried with a real model.
+Most of the 897 have never been tried with a real model.
 
 ## What it refuses on purpose
 
@@ -52,7 +59,7 @@ numbers are counted by a test, not by hand.</figcaption>
 - **Snapshots picked from more frequent ones.** A 6-hourly snapshot can't be taken from an hourly
   stream; it needs a 6-hourly one.
 - **Leaving out exactly what is below the ground, in a mean.** On pressure levels, CMIP7 asks for
-  values where there is air. AWI-ESM3's files also have extrapolated values below the surface.
+  values where there is air. AWI-ESM3's output also has extrapolated values below the surface.
   `above_surface` takes them out of snapshots exactly. For the monthly `ta` it is approximate: a
   mean over steps above and below the ground can't be separated again
   ([ADR 0025](adr/0025-below-the-ground.md)).
