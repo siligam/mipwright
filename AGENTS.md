@@ -33,6 +33,7 @@ part of an earlier one (`time_mean`: 8, then 17), so where two differ, the later
 | Which code made a file: a hash of the source and the commit (ADR 0032) | `src/mipwright/fingerprint.py` | `tests/test_fingerprint.py` |
 | Diagnosing a run file (every stage, nothing written), several outputs at a time | `src/mipwright/diagnose.py` | `examples/awiesm3/tests/test_diagnose.py` |
 | What CMIP asks for in one output, next to its recipe and the model's variables | `src/mipwright/explain.py` | `examples/awiesm3/tests/test_explain.py` |
+| One output step by step on open datasets: `Workbench` and `ds.mip` (ADR 0051) | `src/mipwright/interactive.py` | `tests/test_interactive.py`, `examples/awiesm3/tests/test_interactive.py` |
 | How far a run file is: done, running, out of date, failed, missing (ADRs 0036, 0043, 0046) | `src/mipwright/status.py` | `examples/awiesm3/tests/test_status.py` |
 | The full screen of `mipwright watch`: what `status` finds, kept up to date (Textual, the extra `tui`) | `src/mipwright/watch.py` | `tests/test_watch.py` |
 | What differs between two versions, and by how much (ADR 0037) | `src/mipwright/compare.py` | `examples/awiesm3/tests/test_compare.py` |

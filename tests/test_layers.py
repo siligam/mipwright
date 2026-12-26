@@ -85,6 +85,7 @@ ALLOWED: dict[str, set[str]] = {
         "write",
     },
     "explain": {"errors", "model", "runfile", "spec", "stages"},
+    "interactive": {"canonical", "errors", "finish", "recipe", "spec", "stages"},
     "status": {"errors", "history", "provenance", "runfile", "stages", "write"},
     "compare": {"errors", "provenance", "summary"},
     "crosscheck": {"compare", "errors", "schedule", "workers"},

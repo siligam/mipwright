@@ -1,7 +1,7 @@
 # Python
 
-What a plugin provides, and what its tests call. Everything else in the package is internal and
-may change.
+What a plugin provides, what its tests call, and how to work [step by step](#step-by-step). Everything else in
+the package is internal and may change.
 
 ## Entry points
 
@@ -187,3 +187,32 @@ knows the model to read: one line each, or one block for each variable in `defin
 | `sign_review(model, recipes)` | whose sign CMIP fixes (`positive`) | never: check the signs once, by hand |
 | `factor_review(model, recipes, directory, year)` | with an input whose units say only `1` | the description gives `units` |
 | `time_review(model, recipes, directory, year)` | with an input whose time method is assumed | the stream gives `time_method` |
+
+## Step by step
+
+From `mipwright.interactive`. [Step by step in Python](../using/python.md) shows how to use it. It is experimental: names
+may still change.
+
+### `Workbench`
+
+`Workbench(model, recipes, grids=None)`: a model by its registered name, a mapping of branded names to recipes, and the
+folders of grids that are built from files of their own, like `input.grids` in a [run file](run-file.md).
+
+| Name | Meaning |
+|---|---|
+| `read(branded, files=())` | the inputs of the output's recipe from these files, in the [canonical form](canonical-form.md). An output made from the grid alone needs no files. |
+| `make(branded, data)` | the recipe's result: a dataset with one variable, still canonical |
+| `recipes` | the recipes. Add or change one at any time. |
+| `model` | the `ModelDescription` |
+
+### `ds.mip`
+
+Every `xarray.Dataset` has it, once `mipwright.interactive` is imported.
+
+| Name | Meaning |
+|---|---|
+| `check(branded)` | returns a `Report`; reads no values |
+| `view(branded)` | the dataset as CMIP asks for it. It has to be canonical, with one variable. |
+
+A `Report` has `form` (`native`, `canonical` or `cmip`), `problems`, `next` (the step that follows, or `None`) and `ok`: true
+for the `cmip` form without problems.
