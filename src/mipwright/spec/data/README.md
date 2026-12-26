@@ -5,6 +5,8 @@ From [WCRP-CMIP/cmip7-cmor-tables](https://github.com/WCRP-CMIP/cmip7-cmor-table
 (`LICENSE`). Files copied unchanged from `tables/`:
 
 - `CMIP7_atmos.json`: `b896c2db8a8f320b0e3bae22d8687973d9cbd7d77ecffdce77d40e98cd9a8a2d`
+- `CMIP7_land.json`: `6aadcb035a57890bc86ae8bf42628f8ba2cebe63db0dd41f62b7f85dfe1d112a`
+- `CMIP7_landIce.json`: `ee5a02330f13c38027db4c9e83e02e749c497e752e94ee4591a472a0b887a001`
 - `CMIP7_ocnBgchem.json`: `beb6c119d142491d9c1e27704f677f2cc688aab66ea6f22969797486fb485bc2`
 - `CMIP7_ocean.json`: `eff196e8a2aa2f1551fb1b9eb544f0c81942cd85ab571055261e3a96026dfa89`
 - `CMIP7_seaIce.json`: `7bfd2531a33a47c0bf0155c1597db1b361c569ddbed450d53253b9c88cdf66eb`

@@ -184,7 +184,9 @@ uses them, so an edited or incomplete copy can't slip into your files:
   - cmip.tables: the installed tables DR-1.2.2.5-v1.0.2 are damaged (CMIP7_atmos.json is not as it was installed); run: mipwright versions install DR-1.2.2.5-v1.0.2
 ```
 
-The command puts the release back as it was published.
+The command puts the release back as it was published. If the message says that a table
+is missing, a newer mipwright reads more tables than the one that installed the release. The same
+command adds them.
 
 #### The vocabulary is installed without its universe
 

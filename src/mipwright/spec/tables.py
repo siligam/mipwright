@@ -14,7 +14,7 @@ doesn't pass them on.
 >>> axis_entry("plev19")["out_name"]
 'plev'
 >>> realms()
-('atmos', 'ocean', 'ocnBgchem', 'seaIce')
+('atmos', 'land', 'landIce', 'ocean', 'ocnBgchem', 'seaIce')
 >>> generic_level("olevel")
 ('depth_coord', 'ocean_sigma', 'ocean_sigma_z')
 >>> description("ocnBgchem.pp.tavg-ol-hxy-sea.mon.glb")
