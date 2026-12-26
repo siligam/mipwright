@@ -120,6 +120,8 @@ streams:
   `sum`). AWI-ESM3 never sets it, because XIOS writes it into every file
   (`online_operation`) and the reader passes it on. Set it where your files don't say. If
   nobody says, a field is read as a mean, and the run tells you it assumed that.
+- `reader`: the reader for these files, when one part of the model writes in another way than the
+  rest, such as a land model with text tables. Without it, the reader at the top is used.
 
 A field sampled differently from the rest of its stream doesn't belong in that stream. Give it
 a stream of its own.

@@ -4,7 +4,7 @@ A model plugin's tests call these on small files laid out like the model's outpu
 real output, on the machine where it lives); each returns one ``CheckResult`` per named check,
 with every problem found:
 
-- ``check_model``: the description's reader and grid providers are registered, every recipe
+- ``check_model``: the description's readers and grid providers are registered, every recipe
   parses against the model's inputs and compiles against the CMIP7 tables. No file is read.
 - ``check_reader``: for each variable and year, what the reader finds and returns:
 
@@ -86,7 +86,11 @@ def check_model(
 ) -> list[CheckResult]:
     """The description's plugins are registered, and every recipe parses and compiles."""
     found = found or Plugins.installed()
-    reader_problems = _registered("reader", model.reader, found.readers, Reader)
+    reader_problems = [
+        problem
+        for name in model.readers
+        for problem in _registered("reader", name, found.readers, Reader)
+    ]
     grid_problems = [
         f"grid {g.name}: {problem}"
         for g in sorted(model.grids.values(), key=lambda g: g.name)
@@ -231,14 +235,16 @@ def time_review(
     return _review(model, recipes, directory, year, found, note)
 
 
-def _reader(model: ModelDescription, found: Plugins) -> Reader:
-    """The model's reader; ``check_model`` reports a missing one as a result."""
-    if model.reader not in found.readers:
+def _readers(model: ModelDescription, found: Plugins) -> dict[str | None, Reader]:
+    """The model's readers by name; ``check_model`` reports a missing one as a result."""
+    absent = [name for name in model.readers if name not in found.readers]
+    if absent:
         known = ", ".join(sorted(found.readers)) or "none"
         raise MipwrightError(
-            "plugin", f"no reader {model.reader!r} registered (registered: {known})"
+            "plugin",
+            f"no reader {', '.join(map(repr, absent))} registered (registered: {known})",
         )
-    return found.readers[model.reader]
+    return {name: found.readers[name] for name in model.readers}
 
 
 def _review(
@@ -263,14 +269,14 @@ def _review(
         keys = [(v.name, v.stream) for v in sorted(need.variables, key=lambda v: v.name)]
         inputs[branded] = keys
         read |= {(v.name, v.stream): v for v in need.variables}
-    reader = _reader(model, found)
-    find = file_finder(reader)
+    readers = _readers(model, found)
     notes: dict[tuple[str, str | None], str] = {}
     for key, variable in sorted(read.items(), key=lambda kv: (kv[0][0], kv[0][1] or "")):
         name = variable.name
         grid = model.grids[variable.grid]
+        reader = readers[variable.reader]
         try:
-            files = find(variable, directory, year)
+            files = file_finder(reader)(variable, directory, year)
             geometry = found.grids[grid.provider].geometry(grid, None)
             da = reader.read(files, [variable], geometry)[name]
         except Exception:  # whatever a reader's mistake raises, check_reader reports it
@@ -292,13 +298,12 @@ def check_reader(
     variables: Sequence[str] | None = None,
     found: Plugins | None = None,
 ) -> list[CheckResult]:
-    """What the model's reader finds and returns for each variable (default: all) and year, one
+    """What the model's readers find and return for each variable (default: all) and year, one
     variable at a time, in each stream it is in (``ModelDescription.readable``: ``NPPn@fesom_day``
     names one of several). One result per check in ``READER_CHECKS``; a check that found nothing
     but didn't run on everything (a read failed, the data can't be checked) is ``na``."""
     found = found or Plugins.installed()
-    reader = _reader(model, found)
-    find = file_finder(reader)
+    readers = _readers(model, found)
     problems: dict[str, list[str]] = {name: [] for name in READER_CHECKS}
     skipped: dict[str, list[str]] = {name: [] for name in READER_CHECKS}
     ran = False
@@ -313,6 +318,8 @@ def check_reader(
     for name in sorted(variables if variables is not None else readable):
         variable = readable[name]
         grid = model.grids[variable.grid]
+        reader = readers[variable.reader]
+        find = file_finder(reader)
         for year in sorted(years):
             where = f"{name} {year}"
             try:

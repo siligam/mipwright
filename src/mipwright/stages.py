@@ -2,7 +2,7 @@
 
 ``run`` and ``diagnose`` call the same stages in the same order (ADR 0012): recipe parsed against
 the model's variables (``needs``), spec compiled with the horizontal kind of the grid's layout
-(``compile_spec``), files found (``find_files``), read by the model's reader (``read_inputs``),
+(``compile_spec``), files found (``find_files``), read by their stream's reader (``read_inputs``),
 checked to cover the run's years and cut to them (``check_years``), time steps and time methods
 checked (``check_time``), units checked against the spec before computing (``check_units``), recipe
 evaluated and finished (``finish_output``). Each raises one ``MipwrightError`` with every problem
@@ -129,6 +129,12 @@ class Needs:
     grid: Grid
     streams: Mapping[str, str] = field(default_factory=dict)
 
+    @property
+    def readers(self) -> tuple[str, ...]:
+        """The reader of its variables' files, by name: one, or none for an output made from the
+        grid alone (``needs`` refuses several, ADR 0053)."""
+        return tuple(sorted({v.reader for v in self.variables if v.reader is not None}))
+
 
 # The stages of one output, in order. ``run`` stops an output at the first stage that raises;
 # each stage raises one MipwrightError with every problem it found.
@@ -163,15 +169,30 @@ def needs(
             "model", f"{branded}: inputs on {len(on)} grids ({', '.join(sorted(on))})"
         )
     grid = model.grids[on.pop()]
-    absent = []
-    if variables and model.reader not in found.readers:
-        absent.append(f"no reader {model.reader!r} for model {model.name!r}")
+    need = Needs(
+        branded,
+        recipe,
+        variables,
+        fields,
+        grid,
+        {n: f"{s} ({why})" for n, (s, why) in chosen.items()},
+    )
+    if len(need.readers) > 1:
+        raise MipwrightError(
+            "model",
+            f"{branded}: its inputs need {len(need.readers)} readers; an output is read by one",
+            tuple(f"{v.name}: stream {v.stream}, reader {v.reader}" for v in variables),
+        )
+    absent = [
+        f"no reader {name!r} for model {model.name!r}"
+        for name in need.readers
+        if name not in found.readers
+    ]
     if grid.provider not in found.grids:
         absent.append(f"no grid provider {grid.provider!r} for grid {grid.name!r}")
     if absent:
         raise MipwrightError("plugin", "; ".join(absent))
-    streams = {n: f"{s} ({why})" for n, (s, why) in chosen.items()}
-    return Needs(branded, recipe, variables, fields, grid, streams)
+    return need
 
 
 def _check_region(branded: str, variables: Sequence[ModelVariable], fields: Sequence[str]) -> None:
@@ -215,7 +236,6 @@ def _refuse_masks(branded: str, masks: Mapping[str, str | None]) -> None:
 
 def find_files(
     runfile: RunFile,
-    model: ModelDescription,
     found: Plugins,
     need: Needs,
     years: tuple[int, int] | None = None,
@@ -223,16 +243,17 @@ def find_files(
     """Stage files: each model variable's files for the run's years, or for ``years`` of them;
     all must exist."""
     first, last = years or runfile.years
-    reader = found.readers.get(model.reader)
-    find = file_finder(reader)
-    by_variable = {
-        v.name: list(  # each file once: a year's files may include one of the year before
-            dict.fromkeys(
-                f for y in range(first, last + 1) for f in find(v, runfile.input_directory, y)
+    by_variable = {}
+    for name in need.readers:
+        find = file_finder(found.readers[name])
+        by_variable |= {
+            v.name: list(  # each file once: a year's files may include one of the year before
+                dict.fromkeys(
+                    f for y in range(first, last + 1) for f in find(v, runfile.input_directory, y)
+                )
             )
-        )
-        for v in need.variables
-    }
+            for v in need.variables
+        }
     missing = [f for f in _distinct(by_variable) if not f.is_file()]
     if missing:
         raise MipwrightError(
@@ -260,7 +281,8 @@ def read_inputs(
             f"{need.branded}: grid provider {need.grid.provider!r} gave no {', '.join(absent)}",
         )
     if need.variables:
-        data = found.readers[model.reader].read(_distinct(by_variable), need.variables, geometry)
+        [reader] = need.readers
+        data = found.readers[reader].read(_distinct(by_variable), need.variables, geometry)
         data = _with_fields(data, geometry, need)
     else:  # a fixed field: the grid is all there is
         data = _grid_only(geometry, need.fields)

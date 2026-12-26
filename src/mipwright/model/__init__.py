@@ -51,7 +51,7 @@ from mipwright.units import Correction, parse, seconds
 LAYOUTS = ("regular", "unstructured")
 FREQUENCIES = ("1hr", "3hr", "6hr", "day", "mon", "yr")
 # Facts about a set of files, and facts about a quantity in every file it is in (ADR 0020).
-STREAM_FACTS = ("grid", "files", "frequency", "time_method", "accumulated")
+STREAM_FACTS = ("grid", "files", "frequency", "time_method", "accumulated", "reader")
 VARIABLE_FACTS = (
     "streams",
     "variable",
@@ -103,7 +103,8 @@ class Stream:
     """A set of files the model writes (an XIOS ``file_def``, an ICON ``output_nml``): on
     ``grid``, named by ``files`` (``{variable}`` is a variable's name in the files, ``{year}``
     the year), at ``frequency`` (``mon``, ``day``, ...). ``time_method`` and ``accumulated`` are
-    said here when they hold for every field in it."""
+    said here when they hold for every field in it. ``reader`` names the reader of these files
+    where it isn't the model's (ADR 0053)."""
 
     name: str
     grid: str
@@ -111,6 +112,7 @@ class Stream:
     frequency: str
     time_method: str | None = None
     accumulated: str | None = None
+    reader: str | None = None
 
 
 @dataclass(frozen=True)
@@ -156,6 +158,7 @@ class ModelVariable:
     (``Fill``); the run fills it in after reading, for this variable only (ADR 0016).
     ``one_number_for``: the CMIP7 region (``glb``, ``nh``) this is the model's own mean or sum over:
     one number per time step, without cells (ADR 0052).
+    ``reader``: the name of the reader of its files, the stream's or else the model's (ADR 0053).
     """
 
     name: str
@@ -172,6 +175,7 @@ class ModelVariable:
     stream: str | None = None
     frequency: str | None = None
     one_number_for: str | None = None
+    reader: str | None = None
 
     @property
     def in_file(self) -> str:
@@ -208,8 +212,9 @@ def by_file_name(variables: Sequence[ModelVariable]) -> dict[str, ModelVariable]
 
 @dataclass(frozen=True)
 class ModelDescription:
-    """A model as mipwright sees it: its calendar, its reader's name, its grids, the streams of
-    files it writes and the variables in them. ``from_yaml`` loads one from a plugin's file."""
+    """A model as mipwright sees it: its calendar, its reader's name (for every stream that names
+    none of its own), its grids, the streams of files it writes and the variables in them.
+    ``from_yaml`` loads one from a plugin's file."""
 
     name: str
     calendar: str
@@ -217,6 +222,12 @@ class ModelDescription:
     grids: Mapping[str, Grid] = field(default_factory=lambda: MappingProxyType({}))
     streams: Mapping[str, Stream] = field(default_factory=lambda: MappingProxyType({}))
     variables: Mapping[str, Quantity] = field(default_factory=lambda: MappingProxyType({}))
+
+    @property
+    def readers(self) -> tuple[str, ...]:
+        """The names of all its readers: its own and those of single streams (ADR 0053)."""
+        named = (s.reader for s in self.streams.values() if s.reader is not None)
+        return tuple(sorted({self.reader, *named}))
 
     def field_grid(self, name: str) -> Grid | None:
         """The grid that has field ``name``, if one has."""
@@ -318,6 +329,7 @@ class ModelDescription:
             stream=stream.name,
             frequency=stream.frequency,
             one_number_for=q.one_number_for,
+            reader=stream.reader or self.reader,
         )
 
     @classmethod
@@ -383,7 +395,7 @@ class ModelDescription:
                 rest,
                 where,
                 ("grid", "files", "frequency"),
-                ("time_method", "accumulated"),
+                ("time_method", "accumulated", "reader"),
                 problems,
             )
             _text(got, where, STREAM_FACTS, problems)

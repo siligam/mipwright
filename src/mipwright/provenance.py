@@ -53,15 +53,13 @@ def untested() -> str | None:
     return "; ".join(notes) or None
 
 
-def code_used(
-    registered: str, model: ModelDescription, found: Plugins, need: Needs
-) -> dict[str, dict[str, str]]:
+def code_used(registered: str, found: Plugins, need: Needs) -> dict[str, dict[str, str]]:
     """For the run record: the packages whose code makes this output, each with its version, a
     hash of its source and its commit (ADR 0032). ``registered`` is the model's name in the run
     file."""
     used = {
         "mipwright.models": [registered],
-        "mipwright.readers": [model.reader],
+        "mipwright.readers": need.readers,
         "mipwright.grids": [need.grid.provider],
         "mipwright.kinds": found.kinds,
         "mipwright.operations": need.recipe.operations,
@@ -289,7 +287,7 @@ def planned_record(
     return {
         "mipwright": __version__,
         "cmip": cmip_versions(),
-        "code": code_used(runfile.model, model, found, need),
+        "code": code_used(runfile.model, found, need),
         "model_facts": model_facts(model, need),
         "run_file": str(runfile.path),
         "model": model.name,

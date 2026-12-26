@@ -185,7 +185,7 @@ def run(
     about = {
         "mipwright": __version__,
         "code": packages_used(
-            {"mipwright.models": [runfile.model], "mipwright.readers": [model.reader]}
+            {"mipwright.models": [runfile.model], "mipwright.readers": model.readers}
         ),
         "cmip": cmip_versions(),
         "run_file": str(runfile.path),
@@ -462,7 +462,7 @@ def _prepare(
     started = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     need = needs(runfile.recipes, model, found, branded)
     spec = compile_spec(found, need)
-    by_variable = find_files(runfile, model, found, need)
+    by_variable = find_files(runfile, found, need)
     planned = planned_record(runfile, model, found, need, by_variable)  # before a file is opened
     data = read_inputs(model, found, need, by_variable)
     data = check_years(runfile, need, data)
@@ -513,7 +513,7 @@ def _prepare(
                 records / f"{target.stem}.json",
                 record,
                 partial(changed_attributes, target, spec, runfile.identity, grid_said),
-                partial(find_files, runfile, model, found, need, years_in_name(target)),
+                partial(find_files, runfile, found, need, years_in_name(target)),
             )
             kept[target] = OutputFile(
                 target, kept=True, summary=Summary.from_record(old.get("values"))

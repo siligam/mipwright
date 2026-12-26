@@ -28,6 +28,9 @@ What is new:
   hemisphere.
 - The CMIP7 tables for land and land ice. mipwright knows every axis for 281 of their 415 outputs. The others need land use or
   vegetation types, soil pools, soil layers, or a cut to Antarctica or Greenland.
+- For plugin authors: a stream in the model description can name its own
+  [`reader`](https://siligam.github.io/mipwright/reference/model-description/#streams), for a part of the model that writes
+  its files in another way than the rest.
 
 ## 0.5.0 (2026-12-26)
 

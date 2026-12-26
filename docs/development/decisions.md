@@ -79,3 +79,4 @@ accepted, so an early one may describe something a later one extends.
 | [50](../adr/0050-the-label-of-one-number.md) | An output that is one number for its region has the label of a single cell |
 | [51](../adr/0051-step-by-step-in-python.md) | An output can be made step by step in Python, and only a run writes files |
 | [52](../adr/0052-numbers-the-model-has-made.md) | The model description says for which region a model's own mean or sum is |
+| [53](../adr/0053-a-stream-can-name-its-reader.md) | A stream can name its own reader |

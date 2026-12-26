@@ -31,7 +31,7 @@ wrong place. Explained in [Describing the model](../plugin/model.md).
 |---|---|---|
 | `name` | yes | The model's name, used in messages. Run files use the name of the entry point, so keep the two the same. |
 | `calendar` | yes | The model's calendar, by its CF name. A run is refused when the model's files say another one. Synonyms agree (`gregorian` and `standard`, `365_day` and `noleap`), and so do `standard` and `proleptic_gregorian` for dates from 1582-10-15 on. |
-| `reader` | yes | The registered name of the reader. |
+| `reader` | yes | The registered name of the reader, for every stream that names none of its own. |
 | `grids` | no | Grids by name: [below](#grids). |
 | `streams` | no | Streams by name: [below](#streams). |
 | `variables` | no | Variables by name: [below](#variables). |
@@ -62,6 +62,7 @@ A stream is a set of files.
 | `frequency` | yes | `1hr`, `3hr`, `6hr`, `day`, `mon` or `yr`. Checked against the time steps read. |
 | `time_method` | no | `mean`, `point`, `maximum`, `minimum` or `sum`, when the files don't say. If neither says, `mean` is assumed and noted. If the two differ, that is an error. |
 | `accumulated` | no | The period a field is summed over: `1h`, `30min`, `3600s` or `1d`. |
+| `reader` | no | The registered name of the reader for these files, if it isn't the one at the top. All inputs of an output need the same reader ([ADR 0053](../adr/0053-a-stream-can-name-its-reader.md)). |
 
 ## `variables`
 
