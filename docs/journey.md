@@ -10,7 +10,9 @@ branding (`tavg-h2m-hxy-u`: a time average, at 2 m height, on a horizontal grid)
 (`mon`) and the region (`glb`, the whole globe). mipwright looks everything else up from it.
 
 The output shown here comes from a small sample laid out like AWI-ESM3's files, with 4 × 8 grid
-points in place of the real 192 × 400, so that it runs anywhere.
+points in place of the real 192 × 400. It is made for mipwright's tests, which turn one check off for it: that
+the grid has [as many cells as its label says](using/refusals.md#a-grid-with-another-number-of-cells-than-its-label).
+To try something yourself, take the [quick start](quickstart.md).
 
 ## What you write
 
@@ -146,7 +148,8 @@ only the first.
 files and returns the data in the *canonical form*: the one layout the rest of mipwright reads,
 whichever model it came from. Here, that means renaming XIOS's `time_counter` to `time`, dropping
 `time_centered`, and turning XIOS's `online_operation: average` into `time_method: mean`. Nothing
-else from the model's attributes is kept.
+else from the model's attributes is kept. mipwright then checks that the data is in this form, and that the grid
+has the number of cells `g271` is registered with.
 
 The two years are joined lazily, one month per chunk. No values are read yet: only times,
 coordinates and attributes, for the checks. The values are read once, chunk by chunk, when the
@@ -220,11 +223,11 @@ Shortened, for a run at the model's real grid size:
 
 ```json
 {
-  "mipwright": "0.4.0",
+  "mipwright": "0.5.0",
   "cmip": {"tables": "DR-1.2.2.6-v1.0.1", "vocabulary": "2.5.11", "universe": "3.4.12", "tested": true},
   "code": {
-    "awiesm3": {"version": "0.4.0", "source": "sha256:444545893cdcf73e"},
-    "mipwright": {"version": "0.4.0", "source": "sha256:c256bb992d2aa223"}
+    "awiesm3": {"version": "0.5.0", "source": "sha256:444545893cdcf73e"},
+    "mipwright": {"version": "0.5.0", "source": "sha256:cd2e0fa282fb8995"}
   },
   "tracking_id": "hdl:21.14107/f6635404-8a1a-4aa9-918d-3792e8321f04",
   "branded": "atmos.tas.tavg-h2m-hxy-u.mon.glb",

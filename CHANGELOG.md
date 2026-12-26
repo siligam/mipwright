@@ -10,20 +10,32 @@ After any update, `mipwright status` and `mipwright run --missing` call the file
 out of date, because another version made them. Finish a set of outputs with the version you started
 it with, or write a new `output.version`.
 
-## Unreleased
+## 0.5.0 (2026-12-26)
 
-- New, and experimental: make an output [step by step in Python](https://siligam.github.io/mipwright/using/python/), for
-  example in a notebook. `Workbench` reads a model's files and evaluates recipes, `ds.mip.check` says what a dataset still
-  lacks for an output, and `ds.mip.view` shows it as CMIP wants it. Files are still written by `mipwright run` only.
-- An output that is one number for the globe, such as `ocean.thetao.tavg-u-hm-sea.mon.glb`, has the grid label `g010` in
-  its file name and attributes. Before, it had the label of the model's grid, which CMIP7's checker advises against.
+What you may have to change:
+
 - A grid with another number of cells than its CMIP7 label is registered with is refused when it is read. Before,
-  a wrong but registered `label` in the model description went into the files. See
+  a wrong but registered `label` went into the files. Correct `label` in the model description;
+  `mipwright grids --cells N` finds the right one. See
   [When mipwright says no](https://siligam.github.io/mipwright/using/refusals/#a-grid-with-another-number-of-cells-than-its-label).
 - A global grid whose latitudes and longitudes are in radians is refused when it is read. Before, a mesh in
-  radians was written as if it were in degrees. The conformance kit now reports it under `canonical` instead of
-  `coordinates`.
-- Two new pages for people who write a plugin:
+  radians was written as if it were in degrees. The plugin's reader has to convert them. The conformance kit now
+  reports this under `canonical` instead of `coordinates`.
+- An output that is one number for the globe, such as `ocean.thetao.tavg-u-hm-sea.mon.glb`, has the grid label `g010` in
+  its path, file name and attributes. Before, it had the label of the model's grid, which CMIP7's checker advises
+  against. A script that looks for such a file needs the new name.
+- A plugin's test that sends a small made-up grid under a real label through `diagnose` or `run` is refused now. The
+  conformance kit doesn't count the cells.
+- Code that imports from `mipwright.run`: much of it has moved to other modules, such as `model_description` to
+  `mipwright.stages`. It is internal. [The Python page](https://siligam.github.io/mipwright/reference/python/) lists
+  what a plugin can build on.
+
+What is new:
+
+- Experimental: make an output [step by step in Python](https://siligam.github.io/mipwright/using/python/), for
+  example in a notebook. `Workbench` reads a model's files and evaluates recipes, `ds.mip.check` says what a dataset still
+  lacks for an output, and `ds.mip.view` shows it as CMIP wants it. Files are still written by `mipwright run` only.
+- Two pages for people who write a plugin:
   [Before you write: look at the output](https://siligam.github.io/mipwright/plugin/output/) and
   [When mipwright changes](https://siligam.github.io/mipwright/plugin/versions/). The guide also says
   [where a plugin lives, and who looks after it](https://siligam.github.io/mipwright/plugin/#where-it-lives-and-who-looks-after-it).
