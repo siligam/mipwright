@@ -96,9 +96,11 @@ class Mip:
         if named and not failed:
             return Report(branded, "cmip", next=_RUN)
         problems = canonical.problems(ds)
-        if problems:
-            if named:
+        if problems:  # in neither form: the one it is closer to
+            if named and len(failed) <= len(problems):
                 return Report(branded, "cmip", failed)
+            if {str(d) for d in ds.dims} <= canonical.DIMS:
+                return Report(branded, "canonical", tuple(problems))
             return Report(branded, "native", tuple(problems), _READ)
         if len(canonical.data_variables(ds)) > 1:
             names = ", ".join(canonical.data_variables(ds))
