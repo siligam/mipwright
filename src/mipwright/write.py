@@ -208,6 +208,24 @@ class GridIdentity:
     description: str | None = None
 
 
+ONE_CELL = {
+    "glb": "g010",
+    "nh": "g011",
+    "sh": "g012",
+    "30S-90S": "g015",
+    "grl": "g016",
+    "ata": "g017",
+}
+"""The grids with one cell, by region: the official checker asks for these (ADR 0050)."""
+
+
+def output_label(spec: VariableSpec, label: str) -> str:
+    """The grid label of an output made on the grid ``label``: the same, unless the output is one
+    number for its region (``hm`` in its branded name), which has a label of its own (ADR 0050)."""
+    parts = _parts(spec)
+    return ONE_CELL.get(parts["region"], label) if parts["horizontal"] == "hm" else label
+
+
 def time_range(ds: xr.Dataset, frequency: str) -> str | None:
     """``185001-185112`` for monthly data, ``18500101-18500131`` daily, ``1850-1851`` yearly,
     ``185001010030-185001312330`` for 1hr, 3hr and 6hr: the first and last time stamp, to the

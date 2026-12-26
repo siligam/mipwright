@@ -12,6 +12,8 @@ it with, or write a new `output.version`.
 
 ## Unreleased
 
+- An output that is one number for the globe, such as `ocean.thetao.tavg-u-hm-sea.mon.glb`, has the grid label `g010` in
+  its file name and attributes. Before, it had the label of the model's grid, which CMIP7's checker advises against.
 - A grid with another number of cells than its CMIP7 label is registered with is refused when it is read. Before,
   a wrong but registered `label` in the model description went into the files. See
   [When mipwright says no](https://siligam.github.io/mipwright/using/refusals/#a-grid-with-another-number-of-cells-than-its-label).

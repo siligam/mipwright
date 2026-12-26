@@ -41,7 +41,7 @@ from mipwright.runfile import RunFile
 from mipwright.spec import VariableSpec, vocab
 from mipwright.spec.compile import compile_variable
 from mipwright.units import Conversion, Unit, conversion, scale_assumption, to_cf
-from mipwright.write import GridIdentity, path, split, time_range
+from mipwright.write import GridIdentity, output_label, path, split, time_range
 
 
 @dataclass(frozen=True)
@@ -714,9 +714,11 @@ def files_read(need: Needs, by_variable: Mapping[str, list[Path]]) -> list[Path]
     return [*_distinct(by_variable), *([Path(need.grid.path)] if need.grid.path else [])]
 
 
-def grid_identity(grid: Grid) -> GridIdentity:
-    """What an output's file name and attributes say about its grid."""
-    return GridIdentity(grid.label, grid.nominal_resolution, grid.description)
+def grid_identity(grid: Grid, spec: VariableSpec) -> GridIdentity:
+    """What an output's file name and attributes say about its grid. For a global mean the label is
+    that of a single cell; resolution and description stay those of the grid it is made from."""
+    label = output_label(spec, grid.label)
+    return GridIdentity(label, grid.nominal_resolution, grid.description)
 
 
 def output_files(

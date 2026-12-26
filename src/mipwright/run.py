@@ -497,7 +497,7 @@ def _prepare(
         records.mkdir(parents=True, exist_ok=True)
     except OSError as err:
         raise MipwrightError("edge", f"can't make the records folder: {err}") from err
-    grid_said = grid_identity(need.grid)
+    grid_said = grid_identity(need.grid, spec)
     pieces = output_files(runfile, spec, grid_said, finished.dataset)
     if len(pieces) > 1:
         record["output_files"] = [target.name for target in pieces]
