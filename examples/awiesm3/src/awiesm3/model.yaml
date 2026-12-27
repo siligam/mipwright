@@ -61,6 +61,19 @@ streams:
     grid: oifs_remapped
     files: oifs/atm_remapped_1m_pl_{variable}_{year}-{year}.nc
     frequency: mon
+  # OpenIFS monthly means on the native grid, means of every step, with CMIP's names and units.
+  oifs_mon:
+    grid: oifs_native
+    files: oifs/atmos_mon_{variable}_{year}-{year}.nc
+    frequency: mon
+  oifs_mon_netrad:  # net radiation at the surface
+    grid: oifs_native
+    files: oifs/atmos_mon_netrad_{variable}_{year}-{year}.nc
+    frequency: mon
+  oifs_mon_land:  # the file group for land; evspsbl in it is for land and sea
+    grid: oifs_native
+    files: oifs/atmos_mon_land_{variable}_{year}-{year}.nc
+    frequency: mon
   oifs_day_minmax:  # daily extremes of the hourly values (XIOS online_operation maximum/minimum)
     grid: oifs_native
     files: oifs/atmos_day_minmax_{variable}_{year}-{year}.nc
@@ -182,11 +195,21 @@ variables:
   t:
     streams: [oifs_1m_pl, oifs_6h_pl3]
     level_kind: pressure
-  u:  # the wind is ua, va in the plev6 and plev7h files, u, v in the plev3 ones
-    streams: [oifs_6h_pl3]
+  u:  # the wind is ua, va in the plev6 and plev7h files, u, v in the plev3 and the monthly ones
+    streams: [oifs_1m_pl, oifs_6h_pl3]
     level_kind: pressure
   v:
-    streams: [oifs_6h_pl3]
+    streams: [oifs_1m_pl, oifs_6h_pl3]
+    level_kind: pressure
+  q:  # specific humidity, hus in the other pressure level files
+    streams: [oifs_1m_pl]
+    units: "1"  # as for hus
+    level_kind: pressure
+  z:  # geopotential
+    streams: [oifs_1m_pl]
+    level_kind: pressure
+  w:  # vertical velocity, wap in the plev6 files
+    streams: [oifs_1m_pl]
     level_kind: pressure
   ta:
     streams: [oifs_3h_pl6, oifs_6h_pl7h]
@@ -239,11 +262,13 @@ variables:
   sp:  # surface pressure
     streams: [oifs_1m, oifs_1h, oifs_1h_pt, oifs_3h_pt, oifs_6h_pt]
   msl:  # mean sea level pressure
-    streams: [oifs_1h_pt, oifs_6h_pt]
+    streams: [oifs_1m, oifs_1h_pt, oifs_6h_pt]
+  skt:  # skin temperature, the monthly one of ts
+    streams: [oifs_1m]
   10u:
-    streams: [oifs_1h, oifs_1h_pt, oifs_3h_pt]
+    streams: [oifs_1m, oifs_1h, oifs_1h_pt, oifs_3h_pt]
   10v:
-    streams: [oifs_1h, oifs_1h_pt, oifs_3h_pt]
+    streams: [oifs_1m, oifs_1h, oifs_1h_pt, oifs_3h_pt]
   100u:
     streams: [oifs_1h_pt]
   100v:
@@ -272,6 +297,44 @@ variables:
     streams: [oifs_1h]
   rsus:
     streams: [oifs_1h]
+  # The monthly ones have CMIP's signs too: rlut, rsut, evspsbl and the clear-sky rluscs, rsuscs,
+  # rlutcs, rsutcs are positive up, the others down (global means of 1990 checked, 2026-12-27).
+  rldscs:
+    streams: [oifs_mon]
+  rluscs:
+    streams: [oifs_mon]
+  rsdscs:
+    streams: [oifs_mon]
+  rsuscs:
+    streams: [oifs_mon]
+  rsdt:  # sunlight at the top of the atmosphere
+    streams: [oifs_mon]
+  rsut:
+    streams: [oifs_mon]
+  rsutcs:
+    streams: [oifs_mon]
+  rlut:
+    streams: [oifs_mon]
+  rlutcs:
+    streams: [oifs_mon]
+  rls:  # net, down less up
+    streams: [oifs_mon_netrad]
+  rss:
+    streams: [oifs_mon_netrad]
+  tauu:  # stress on the surface, positive eastward
+    streams: [oifs_mon]
+  tauv:
+    streams: [oifs_mon]
+  prc:  # convective precipitation
+    streams: [oifs_mon]
+  evspsbl:
+    streams: [oifs_mon_land]
+  tciw:  # cloud ice in the column
+    streams: [oifs_1m]
+  tclw:  # cloud water in the column, liquid only
+    streams: [oifs_1m]
+  tcwv:  # water vapour in the column
+    streams: [oifs_1m]
   CO2f:  # CO2 flux into the surface water (positive into the ocean)
     streams: [fesom_mon]
     units_correction: &carbon_mmol_m2_d

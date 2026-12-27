@@ -8,7 +8,7 @@ mipwright is an early version: names and file formats can still change. The
 | Outputs | How far |
 |---|---|
 | 1329 | **Described.** mipwright knows every axis and can write the file, if a model provides the input. |
-| 161 of them | **Written from real output**, of AWI-ESM3, and checked with the official CMIP7 checker. |
+| 198 of them | **Written from real output**, of AWI-ESM3, and checked with the official CMIP7 checker. |
 
 The checker looks at names, attributes and coordinates. It can't say whether the values are right.
 
@@ -16,7 +16,7 @@ The checker looks at names, attributes and coordinates. It can't say whether the
 
 | Outputs | Which |
 |---|---|
-| 21 atmosphere, daily or monthly | near-surface temperature with its daily extremes and their monthly means, temperature on pressure levels, reflected sunlight; near-surface wind speed, with its daily maximum and the monthly mean of it, and humidity; the strongest gust of each month |
+| 58 atmosphere, daily or monthly | near-surface temperature with its daily extremes and their monthly means; near-surface wind speed, with its daily maximum and the monthly mean of it, and humidity; the strongest gust of each month; and monthly: surface temperature and pressure, sea level pressure, wind and wind stress, precipitation, snowfall and evaporation, clouds and water vapour in the column, heat fluxes, radiation at the surface and at the top of the atmosphere, with and without clouds; temperature, wind, humidity and height on 19 pressure levels |
 | 5 atmosphere, on model levels | monthly: temperature, humidity, cloud cover, cloud water and ice, on OpenIFS's 91 levels |
 | 68 atmosphere, every 1, 3 or 6 hours | temperature, wind, humidity, pressure, precipitation, clouds, radiation and heat fluxes at the surface; temperature, wind, humidity and height on pressure levels |
 | 22 ocean biogeochemistry | 10 monthly and 12 daily |
@@ -62,8 +62,8 @@ Most of the 1329 have never been tried with a real model.
   stream; it needs a 6-hourly one.
 - **Leaving out exactly what is below the ground, in a mean.** On pressure levels, CMIP7 asks for
   values where there is air. AWI-ESM3's output also has extrapolated values below the surface.
-  `above_surface` takes them out of snapshots exactly. For the monthly `ta` it is approximate: a
-  mean over steps above and below the ground can't be separated again
+  `above_surface` takes them out of snapshots exactly. For monthly means, such as `ta` and `ua`, it is
+  approximate: a mean over steps above and below the ground can't be separated again
   ([ADR 0025](adr/0025-below-the-ground.md)).
 - **Curvilinear grids**, with latitude and longitude in two dimensions. There are kinds for regular
   grids and for lists of cells.
