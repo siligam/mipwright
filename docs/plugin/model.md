@@ -123,7 +123,21 @@ streams:
   AWI-ESM3 sets it only for LPJ-GUESS's text files. Set it where your files don't say. If
   nobody says, a field is read as a mean, and the run tells you it assumed that.
 - `reader`: the reader for these files, when one part of the model writes in another way than the
-  rest. AWI-ESM3's vegetation model writes text tables, so its stream says `reader: lpj_guess`. Without it, the reader at the top is used.
+  rest. AWI-ESM3's vegetation model writes text tables, so its streams say `reader: lpj_guess`. Without it, the reader at the top is used.
+- `categories`: what the model calls each land use type, soil pool or the like, and CMIP's name for it:
+
+    ```yaml title="model.yaml"
+      lpj_mon_landuse:
+        # ...
+        categories:  # the columns, and CMIP's names. In the files, crops are before pastures
+          psl: primary_and_secondary_land
+          crp: crops
+          pst: pastures
+          urb: urban
+    ```
+
+    Take the names from the model's source or documentation, not from their order: CMIP's order is another one.
+    The run checks that the reader gave exactly these.
 
 A field sampled differently from the rest of its stream doesn't belong in that stream. Give it
 a stream of its own.

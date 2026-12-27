@@ -56,7 +56,7 @@ def test_reader_conforms_for_every_variable(tmp_path):
         for name, variable in MODEL.readable().items():
             if variable.reader == "lpj_guess":
                 if year == YEARS[0]:  # one file for five years
-                    write_lpj(tmp_path, name, [3, 9, 30], lambda y, m, c: 1.5)
+                    write_lpj(tmp_path, name, [3, 9, 30], lambda *_: 1.5)
             elif name == "a_ice":  # as written: daily, a bare 1, ice-free nodes missing
                 write_fesom(tmp_path, name, "1", year=year, daily=True, missing=[2])
             elif variable.grid == "core3":

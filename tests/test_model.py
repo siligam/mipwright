@@ -130,6 +130,27 @@ def test_streams_are_checked():
     )
 
 
+def test_the_categories_of_a_stream_reach_its_variables():
+    names = {"crp": "crops", "pst": "pastures"}
+    data = {**FESOM, "streams": {"mon": {**FESOM["streams"]["mon"], "categories": names}}}
+    assert dict(ModelDescription.from_mapping(data).resolve("chl", "mon").categories) == names
+    assert not ModelDescription.from_mapping(FESOM).resolve("chl", "mon").categories
+
+
+@pytest.mark.parametrize(
+    ("categories", "said"),
+    [
+        (["crops"], ": expected a mapping of the model's names to CMIP's"),
+        ({}, ": expected a mapping of the model's names to CMIP's"),
+        ({"NO": None}, ".NO: expected two names, got 'NO' and None; put them in quotes"),
+        ({"crp": "crops", "pst": "crops"}, ": 'crops' is there twice"),
+    ],
+)
+def test_categories_are_two_names_each(categories, said):
+    bad = {**FESOM, "streams": {"mon": {**FESOM["streams"]["mon"], "categories": categories}}}
+    assert problems(bad) == (f"streams.mon.categories{said}",)
+
+
 def test_two_variables_of_one_name_in_one_stream_are_refused():
     bad = {
         **FESOM,

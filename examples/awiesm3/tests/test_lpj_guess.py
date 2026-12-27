@@ -18,11 +18,17 @@ from mipwright.runfile import RunFile
 LAND = [3, 9, 30]  # of 32 cells; cell 30 is west of Greenwich
 CVEG = "land.cVeg.tavg-u-hxy-lnd.mon.glb"
 GPP = "land.gpp.tavg-u-hxy-lnd.mon.glb"
+GPPLUT = "land.gppLut.tavg-u-hxy-multi.mon.glb"
+LANDUSE = {"psl": 0.1, "crp": 0.2, "pst": 0.3, "urb": 0.4}  # in the order of the files
 
 
 def number(year, month, cell):
     """Another one for each year, month and cell."""
     return (year - 1850) * 100 + month + cell / 100
+
+
+def by_landuse(year, month, cell, name):
+    return number(year, month, cell) + LANDUSE[name] / 100
 
 
 def cells(tmp_path):
@@ -34,9 +40,9 @@ def read(tmp_path, *paths, name="cVeg"):
     return READER.read(paths, [variable(name)], cells(tmp_path))
 
 
-def refused(tmp_path, *paths):
+def refused(tmp_path, *paths, name="cVeg"):
     with pytest.raises(MipwrightError) as err:
-        read(tmp_path, *paths)
+        read(tmp_path, *paths, name=name)
     assert err.value.layer == "model"
     return str(err.value)
 
@@ -57,6 +63,52 @@ def test_every_number_gets_to_its_cell_and_month(tmp_path):
     assert ds["time"].encoding["calendar"] == "standard"
     assert ds["cVeg"].attrs["units"] == "kg m-2"
     assert ds["lat_vertices"].dims == ("cell", "vertex")
+
+
+def test_each_land_use_type_is_found_by_its_name(tmp_path):
+    path = write_lpj(tmp_path, "gppLut", LAND, by_landuse)
+    ds = read(tmp_path, path, name="gppLut")
+    assert ds["gppLut"].dims == ("time", "category", "cell")
+    assert ds["gppLut"].shape == (60, 4, 32)
+    named = {"psl": "primary_and_secondary_land", "crp": "crops", "pst": "pastures", "urb": "urban"}
+    for short, name in named.items():
+        got = ds["gppLut"].sel(category=name).values
+        want = [
+            [by_landuse(y, m, c, short) for c in LAND]
+            for y in range(1850, 1855)
+            for m in range(1, 13)
+        ]
+        np.testing.assert_allclose(got[:, LAND], want, atol=1e-9)
+        assert np.isnan(np.delete(got, LAND, axis=1)).all()
+    # The same table with its columns in another order.
+    rows = [line.split() for line in path.read_text().splitlines()]
+    path.write_text("\n".join(" ".join([*r[:4], r[7], r[5], r[4], r[6]]) for r in rows) + "\n")
+    xr.testing.assert_identical(read(tmp_path, path, name="gppLut"), ds)
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "said"),
+    [
+        ("  crp", "  ice", "its columns are Lon Lat Year Mth psl ice pst urb; this reader knows"),
+        ("  Mth", "  Day", "its columns are Lon Lat Year Day psl crp pst urb"),
+        (" 1850    3", " 1850    4", "a point doesn't have each month of a year once"),
+    ],
+)
+def test_another_table_of_land_use_is_refused(tmp_path, old, new, said):
+    path = write_lpj(tmp_path, "gppLut", LAND, by_landuse, period=(1850, 1850))
+    text = path.read_text()
+    assert old in text
+    path.write_text(text.replace(old, new, 1))
+    assert said in refused(tmp_path, path, name="gppLut")
+
+
+def test_a_missing_month_is_refused(tmp_path):
+    path = write_lpj(tmp_path, "gppLut", LAND, by_landuse)
+    path.write_text("".join(path.read_text().splitlines(keepends=True)[:-1]))
+    assert "a point doesn't have each month" in refused(tmp_path, path, name="gppLut")
+    months = write_lpj(tmp_path, "cVeg", LAND, number)
+    path.write_text(months.read_text())
+    assert "this reader knows Lon Lat Year Mth psl" in refused(tmp_path, path, name="gppLut")
 
 
 def test_files_of_several_periods_are_joined_in_time(tmp_path):
@@ -159,3 +211,24 @@ def test_a_run_writes_its_years_only(tmp_path):
         assert ds["cVeg"].attrs["cell_methods"] == "area: mean where land time: mean"
     with xr.open_dataset(outcomes[GPP].path) as ds:
         np.testing.assert_allclose(ds["gpp"].values[:12, 9], 1e-8 * np.arange(1, 13), rtol=1e-6)
+
+
+def test_a_run_writes_land_use_in_cmip_s_order(tmp_path):
+    def value(year, month, cell, name):
+        return 0.0 if name == "urb" else month * 1e-8 + LANDUSE[name] * 1e-9
+
+    write_lpj(tmp_path / "outdata", "gppLut", LAND, value, places=14)
+    given = {
+        "directory": "outdata",
+        "years": [1851, 1851],
+        "grids": {"lpj_guess": str(write_cells(tmp_path / "cells.nc"))},
+    }
+    [outcome] = run(RunFile.load(runfile(tmp_path, select=[GPPLUT], input=given)))
+    assert outcome.error is None
+    with xr.open_dataset(outcome.path) as ds:
+        assert ds["gppLut"].dims[:2] == ("time", "landuse")
+        names = [n.decode() if isinstance(n, bytes) else str(n) for n in ds["sector"].values]
+        assert names == ["primary_and_secondary_land", "pastures", "crops", "urban"]
+        want = [[value(1851, m, 9, n) for n in ("psl", "pst", "crp", "urb")] for m in range(1, 13)]
+        np.testing.assert_allclose(ds["gppLut"].values[:, :, 9], want, rtol=1e-6)
+        assert (ds["gppLut"].values[:, 3, LAND] == 0).all()  # no area: the model's 0 stays

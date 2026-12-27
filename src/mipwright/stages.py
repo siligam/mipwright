@@ -271,7 +271,8 @@ def read_inputs(
     model description says what a missing value means (``missing_means``), it is filled in,
     lazily, and the variable says so (``missing_means``, ``missing_note``; ADR 0016). The files'
     calendar must be the description's (``canonical.calendar_problem``), the variables must be on
-    the grid's cells or be one number (``check_layout``), and the grid must have as many cells as
+    the grid's cells or be one number (``check_layout``), have the categories that the description
+    names (``check_categories``), and the grid must have as many cells as
     its label is registered with (``check_cells``)."""
     geometry = found.grids[need.grid.provider].geometry(need.grid, None)
     absent = [f for f in need.fields if f not in geometry.fields]
@@ -299,6 +300,7 @@ def read_inputs(
             }
             data[v.name] = data[v.name].fillna(v.missing_means.value).assign_attrs(attrs)
     check_layout(need, data)
+    check_categories(need, data)
     if canonical.layout(data) is not None:
         check_cells(need, data)
     return data
@@ -331,6 +333,17 @@ def check_layout(need: Needs, data: xr.Dataset) -> None:
         raise MipwrightError(
             "model",
             f"{need.branded}: variables that don't fit the model description",
+            tuple(problems),
+        )
+
+
+def check_categories(need: Needs, data: xr.Dataset) -> None:
+    """Each variable has the categories that the model description gives its stream (ADR 0055)."""
+    problems = [p for v in need.variables if (p := v.categories_problem(data))]
+    if problems:
+        raise MipwrightError(
+            "model",
+            f"{need.branded}: categories that don't fit the model description",
             tuple(problems),
         )
 

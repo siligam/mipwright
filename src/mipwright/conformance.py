@@ -15,8 +15,9 @@ with every problem found:
                    radians isn't (ICON writes radians; mipwright's canonical form is degrees);
   ``lazy``         no data variable is loaded into memory by ``read``;
   ``units``        every data variable's units parse, and units not from the file say why;
-  ``model_facts``  ``accumulated`` and ``mask`` from the description reach the data, and a
-                   calendar or ``time_method`` the file says agrees with the description's;
+  ``model_facts``  ``accumulated``, ``mask`` and ``categories`` from the description reach the
+                   data, and a calendar or ``time_method`` the file says agrees with the
+                   description's;
   ``time_order``   time stamps strictly increase;
   ``time_bounds``  each step lies inside its bounds and the intervals join without gaps;
                    instantaneous values (``time_method: point``) have none, all others have
@@ -408,6 +409,8 @@ def _checks(
                     f"{variable.name}: the description says {key} {want!r}, "
                     f"the data has {attrs.get(key)!r}"
                 )
+        if problem := variable.categories_problem(data):
+            out["model_facts"].append(problem)
         said = attrs.get(timemethod.ATTR)
         if said is not None and variable.time_method is not None and said != variable.time_method:
             out["model_facts"].append(

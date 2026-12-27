@@ -175,3 +175,8 @@ land.ra.tavg-u-hxy-lnd.mon.glb: ra
 land.npp.tavg-u-hxy-lnd.mon.glb: npp
 land.nep.tavg-u-hxy-lnd.mon.glb: nep
 land.nbp.tavg-u-hxy-lnd.mon.glb: nbp
+# For each land use type; 0 where a type has no area.
+land.gppLut.tavg-u-hxy-multi.mon.glb: gppLut
+land.raLut.tavg-u-hxy-multi.mon.glb: raLut
+land.nppLut.tavg-u-hxy-multi.mon.glb: nppLut
+land.rhLut.tavg-u-hxy-multi.mon.glb: rhLut

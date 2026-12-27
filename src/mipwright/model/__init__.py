@@ -51,7 +51,15 @@ from mipwright.units import Correction, parse, seconds
 LAYOUTS = ("regular", "unstructured")
 FREQUENCIES = ("1hr", "3hr", "6hr", "day", "mon", "yr")
 # Facts about a set of files, and facts about a quantity in every file it is in (ADR 0020).
-STREAM_FACTS = ("grid", "files", "frequency", "time_method", "accumulated", "reader")
+STREAM_FACTS = (
+    "grid",
+    "files",
+    "frequency",
+    "time_method",
+    "accumulated",
+    "reader",
+    "categories",
+)
 VARIABLE_FACTS = (
     "streams",
     "variable",
@@ -104,7 +112,8 @@ class Stream:
     ``grid``, named by ``files`` (``{variable}`` is a variable's name in the files, ``{year}``
     the year), at ``frequency`` (``mon``, ``day``, ...). ``time_method`` and ``accumulated`` are
     said here when they hold for every field in it. ``reader`` names the reader of these files
-    where it isn't the model's (ADR 0053)."""
+    where it isn't the model's (ADR 0053). ``categories`` is for files with a value for each land
+    use type or the like: the model's name for each, and CMIP's (``pst: pastures``, ADR 0055)."""
 
     name: str
     grid: str
@@ -113,6 +122,7 @@ class Stream:
     time_method: str | None = None
     accumulated: str | None = None
     reader: str | None = None
+    categories: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
 
 
 @dataclass(frozen=True)
@@ -159,6 +169,8 @@ class ModelVariable:
     ``one_number_for``: the CMIP7 region (``glb``, ``nh``) this is the model's own mean or sum over:
     one number per time step, without cells (ADR 0052).
     ``reader``: the name of the reader of its files, the stream's or else the model's (ADR 0053).
+    ``categories``: the model's name for each category in the files, and CMIP's (ADR 0055). The
+    reader gives CMIP's in the canonical ``category``.
     """
 
     name: str
@@ -176,6 +188,7 @@ class ModelVariable:
     frequency: str | None = None
     one_number_for: str | None = None
     reader: str | None = None
+    categories: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
 
     @property
     def in_file(self) -> str:
@@ -185,6 +198,28 @@ class ModelVariable:
         'NPPn'
         """
         return self.variable or self.name
+
+    def categories_problem(self, data: xr.Dataset) -> str | None:
+        """What is wrong with the categories of this variable in ``data`` (canonical), if the
+        description names any. Their order doesn't matter.
+
+        >>> v = ModelVariable("gppLut", "g", "x", categories={"pst": "pastures", "crp": "crops"})
+        >>> data = xr.Dataset({"gppLut": ("category", [1.0, 2.0])})
+        >>> v.categories_problem(data.assign_coords(category=["crops", "pastures"]))
+        >>> v.categories_problem(data.assign_coords(category=["crops", "pst"]))
+        'gppLut: the description has the categories crops, pastures, the data crops, pst'
+        """
+        if not self.categories:
+            return None
+        over = canonical.CATEGORY in data[self.name].dims and canonical.CATEGORY in data.coords
+        have = sorted(map(str, data[canonical.CATEGORY].values)) if over else []
+        want = sorted(self.categories.values())
+        if have == want:
+            return None
+        return (
+            f"{self.name}: the description has the categories {', '.join(want)}, "
+            f"the data {', '.join(have) or 'none'}"
+        )
 
 
 def by_file_name(variables: Sequence[ModelVariable]) -> dict[str, ModelVariable]:
@@ -330,6 +365,7 @@ class ModelDescription:
             frequency=stream.frequency,
             one_number_for=q.one_number_for,
             reader=stream.reader or self.reader,
+            categories=stream.categories,
         )
 
     @classmethod
@@ -395,10 +431,12 @@ class ModelDescription:
                 rest,
                 where,
                 ("grid", "files", "frequency"),
-                ("time_method", "accumulated", "reader"),
+                ("time_method", "accumulated", "reader", "categories"),
                 problems,
             )
-            _text(got, where, STREAM_FACTS, problems)
+            _text(got, where, [f for f in STREAM_FACTS if f != "categories"], problems)
+            if "categories" in got:
+                got["categories"] = _categories(got["categories"], f"{where}categories", problems)
             if isinstance(got.get("accumulated"), str):
                 try:
                     seconds(got["accumulated"], layer="model")
@@ -627,6 +665,21 @@ def _fill(data: Any, where: str, problems: list[str]) -> Fill | None:
     if not ok or not isinstance(value, int | float) or not isinstance(reason, str):
         return None
     return Fill(float(value), reason)
+
+
+def _categories(data: Any, where: str, problems: list[str]) -> Mapping[str, str]:
+    """The model's name for each category, and CMIP's."""
+    if not (isinstance(data, Mapping) and data):
+        problems.append(f"{where}: expected a mapping of the model's names to CMIP's")
+        return {}
+    bad = [k for k, v in data.items() if not all(isinstance(n, str) and n for n in (k, v))]
+    problems += [
+        f"{where}.{k}: expected two names, got {k!r} and {data[k]!r}; put them in quotes"
+        for k in bad
+    ]
+    names = [v for k, v in data.items() if k not in bad]
+    problems += [f"{where}: {n!r} is there twice" for n in sorted(set(names)) if names.count(n) > 1]
+    return MappingProxyType(dict(data))
 
 
 def _section(data: Mapping[str, Any], key: str, problems: list[str]) -> Mapping[str, Any]:
