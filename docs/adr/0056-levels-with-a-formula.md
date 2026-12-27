@@ -1,6 +1,6 @@
 # 56. Levels with a formula: the table names the terms, the grid and the stream give them
 
-Status: proposed, 2026-12-27
+Status: accepted, 2026-12-27
 
 Context: the atmosphere's model levels have no pressure or height of their own. A file gives a formula, such as
 `p = ap + b*ps`, and its terms: numbers for each level (`ap`, `b`) and a field (`ps`). CMIP7 asks for such levels as
