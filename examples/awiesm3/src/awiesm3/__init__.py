@@ -3,8 +3,8 @@
 
 >>> model().resolve("tsr", "mon").accumulated
 '1h'
->>> recipes()["atmos.rsut.tavg-u-hxy-u.mon.glb"]
-'deaccumulate(tisr - tsr)'
+>>> recipes()["atmos.rtmt.tavg-u-hxy-u.mon.glb"]
+'rsdt - rsut - rlut'
 """
 
 from importlib.resources import files

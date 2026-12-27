@@ -263,6 +263,24 @@ def subdaily(stream: str | None) -> dict:
     return {"hours": hours, "operation": operation, "levels": PLEVELS.get(stream)}
 
 
+MONTHLY_REMAPPED = {  # in the monthly files on the regular grid (read on Levante, 2026-12-27)
+    **dict.fromkeys(("sp", "msl"), "Pa"),
+    **dict.fromkeys(("2t", "skt", "t"), "K"),
+    **dict.fromkeys(("10u", "10v", "u", "v"), "m s-1"),
+    **dict.fromkeys(("tciw", "tclw", "tcwv"), "kg m-2"),
+    **dict.fromkeys(("tisr", "tsr"), "J m-2"),
+    "q": "kg*kg-1",
+    "w": "Pa s-1",
+    "z": "m2 s-2",
+}
+MONTHLY_NATIVE = {  # and on the native grid
+    **dict.fromkeys(("rldscs", "rluscs", "rsdscs", "rsuscs", "rls", "rss"), "W m-2"),
+    **dict.fromkeys(("rsdt", "rsut", "rsutcs", "rlut", "rlutcs"), "W m-2"),
+    **dict.fromkeys(("tauu", "tauv"), "Pa"),
+    **dict.fromkeys(("prc", "evspsbl"), "kg m-2 s-1"),
+}
+
+
 MODEL_LEVELS = {  # in the files on model levels (read on Levante, 2026-12-27)
     "cl": "%",
     "cli": "kg kg-1",

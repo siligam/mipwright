@@ -44,6 +44,7 @@ RSUT = "atmos.rsut.tavg-u-hxy-u.mon.glb"
 TA = "atmos.ta.tavg-p19-hxy-air.mon.glb"
 TASMAX = "atmos.tas.tmax-h2m-hxy-u.day.glb"
 TASMIN = "atmos.tas.tmin-h2m-hxy-u.day.glb"
+NO_RECIPE = "atmos.sci.tavg-u-hxy-u.mon.glb"  # an output AWI-ESM3 doesn't have
 ATMOS = sorted([TAS, RSUT, TA, TASMAX, TASMIN])
 IDENTITY = {
     "activity_id": "CMIP",
@@ -80,9 +81,11 @@ def outdata(tmp_path, years=(1850, 1851), skip=()):
     return directory
 
 
-def runfile(tmp_path, **changes):
-    recipes = files("awiesm3").joinpath("recipes.yaml").read_text()
-    (tmp_path / "recipes.yaml").write_text(recipes)
+def runfile(tmp_path, *, rsut="deaccumulate(tisr - tsr)", **changes):
+    """A run file and its recipes: AWI-ESM3's, but with ``rsut`` from the two fields on the regular
+    grid that the model sums over each hour. AWI-ESM3's own recipe reads it from one file."""
+    recipes = yaml.safe_load(files("awiesm3").joinpath("recipes.yaml").read_text())
+    (tmp_path / "recipes.yaml").write_text(yaml.safe_dump({**recipes, RSUT: rsut}))
     data = {
         "model": "awiesm3-lr",
         "recipes": "recipes.yaml",
@@ -284,15 +287,15 @@ def test_cli_run_with_only(tmp_path, capsys):
     assert main(["run", str(path), "--only", TAS]) == 0
     out = capsys.readouterr().out
     assert out.startswith(f"ok   {TAS} -> ")
-    assert main(["run", str(path), "--only", "atmos.pr.tavg-u-hxy-u.mon.glb"]) == 1
-    assert "--only: no recipe for atmos.pr" in capsys.readouterr().err
+    assert main(["run", str(path), "--only", NO_RECIPE]) == 1
+    assert f"--only: no recipe for {NO_RECIPE}" in capsys.readouterr().err
 
 
 def test_run_file_problems_all_at_once(tmp_path):
     path = runfile(
         tmp_path,
         input={"directory": "outdata", "years": [1851, 1850]},
-        select=["atmos.pr.tavg-u-hxy-u.mon.glb"],
+        select=[NO_RECIPE],
         identity={**IDENTITY, "source_id": "NOPE"},
         colour="blue",
     )
@@ -301,7 +304,7 @@ def test_run_file_problems_all_at_once(tmp_path):
     assert err.value.problems == (
         "colour: unknown key (known: model, recipes, identity, input, output, select, cmip)",
         "input.years: [1851, 1850], expected [first, last]",
-        "select: no recipe for 'atmos.pr.tavg-u-hxy-u.mon.glb'",
+        f"select: no recipe for '{NO_RECIPE}'",
         "identity.source_id: 'NOPE' is not a CMIP7 source",
     )
 

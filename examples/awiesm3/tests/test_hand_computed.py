@@ -19,14 +19,22 @@ from mipwright.units import conversion
 OPS = {n: cast(Operation, op) for n, op in plugins.load("mipwright.operations").items()}
 CLAIMS = {n: cast(AxisKind, k).claims for n, k in plugins.load("mipwright.kinds").items()}
 RECIPES = yaml.safe_load((files("awiesm3") / "recipes.yaml").read_text())
+# From the fields the model sums over each hour; AWI-ESM3's own recipe reads it from one file
+RECIPES["atmos.rsut.tavg-u-hxy-u.mon.glb"] = "deaccumulate(tisr - tsr)"
 VARIABLES = yaml.safe_load((files("awiesm3") / "model.yaml").read_text())["variables"]
 # Not in the model description: the file's own units, and the mesh's
 UNITS = {"tisr": "J m-2", "tsr": "J m-2", "hnode": "m", "cell_thickness": "m"}
+UNITS |= dict.fromkeys(("rsdt", "rsut", "rlut"), "W m-2") | dict.fromkeys(
+    ("tclw", "tciw"), "kg m-2"
+)
 UNITS |= {"level_area": "m2", "level_thickness": "m"}
 
 CASES = [
     # (1 224 000 - 864 000) J m-2 in 3600 s
     ("atmos.rsut.tavg-u-hxy-u.mon.glb", {"tisr": 1224000, "tsr": 864000}, 100.0),
+    # what comes in at the top, less what goes out
+    ("atmos.rtmt.tavg-u-hxy-u.mon.glb", {"rsdt": 340, "rsut": 100, "rlut": 239}, 1.0),
+    ("atmos.clwvi.tavg-u-hxy-u.mon.glb", {"tclw": 0.05, "tciw": 0.02}, 0.07),  # liquid and ice
     # 86.4 mmol a day is 1e-3 mmol, 1e-6 mol a second; a mol of carbon is 0.012011 kg
     ("ocnBgchem.intpp.tavg-u-hxy-sea.mon.glb", {"NPPn": 60, "NPPd": 26.4}, 1e-6),
     ("ocnBgchem.intpbn.tavg-u-hxy-sea.mon.30S-90S", {"NNAn": 60, "NNAd": 26.4}, 1e-6),

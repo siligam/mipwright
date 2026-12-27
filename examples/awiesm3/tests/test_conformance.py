@@ -8,6 +8,8 @@ import awiesm3
 from lpj_files import write_cells, write_lpj
 from xios_files import (
     MODEL_LEVELS,
+    MONTHLY_NATIVE,
+    MONTHLY_REMAPPED,
     PLEV19,
     SUBDAILY_UNITS,
     mesh_diag,
@@ -31,13 +33,7 @@ from mipwright.conformance import (
 
 MODEL = awiesm3.model()
 YEARS = (1850, 1851)
-REMAPPED = {
-    "2t": ("K", {}),
-    "tisr": ("J m-2", {}),
-    "tsr": ("J m-2", {}),
-    "t": ("K", {"levels": PLEV19}),
-    "sp": ("Pa", {"value": 101325.0}),
-}
+ON_LEVELS = {name for name, v in MODEL.readable().items() if v.stream == "oifs_1m_pl"}
 
 
 def test_model_and_recipes_conform():
@@ -51,8 +47,11 @@ def test_every_grid_is_described():
 
 def test_reader_conforms_for_every_variable(tmp_path):
     for year in YEARS:
-        for name, (units, kwargs) in REMAPPED.items():
-            write(tmp_path, name, units, year=year, **kwargs)
+        for name, units in MONTHLY_REMAPPED.items():
+            levels = {"levels": PLEV19} if f"{name}@oifs_1m_pl" in ON_LEVELS else {}
+            write(tmp_path, name, units, year=year, **levels)
+        for name, units in MONTHLY_NATIVE.items():
+            write_native(tmp_path, name, units, year=year, monthly=True, operation="average")
         for name in ("tasmax", "tasmin"):
             write_native(tmp_path, name, year=year)
         write_native(tmp_path, "sfcWindmax", "m s-1", year=year)

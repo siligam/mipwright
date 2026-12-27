@@ -1,10 +1,54 @@
 # One recipe per CMIP7 output (branded name): only the science. Units, names, bounds and
 # attributes follow from the inputs and the CMOR tables.
 atmos.tas.tavg-h2m-hxy-u.mon.glb: "`2t`"
-atmos.rsut.tavg-u-hxy-u.mon.glb: deaccumulate(tisr - tsr)
 # The monthly mean of t holds values extrapolated below the ground; the monthly mean surface
 # pressure takes out most of them, not all: approximate (ADR 0025).
 atmos.ta.tavg-p19-hxy-air.mon.glb: above_surface(t, sp)
+# The same for these. CMIP7 asks for hus everywhere, below the ground too.
+atmos.ua.tavg-p19-hxy-air.mon.glb: above_surface(u, sp)
+atmos.va.tavg-p19-hxy-air.mon.glb: above_surface(v, sp)
+atmos.wap.tavg-p19-hxy-air.mon.glb: above_surface(w, sp)
+atmos.hus.tavg-p19-hxy-u.mon.glb: q
+# zg from the geopotential, divided by g (9.80665 m s-2). AWI publishes it on the native grid, but
+# there the surface pressure is only hourly, and a recipe can't take a monthly input next to an
+# average of hourly ones.
+atmos.zg.tavg-p19-hxy-air.mon.glb: scale(above_surface(z, sp), factor=0.10197162129779283, units="s2 m-1")
+# Monthly means that OpenIFS writes, each on the grid AWI publishes it on: first the regular one.
+atmos.ps.tavg-u-hxy-u.mon.glb: sp
+atmos.psl.tavg-u-hxy-u.mon.glb: msl
+atmos.ts.tavg-u-hxy-u.mon.glb: skt
+atmos.uas.tavg-h10m-hxy-u.mon.glb: "`10u`"
+atmos.vas.tavg-h10m-hxy-u.mon.glb: "`10v`"
+atmos.prw.tavg-u-hxy-u.mon.glb: tcwv
+atmos.clivi.tavg-u-hxy-u.mon.glb: tciw
+atmos.clwvi.tavg-u-hxy-u.mon.glb: tclw + tciw
+# The native grid.
+atmos.prc.tavg-u-hxy-u.mon.glb: prc
+atmos.evspsbl.tavg-u-hxy-u.mon.glb: evspsbl
+atmos.tauu.tavg-u-hxy-u.mon.glb: tauu
+atmos.tauv.tavg-u-hxy-u.mon.glb: tauv
+atmos.rls.tavg-u-hxy-u.mon.glb: rls
+atmos.rss.tavg-u-hxy-u.mon.glb: rss
+atmos.rldscs.tavg-u-hxy-u.mon.glb: rldscs
+atmos.rluscs.tavg-u-hxy-u.mon.glb: rluscs
+atmos.rsdscs.tavg-u-hxy-u.mon.glb: rsdscs
+atmos.rsuscs.tavg-u-hxy-u.mon.glb: rsuscs
+atmos.rsdt.tavg-u-hxy-u.mon.glb: rsdt
+atmos.rsut.tavg-u-hxy-u.mon.glb: rsut
+atmos.rsutcs.tavg-u-hxy-u.mon.glb: rsutcs
+atmos.rlut.tavg-u-hxy-u.mon.glb: rlut
+atmos.rlutcs.tavg-u-hxy-u.mon.glb: rlutcs
+atmos.rtmt.tavg-u-hxy-u.mon.glb: rsdt - rsut - rlut
+# These it writes only every hour (prsn every 3 hours), as means.
+atmos.pr.tavg-u-hxy-u.mon.glb: time_mean(pr)
+atmos.prsn.tavg-u-hxy-u.mon.glb: time_mean(prsn)
+atmos.clt.tavg-u-hxy-u.mon.glb: time_mean(clt)
+atmos.hfls.tavg-u-hxy-u.mon.glb: time_mean(hfls)
+atmos.hfss.tavg-u-hxy-u.mon.glb: time_mean(hfss)
+atmos.rlds.tavg-u-hxy-u.mon.glb: time_mean(rlds)
+atmos.rlus.tavg-u-hxy-u.mon.glb: time_mean(rlus)
+atmos.rsds.tavg-u-hxy-u.mon.glb: time_mean(rsds)
+atmos.rsus.tavg-u-hxy-u.mon.glb: time_mean(rsus)
 # On the model's levels, native grid. The stream says which surface pressure goes with them.
 atmos.cl.tavg-al-hxy-u.mon.glb: time_mean(cl)
 atmos.cli.tavg-al-hxy-u.mon.glb: cli

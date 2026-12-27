@@ -14,6 +14,8 @@ it with, or write a new `output.version`.
 
 What you may have to change:
 
+- AWI-ESM3's monthly `rsut` is now on OpenIFS's native grid (`g235`), like the rest of the radiation and as AWI publishes it.
+  Before, it was on the regular one (`g271`). The files get another name, and mipwright leaves the old ones where they are.
 - In a recipe with several inputs, one without cells next to one with cells is refused now, unless the model
   description says `one_number_for`. Before, it passed.
 - If you installed another release of the CMIP7 tables than the one that comes with mipwright, install it again with
@@ -24,6 +26,9 @@ What is new:
 - Means and sums that the model has already made, such as the sea-ice area of a hemisphere. The model description says
   for which region they are, with [`one_number_for`](https://siligam.github.io/mipwright/reference/model-description/#variables),
   and an output for another region is refused. Outputs for `nh` and `sh` can be written this way.
+- AWI-ESM3: 37 more monthly outputs of the atmosphere: precipitation, evaporation, pressure, surface temperature, wind and
+  wind stress, clouds and water vapour, heat fluxes, radiation with and without clouds, and wind, humidity and height on
+  19 pressure levels. Most are on OpenIFS's native grid, the others on the regular one.
 - AWI-ESM3: FESOM's mean ocean temperature and salinity, ocean volume, and the area, extent and volume of sea ice in each
   hemisphere.
 - AWI-ESM3: 26 monthly outputs of LPJ-GUESS, from its text files: the temperature and the liquid water of each soil layer; carbon in vegetation, soil and its pools, litter and wood products,
