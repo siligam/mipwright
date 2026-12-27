@@ -385,6 +385,19 @@ doesn't:
 
 Either the method or the reader is wrong. Both are for the plugin's author.
 
+### A maximum from means
+
+```text
+  time     failed
+    [model] atmos.hurs.tmax-h2m-hxy-u.day.glb: the output is a time maximum ('area: mean time: maximum'); inputs sampled otherwise can't make it (the maximum of some means is not the true one, unless each mean is a single time step of the model: then say so with time_step on the stream (ADR 0058))
+    2d@oifs_1h: mean (file)
+    2t@oifs_1h: mean (file)
+```
+
+Read a stream of maxima. If the model's time step is as long as each mean, say so in the model description:
+[`time_step`](../reference/model-description.md#streams). The maximum of `pr` is made from hourly means for every
+model, and refuses means of another length.
+
 ### The file and the model description disagree
 
 They name different time methods (`the file says time method 'maximum', the model description

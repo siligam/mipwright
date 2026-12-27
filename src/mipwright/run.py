@@ -490,6 +490,7 @@ def _prepare(
         "time_method": {n: f"{m.method} ({m.source})" for n, m in methods.items()},
         **({"assumed_time_method": assumed_time} if assumed_time else {}),
         **({"assumed_start": [assumed_start]} if assumed_start else {}),
+        **({"extreme_from_means": list(timing.from_means)} if timing.from_means else {}),
         **({"averaging_order": list(warned)} if warned else {}),
         **over_time_summary(timing.periods),
         "checks": {r.name: r.status for r in finished.results},

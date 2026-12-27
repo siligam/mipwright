@@ -57,6 +57,7 @@ STREAM_FACTS = (
     "frequency",
     "time_method",
     "accumulated",
+    "time_step",
     "reader",
     "categories",
     "level_terms",
@@ -112,7 +113,8 @@ class Stream:
     """A set of files the model writes (an XIOS ``file_def``, an ICON ``output_nml``): on
     ``grid``, named by ``files`` (``{variable}`` is a variable's name in the files, ``{year}``
     the year), at ``frequency`` (``mon``, ``day``, ...). ``time_method`` and ``accumulated`` are
-    said here when they hold for every field in it. ``reader`` names the reader of these files
+    said here when they hold for every field in it. ``time_step`` is that of the model
+    part that wrote it (``15min``, ADR 0058). ``reader`` names the reader of these files
     where it isn't the model's (ADR 0053). ``categories`` is for files with a value for each land
     use type or the like: the model's name for each, and CMIP's (``pst: pastures``, ADR 0055).
     ``level_terms`` is for files on levels with a formula: a recipe for each field in it
@@ -124,6 +126,7 @@ class Stream:
     frequency: str
     time_method: str | None = None
     accumulated: str | None = None
+    time_step: str | None = None
     reader: str | None = None
     categories: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
     level_terms: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
@@ -165,6 +168,8 @@ class ModelVariable:
     (``found``, the right ``units``, the ``reason``). It applies only while the file still says
     ``found``.
     ``accumulated``: the accumulation period (``1h``) for fields summed since the last output.
+    ``time_step``: the model's time step (``1h``). A mean over a single one is the value of that
+    step (ADR 0058).
     ``mask``: where the values are valid (``sea``); ``level_kind``: what its levels are.
     ``time_method``: how it was sampled in time (``mean``, ``point``, ``maximum``, ``minimum``,
     ``sum``), for files that don't say (``mipwright.timemethod``, ADR 0015).
@@ -196,6 +201,7 @@ class ModelVariable:
     reader: str | None = None
     categories: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
     level_terms: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
+    time_step: str | None = None
 
     @property
     def in_file(self) -> str:
@@ -374,6 +380,7 @@ class ModelDescription:
             reader=stream.reader or self.reader,
             categories=stream.categories,
             level_terms=stream.level_terms,
+            time_step=stream.time_step,
         )
 
     @classmethod
@@ -439,7 +446,7 @@ class ModelDescription:
                 rest,
                 where,
                 ("grid", "files", "frequency"),
-                ("time_method", "accumulated", "reader", "categories", "level_terms"),
+                STREAM_FACTS[3:],
                 problems,
             )
             mappings = ("categories", "level_terms")
@@ -456,11 +463,12 @@ class ModelDescription:
                     problems.append(f"{where}level_terms: expected a recipe for each term")
                     terms = {}
                 got["level_terms"] = MappingProxyType(dict(terms))
-            if isinstance(got.get("accumulated"), str):
-                try:
-                    seconds(got["accumulated"], layer="model")
-                except MipwrightError as err:
-                    problems.append(f"{where}accumulated: {err.message}")
+            for period in ("accumulated", "time_step"):
+                if isinstance(got.get(period), str):
+                    try:
+                        seconds(got[period], layer="model")
+                    except MipwrightError as err:
+                        problems.append(f"{where}{period}: {err.message}")
             if "frequency" in got and got["frequency"] not in FREQUENCIES:
                 problems.append(
                     f"{where}frequency: {got['frequency']!r}, one of {', '.join(FREQUENCIES)}"

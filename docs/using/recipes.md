@@ -67,7 +67,9 @@ axis to a daily one, so it is refused.
 
 **`time_max(x)`** and **`time_min(x)`** take the highest or lowest value of each period instead. They need
 input that holds maxima or minima already: the strongest gust of a month comes from the strongest gust of
-each hour, `time_max(wsg10)`. From hourly means the result would be too low, so that is refused.
+each hour, `time_max(wsg10)`. From hourly means the result would be too low, so that is refused, unless each is a
+single time step of the model or CMIP asks for the highest hourly mean, as for `pr`
+([Time methods](../concepts/time-methods.md#why-so-strict)).
 The mean of daily maxima is another output (`tmaxavg`), and its recipe is `time_mean(tasmax)`.
 
 **`surface_layer(x)`** takes the uppermost layer of data on depth levels, as it is: no
@@ -234,7 +236,8 @@ The output is still written, since monthly means may be all your model has. The 
 ```
 
 Means over an hour or less count as single model steps and don't warn, and neither do snapshots. If
-your model's step is much shorter than an hour, keep in mind that its hourly means are averages too
+your model's step is shorter, its hourly means are averages too: say how long the step is with
+[`time_step`](../reference/model-description.md#streams) on the stream, and they warn as well
 ([ADR 0030](../adr/0030-averages-before-a-non-linear-operation.md)).
 
 ## What a recipe can't fix

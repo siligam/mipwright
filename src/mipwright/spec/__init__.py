@@ -94,6 +94,7 @@ class VariableSpec:
     is the data request's description of the output. ``region`` is the branded name's last
     part (``glb``, ``30S-90S``; ``mipwright.region``). ``realm`` is every realm the variable belongs
     to, its table's first (``atmos land``), as the ``realm`` global attribute lists them.
+    ``extreme_of_means``: for a maximum of means, how long each of them is (``1h``, ADR 0057).
     """
 
     name: str
@@ -111,6 +112,7 @@ class VariableSpec:
     missing_value: float | None = None
     region: str = "glb"
     realm: str | None = None
+    extreme_of_means: str | None = None
 
     @property
     def dimension_axes(self) -> tuple[AxisSpec, ...]:

@@ -103,6 +103,7 @@ streams:
     grid: oifs_native
     files: oifs/atmos_1h_sfc_{variable}_{year}-{year}.nc
     frequency: 1hr
+    time_step: 1h  # OpenIFS's TSTEP=3600 at this resolution; at a higher one it is shorter
   oifs_1h_own:  # hourly means, each variable in a file group of its own name (pr, ts)
     grid: oifs_native
     files: oifs/atmos_1h_{variable}_{variable}_{year}-{year}.nc

@@ -81,6 +81,8 @@ atmos.rlutcs.tavg-u-hxy-u.day.glb: rlutcs
 # From the means of every hour (prsn every 3 hours).
 atmos.pr.tavg-u-hxy-u.day.glb: time_mean(pr)
 atmos.prsn.tavg-u-hxy-u.day.glb: time_mean(prsn)
+# CMIP7 asks for the highest hourly mean of the day here, not of a single model step.
+atmos.pr.tmax-u-hxy-u.day.glb: time_max(pr)
 atmos.clt.tavg-u-hxy-u.day.glb: time_mean(clt)
 atmos.hfls.tavg-u-hxy-u.day.glb: time_mean(hfls)
 atmos.hfss.tavg-u-hxy-u.day.glb: time_mean(hfss)
@@ -183,6 +185,9 @@ atmos.hurs.tavg-h2m-hxy-u.6hr.glb: "time_mean(relative_humidity(`2t@oifs_1h`, `2
 atmos.hurs.tavg-h2m-hxy-u.day.glb: "time_mean(relative_humidity(`2t@oifs_1h`, `2d@oifs_1h`))"
 atmos.hurs.tavg-h2m-hxy-u.mon.glb: "time_mean(relative_humidity(`2t@oifs_1h`, `2d@oifs_1h`))"
 atmos.hurs.tavg-h2m-hxy-u.mon.30S-90S: "time_mean(relative_humidity(`2t@oifs_1h`, `2d@oifs_1h`))"
+# The extremes of a day: exact, as each hourly mean is one step of the model (time_step).
+atmos.hurs.tmax-h2m-hxy-u.day.glb: "time_max(relative_humidity(`2t@oifs_1h`, `2d@oifs_1h`))"
+atmos.hurs.tmin-h2m-hxy-u.day.glb: "time_min(relative_humidity(`2t@oifs_1h`, `2d@oifs_1h`))"
 atmos.huss.tpt-h2m-hxy-u.1hr.glb: "specific_humidity(`2d@oifs_1h_pt`, `sp@oifs_1h_pt`)"
 atmos.huss.tpt-h2m-hxy-u.3hr.glb: "specific_humidity(`2d@oifs_3h_pt`, `sp@oifs_3h_pt`)"
 atmos.huss.tavg-h2m-hxy-u.6hr.glb: "time_mean(specific_humidity(`2d@oifs_1h`, `sp@oifs_1h`))"
