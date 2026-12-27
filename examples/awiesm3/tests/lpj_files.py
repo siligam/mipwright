@@ -23,19 +23,33 @@ def points(**grid):
 
 def write_lpj(outdata, name, land, value, *, period=(1850, 1854), years=None, places=4, **grid):
     """``name``'s file for ``period``. ``land``: the cells with land; ``value(year, month, cell)``
-    is what stands there. The rows are shuffled, always in the same way."""
+    is what stands there. If the stream has categories, there is a row for each month and a column
+    for each category; its name in the file is the fourth argument. The rows are shuffled, always in
+    the same way."""
     first, last = period
     path = outdata / variable(name).files.format(period=f"{first}0101-{last}1231")
     path.parent.mkdir(parents=True, exist_ok=True)
     where = points(**grid)
     head = "".join(f"{h:>{w}}" for h, w in (("Lon", 13), ("Lat", 13), ("Year", 6)))
-    lines = [
-        f"{where[c, 0]:13.6f}{where[c, 1]:13.6f}{y:6d}"
-        + "".join(f"{value(y, m, c):{places + 6}.{places}f}" for m in range(1, 13))
+    rows = [
+        (f"{where[c, 0]:13.6f}{where[c, 1]:13.6f}{y:6d}", y, c)
         for y in (years or range(first, last + 1))
         for c in land
     ]
+    wide = places + 6
+    if names := list(variable(name).categories):
+        head += f"{'Mth':>5}"
+        lines = [
+            f"{row}{m:5d}" + "".join(f"{value(y, m, c, n):{wide}.{places}f}" for n in names)
+            for row, y, c in rows
+            for m in range(1, 13)
+        ]
+    else:
+        lines = [
+            row + "".join(f"{value(y, m, c):{wide}.{places}f}" for m in range(1, 13))
+            for row, y, c in rows
+        ]
     np.random.default_rng(0).shuffle(lines)
-    header = head + "".join(f"{m:>{places + 6}}" for m in MONTHS)
+    header = head + "".join(f"{m:>{wide}}" for m in names or MONTHS)
     path.write_text("\n".join([header, *lines]) + "\n")
     return path

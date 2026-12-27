@@ -83,6 +83,10 @@ about the other cells or the corners. The `openifs_cells` provider takes both fr
 atmosphere, which has the same cells. The reader puts each row into its cell and refuses a point
 that isn't the centre of one.
 
+Some of these files have a column for each land use type, `psl crp pst urb`. The reader gets the stream's
+[`categories`](model.md#streams) in `variable.categories`, finds each column by its name in the header, and gives CMIP's names
+in the canonical `category`.
+
 The provider also gives the grid's `fields` (`cell_area`, `level_thickness`, ...) for recipes:
 alone for fixed fields, or together with variables.
 
@@ -152,7 +156,7 @@ and it is all that XIOS's means need.
     | `canonical` | the dataset is canonical, its layout is the grid's, and its coordinates aren't in radians |
     | `lazy` | `read` loaded no data into memory |
     | `units` | every unit parses, and units not from the file say why |
-    | `model_facts` | `accumulated` and `mask` reach the data, and the file's calendar and time method are the description's |
+    | `model_facts` | `accumulated`, `mask` and `categories` reach the data, and the file's calendar and time method are the description's |
     | `time_order` | time stamps strictly increase |
     | `time_bounds` | each step lies in its bounds, the intervals join without gaps, and only snapshots go without bounds |
     | `year_covered` | the data covers the whole year, January 1st to January 1st; without time bounds, no step is missing |

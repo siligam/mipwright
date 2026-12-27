@@ -63,6 +63,7 @@ A stream is a set of files.
 | `time_method` | no | `mean`, `point`, `maximum`, `minimum` or `sum`, when the files don't say. If neither says, `mean` is assumed and noted. If the two differ, that is an error. |
 | `accumulated` | no | The period a field is summed over: `1h`, `30min`, `3600s` or `1d`. |
 | `reader` | no | The registered name of the reader for these files, if it isn't the one at the top. All inputs of an output need the same reader ([ADR 0053](../adr/0053-a-stream-can-name-its-reader.md)). |
+| `categories` | no | For files with a value for each land use type or the like: the model's name for each, and CMIP's, like `{crp: crops, pst: pastures}`. The data read must have exactly these ([ADR 0055](../adr/0055-a-stream-says-what-its-categories-are.md)). |
 
 ## `variables`
 

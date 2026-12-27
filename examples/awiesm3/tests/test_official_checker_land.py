@@ -21,7 +21,7 @@ def written(tmp_path_factory):
     base = tmp_path_factory.mktemp("land")
     for name, v in MODEL.readable().items():
         if v.reader == "lpj_guess":
-            write_lpj(base / "outdata", name, range(0, 40320, 40), lambda y, m, c: 1.5, **G235)
+            write_lpj(base / "outdata", name, range(0, 40320, 40), lambda *_: 1.5, **G235)
     given = {
         "directory": "outdata",
         "years": [1850, 1850],

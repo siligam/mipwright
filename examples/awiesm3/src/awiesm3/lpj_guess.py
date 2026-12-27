@@ -5,8 +5,10 @@ What LPJ-GUESS writes in AWI-ESM3 and what this reader does with it:
 - a folder for each few years (``19900101-19941231``), named by its first and last day. ``files``
   finds the one that holds a year. ``{period}`` in a stream's ``files`` stands for it.
 - a file per variable, with a row for each point and year: ``Lon Lat Year Jan ... Dec``. The name
-  of the variable is in the file's name only. Another layout (daily values, land use or soil layers
-  in columns) is refused.
+  of the variable is in the file's name only.
+- with a value for each land use type, a row for each point and month: ``Lon Lat Year Mth psl crp
+  pst urb``. The stream's ``categories`` say what the columns mean. They are found by their names in
+  the header. Another layout (daily values, soil layers in columns) is refused.
 - the rows are in no order that holds through the file, so each is placed by its own numbers.
 - only points with land are written. Each is the centre of a cell of OpenIFS's native grid, which
   comes from the grid's geometry (``openifs_cells``). A point without a cell is an error, and a
@@ -14,11 +16,11 @@ What LPJ-GUESS writes in AWI-ESM3 and what this reader does with it:
 - each month is stamped in its middle and has its bounds, in the standard calendar.
 - there are no units and no time method in the files. The model description says both.
 
-A file is read when it is opened: five years are 8 to 14 MB of text.
+A file is read when it is opened: five years are 8 to 14 MB of text, with land use types 72 MB.
 """
 
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import numpy as np
@@ -31,6 +33,7 @@ from mipwright.units import resolve
 
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 MONTHLY = ("Lon", "Lat", "Year", *MONTHS)
+BY_MONTH = ("Lon", "Lat", "Year", "Mth")  # then a column for each category
 PERIOD = "{period}"
 FOLDER = re.compile(r"(\d{4})0101-(\d{4})1231")
 TOLERANCE = (
@@ -38,16 +41,17 @@ TOLERANCE = (
 )
 
 
-def table(path: Path) -> np.ndarray:
-    """The numbers of a file with monthly columns, a row for each point and year."""
+def table(path: Path, columns: Sequence[str]) -> np.ndarray:
+    """The numbers of a file with these ``columns``, in this order. The first four have to be the
+    first in the file as well; the others may be in another order there."""
     try:
         with path.open(encoding="ascii") as file:
             header = tuple(file.readline().split())
-            if header != MONTHLY:
+            if header[:4] != tuple(columns[:4]) or sorted(header) != sorted(columns):
                 raise MipwrightError(
                     "model",
                     f"{path}: its columns are {' '.join(header) or 'missing'}; this reader knows "
-                    f"{' '.join(MONTHLY)}",
+                    f"{' '.join(columns)}",
                 )
             lines = file.readlines()
             if not lines:
@@ -55,13 +59,13 @@ def table(path: Path) -> np.ndarray:
             rows = np.loadtxt(lines, ndmin=2)
     except (OSError, ValueError) as err:
         raise MipwrightError("model", f"can't read {path}: {err}") from err
-    if rows.shape[1] != len(MONTHLY):
+    if rows.shape[1] != len(columns):
         raise MipwrightError(
-            "model", f"{path}: {rows.shape[1]} numbers in a row, the header has {len(MONTHLY)}"
+            "model", f"{path}: {rows.shape[1]} numbers in a row, the header has {len(columns)}"
         )
     if not np.isfinite(rows).all():
         raise MipwrightError("model", f"{path}: has values that aren't numbers")
-    return rows
+    return rows[:, [header.index(c) for c in columns]]
 
 
 def cells_of(points: np.ndarray, geometry: xr.Dataset, path: Path) -> np.ndarray:
@@ -90,9 +94,15 @@ def cells_of(points: np.ndarray, geometry: xr.Dataset, path: Path) -> np.ndarray
     return found
 
 
-def monthly(path: Path, geometry: xr.Dataset) -> tuple[np.ndarray, np.ndarray]:
-    """The years in the file, and its values by month and cell."""
-    rows = table(path)
+def monthly(
+    path: Path, geometry: xr.Dataset, categories: Mapping[str, str]
+) -> tuple[np.ndarray, np.ndarray]:
+    """The years in the file, and its values by month and cell; by month, category and cell if
+    there are ``categories``, in their order."""
+    if categories:
+        rows = by_year(path, table(path, (*BY_MONTH, *categories)))
+    else:
+        rows = table(path, MONTHLY)
     points, point = np.unique(rows[:, :2], axis=0, return_inverse=True)
     years, year = np.unique(rows[:, 2].astype(int), return_inverse=True)
     times = np.zeros((years.size, len(points)), int)
@@ -103,9 +113,21 @@ def monthly(path: Path, geometry: xr.Dataset) -> tuple[np.ndarray, np.ndarray]:
             f"{path}: {np.count_nonzero(times == 0)} points without a row for one of the years, "
             f"{np.count_nonzero(times > 1)} with several",
         )
-    values = np.full((years.size, len(MONTHS), geometry.sizes[canonical.CELL]), np.nan)
-    values[year, :, cells_of(points, geometry, path)[point]] = rows[:, 3:]
-    return years, values.reshape(-1, values.shape[-1])
+    each = (len(MONTHS), len(categories)) if categories else (len(MONTHS),)
+    values = np.full((years.size, *each, geometry.sizes[canonical.CELL]), np.nan)
+    values[year, ..., cells_of(points, geometry, path)[point]] = rows[:, 3:].reshape(-1, *each)
+    return years, values.reshape(-1, *values.shape[2:])
+
+
+def by_year(path: Path, rows: np.ndarray) -> np.ndarray:
+    """Rows of one month (``Lon Lat Year Mth`` and the categories) as rows of one year: ``Lon Lat
+    Year``, then all categories of January, all of February and so on."""
+    rows = rows[np.lexsort(rows[:, [3, 2, 1, 0]].T)]  # by point, year and month
+    year, months = rows[:: len(MONTHS), :3], np.arange(1, len(MONTHS) + 1)
+    each = np.column_stack([np.repeat(year, len(months), axis=0), np.tile(months, len(year))])
+    if not np.array_equal(rows[:, :4], each):
+        raise MipwrightError("model", f"{path}: a point doesn't have each month of a year once")
+    return np.concatenate([year, rows[:, 4:].reshape(len(year), -1)], axis=1)
 
 
 def months_of(years: np.ndarray) -> np.ndarray:
@@ -119,7 +141,7 @@ def read_variable(
     variable: ModelVariable, paths: Sequence[Path], geometry: xr.Dataset
 ) -> xr.Dataset:
     """One variable from its files, in canonical form, without the cells."""
-    found = [monthly(path, geometry) for path in paths]
+    found = [monthly(path, geometry, variable.categories) for path in paths]
     years = np.concatenate([y for y, _ in found])
     if np.unique(years).size != years.size:
         raise MipwrightError(
@@ -133,13 +155,16 @@ def read_variable(
     if variable.mask:
         attrs["mask"] = variable.mask
     values = np.concatenate([v for _, v in found])
+    over = (canonical.CATEGORY,) if variable.categories else ()
     ds = xr.Dataset(
         {
-            variable.name: ((canonical.TIME, canonical.CELL), values, attrs),
+            variable.name: ((canonical.TIME, *over, canonical.CELL), values, attrs),
             canonical.TIME_BOUNDS: ((canonical.TIME, canonical.BOUND), bounds),
         },
         coords={canonical.TIME: bounds[:, 0] + (bounds[:, 1] - bounds[:, 0]) // 2},
     ).sortby(canonical.TIME)
+    if variable.categories:
+        ds = ds.assign_coords({canonical.CATEGORY: list(variable.categories.values())})
     for name in (canonical.TIME, canonical.TIME_BOUNDS):
         ds[name].encoding = {"calendar": "standard"}
     return ds.assign({variable.name: ds[variable.name].chunk({canonical.TIME: 1})})

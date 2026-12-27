@@ -33,7 +33,8 @@ A dataset is on `lat` and `lon`, or on `cell`, never both.
 The canonical check itself accepts data without bounds or corners. Where the output needs them,
 the axis kind that finishes it refuses instead of guessing.
 
-The names in `category` are CMIP's, such as `pastures` for the axis `landuse`, not the model's short ones. Their order doesn't
+The names in `category` are CMIP's, such as `pastures` for the axis `landuse`, not the model's short ones. A stream's
+[`categories`](model-description.md#streams) say which is which. Their order doesn't
 matter: an output gets the order of its table. Where the table lists no names (`modelvegtype`, `soilpools`), the output
 has the names and the order that the reader gives.
 
