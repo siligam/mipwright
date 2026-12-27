@@ -1,6 +1,7 @@
 # AWI-ESM3 LR output (esm-hist runs). OpenIFS (outdata/oifs): most of it remapped by XIOS to a
 # regular 192 x 400 grid, the daily extremes on the native grid. FESOM2 + REcoM (outdata/fesom):
-# on the CORE3 mesh. File patterns are relative to the run's outdata.
+# on the CORE3 mesh. LPJ-GUESS (outdata/lpj_guess): text tables, on OpenIFS's native grid. File
+# patterns are relative to the run's outdata.
 # Facts written once, where they are true (ADR 0020): a stream is a set of files (grid, pattern,
 # frequency, accumulation); a variable is a quantity (units fixes, levels, the streams it is in).
 name: awiesm3-lr
@@ -19,6 +20,13 @@ grids:
     label: g235
     # The mean cell is 161.3 km across, just over the 160 km limit to 250 km. AWI keeps 100 km,
     # as the grid is registered in CMIP's model documentation (EMD).
+    nominal_resolution: 100 km
+    description: OpenIFS TCO95 native reduced Gaussian grid (40320 cells)
+  lpj_guess:  # the same cells, for LPJ-GUESS's text files, which have only the centres of those with
+    # land. The run file says which OpenIFS file to take the cells from (input.grids).
+    provider: openifs_cells
+    layout: unstructured
+    label: g235
     nominal_resolution: 100 km
     description: OpenIFS TCO95 native reduced Gaussian grid (40320 cells)
   core3:  # FESOM2 output (REcoM): nodes with corners in the files, level bounds from the mesh.
@@ -115,6 +123,14 @@ streams:
     grid: core3
     files: fesom/{variable}.fesom.{year}.nc
     frequency: day
+  # LPJ-GUESS, one text file per variable in a folder for each few years ({period}: its first and
+  # last day). The files don't say how a value was sampled.
+  lpj_mon:  # monthly means
+    grid: lpj_guess
+    files: lpj_guess/{period}/{variable}_monthly.out
+    frequency: mon
+    time_method: mean
+    reader: lpj_guess
 variables:
   2t:
     streams: [oifs_1m, oifs_1h, oifs_3h_pt]
@@ -352,3 +368,10 @@ variables:
   sivols:  # sea-ice volume, southern hemisphere
     streams: [fesom_mon]
     one_number_for: sh
+  # LPJ-GUESS. No units in the files; these are from its source (CMIPoutput.cpp).
+  cVeg:  # added up every day of the month
+    streams: [lpj_mon]
+    units: kg m-2
+  gpp:  # the month's sum over its seconds
+    streams: [lpj_mon]
+    units: kg m-2 s-1

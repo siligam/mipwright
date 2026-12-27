@@ -39,6 +39,8 @@ CASES = [
     ("ocean.volcello.ti-ol-hxy-sea.fx.glb", {"level_area": 2e8, "level_thickness": 5}, 1e9),
     ("ocean.masscello.ti-ol-hxy-sea.fx.glb", {"cell_thickness": 10}, 10300.0),
     ("seaIce.siconc.tavg-u-hxy-u.day.glb", {"a_ice": 0.25}, 25.0),
+    ("land.cVeg.tavg-u-hxy-lnd.mon.glb", {"cVeg": 12.5}, 12.5),  # already kg
+    ("land.gpp.tavg-u-hxy-lnd.mon.glb", {"gpp": 3e-8}, 3e-8),  # already kg a second
 ]
 
 

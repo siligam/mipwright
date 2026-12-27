@@ -78,6 +78,11 @@ The `fesom_mesh` grid provider reads the mesh files from the grid's `path` (whic
 takes level bounds and cells from it, and checks that the mesh's levels and centres match the
 file's. A mesh from another setup fails here, with a message that ends "(wrong mesh?)".
 
+Files can lack even more. LPJ-GUESS writes a row of text for each point with land, and nothing
+about the other cells or the corners. The `openifs_cells` provider takes both from a file of the
+atmosphere, which has the same cells. The reader puts each row into its cell and refuses a point
+that isn't the centre of one.
+
 The provider also gives the grid's `fields` (`cell_area`, `level_thickness`, ...) for recipes:
 alone for fixed fields, or together with variables.
 
@@ -113,7 +118,7 @@ your model stamps a mean at.
 By default, the files for a year are the stream's `files` pattern with `{year}` filled in, and
 the variable's name in the files for `{variable}`:
 `oifs/atm_remapped_1m_2t_1850-1850.nc`. That works whenever each file holds one calendar year,
-and it is all AWI-ESM3's means need.
+and it is all that XIOS's means need.
 
 !!! note "If `{year}` can't name a year's files"
     Some models name their files after a date, and setups differ in what that date is. With a
@@ -133,6 +138,9 @@ and it is all AWI-ESM3's means need.
     and adds it only if it holds snapshots and its last stamp lies in the year asked for. That
     file is never reported missing: a simulation's first year has none before it. The run cuts
     the steps it doesn't need.
+
+    LPJ-GUESS has a folder for each five years. Its reader looks for the folder whose first and last
+    year are around the year asked for.
 
 !!! success "The kit checks"
     `check_reader` reads every variable for every year you give it and checks:

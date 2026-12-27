@@ -1,0 +1,199 @@
+"""The LPJ-GUESS reader: the vegetation model's text tables to mipwright's canonical form.
+
+What LPJ-GUESS writes in AWI-ESM3 and what this reader does with it:
+
+- a folder for each few years (``19900101-19941231``), named by its first and last day. ``files``
+  finds the one that holds a year. ``{period}`` in a stream's ``files`` stands for it.
+- a file per variable, with a row for each point and year: ``Lon Lat Year Jan ... Dec``. The name
+  of the variable is in the file's name only. Another layout (daily values, land use or soil layers
+  in columns) is refused.
+- the rows are in no order that holds through the file, so each is placed by its own numbers.
+- only points with land are written. Each is the centre of a cell of OpenIFS's native grid, which
+  comes from the grid's geometry (``openifs_cells``). A point without a cell is an error, and a
+  cell without a point has a missing value.
+- each month is stamped in its middle and has its bounds, in the standard calendar.
+- there are no units and no time method in the files. The model description says both.
+
+A file is read when it is opened: five years are 8 to 14 MB of text.
+"""
+
+import re
+from collections.abc import Sequence
+from pathlib import Path
+
+import numpy as np
+import xarray as xr
+
+from mipwright import canonical
+from mipwright.errors import MipwrightError
+from mipwright.model import Geometry, ModelVariable
+from mipwright.units import resolve
+
+MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+MONTHLY = ("Lon", "Lat", "Year", *MONTHS)
+PERIOD = "{period}"
+FOLDER = re.compile(r"(\d{4})0101-(\d{4})1231")
+TOLERANCE = (
+    1e-3  # degrees. The text has 6 decimals, OpenIFS's centres are float32; cells are 0.9 apart
+)
+
+
+def table(path: Path) -> np.ndarray:
+    """The numbers of a file with monthly columns, a row for each point and year."""
+    try:
+        with path.open(encoding="ascii") as file:
+            header = tuple(file.readline().split())
+            if header != MONTHLY:
+                raise MipwrightError(
+                    "model",
+                    f"{path}: its columns are {' '.join(header) or 'missing'}; this reader knows "
+                    f"{' '.join(MONTHLY)}",
+                )
+            lines = file.readlines()
+            if not lines:
+                raise MipwrightError("model", f"{path}: has no rows")
+            rows = np.loadtxt(lines, ndmin=2)
+    except (OSError, ValueError) as err:
+        raise MipwrightError("model", f"can't read {path}: {err}") from err
+    if rows.shape[1] != len(MONTHLY):
+        raise MipwrightError(
+            "model", f"{path}: {rows.shape[1]} numbers in a row, the header has {len(MONTHLY)}"
+        )
+    if not np.isfinite(rows).all():
+        raise MipwrightError("model", f"{path}: has values that aren't numbers")
+    return rows
+
+
+def cells_of(points: np.ndarray, geometry: xr.Dataset, path: Path) -> np.ndarray:
+    """The index of the grid's cell for each of ``points`` (longitude, latitude)."""
+    lat, lon = (np.asarray(geometry[n].values, "float64") for n in (canonical.LAT, canonical.LON))
+    north = np.argsort(lat, kind="stable")
+    found = np.full(len(points), -1)
+    for row in np.unique(points[:, 1]):
+        near = north[slice(*np.searchsorted(lat[north], [row - TOLERANCE, row + TOLERANCE]))]
+        here = np.flatnonzero(points[:, 1] == row)
+        if near.size:
+            apart = np.abs((points[here, 0][:, None] - lon[near] + 180) % 360 - 180)
+            best = apart.argmin(axis=1)
+            fits = apart[np.arange(here.size), best] <= TOLERANCE
+            found[here[fits]] = near[best[fits]]
+    lost = points[found < 0]
+    if lost.size:
+        raise MipwrightError(
+            "model",
+            f"{path}: {len(lost)} of {len(points)} points are not the centre of a cell "
+            "(wrong grid?)",
+            tuple(f"longitude {x:g}, latitude {y:g}" for x, y in lost[:5]),
+        )
+    if np.unique(found).size != found.size:
+        raise MipwrightError("model", f"{path}: several points are in the same cell")
+    return found
+
+
+def monthly(path: Path, geometry: xr.Dataset) -> tuple[np.ndarray, np.ndarray]:
+    """The years in the file, and its values by month and cell."""
+    rows = table(path)
+    points, point = np.unique(rows[:, :2], axis=0, return_inverse=True)
+    years, year = np.unique(rows[:, 2].astype(int), return_inverse=True)
+    times = np.zeros((years.size, len(points)), int)
+    np.add.at(times, (year, point), 1)
+    if (times != 1).any():
+        raise MipwrightError(
+            "model",
+            f"{path}: {np.count_nonzero(times == 0)} points without a row for one of the years, "
+            f"{np.count_nonzero(times > 1)} with several",
+        )
+    values = np.full((years.size, len(MONTHS), geometry.sizes[canonical.CELL]), np.nan)
+    values[year, :, cells_of(points, geometry, path)[point]] = rows[:, 3:]
+    return years, values.reshape(-1, values.shape[-1])
+
+
+def months_of(years: np.ndarray) -> np.ndarray:
+    """First and last instant of each month of ``years``."""
+    first = (years[:, None] - 1970) * 12 + np.arange(len(MONTHS))
+    edges = np.stack([first.ravel(), first.ravel() + 1], axis=1)
+    return edges.astype("datetime64[M]").astype("datetime64[ns]")
+
+
+def read_variable(
+    variable: ModelVariable, paths: Sequence[Path], geometry: xr.Dataset
+) -> xr.Dataset:
+    """One variable from its files, in canonical form, without the cells."""
+    found = [monthly(path, geometry) for path in paths]
+    years = np.concatenate([y for y, _ in found])
+    if np.unique(years).size != years.size:
+        raise MipwrightError(
+            "model", f"{variable.name}: a year is in several files", tuple(map(str, paths))
+        )
+    bounds = months_of(years)
+    units = resolve(variable.name, None, variable.units, variable.units_correction)
+    attrs = {"units": units.units, "units_source": units.source, "units_note": units.note}
+    if variable.accumulated:
+        attrs[canonical.ACCUMULATED] = variable.accumulated
+    if variable.mask:
+        attrs["mask"] = variable.mask
+    values = np.concatenate([v for _, v in found])
+    ds = xr.Dataset(
+        {
+            variable.name: ((canonical.TIME, canonical.CELL), values, attrs),
+            canonical.TIME_BOUNDS: ((canonical.TIME, canonical.BOUND), bounds),
+        },
+        coords={canonical.TIME: bounds[:, 0] + (bounds[:, 1] - bounds[:, 0]) // 2},
+    ).sortby(canonical.TIME)
+    for name in (canonical.TIME, canonical.TIME_BOUNDS):
+        ds[name].encoding = {"calendar": "standard"}
+    return ds.assign({variable.name: ds[variable.name].chunk({canonical.TIME: 1})})
+
+
+class LpjGuessReader:
+    """Registered as ``lpj_guess`` under ``mipwright.readers``."""
+
+    name = "lpj_guess"
+
+    def files(self, variable: ModelVariable, directory: Path, year: int) -> list[Path]:
+        """The file in the folder whose years hold ``year`` (``FileFinder``)."""
+        before, found, after = variable.files.partition(PERIOD)
+        if not found:
+            raise MipwrightError(
+                "model", f"{variable.name}: files {variable.files!r} has no {PERIOD}"
+            )
+        parent, after = directory / before, after.lstrip("/")
+        folders = sorted(parent.iterdir()) if parent.is_dir() else []
+        named = [(FOLDER.fullmatch(f.name), f) for f in folders]
+        holding = [f for m, f in named if m and int(m[1]) <= year <= int(m[2])]
+        if len(holding) > 1:
+            raise MipwrightError(
+                "model", f"{variable.name}: {year} is in several folders", tuple(map(str, holding))
+            )
+        return [(holding[0] if holding else parent / f"<folder with {year}>") / after]
+
+    def read(
+        self, files: Sequence[Path], variables: Sequence[ModelVariable], geometry: Geometry
+    ) -> xr.Dataset:
+        """The variables on all cells of the grid, in canonical form."""
+        if canonical.CELL not in geometry.coords.dims:
+            raise MipwrightError(
+                "model",
+                "LPJ-GUESS's files have no cells; its grid needs the provider openifs_cells",
+            )
+        by_variable = {
+            v.name: (v, sorted(f for f in files if f.name == Path(v.files).name)) for v in variables
+        }
+        empty = sorted(name for name, (_, paths) in by_variable.items() if not paths)
+        if empty:
+            raise MipwrightError("model", f"no file is named like {', '.join(empty)}")
+        read = [
+            read_variable(v, paths, geometry.coords)
+            for _, (v, paths) in sorted(by_variable.items())
+        ]
+        try:
+            data = xr.merge(read, join="exact", compat="no_conflicts", combine_attrs="override")
+        except xr.AlignmentError as err:
+            raise MipwrightError(
+                "model", f"the files of {', '.join(sorted(by_variable))} don't have the same years"
+            ) from err
+        data = data.assign_coords({n: c.variable for n, c in geometry.coords.coords.items()})
+        return canonical.require(data, "the lpj_guess reader")
+
+
+READER = LpjGuessReader()
