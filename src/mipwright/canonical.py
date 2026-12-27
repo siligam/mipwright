@@ -10,6 +10,8 @@ names and quirks stop at the reader. The form, by role:
   ``lat_vertices`` and ``lon_vertices`` (``cell``, ``vertex``).
 - **vertical** (optional): dimension and coordinate ``level`` with ``units``, ``positive``
   (``up`` or ``down``) and ``level_kind`` (one of ``LEVEL_KINDS``); optional ``level_bounds``.
+- **categories** (optional): dimension and coordinate ``category``, the names of what the values
+  are for, such as land use types, as text and in CMIP's words. Their order doesn't matter.
 - **data variables**: every one has a non-empty ``units`` attribute. One that is only valid
   where a mask is true names it in ``mask``; the mask is a boolean variable ``mask_<name>``.
   One that is summed over each model step since the last output says over how long in
@@ -29,7 +31,7 @@ dtypes and coordinates only, never a data variable's values, so it is cheap on l
 >>> problems(ds)
 []
 >>> problems(ds.rename(lat="latitude"))
-["dimension 'latitude' is not canonical (known: bound, cell, lat, level, lon, time, vertex)", ...]
+["dimension 'latitude' is not canonical (known: bound, category, cell, lat, level, lon, ...]
 """
 
 from typing import Any
@@ -46,8 +48,9 @@ LON = "lon"
 CELL = "cell"
 VERTEX = "vertex"
 LEVEL = "level"
+CATEGORY = "category"
 BOUND = "bound"
-DIMS = frozenset({TIME, LAT, LON, CELL, VERTEX, LEVEL, BOUND})
+DIMS = frozenset({TIME, LAT, LON, CELL, VERTEX, LEVEL, CATEGORY, BOUND})
 LAYOUT_DIMS = {"regular": (LAT, LON), "unstructured": (CELL,)}
 """The horizontal dimensions of each layout."""
 HORIZONTAL = frozenset(d for dims in LAYOUT_DIMS.values() for d in dims)
@@ -176,7 +179,8 @@ def problems(ds: xr.Dataset) -> list[str]:
     for dim in sorted(str(d) for d in ds.dims):
         if dim not in DIMS:
             found.append(f"dimension {dim!r} is not canonical (known: {', '.join(sorted(DIMS))})")
-    found += _time(ds) + _horizontal(ds) + _degrees(ds) + _vertical(ds) + _variables(ds)
+    found += _time(ds) + _horizontal(ds) + _degrees(ds) + _vertical(ds) + _categories(ds)
+    found += _variables(ds)
     return found
 
 
@@ -261,6 +265,19 @@ def _vertical(ds: xr.Dataset) -> list[str]:
             f"{LEVEL_BOUNDS} has dimensions {ds[LEVEL_BOUNDS].dims}, expected (level, bound)"
         )
     return found
+
+
+def _categories(ds: xr.Dataset) -> list[str]:
+    if CATEGORY not in ds.dims:
+        return []
+    if CATEGORY not in ds.coords:
+        return [f"dimension {CATEGORY!r} has no coordinate (the names of the categories)"]
+    names = ds[CATEGORY].values.tolist()
+    if other := [n for n in names if not isinstance(n, str) or not n]:
+        return [f"{CATEGORY} needs a name for each category, has {', '.join(map(repr, other))}"]
+    if twice := sorted({n for n in names if names.count(n) > 1}):
+        return [f"{CATEGORY} has {', '.join(map(repr, twice))} more than once"]
+    return []
 
 
 def _variables(ds: xr.Dataset) -> list[str]:

@@ -376,6 +376,19 @@ def _blocks(var: xr.DataArray) -> Iterator[tuple[slice, ...]]:
     return itertools.product(*along)
 
 
+def names_along(ds: xr.Dataset, dim: str) -> list[str]:
+    """The names a file has for the places along a dimension without numbers, such as land use
+    types; none for any other dimension."""
+    if dim in ds.variables:
+        return []
+    for name in sorted(map(str, ds.variables)):
+        text = ds[name]
+        if text.dtype.kind == "S" and text.dims[:1] == (dim,):
+            rows = text.values.reshape(text.sizes[dim], -1)
+            return [b"".join(r.tolist()).decode("ascii", "replace").strip("\0 ") for r in rows]
+    return []
+
+
 def named_place(ds: xr.Dataset, name: str, place: tuple[int, ...]) -> str:
     """A place in a variable by its coordinates, else by its number along the dimension."""
     said = []
@@ -386,5 +399,7 @@ def named_place(ds: xr.Dataset, name: str, place: tuple[int, ...]) -> str:
             if " since " in str(ds[dim].attrs.get("units", "")):
                 one = xr.decode_cf(ds[[dim]].isel({dim: [i]}), decode_coords=False)
                 value = one[dim].dt.strftime("%Y-%m-%d %H:%M").item()
+        elif names := names_along(ds, str(dim)):
+            value = names[i]
         said.append(f"{dim} {value}")
     return ", ".join(said)

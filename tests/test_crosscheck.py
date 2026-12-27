@@ -52,6 +52,12 @@ def write(folder, name, values, edges, *, version="", units="K", **options):
             for n, numbers in (("latitude", lat), ("longitude", lon)):
                 ds.createVariable(n, "f8", (cell,))[:] = numbers
                 ds[n].standard_name = n
+        elif "names" in options:
+            dims = ("time", "landuse")
+            ds.createDimension("landuse", len(options["names"]))
+            ds.createDimension("strlen", 8)
+            text = np.array([n.encode() for n in options["names"]], "S8")
+            ds.createVariable("sector", "S1", ("landuse", "strlen"))[:] = netCDF4.stringtochar(text)
         elif values.ndim == 3:
             dims = ("time", "lat", "lon")
             for n, numbers in (("lat", options.get("lats", LATS)), ("lon", LONS)):
@@ -224,6 +230,22 @@ def test_a_list_of_cells_with_another_name(tmp_path):
     pair = one(tmp_path)
     assert pair.state == "differs"
     assert pair.where == "time 1850-01-16 12:00, ncells 1, at latitude -70, longitude 2"
+
+
+def test_categories_in_another_order(tmp_path):
+    days = rng.uniform(0, 1, (90, 2))
+    months = monthly(days)
+    write(tmp_path, "gppLut_tavg-u-hxy-multi_day_glb", days, DAYS, names=["pastures", "crops"])
+    mon = "gppLut_tavg-u-hxy-multi_mon_glb"
+    write(tmp_path, mon, months, MONTHS, names=["pastures", "crops"])
+    assert one(tmp_path).state == "ok"
+    write(tmp_path, mon, months, MONTHS, names=["crops", "pastures"])
+    pair = one(tmp_path)
+    assert pair.state == "failed"
+    assert "landuse is not the same in both: other names" in pair.problems[0]
+    months[0, 1] += 1
+    write(tmp_path, mon, months, MONTHS, names=["pastures", "crops"])
+    assert one(tmp_path).where == "time 1850-01-16 12:00, landuse crops"
 
 
 def test_a_hemisphere_sum_is_no_piece_of_the_global_one(tmp_path):

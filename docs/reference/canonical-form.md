@@ -12,6 +12,7 @@ Explained in [The canonical form](../concepts/canonical-form.md).
 | `lat`, `lon` | a regular grid |
 | `cell` | an unstructured grid |
 | `level` | vertical levels |
+| `category` | a list of names, such as land use types |
 | `bound` | the two ends of an interval |
 | `vertex` | the corners of a cell |
 
@@ -27,9 +28,14 @@ A dataset is on `lat` and `lon`, or on `cell`, never both.
 | `lat_vertices`, `lon_vertices` | `cell`, `vertex` | for a mesh | Cell corners in degrees. |
 | `level` | `level` | with levels | The levels, with the attributes below. |
 | `level_bounds` | `level`, `bound` | for depth levels | The top and bottom of each layer. |
+| `category` | `category` | with categories | The name of each category, as text. |
 
 The canonical check itself accepts data without bounds or corners. Where the output needs them,
 the axis kind that finishes it refuses instead of guessing.
+
+The names in `category` are CMIP's, such as `pastures` for the axis `landuse`, not the model's short ones. Their order doesn't
+matter: an output gets the order of its table. Where the table lists no names (`modelvegtype`, `soilpools`), the output
+has the names and the order that the reader gives.
 
 `level` has three attributes:
 

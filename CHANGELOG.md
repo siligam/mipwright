@@ -29,8 +29,11 @@ What is new:
 - AWI-ESM3: 19 monthly outputs of LPJ-GUESS, from its text files: carbon in vegetation, soil, litter and wood products,
   primary production, respiration, carbon from fires, and the net exchange with the atmosphere. The run file has to say
   where to find the cells of the grid: `input.grids`, `lpj_guess`, any OpenIFS file on the native grid.
-- The CMIP7 tables for land and land ice. mipwright knows every axis for 281 of their 415 outputs. The others need land use or
-  vegetation types, soil pools, soil layers, or a cut to Antarctica or Greenland.
+- The CMIP7 tables for land and land ice. mipwright knows every axis for 310 of their 415 outputs. The others need
+  soil layers, or a cut to Antarctica or Greenland.
+- Outputs with a list of names, such as `gppLut` for four land use types: also those for vegetation types and soil pools. A
+  reader gives the names in the new canonical dimension
+  [`category`](https://siligam.github.io/mipwright/reference/canonical-form/#dimensions), and they are matched by name.
 - For plugin authors: a stream in the model description can name its own
   [`reader`](https://siligam.github.io/mipwright/reference/model-description/#streams), for a part of the model that writes
   its files in another way than the rest.

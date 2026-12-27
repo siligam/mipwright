@@ -62,6 +62,7 @@ relative_humidity = "mipwright.recipe.air:RELATIVE_HUMIDITY"
 specific_humidity = "mipwright.recipe.air:SPECIFIC_HUMIDITY"
 
 [project.entry-points."mipwright.kinds"]
+category = "mipwright.kinds.category:KIND"
 depth = "mipwright.kinds.depth:KIND"
 pressure = "mipwright.kinds.pressure:KIND"
 regular_xy = "mipwright.kinds.regular_xy:KIND"

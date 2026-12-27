@@ -31,7 +31,7 @@ A reader that forgot to rename the time axis and to pass the units on would get:
 
 ```text
 [canonical] the xios reader returned a dataset that isn't canonical
-  - dimension 'time_counter' is not canonical (known: bound, cell, lat, level, lon, time, vertex)
+  - dimension 'time_counter' is not canonical (known: bound, category, cell, lat, level, lon, time, vertex)
   - 2t: no units
   - 2t: dimensions time_counter are not canonical
 ```

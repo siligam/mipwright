@@ -61,6 +61,16 @@ def canonical_data(*, levels=None, months=3, bounds=True, calendar="standard"):
     return ds
 
 
+LAND_USE = ("primary_and_secondary_land", "pastures", "crops", "urban")
+
+
+def with_categories(ds, names=LAND_USE):
+    """``ds`` with ``x`` for each of ``names``: the first as it was, the next 100 more, ..."""
+    x = xr.concat([ds["x"] + 100 * i for i in range(len(names))], "category")
+    x = x.transpose("time", ..., "category").assign_attrs(ds["x"].attrs)
+    return ds.assign(x=x).assign_coords(category=list(names))
+
+
 def native_data(cells=4, days=3, vertices=True):
     """Canonical daily data on a small unstructured mesh, with its corners."""
     ds = mesh(cells)

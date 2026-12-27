@@ -179,8 +179,8 @@ print(raw.mip.check(rsut))
 
 ```text
 atmos.rsut.tavg-u-hxy-u.mon.glb: native form, 5 problems
-  dimension 'axis_nbounds' is not canonical (known: bound, cell, lat, level, lon, time, vertex)
-  dimension 'time_counter' is not canonical (known: bound, cell, lat, level, lon, time, vertex)
+  dimension 'axis_nbounds' is not canonical (known: bound, category, cell, lat, level, lon, time, vertex)
+  dimension 'time_counter' is not canonical (known: bound, category, cell, lat, level, lon, time, vertex)
   time_counter_bounds: no units
   time_counter_bounds: dimensions axis_nbounds, time_counter are not canonical
   tisr: dimensions time_counter are not canonical

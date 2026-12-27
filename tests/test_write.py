@@ -9,10 +9,11 @@ import cftime
 import numpy as np
 import pytest
 import xarray as xr
-from helpers import LEVELS_HPA, canonical_data
+from helpers import LAND_USE, LEVELS_HPA, canonical_data, with_categories
 
 from mipwright import plugins
 from mipwright import write as write_module
+from mipwright.compare import named_place, names_along
 from mipwright.errors import MipwrightError
 from mipwright.finish import finish
 from mipwright.kinds import AxisKind
@@ -186,6 +187,25 @@ def test_written_files_pass_every_check_read_back(tmp_path, branded):
     assert path.relative_to(tmp_path).parts[:4] == ("MIP-DRS7", "CMIP7", "CMIP", "AWI")
     assert file_problems(path, spec, KINDS) == []
     assert [p.name for p in path.parent.iterdir()] == [path.name]  # no temporary left
+
+
+def test_categories_are_characters_in_the_file(tmp_path):
+    spec = compile_variable(
+        "land.gppLut.tavg-u-hxy-multi.mon.glb", horizontal="regular_xy", kinds=CLAIMS
+    )
+    data = with_categories(canonical_data(months=12))
+    data["x"].attrs = {"units": "kg m-2 s-1"}
+    ds = finish(data, spec, KINDS).dataset
+    path = write(ds, spec, ident(), GRID, KINDS, root=tmp_path, version="v20261220", now=NOW)
+    assert file_problems(path, spec, KINDS) == []
+    with xr.open_dataset(path, decode_cf=False) as raw:
+        assert raw["gppLut"].dims == ("time", "landuse", "lat", "lon")
+        assert raw["gppLut"].attrs["coordinates"] == "sector"
+        assert raw["sector"].dims == ("landuse", "strlen") and raw["sector"].dtype == "S1"
+        assert names_along(raw, "landuse") == list(LAND_USE)
+        assert named_place(raw, "gppLut", (0, 2, 0, 0)).startswith(
+            "time 1850-01-16 12:00, landuse crops, lat "
+        )
 
 
 def test_a_name_is_asked_of_esgvoc_once(monkeypatch):
