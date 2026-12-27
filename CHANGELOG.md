@@ -10,7 +10,7 @@ After any update, `mipwright status` and `mipwright run --missing` call the file
 out of date, because another version made them. Finish a set of outputs with the version you started
 it with, or write a new `output.version`.
 
-## Unreleased
+## 0.6.0 (2026-12-28)
 
 What you may have to change:
 
@@ -59,6 +59,9 @@ What is new:
   mipwright knows five of CMIP7's formulas. The one used so far with a real model is `p = ap + b*ps`.
 - AWI-ESM3: monthly temperature, humidity, cloud cover, cloud water and cloud ice on OpenIFS's 91 levels. The run file has
   to say where the table of the levels is: `input.grids`, `oifs_levels`, the file `vtable_L91` of the model's input.
+- AWI-ESM3: a run with files from before and after the year 2262 is written now. Before, it stopped with an error about
+  `DatetimeGregorian`, and so did snapshots from 2262 on. In Python, `Workbench` therefore
+  shows AWI-ESM3's times as `datetime64[us]`, not `datetime64[ns]`.
 - `run` warns if an output is for land, sea or ice only, but every cell of a global grid has a value
   ([Look at the values](https://siligam.github.io/mipwright/using/running/#look-at-the-values)).
 - A land mask from the model description, for models that write 0 over the sea. The grid says what the mask is made from,
@@ -79,8 +82,6 @@ What is new:
   its files in another way than the rest.
 - For plugin authors: a stream can say what the land use types, soil pools and the like in its files are in CMIP's names, with
   [`categories`](https://siligam.github.io/mipwright/reference/model-description/#streams).
-- AWI-ESM3: a run with files from before and after the year 2262 is written now. Before, it stopped with an error about
-  `DatetimeGregorian`, and so did snapshots from 2262 on.
 
 ## 0.5.0 (2026-12-26)
 
