@@ -7,8 +7,8 @@ mipwright is an early version: names and file formats can still change. The
 
 | Outputs | How far |
 |---|---|
-| 1226 | **Described.** mipwright knows every axis and can write the file, if a model provides the input. |
-| 155 of them | **Written from real output**, of AWI-ESM3, and checked with the official CMIP7 checker. |
+| 1236 | **Described.** mipwright knows every axis and can write the file, if a model provides the input. |
+| 157 of them | **Written from real output**, of AWI-ESM3, and checked with the official CMIP7 checker. |
 
 The checker looks at names, attributes and coordinates. It can't say whether the values are right.
 
@@ -21,14 +21,14 @@ The checker looks at names, attributes and coordinates. It can't say whether the
 | 22 ocean biogeochemistry | 10 monthly and 12 daily |
 | 11 ocean | cell area, volume, thickness and mass; sea surface height, daily and monthly; mean temperature and salinity, total volume |
 | 8 sea ice | sea-ice fraction, daily and monthly; area, extent and volume in each hemisphere |
-| 25 land | monthly: carbon in vegetation, soil and each of its three pools, below-ground litter, woody debris and wood products, and in all of them together; gross and net primary production, net ecosystem and net biome production; respiration of the soil, of the plants and of each of their parts; carbon from fires; gross and net primary production, and respiration of the plants and the soil, for each of four land use types; the area of each of these types |
+| 27 land | monthly: temperature and liquid water in each of 15 soil layers; carbon in vegetation, soil and each of its three pools, below-ground litter, woody debris and wood products, and in all of them together; gross and net primary production, net ecosystem and net biome production; respiration of the soil, of the plants and of each of their parts; carbon from fires; gross and net primary production, and respiration of the plants and the soil, for each of four land use types; the area of each of these types |
 
 The official CMIP7 checker finds nothing in them, except two known findings on the outputs for
 a latitude band ([ADR 0021](adr/0021-regions.md)).
 
 ## What it can describe
 
-The CMIP7 data request (v1.2.2.6) has 1969 outputs. For 1226 of them, mipwright knows every axis
+The CMIP7 data request (v1.2.2.6) has 1969 outputs. For 1236 of them, mipwright knows every axis
 and can write the file, if a model provides the input. For the others something is missing, and
 `diagnose` says what.
 
@@ -41,11 +41,11 @@ numbers are counted by a test, not by hand.</figcaption>
 | Outputs | What is missing |
 |---|---|
 | 282 | **The table.** The tables for atmosphere, ocean, ocean biogeochemistry, sea ice, land and land ice come with mipwright. Aerosol has 197 outputs, atmospheric chemistry 85. Some of these would also need a new axis. |
-| 277 | **Another axis or region.** Soil layers. Fields for Antarctica and Greenland. Zonal means and ocean basins, single sites, lines across a strait, satellite-like cloud diagnostics, climatologies. |
+| 267 | **Another axis or region.** Fields for Antarctica and Greenland. Zonal means and ocean basins, single sites, lines across a strait, satellite-like cloud diagnostics, climatologies. |
 | 173 | **Model levels.** The atmosphere's own hybrid levels need their coefficients in the file, and there is no axis kind for that yet. |
 | 11 | **A file name for the frequency.** Ocean outputs every ten years. The axes are known, but mipwright doesn't yet name such files; `diagnose` says so in its finish stage. |
 
-Most of the 1226 have never been tried with a real model.
+Most of the 1236 have never been tried with a real model.
 
 ## What it refuses on purpose
 
@@ -71,4 +71,4 @@ Most of the 1226 have never been tried with a real model.
 
 - The [open issues](https://github.com/siligam/mipwright/issues): the tables for aerosol and
   atmospheric chemistry, and the atmosphere's model levels. They wait for a model that needs them.
-- For land: an axis for soil layers, and more outputs of LPJ-GUESS, the vegetation model in AWI-ESM3.
+- For land: more outputs of LPJ-GUESS, the vegetation model in AWI-ESM3.

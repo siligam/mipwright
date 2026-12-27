@@ -7,6 +7,9 @@ from xios_files import native, variable
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 
+LAYERS = [f"Depth{n / 10:g}" for n in range(1, 16)]  # Depth0.1 ... Depth1 ... Depth1.5
+
+
 def write_cells(path, **grid):
     """An OpenIFS file on the native grid at ``path``, of one day, to take the cells from."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -23,9 +26,9 @@ def points(**grid):
 
 def write_lpj(outdata, name, land, value, *, period=(1850, 1854), years=None, places=4, **grid):
     """``name``'s file for ``period``. ``land``: the cells with land; ``value(year, month, cell)``
-    is what stands there. If the stream has categories, there is a row for each month and a column
-    for each category; its name in the file is the fourth argument. The rows are shuffled, always in
-    the same way."""
+    is what stands there. If the stream has categories, or the variable soil layers, there is a row
+    for each month and a column for each of them; its name in the file is the fourth argument. The
+    rows are shuffled, always in the same way."""
     first, last = period
     path = outdata / variable(name).files.format(period=f"{first}0101-{last}1231")
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -37,7 +40,7 @@ def write_lpj(outdata, name, land, value, *, period=(1850, 1854), years=None, pl
         for c in land
     ]
     wide = places + 6
-    if names := list(variable(name).categories):
+    if names := LAYERS if variable(name).level_kind else list(variable(name).categories):
         head += f"{'Mth':>5}"
         lines = [
             f"{row}{m:5d}" + "".join(f"{value(y, m, c, n):{wide}.{places}f}" for n in names)

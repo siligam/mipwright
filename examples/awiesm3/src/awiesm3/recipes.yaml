@@ -182,3 +182,6 @@ land.gppLut.tavg-u-hxy-multi.mon.glb: gppLut
 land.raLut.tavg-u-hxy-multi.mon.glb: raLut
 land.nppLut.tavg-u-hxy-multi.mon.glb: nppLut
 land.rhLut.tavg-u-hxy-multi.mon.glb: rhLut
+# In each layer of LPJ-GUESS's soil.
+land.tsl.tavg-sl-hxy-lnd.mon.glb: tsl
+land.mrsll.tavg-sl-hxy-lnd.mon.glb: mrsll

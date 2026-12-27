@@ -7,7 +7,7 @@ import pytest
 import xarray as xr
 from awiesm3.lpj_guess import READER
 from awiesm3.openifs_cells import OPENIFS_CELLS
-from lpj_files import points, write_cells, write_lpj
+from lpj_files import LAYERS, points, write_cells, write_lpj
 from test_run import runfile
 from xios_files import MODEL, variable
 
@@ -20,6 +20,7 @@ CVEG = "land.cVeg.tavg-u-hxy-lnd.mon.glb"
 GPP = "land.gpp.tavg-u-hxy-lnd.mon.glb"
 CSOILPOOLS = "land.cSoilPools.tavg-u-hxy-lnd.mon.glb"
 FRACLUT = "land.fracLut.tpt-u-hxy-u.mon.glb"
+TSL = "land.tsl.tavg-sl-hxy-lnd.mon.glb"
 GPPLUT = "land.gppLut.tavg-u-hxy-multi.mon.glb"
 LANDUSE = {"psl": 0.1, "crp": 0.2, "pst": 0.3, "urb": 0.4}  # in the order of the files
 
@@ -287,3 +288,83 @@ def test_a_run_writes_the_soil_pools_with_the_model_s_names(tmp_path):
         assert names == list(pools)
         want = [[value(1851, m, 9, n) for n in pools] for m in range(1, 13)]
         np.testing.assert_allclose(ds["cSoilPools"].values[:, :, 9], want, rtol=1e-6)
+
+
+def by_layer(year, month, cell, name):
+    return number(year, month, cell) + float(name.removeprefix("Depth")) / 1000
+
+
+def test_each_soil_layer_is_found_by_its_name(tmp_path):
+    path = write_lpj(tmp_path, "tsl", LAND, by_layer)
+    ds = read(tmp_path, path, name="tsl")
+    assert ds["tsl"].dims == ("time", "level", "cell") and ds["tsl"].shape == (60, 15, 32)
+    assert ds["level"].values.tolist() == [round(0.05 + n / 10, 2) for n in range(15)]
+    assert ds["level"].attrs == {"units": "m", "positive": "down", "level_kind": "depth"}
+    assert ds["level_bounds"].values[[0, 1, 14]].tolist() == [[0.0, 0.1], [0.1, 0.2], [1.4, 1.5]]
+    for n, name in enumerate(LAYERS):
+        want = [
+            [by_layer(y, m, c, name) for c in LAND] for y in range(1850, 1855) for m in range(1, 13)
+        ]
+        np.testing.assert_allclose(ds["tsl"].values[:, n][:, LAND], want, atol=1e-4)
+    assert np.isnan(np.delete(ds["tsl"].values, LAND, axis=2)).all()
+    # The same table with its layers from the bottom up.
+    rows = [line.split() for line in path.read_text().splitlines()]
+    path.write_text("\n".join(" ".join([*r[:4], *r[:3:-1]]) for r in rows) + "\n")
+    xr.testing.assert_identical(read(tmp_path, path, name="tsl"), ds)
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "said"),
+    [
+        ("Depth0.3", "Height.3", "its columns are not soil layers"),
+        ("Depth0.1", "Depth0.0", "its columns are not soil layers"),
+        ("Depth0.3", "Depth0.2", "its columns are"),
+        ("  Mth", "  Day", "its columns are Lon Lat Year Day Depth0.1"),
+    ],
+)
+def test_another_table_of_layers_is_refused(tmp_path, old, new, said):
+    path = write_lpj(tmp_path, "tsl", LAND, by_layer, period=(1850, 1850))
+    text = path.read_text()
+    assert old in text
+    path.write_text(text.replace(old, new, 1))
+    assert said in refused(tmp_path, path, name="tsl")
+
+
+def test_a_table_without_layers_is_refused(tmp_path):
+    path = write_lpj(tmp_path, "tsl", LAND, by_layer)
+    path.write_text(write_lpj(tmp_path, "cVeg", LAND, number).read_text())
+    assert "its columns are not soil layers" in refused(tmp_path, path, name="tsl")
+
+
+def test_files_with_different_layers_are_refused(tmp_path):
+    early = write_lpj(tmp_path, "tsl", LAND, by_layer)
+    late = write_lpj(tmp_path, "tsl", LAND, by_layer, period=(1855, 1859))
+    late.write_text(late.read_text().replace("Depth1.5", "Depth2.0", 1))
+    assert "different soil layers" in refused(tmp_path, early, late, name="tsl")
+
+
+def test_a_variable_with_layers_and_categories_is_refused(tmp_path):
+    path = write_lpj(tmp_path, "tsl", LAND, by_layer)
+    both = replace(variable("tsl"), categories={"psl": "primary_and_secondary_land"})
+    with pytest.raises(MipwrightError, match="categories or soil layers, not both"):
+        READER.read([path], [both], cells(tmp_path))
+
+
+def test_a_run_writes_the_soil_layers_with_their_bounds(tmp_path):
+    def value(year, month, cell, name):
+        return 270 + month + float(name.removeprefix("Depth"))
+
+    write_lpj(tmp_path / "outdata", "tsl", LAND, value)
+    given = {
+        "directory": "outdata",
+        "years": [1851, 1851],
+        "grids": {"lpj_guess": str(write_cells(tmp_path / "cells.nc"))},
+    }
+    [outcome] = run(RunFile.load(runfile(tmp_path, select=[TSL], input=given)))
+    assert outcome.error is None
+    with xr.open_dataset(outcome.path) as ds:
+        assert ds["tsl"].dims[:2] == ("time", "depth")
+        assert ds["depth"].attrs["positive"] == "down" and ds["depth"].attrs["units"] == "m"
+        assert ds["depth_bnds"].values[[0, 14]].tolist() == [[0.0, 0.1], [1.4, 1.5]]
+        want = [[value(1851, m, 9, n) for n in LAYERS] for m in range(1, 13)]
+        np.testing.assert_allclose(ds["tsl"].values[:, :, 9], want, rtol=1e-6)
