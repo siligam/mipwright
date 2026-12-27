@@ -46,10 +46,24 @@ wrong place. Explained in [Describing the model](../plugin/model.md).
 | `nominal_resolution` | yes | CMIP's class for the size of the cells, like `100 km` ([how to find it](../plugin/model.md#nominal-resolution)). |
 | `path` | no | Where the provider finds its files, such as a mesh directory. Leave it out when that differs by machine: the run file's [`input.grids`](run-file.md#input) says it. |
 | `description` | no | A sentence for the files' `grid` attribute. |
-| `levels` | no | What a generic CMIP7 level is on this grid, like `{olevel: depth_coord}`. |
+| `levels` | no | What a generic CMIP7 level is on this grid, like `{olevel: depth_coord}` in the ocean or `{alevel: alternate_hybrid_sigma}` for the atmosphere's model levels. The names are those of the CMIP7 coordinate table. |
 | `fields` | no | A list of what the provider gives besides coordinates, like `cell_area`. Recipes use them like variables, alone or together with some. |
+| `masks` | no | The parts of the grid that a variable's `mask` can name, like `land`: [below](#masks). |
 
 A field's name must be unique: not on two grids, and not also a variable.
+
+### `masks`
+
+A name for each mask, with what it is made from, like `{land: {variable: slt, above: 0}}`:
+
+| Key | Required | Value |
+|---|---|---|
+| `variable` | yes | One of `variables`, on this grid and without a mask of its own. `variable@stream` names the stream, which is needed if it is in several. |
+| `above` | one of the two | Cells with a larger value are inside. The limit itself is outside. |
+| `below` | one of the two | Cells with a smaller value are inside. The limit itself is outside. |
+
+A cell where the variable is missing is outside. The mask has to be the same at all time steps
+([ADR 0060](../adr/0060-a-mask-comes-from-a-variable.md)).
 
 ## `streams`
 
@@ -62,8 +76,10 @@ A stream is a set of files.
 | `frequency` | yes | `1hr`, `3hr`, `6hr`, `day`, `mon` or `yr`. Checked against the time steps read. |
 | `time_method` | no | `mean`, `point`, `maximum`, `minimum` or `sum`, when the files don't say. If neither says, `mean` is assumed and noted. If the two differ, that is an error. |
 | `accumulated` | no | The period a field is summed over: `1h`, `30min`, `3600s` or `1d`. |
+| `time_step` | no | The time step of the part of the model that wrote these files, like `1h` or `15min`, from its namelist. Means over exactly one step can make a maximum or minimum, and don't count as averages for `wind_speed` and the like ([ADR 0058](../adr/0058-the-models-time-step.md)). |
 | `reader` | no | The registered name of the reader for these files, if it isn't the one at the top. All inputs of an output need the same reader ([ADR 0053](../adr/0053-a-stream-can-name-its-reader.md)). |
 | `categories` | no | For files with a value for each land use type or the like: the model's name for each, and CMIP's, like `{crp: crops, pst: pastures}`. The data read must have exactly these ([ADR 0055](../adr/0055-a-stream-says-what-its-categories-are.md)). |
+| `level_terms` | for files on model levels | A recipe for each field in the formula of the levels, like ``{ps: time_mean(`sp@oifs_1h`)}``. An output needs exactly the fields of its formula ([ADR 0056](../adr/0056-levels-with-a-formula.md)). |
 
 ## `variables`
 
@@ -75,7 +91,7 @@ The key is the name recipes use.
 | `variable` | no | Its name in the files. Default: the key. |
 | `units` | no | Its units, when a file has none, or the scale when a file says only `1`. If a file has other units, that is an error. |
 | `units_correction` | no | Its units when the file is wrong: [below](#units_correction). |
-| `mask` | no | Where values are valid, like `sea`. The reader must then give a `mask_sea`. Masks are not applied yet, so an output that needs the variable is refused. |
+| `mask` | no | Where its values are valid: the name of one of its grid's [`masks`](#masks), like `land`. The run sets all other cells to missing. |
 | `missing_means` | no | What a missing value stands for: [below](#missing_means). |
 | `level_kind` | if it has levels | `pressure`, `depth`, `height` or `model`. |
 | `one_number_for` | if it has no cells | The region the model took a mean or sum over: `glb`, `nh`, `sh`, `30S-90S`, `ata` or `grl`. Only an output for the same region can use it ([ADR 0052](../adr/0052-numbers-the-model-has-made.md)). |

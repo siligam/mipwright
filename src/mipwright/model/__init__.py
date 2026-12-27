@@ -34,7 +34,8 @@ mipwright.errors.MipwrightError: [model] model 'x': 4 problems
   - variables.chl.streams: missing
 """
 
-from collections.abc import Callable, Mapping, Sequence
+import math
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from importlib.resources.abc import Traversable
 from pathlib import Path
@@ -57,8 +58,10 @@ STREAM_FACTS = (
     "frequency",
     "time_method",
     "accumulated",
+    "time_step",
     "reader",
     "categories",
+    "level_terms",
 )
 VARIABLE_FACTS = (
     "streams",
@@ -77,6 +80,40 @@ GRID_FACTS = ("provider", "layout", "label", "nominal_resolution")
 
 
 @dataclass(frozen=True)
+class Mask:
+    """Which cells of a grid a variable has values for, such as land (ADR 0060): those where the
+    model's ``variable`` is ``above`` a limit, or ``below`` one. The limit itself is outside.
+
+    >>> land = Mask("slt", above=0)
+    >>> land.rule, land.inside(xr.DataArray([0.0, 2.0, float("nan")])).values.tolist()
+    ('slt > 0', [False, True, False])
+    """
+
+    variable: str
+    above: float | None = None
+    below: float | None = None
+
+    def __post_init__(self) -> None:
+        if (self.above is None) == (self.below is None):
+            raise MipwrightError("model", f"mask from {self.variable}: one limit, above or below")
+
+    @property
+    def limit(self) -> float:
+        """The limit, whichever side is inside."""
+        [limit] = [x for x in (self.above, self.below) if x is not None]
+        return limit
+
+    @property
+    def rule(self) -> str:
+        """The mask in words."""
+        return f"{self.variable} {'<' if self.above is None else '>'} {self.limit:g}"
+
+    def inside(self, values: xr.DataArray) -> xr.DataArray:
+        """True where ``values`` are inside, False also where they are missing."""
+        return values < self.limit if self.above is None else values > self.limit
+
+
+@dataclass(frozen=True)
 class Grid:
     """A model grid. ``provider`` names the grid provider that builds its geometry (``in_file``:
     the coordinates are in the output files; ``fesom_mesh``: from FESOM mesh files at ``path``).
@@ -84,7 +121,8 @@ class Grid:
     of its cells (ADR 0031); ``description`` goes into the files' ``grid`` attribute. ``levels``
     names the coordinate entry of each generic level on this grid (``{olevel: depth_coord}`` for
     z-levels). ``fields`` names what the provider gives besides coordinates (``cell_area``):
-    recipes use them like variables, alone or together with some."""
+    recipes use them like variables, alone or together with some. ``masks``: the parts of the grid
+    that a variable's ``mask`` can name (``land``), and what each is made from (ADR 0060)."""
 
     name: str
     provider: str
@@ -95,6 +133,7 @@ class Grid:
     description: str | None = None
     levels: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
     fields: tuple[str, ...] = ()
+    masks: Mapping[str, Mask] = field(default_factory=lambda: MappingProxyType({}))
 
 
 @dataclass(frozen=True)
@@ -111,9 +150,12 @@ class Stream:
     """A set of files the model writes (an XIOS ``file_def``, an ICON ``output_nml``): on
     ``grid``, named by ``files`` (``{variable}`` is a variable's name in the files, ``{year}``
     the year), at ``frequency`` (``mon``, ``day``, ...). ``time_method`` and ``accumulated`` are
-    said here when they hold for every field in it. ``reader`` names the reader of these files
+    said here when they hold for every field in it. ``time_step`` is that of the model
+    part that wrote it (``15min``, ADR 0058). ``reader`` names the reader of these files
     where it isn't the model's (ADR 0053). ``categories`` is for files with a value for each land
-    use type or the like: the model's name for each, and CMIP's (``pst: pastures``, ADR 0055)."""
+    use type or the like: the model's name for each, and CMIP's (``pst: pastures``, ADR 0055).
+    ``level_terms`` is for files on levels with a formula: a recipe for each field in it
+    (``ps: time_mean(sp)``, ADR 0056)."""
 
     name: str
     grid: str
@@ -121,8 +163,10 @@ class Stream:
     frequency: str
     time_method: str | None = None
     accumulated: str | None = None
+    time_step: str | None = None
     reader: str | None = None
     categories: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
+    level_terms: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
 
 
 @dataclass(frozen=True)
@@ -147,6 +191,35 @@ class Quantity:
         return self.variable or self.name
 
 
+class _Names(Mapping[str, str]):
+    """Names by name, which can't change. It can be hashed and pickled, unlike a
+    ``MappingProxyType``.
+
+    >>> _Names({"a": "x", "b": "y"}) == {"b": "y", "a": "x"}, hash(_Names({})) == hash(_Names({}))
+    (True, True)
+    """
+
+    __slots__ = ("_pairs",)
+
+    def __init__(self, names: Mapping[str, str]) -> None:
+        self._pairs = dict(names)
+
+    def __getitem__(self, name: str) -> str:
+        return self._pairs[name]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._pairs)
+
+    def __len__(self) -> int:
+        return len(self._pairs)
+
+    def __hash__(self) -> int:
+        return hash(frozenset(self._pairs.items()))
+
+    def __repr__(self) -> str:
+        return repr(self._pairs)
+
+
 @dataclass(frozen=True)
 class ModelVariable:
     """One variable in one stream, as one output reads it (``ModelDescription.resolve``). Its
@@ -161,7 +234,11 @@ class ModelVariable:
     (``found``, the right ``units``, the ``reason``). It applies only while the file still says
     ``found``.
     ``accumulated``: the accumulation period (``1h``) for fields summed since the last output.
-    ``mask``: where the values are valid (``sea``); ``level_kind``: what its levels are.
+    ``time_step``: the model's time step (``1h``). A mean over a single one is the value of that
+    step (ADR 0058).
+    ``mask``: the mask of its grid that says where its values are valid (``land``). The run sets
+    the others to missing (ADR 0060); a reader has nothing to do for it.
+    ``level_kind``: what its levels are.
     ``time_method``: how it was sampled in time (``mean``, ``point``, ``maximum``, ``minimum``,
     ``sum``), for files that don't say (``mipwright.timemethod``, ADR 0015).
     ``missing_means``: what a missing value (the file's fill) stands for, with its reason
@@ -171,6 +248,10 @@ class ModelVariable:
     ``reader``: the name of the reader of its files, the stream's or else the model's (ADR 0053).
     ``categories``: the model's name for each category in the files, and CMIP's (ADR 0055). The
     reader gives CMIP's in the canonical ``category``.
+    ``level_terms``: the recipes of the fields in its levels' formula (ADR 0056). The run follows
+    them; a reader has nothing to do for them.
+
+    It can be a key of a cache and be sent to another process, both mappings included.
     """
 
     name: str
@@ -188,7 +269,13 @@ class ModelVariable:
     frequency: str | None = None
     one_number_for: str | None = None
     reader: str | None = None
-    categories: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
+    categories: Mapping[str, str] = field(default_factory=dict)
+    level_terms: Mapping[str, str] = field(default_factory=dict)
+    time_step: str | None = None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "categories", _Names(self.categories))
+        object.__setattr__(self, "level_terms", _Names(self.level_terms))
 
     @property
     def in_file(self) -> str:
@@ -269,14 +356,9 @@ class ModelDescription:
         return next((g for g in self.grids.values() if name in g.fields), None)
 
     def inputs(self) -> list[str]:
-        """Every name a recipe may use: the variables, ``variable@stream`` for a variable in
-        several streams, and the grids' fields."""
-        named = (
-            f"{v.name}@{s}"
-            for v in self.variables.values()
-            if len(v.streams) > 1
-            for s in v.streams
-        )
+        """Every name a recipe may use: the variables, ``variable@stream`` for each stream a
+        variable is in, and the grids' fields."""
+        named = (f"{v.name}@{s}" for v in self.variables.values() for s in v.streams)
         fields = (f for g in self.grids.values() for f in g.fields)
         return sorted({*self.variables, *named, *fields})
 
@@ -366,6 +448,8 @@ class ModelDescription:
             one_number_for=q.one_number_for,
             reader=stream.reader or self.reader,
             categories=stream.categories,
+            level_terms=stream.level_terms,
+            time_step=stream.time_step,
         )
 
     @classmethod
@@ -395,7 +479,7 @@ class ModelDescription:
                 g,
                 f"grids.{gname}.",
                 GRID_FACTS,
-                ("path", "description", "levels", "fields"),
+                ("path", "description", "levels", "fields", "masks"),
                 problems,
             )
             texts = (*GRID_FACTS, "path", "description")
@@ -414,6 +498,8 @@ class ModelDescription:
                 got.pop("levels")
             elif "levels" in got:
                 got["levels"] = MappingProxyType(dict(levels))
+            if "masks" in got:
+                got["masks"] = _masks(got["masks"], f"grids.{gname}.masks", problems)
             if "layout" in got and got["layout"] not in LAYOUTS:
                 problems.append(f"grids.{gname}.layout: {got['layout']!r}, one of {LAYOUTS}")
             elif set(GRID_FACTS) <= got.keys():
@@ -431,17 +517,29 @@ class ModelDescription:
                 rest,
                 where,
                 ("grid", "files", "frequency"),
-                ("time_method", "accumulated", "reader", "categories"),
+                STREAM_FACTS[3:],
                 problems,
             )
-            _text(got, where, [f for f in STREAM_FACTS if f != "categories"], problems)
+            mappings = ("categories", "level_terms")
+            _text(got, where, [f for f in STREAM_FACTS if f not in mappings], problems)
             if "categories" in got:
                 got["categories"] = _categories(got["categories"], f"{where}categories", problems)
-            if isinstance(got.get("accumulated"), str):
-                try:
-                    seconds(got["accumulated"], layer="model")
-                except MipwrightError as err:
-                    problems.append(f"{where}accumulated: {err.message}")
+            if "level_terms" in got:
+                terms = got["level_terms"]
+                if (
+                    not isinstance(terms, Mapping)
+                    or not terms
+                    or not all(isinstance(x, str) and x for kv in terms.items() for x in kv)
+                ):
+                    problems.append(f"{where}level_terms: expected a recipe for each term")
+                    terms = {}
+                got["level_terms"] = MappingProxyType(dict(terms))
+            for period in ("accumulated", "time_step"):
+                if isinstance(got.get(period), str):
+                    try:
+                        seconds(got[period], layer="model")
+                    except MipwrightError as err:
+                        problems.append(f"{where}{period}: {err.message}")
             if "frequency" in got and got["frequency"] not in FREQUENCIES:
                 problems.append(
                     f"{where}frequency: {got['frequency']!r}, one of {', '.join(FREQUENCIES)}"
@@ -504,6 +602,7 @@ class ModelDescription:
             elif not misplaced:
                 got["streams"] = tuple(names)
                 variables[vname] = Quantity(name=vname, **got)
+        problems += _mask_problems(grids, streams, variables)
         in_stream: dict[tuple[str, str], list[str]] = {}
         for q in variables.values():
             for sname in q.streams:
@@ -546,9 +645,9 @@ class ModelDescription:
 @dataclass(frozen=True)
 class Geometry:
     """A grid's geometry in canonical names: ``coords`` holds ``lat``, ``lon`` (and
-    ``lat_vertices``, ``lon_vertices``, ``level``, ``level_bounds`` when known) as coordinates
-    only; ``fields`` holds the grid's fields (``Grid.fields``) as data variables with units, on
-    the same dimensions."""
+    ``lat_vertices``, ``lon_vertices``, ``level``, ``level_bounds`` and the terms of the levels'
+    formula, ``level_term_<name>``, when known) as coordinates only; ``fields`` holds the grid's
+    fields (``Grid.fields``) as data variables with units, on the same dimensions."""
 
     layout: str
     coords: xr.Dataset
@@ -665,6 +764,66 @@ def _fill(data: Any, where: str, problems: list[str]) -> Fill | None:
     if not ok or not isinstance(value, int | float) or not isinstance(reason, str):
         return None
     return Fill(float(value), reason)
+
+
+def _masks(data: Any, where: str, problems: list[str]) -> Mapping[str, Mask]:
+    """Each mask of a grid, by name: a variable and one limit."""
+    if not (isinstance(data, Mapping) and data and all(isinstance(k, str) for k in data)):
+        problems.append(f"{where}: expected a mapping of names to a variable and its limit")
+        return MappingProxyType({})
+    masks = {}
+    for name, said in sorted(data.items()):
+        at = f"{where}.{name}"
+        if not isinstance(said, Mapping):
+            problems.append(f"{at}: expected a mapping with variable, and above or below")
+            continue
+        got = _fields(said, f"{at}.", ("variable",), ("above", "below"), problems)
+        _text(got, f"{at}.", ("variable",), problems)
+        limits = {k: got[k] for k in ("above", "below") if k in got}
+        wrong = [k for k, v in limits.items() if isinstance(v, bool) or not _finite(v)]
+        problems += [f"{at}.{k}: expected a number, got {limits[k]!r}" for k in wrong]
+        if len(limits) != 1:
+            problems.append(f"{at}: expected one limit, above or below, got {len(limits)}")
+        elif "variable" in got and not wrong:
+            masks[name] = Mask(got["variable"], **{k: float(v) for k, v in limits.items()})
+    return MappingProxyType(masks)
+
+
+def _finite(value: Any) -> bool:
+    return isinstance(value, int | float) and math.isfinite(value)
+
+
+def _mask_problems(
+    grids: Mapping[str, Grid], streams: Mapping[str, Stream], variables: Mapping[str, Quantity]
+) -> list[str]:
+    """Masks that can't work: made from a variable that isn't on their grid or has a mask itself,
+    or named by a variable whose grid has no such mask."""
+    problems = []
+    for grid in grids.values():
+        for name, mask in grid.masks.items():
+            where = f"grids.{grid.name}.masks.{name}.variable: {mask.variable!r}"
+            key, _, named = mask.variable.partition("@")
+            source = variables.get(key)
+            if source is None or (named and named not in source.streams):
+                problems.append(f"{where} is not a variable of the model")
+                continue
+            on = {streams[s].grid for s in ([named] if named else source.streams) if s in streams}
+            if on - {grid.name}:
+                problems.append(f"{where} is on grid {', '.join(sorted(on - {grid.name}))}")
+            if source.mask is not None:
+                problems.append(f"{where} has a mask itself")
+    for v in variables.values():
+        if v.mask is None:
+            continue
+        if v.one_number_for is not None:
+            problems.append(f"variables.{v.name}.mask: one number for a region has no cells")
+        for g in sorted({streams[s].grid for s in v.streams if s in streams}):
+            if g in grids and v.mask not in grids[g].masks:
+                known = ", ".join(sorted(grids[g].masks)) or "none"
+                problems.append(
+                    f"variables.{v.name}.mask: grid {g!r} has no mask {v.mask!r} (masks: {known})"
+                )
+    return problems
 
 
 def _categories(data: Any, where: str, problems: list[str]) -> Mapping[str, str]:

@@ -34,6 +34,24 @@ from types import MappingProxyType
 
 
 @dataclass(frozen=True)
+class TermSpec:
+    """A term of a vertical coordinate's formula (``ps`` in ``p = ap + b*ps``), from the tables
+    (ADR 0056). ``name`` is the formula's, ``out_name`` the file's. ``is_field``: it has a value
+    for each cell; otherwise ``on_levels`` says whether it has one for each level or just one.
+    ``bounds_name`` and ``bounds_long_name``: of its values at the edges of the levels."""
+
+    name: str
+    out_name: str
+    units: str | None = None
+    standard_name: str | None = None
+    long_name: str | None = None
+    is_field: bool = False
+    on_levels: bool = False
+    bounds_name: str | None = None
+    bounds_long_name: str | None = None
+
+
+@dataclass(frozen=True)
 class AxisSpec:
     """One axis of the output. ``kind`` names the kind module that finishes and checks it.
 
@@ -44,7 +62,8 @@ class AxisSpec:
     bounds of a scalar that stands for a layer (0 and 300 m for ``olayer300m``), as the table
     writes them (ADR 0028).
     ``table_axis``: the coordinate table's name for it (``plev19``). ``parts``: for the
-    horizontal plane, the latitude and longitude axes it is made of.
+    horizontal plane, the latitude and longitude axes it is made of. ``terms``: for levels with a
+    formula, its terms, without one that is the coordinate itself.
     """
 
     kind: str
@@ -58,6 +77,7 @@ class AxisSpec:
     attrs: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
     table_axis: str | None = None
     parts: tuple[AxisSpec, ...] = ()
+    terms: tuple[TermSpec, ...] = ()
 
     @property
     def is_scalar(self) -> bool:
@@ -74,6 +94,7 @@ class VariableSpec:
     is the data request's description of the output. ``region`` is the branded name's last
     part (``glb``, ``30S-90S``; ``mipwright.region``). ``realm`` is every realm the variable belongs
     to, its table's first (``atmos land``), as the ``realm`` global attribute lists them.
+    ``extreme_of_means``: for a maximum of means, how long each of them is (``1h``, ADR 0057).
     """
 
     name: str
@@ -91,11 +112,17 @@ class VariableSpec:
     missing_value: float | None = None
     region: str = "glb"
     realm: str | None = None
+    extreme_of_means: str | None = None
 
     @property
     def dimension_axes(self) -> tuple[AxisSpec, ...]:
         """The axes that are dimensions of the variable (not scalars), in spec order."""
         return tuple(a for a in self.axes if not a.is_scalar)
+
+    @property
+    def term_fields(self) -> tuple[TermSpec, ...]:
+        """The fields that the formula of its levels needs (``ps``), written with the variable."""
+        return tuple(t for a in self.axes for t in a.terms if t.is_field)
 
     def axis(self, kind: str) -> AxisSpec:
         """The axis of this kind; KeyError if there is none or more than one."""

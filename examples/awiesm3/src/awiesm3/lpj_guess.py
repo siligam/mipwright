@@ -22,14 +22,20 @@ What LPJ-GUESS writes in AWI-ESM3 and what this reader does with it:
   where the official checker accepts it, so this is only for what doesn't change within a month.
 - there are no units and no time method in the files. The model description says both.
 
-A file is read when it is opened: five years are 8 to 14 MB of text, with land use types 72 MB, with
-soil layers 115 MB.
+A table has to be read whole to know what is in it: five years are 8 to 14 MB of text, with land use
+types 72 MB, with soil layers 115 MB. So each file is read twice: when it is opened, one file after
+the other, to check it and to learn its years, and again when its values are needed. In between only
+the years are kept, so a long run needs little more memory than a short one.
 """
 
 import re
 from collections.abc import Sequence
+from functools import partial
 from pathlib import Path
 
+import cftime
+import dask
+import dask.array
 import numpy as np
 import xarray as xr
 
@@ -44,6 +50,7 @@ BY_MONTH = ("Lon", "Lat", "Year", "Mth")  # then a column for each category or s
 LAYER = re.compile(r"Depth(\d+(?:\.\d+)?)")
 PERIOD = "{period}"
 FOLDER = re.compile(r"(\d{4})0101-(\d{4})1231")
+NANOSECONDS = (1678, 2261)  # the first and last whole year of datetime64[ns]
 TOLERANCE = (
     1e-3  # degrees. The text has 6 decimals, OpenIFS's centres are float32; cells are 0.9 apart
 )
@@ -112,7 +119,7 @@ def monthly(
     if columns:
         rows = by_year(path, rows)
     points, point = np.unique(rows[:, :2], axis=0, return_inverse=True)
-    years, year = np.unique(rows[:, 2].astype(int), return_inverse=True)
+    years, year = np.unique(rows[:, 2].astype("int64"), return_inverse=True)
     times = np.zeros((years.size, len(points)), int)
     np.add.at(times, (year, point), 1)
     if (times != 1).any():
@@ -127,6 +134,25 @@ def monthly(
     return years, values.reshape(-1, *values.shape[2:])
 
 
+def values_again(
+    path: Path, geometry: xr.Dataset, columns: Sequence[str], years: np.ndarray
+) -> np.ndarray:
+    """The values of a file that was checked before (``monthly``), when they are needed."""
+    now, values = monthly(path, geometry, columns)
+    if not np.array_equal(now, years):
+        raise MipwrightError("model", f"{path}: has other years than when it was opened")
+    return values
+
+
+def opened(
+    path: Path, geometry: xr.Dataset, columns: Sequence[str]
+) -> tuple[np.ndarray, dask.array.Array]:
+    """The years in the file, and its values as a dask array of one chunk, read when needed."""
+    years, values = monthly(path, geometry, columns)
+    later = dask.delayed(partial(values_again, path, geometry, columns, years), pure=False)()
+    return years, dask.array.from_delayed(later, values.shape, values.dtype)
+
+
 def by_year(path: Path, rows: np.ndarray) -> np.ndarray:
     """Rows of one month (``Lon Lat Year Mth`` and the columns) as rows of one year: ``Lon Lat
     Year``, then all columns of January, all of February and so on."""
@@ -139,7 +165,16 @@ def by_year(path: Path, rows: np.ndarray) -> np.ndarray:
 
 
 def months_of(years: np.ndarray) -> np.ndarray:
-    """First and last instant of each month of ``years``."""
+    """First and last instant of each month of ``years``: numpy dates, or cftime ones if a year is
+    outside what numpy's nanoseconds can hold, as xarray does it for netCDF files."""
+    if years.min() < NANOSECONDS[0] or years.max() > NANOSECONDS[1]:
+        edges = [
+            [(y, m, 1), (y + m // 12, m % 12 + 1, 1)]
+            for y in years.tolist()
+            for m in range(1, len(MONTHS) + 1)
+        ]
+        dates = [[cftime.DatetimeGregorian(*day) for day in month] for month in edges]
+        return np.array(dates, dtype=object)
     first = (years[:, None] - 1970) * 12 + np.arange(len(MONTHS))
     edges = np.stack([first.ravel(), first.ravel() + 1], axis=1)
     return edges.astype("datetime64[M]").astype("datetime64[ns]")
@@ -179,7 +214,7 @@ def read_variable(
         raise MipwrightError(
             "model", f"{variable.name}: this reader takes categories or soil layers, not both"
         )
-    found = [monthly(path, geometry, tuple(ends or variable.categories)) for path in paths]
+    found = [opened(path, geometry, tuple(ends or variable.categories)) for path in paths]
     years = np.concatenate([y for y, _ in found])
     if np.unique(years).size != years.size:
         raise MipwrightError(
@@ -190,9 +225,7 @@ def read_variable(
     attrs = {"units": units.units, "units_source": units.source, "units_note": units.note}
     if variable.accumulated:
         attrs[canonical.ACCUMULATED] = variable.accumulated
-    if variable.mask:
-        attrs["mask"] = variable.mask
-    values = np.concatenate([v for _, v in found])
+    values = dask.array.concatenate([v for _, v in found])
     over = (canonical.LEVEL,) if ends else (canonical.CATEGORY,) if variable.categories else ()
     ds = xr.Dataset(
         {

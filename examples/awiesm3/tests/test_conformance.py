@@ -7,13 +7,21 @@ from dataclasses import replace
 import awiesm3
 from lpj_files import write_cells, write_lpj
 from xios_files import (
+    DAILY_NATIVE,
+    DAILY_REMAPPED,
+    FESOM_UNITS,
+    MODEL_LEVELS,
+    MONTHLY_NATIVE,
+    MONTHLY_REMAPPED,
     PLEV19,
     SUBDAILY_UNITS,
     mesh_diag,
+    model_levels,
     subdaily,
     write,
     write_fesom,
     write_native,
+    write_vtable,
 )
 
 from mipwright.conformance import (
@@ -28,13 +36,7 @@ from mipwright.conformance import (
 
 MODEL = awiesm3.model()
 YEARS = (1850, 1851)
-REMAPPED = {
-    "2t": ("K", {}),
-    "tisr": ("J m-2", {}),
-    "tsr": ("J m-2", {}),
-    "t": ("K", {"levels": PLEV19}),
-    "sp": ("Pa", {"value": 101325.0}),
-}
+ON_LEVELS = {name for name, v in MODEL.readable().items() if v.stream == "oifs_1m_pl"}
 
 
 def test_model_and_recipes_conform():
@@ -48,8 +50,16 @@ def test_every_grid_is_described():
 
 def test_reader_conforms_for_every_variable(tmp_path):
     for year in YEARS:
-        for name, (units, kwargs) in REMAPPED.items():
-            write(tmp_path, name, units, year=year, **kwargs)
+        for name, units in MONTHLY_REMAPPED.items():
+            levels = {"levels": PLEV19} if f"{name}@oifs_1m_pl" in ON_LEVELS else {}
+            write(tmp_path, name, units, year=year, **levels)
+        for name, units in MONTHLY_NATIVE.items():
+            write_native(tmp_path, name, units, year=year, monthly=True, operation="average")
+        for name, units in DAILY_REMAPPED.items():
+            levels = {"levels": PLEV19} if name.endswith("_pl") else {}
+            write(tmp_path, name, units, year=year, hours=24, month=None, **levels)
+        for name, units in DAILY_NATIVE.items():
+            write_native(tmp_path, name, units, year=year, operation="average")
         for name in ("tasmax", "tasmin"):
             write_native(tmp_path, name, year=year)
         write_native(tmp_path, "sfcWindmax", "m s-1", year=year)
@@ -59,9 +69,11 @@ def test_reader_conforms_for_every_variable(tmp_path):
                     write_lpj(tmp_path, name, [3, 9, 30], lambda *_: 1.5)
             elif name == "a_ice":  # as written: daily, a bare 1, ice-free nodes missing
                 write_fesom(tmp_path, name, "1", year=year, daily=True, missing=[2])
+            elif name in MODEL_LEVELS:
+                write_native(tmp_path, name, MODEL_LEVELS[name], year=year, **model_levels(name, 2))
             elif variable.grid == "core3":
                 correction = variable.units_correction
-                units = correction.found if correction else "mol m-3"
+                units = correction.found if correction else FESOM_UNITS.get(name, "mol m-3")
                 write_fesom(tmp_path, name, units, year=year)
             elif variable.frequency in ("1hr", "3hr", "6hr"):
                 units = SUBDAILY_UNITS[variable.in_file]
@@ -69,7 +81,12 @@ def test_reader_conforms_for_every_variable(tmp_path):
                     tmp_path, name, units, year=year, month=None, **subdaily(variable.stream)
                 )
     mesh = mesh_diag(tmp_path / "core3")
-    paths = {"core3": mesh, "lpj_guess": write_cells(tmp_path / "cells.nc")}
+    levels = write_vtable(tmp_path / "vtable_L2", [0.0, 2000.0, 0.0], [0.0, 0.5, 1.0])
+    paths = {
+        "core3": mesh,
+        "lpj_guess": write_cells(tmp_path / "cells.nc"),
+        "oifs_levels": levels,
+    }
     given = {n: replace(MODEL.grids[n], path=str(p)) for n, p in paths.items()}
     model = replace(MODEL, grids={**MODEL.grids, **given})
     results = check_reader(model, tmp_path, YEARS)
@@ -89,4 +106,7 @@ def test_definitions_to_review():
 
 def test_signs_to_review():
     review = sign_review(MODEL, awiesm3.recipes())
-    assert any(line.startswith("atmos.rsut.") for line in review)
+    listed = {line.split(".")[1] for line in review}
+    assert {"rsut", "hfds"} <= listed  # the table says which way is positive
+    assert {"wfo", "friver", "vsf", "mlotst", "evspsbl", "gpp"} <= listed  # only the name does
+    assert not {"tas", "tossq", "mlotstsq", "sos"} & listed

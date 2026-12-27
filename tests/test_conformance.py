@@ -12,11 +12,13 @@ import xarray as xr
 
 from mipwright.conformance import (
     READER_CHECKS,
+    _fixes_sign,
     check_model,
     check_reader,
     definition_review,
     factor_review,
     failures,
+    sign_review,
     time_review,
 )
 from mipwright.errors import MipwrightError
@@ -297,6 +299,46 @@ def test_the_same_words_spaced_differently_are_the_same(monkeypatch):
     name = "atmos.tas.tavg-h2m-hxy-u.mon"
     (tas,) = definitions({f"{name}.glb": "t", f"{name}.30S-90S": "t"})
     assert tas.count("    CMIP    Near-Surface Air Temperature: a mean. Of t") == 1
+
+
+# sign_review: the outputs whose sign CMIP fixes
+
+
+def test_signs_from_the_table_and_from_the_name():
+    found = replace(Plugins.installed(), readers={"toy": Toy(monthly)})
+    recipes = {
+        "atmos.hfss.tavg-u-hxy-u.mon.glb": "-t",
+        "atmos.pr.tavg-u-hxy-u.mon.glb": "t",
+        "atmos.tas.tavg-h2m-hxy-u.mon.glb": "t",
+        "ocean.friver.tavg-u-hxy-sea.mon.glb": "t",
+        "ocean.mlotstsq.tavg-u-hxy-sea.mon.glb": "t * t",
+    }
+    assert sign_review(MODEL, recipes, found=found) == [
+        "atmos.hfss.tavg-u-hxy-u.mon.glb: positive up: -t",
+        "atmos.pr.tavg-u-hxy-u.mon.glb: precipitation_flux: t",
+        "ocean.friver.tavg-u-hxy-sea.mon.glb: water_flux_into_sea_water_from_rivers: t",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("name", "fixed"),
+    [
+        ("sea_water_x_velocity", True),
+        ("sea_surface_wave_from_direction", True),
+        ("tendency_of_sea_ice_amount_due_to_basal_melting", True),
+        ("sea_floor_depth_below_geoid", True),
+        ("root_depth", True),
+        (
+            "integral_wrt_depth_of_sea_water_practical_salinity_expressed_as_salt_mass_content",
+            False,
+        ),
+        ("atmosphere_optical_thickness_due_to_convective_cloud", False),
+        ("square_of_sea_surface_height_above_geoid", False),
+        (None, False),
+    ],
+)
+def test_which_names_fix_a_sign(name, fixed):
+    assert _fixes_sign(name) is fixed
 
 
 # factor_review: dimensionless inputs whose scale is only assumed

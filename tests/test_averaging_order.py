@@ -33,10 +33,12 @@ def wind(freq: str, periods: int) -> xr.Dataset:
     )
 
 
-def warned(text, data, method="mean"):
+def warned(text, data, method="mean", time_step=None):
     recipe = parse(text, {"u", "v"}, FOUND.operations)
     methods = {n: Method(method, "file") for n in recipe.inputs}
-    return averaging_order(FOUND, cast(Needs, SimpleNamespace(recipe=recipe)), data, methods)
+    need = cast(Needs, SimpleNamespace(recipe=recipe))
+    steps = dict.fromkeys(recipe.inputs, time_step) if time_step else {}
+    return averaging_order(FOUND, need, data, methods, steps)
 
 
 HOURLY, DAILY, MONTHLY = wind("h", 48), wind("D", 4), wind("MS", 3)
@@ -95,6 +97,15 @@ def test_daily_maxima_are_not_told_to_average():
 def test_single_steps_are_fine(text):
     assert warned(text, HOURLY) == ()
     assert warned(text, wind("30min", 48)) == ()
+
+
+def test_the_models_time_step_counts_where_the_stream_says_it():
+    """ADR 0058: instead of the hour that is taken for a single step otherwise."""
+    assert warned(SPEED, HOURLY, time_step="1h") == ()
+    assert warned(SPEED, wind("3h", 8), time_step="3h") == ()
+    (warning,) = warned(SPEED, HOURLY, time_step="15min")
+    assert "each value of u, v is a time mean over 1 hour;" in warning
+    assert "if the model has means over a single time step (15min), average last" in warning
 
 
 def test_snapshots_are_fine_at_any_frequency():

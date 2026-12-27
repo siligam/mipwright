@@ -1,10 +1,101 @@
 # One recipe per CMIP7 output (branded name): only the science. Units, names, bounds and
 # attributes follow from the inputs and the CMOR tables.
 atmos.tas.tavg-h2m-hxy-u.mon.glb: "`2t`"
-atmos.rsut.tavg-u-hxy-u.mon.glb: deaccumulate(tisr - tsr)
 # The monthly mean of t holds values extrapolated below the ground; the monthly mean surface
 # pressure takes out most of them, not all: approximate (ADR 0025).
 atmos.ta.tavg-p19-hxy-air.mon.glb: above_surface(t, sp)
+# The same for these. CMIP7 asks for hus everywhere, below the ground too.
+atmos.ua.tavg-p19-hxy-air.mon.glb: above_surface(u, sp)
+atmos.va.tavg-p19-hxy-air.mon.glb: above_surface(v, sp)
+atmos.wap.tavg-p19-hxy-air.mon.glb: above_surface(w, sp)
+atmos.hus.tavg-p19-hxy-u.mon.glb: q
+# zg from the geopotential, divided by g (9.80665 m s-2). AWI publishes it on the native grid, but
+# there the surface pressure is only hourly, and a recipe can't take a monthly input next to an
+# average of hourly ones.
+atmos.zg.tavg-p19-hxy-air.mon.glb: scale(above_surface(z, sp), factor=0.10197162129779283, units="s2 m-1")
+# Monthly means that OpenIFS writes, each on the grid AWI publishes it on: first the regular one.
+atmos.ps.tavg-u-hxy-u.mon.glb: sp
+atmos.psl.tavg-u-hxy-u.mon.glb: msl
+atmos.ts.tavg-u-hxy-u.mon.glb: skt
+atmos.uas.tavg-h10m-hxy-u.mon.glb: "`10u`"
+atmos.vas.tavg-h10m-hxy-u.mon.glb: "`10v`"
+atmos.prw.tavg-u-hxy-u.mon.glb: tcwv
+atmos.clivi.tavg-u-hxy-u.mon.glb: tciw
+atmos.clwvi.tavg-u-hxy-u.mon.glb: tclw + tciw
+# The native grid.
+atmos.prc.tavg-u-hxy-u.mon.glb: prc
+atmos.evspsbl.tavg-u-hxy-u.mon.glb: evspsbl
+atmos.tauu.tavg-u-hxy-u.mon.glb: tauu
+atmos.tauv.tavg-u-hxy-u.mon.glb: tauv
+atmos.rls.tavg-u-hxy-u.mon.glb: rls
+atmos.rss.tavg-u-hxy-u.mon.glb: rss
+atmos.rldscs.tavg-u-hxy-u.mon.glb: rldscs
+atmos.rluscs.tavg-u-hxy-u.mon.glb: rluscs
+atmos.rsdscs.tavg-u-hxy-u.mon.glb: rsdscs
+atmos.rsuscs.tavg-u-hxy-u.mon.glb: rsuscs
+atmos.rsdt.tavg-u-hxy-u.mon.glb: rsdt
+atmos.rsut.tavg-u-hxy-u.mon.glb: rsut
+atmos.rsutcs.tavg-u-hxy-u.mon.glb: rsutcs
+atmos.rlut.tavg-u-hxy-u.mon.glb: rlut
+atmos.rlutcs.tavg-u-hxy-u.mon.glb: rlutcs
+atmos.rtmt.tavg-u-hxy-u.mon.glb: rsdt - rsut - rlut
+# These it writes only every hour (prsn every 3 hours), as means.
+atmos.pr.tavg-u-hxy-u.mon.glb: time_mean(pr)
+atmos.prsn.tavg-u-hxy-u.mon.glb: time_mean(prsn)
+atmos.clt.tavg-u-hxy-u.mon.glb: time_mean(clt)
+atmos.hfls.tavg-u-hxy-u.mon.glb: time_mean(hfls)
+atmos.hfss.tavg-u-hxy-u.mon.glb: time_mean(hfss)
+atmos.rlds.tavg-u-hxy-u.mon.glb: time_mean(rlds)
+atmos.rlus.tavg-u-hxy-u.mon.glb: time_mean(rlus)
+atmos.rsds.tavg-u-hxy-u.mon.glb: time_mean(rsds)
+atmos.rsus.tavg-u-hxy-u.mon.glb: time_mean(rsus)
+# Daily means, on the same grids. First the regular one; below the ground as for the monthly ones.
+atmos.tas.tavg-h2m-hxy-u.day.glb: "`2t`"
+atmos.ps.tavg-u-hxy-u.day.glb: sp
+atmos.psl.tavg-u-hxy-u.day.glb: msl
+atmos.uas.tavg-h10m-hxy-u.day.glb: "`10u`"
+atmos.vas.tavg-h10m-hxy-u.day.glb: "`10v`"
+atmos.ta.tavg-p19-hxy-air.day.glb: above_surface(t, sp)
+atmos.ua.tavg-p19-hxy-air.day.glb: above_surface(u, sp)
+atmos.va.tavg-p19-hxy-air.day.glb: above_surface(v, sp)
+atmos.zg.tavg-p19-hxy-air.day.glb: scale(above_surface(z, sp), factor=0.10197162129779283, units="s2 m-1")
+# CMIP7 asks for these two everywhere, daily wap too, unlike the monthly one.
+atmos.hus.tavg-p19-hxy-u.day.glb: q
+atmos.wap.tavg-p19-hxy-u.day.glb: w
+# The native grid.
+atmos.prw.tavg-u-hxy-u.day.glb: prw
+atmos.clivi.tavg-u-hxy-u.day.glb: clivi
+atmos.clwvi.tavg-u-hxy-u.day.glb: tclw + clivi
+atmos.prc.tavg-u-hxy-u.day.glb: prc
+atmos.rls.tavg-u-hxy-u.day.glb: rls
+atmos.rss.tavg-u-hxy-u.day.glb: rss
+atmos.rldscs.tavg-u-hxy-u.day.glb: rldscs
+atmos.rluscs.tavg-u-hxy-u.day.glb: rluscs
+atmos.rsdscs.tavg-u-hxy-u.day.glb: rsdscs
+atmos.rsuscs.tavg-u-hxy-u.day.glb: rsuscs
+atmos.rsdt.tavg-u-hxy-u.day.glb: rsdt
+atmos.rsut.tavg-u-hxy-u.day.glb: rsut
+atmos.rsutcs.tavg-u-hxy-u.day.glb: rsutcs
+atmos.rlut.tavg-u-hxy-u.day.glb: rlut
+atmos.rlutcs.tavg-u-hxy-u.day.glb: rlutcs
+# From the means of every hour (prsn every 3 hours).
+atmos.pr.tavg-u-hxy-u.day.glb: time_mean(pr)
+atmos.prsn.tavg-u-hxy-u.day.glb: time_mean(prsn)
+# CMIP7 asks for the highest hourly mean of the day here, not of a single model step.
+atmos.pr.tmax-u-hxy-u.day.glb: time_max(pr)
+atmos.clt.tavg-u-hxy-u.day.glb: time_mean(clt)
+atmos.hfls.tavg-u-hxy-u.day.glb: time_mean(hfls)
+atmos.hfss.tavg-u-hxy-u.day.glb: time_mean(hfss)
+atmos.rlds.tavg-u-hxy-u.day.glb: time_mean(rlds)
+atmos.rlus.tavg-u-hxy-u.day.glb: time_mean(rlus)
+atmos.rsds.tavg-u-hxy-u.day.glb: time_mean(rsds)
+atmos.rsus.tavg-u-hxy-u.day.glb: time_mean(rsus)
+# On the model's levels, native grid. The stream says which surface pressure goes with them.
+atmos.cl.tavg-al-hxy-u.mon.glb: time_mean(cl)
+atmos.cli.tavg-al-hxy-u.mon.glb: cli
+atmos.clw.tavg-al-hxy-u.mon.glb: clw
+atmos.hus.tavg-al-hxy-u.mon.glb: hus_ml
+atmos.ta.tavg-al-hxy-u.mon.glb: ta_ml
 atmos.tas.tmax-h2m-hxy-u.day.glb: tasmax
 atmos.tas.tmin-h2m-hxy-u.day.glb: tasmin
 atmos.sfcWind.tmax-h10m-hxy-u.day.glb: sfcWindmax
@@ -94,6 +185,9 @@ atmos.hurs.tavg-h2m-hxy-u.6hr.glb: "time_mean(relative_humidity(`2t@oifs_1h`, `2
 atmos.hurs.tavg-h2m-hxy-u.day.glb: "time_mean(relative_humidity(`2t@oifs_1h`, `2d@oifs_1h`))"
 atmos.hurs.tavg-h2m-hxy-u.mon.glb: "time_mean(relative_humidity(`2t@oifs_1h`, `2d@oifs_1h`))"
 atmos.hurs.tavg-h2m-hxy-u.mon.30S-90S: "time_mean(relative_humidity(`2t@oifs_1h`, `2d@oifs_1h`))"
+# The extremes of a day: exact, as each hourly mean is one step of the model (time_step).
+atmos.hurs.tmax-h2m-hxy-u.day.glb: "time_max(relative_humidity(`2t@oifs_1h`, `2d@oifs_1h`))"
+atmos.hurs.tmin-h2m-hxy-u.day.glb: "time_min(relative_humidity(`2t@oifs_1h`, `2d@oifs_1h`))"
 atmos.huss.tpt-h2m-hxy-u.1hr.glb: "specific_humidity(`2d@oifs_1h_pt`, `sp@oifs_1h_pt`)"
 atmos.huss.tpt-h2m-hxy-u.3hr.glb: "specific_humidity(`2d@oifs_3h_pt`, `sp@oifs_3h_pt`)"
 atmos.huss.tavg-h2m-hxy-u.6hr.glb: "time_mean(specific_humidity(`2d@oifs_1h`, `sp@oifs_1h`))"
@@ -142,6 +236,28 @@ ocean.masscello.tavg-ol-hxy-sea.mon.glb: scale(hnode, factor=1030, units="kg m-3
 # CMIP7 wants a global mean of zero in every step (ADR 0038).
 ocean.zos.tavg-u-hxy-sea.day.glb: ssh - global_mean(ssh, cell_area)
 ocean.zos.tavg-u-hxy-sea.mon.glb: time_mean(ssh - global_mean(ssh, cell_area))
+# The same height squared, so that zossq less the square of zos is the variance.
+ocean.zossq.tavg-u-hxy-sea.mon.glb: >-
+  time_mean((ssh - global_mean(ssh, cell_area)) * (ssh - global_mean(ssh, cell_area)))
+ocean.tos.tavg-u-hxy-sea.mon.glb: time_mean(sst)
+ocean.sos.tavg-u-hxy-sea.mon.glb: time_mean(sss)
+# Squares of the daily means, then averaged: the square of the monthly mean would lose the variance.
+ocean.tossq.tavg-u-hxy-sea.mon.glb: time_mean(sst * sst)
+ocean.sossq.tavg-u-hxy-sea.mon.glb: time_mean(sss * sss)
+ocean.mlotst.tavg-u-hxy-sea.mon.glb: time_mean(-MLD4)
+ocean.mlotstsq.tavg-u-hxy-sea.mon.glb: time_mean(MLD4 * MLD4)
+ocean.thetao.tavg-ol-hxy-sea.mon.glb: temp
+ocean.so.tavg-ol-hxy-sea.mon.glb: salt
+ocean.uo.tavg-ol-hxy-sea.mon.glb: unod
+ocean.vo.tavg-ol-hxy-sea.mon.glb: vnod
+ocean.sf6.tavg-ol-hxy-sea.mon.glb: sf6
+ocean.volcello.tavg-ol-hxy-sea.mon.glb: level_area * hnode
+# Fluxes into the ocean. Each factor is the density FESOM divided by (model.yaml).
+ocean.hfds.tavg-u-hxy-sea.mon.glb: -fh
+ocean.wfo.tavg-u-hxy-sea.mon.glb: scale(-fw, factor=1025, units="kg m-3")
+ocean.friver.tavg-u-hxy-sea.mon.glb: scale(runoff, factor=1000, units="kg m-3")
+# Salinity is changed in the ocean itself, so its reference density, as for masscello.
+ocean.vsf.tavg-u-hxy-sea.mon.glb: scale(virtsalt, factor=1030, units="kg m-3")
 # Sea ice from FESOM: a fraction (a_ice) to percent.
 seaIce.siconc.tavg-u-hxy-u.day.glb: a_ice
 seaIce.siconc.tavg-u-hxy-u.mon.glb: time_mean(a_ice)
@@ -185,3 +301,8 @@ land.rhLut.tavg-u-hxy-multi.mon.glb: rhLut
 # In each layer of LPJ-GUESS's soil.
 land.tsl.tavg-sl-hxy-lnd.mon.glb: tsl
 land.mrsll.tavg-sl-hxy-lnd.mon.glb: mrsll
+# OpenIFS's own land, on the native grid; missing over the sea.
+land.mrro.tavg-u-hxy-lnd.mon.glb: mrro
+land.mrros.tavg-u-hxy-lnd.mon.glb: mrros
+land.mrso.tavg-u-hxy-lnd.mon.glb: mrso
+landIce.snw.tavg-u-hxy-lnd.mon.glb: snw

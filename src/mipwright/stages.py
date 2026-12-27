@@ -9,7 +9,8 @@ evaluated and finished (``finish_output``). Each raises one ``MipwrightError`` w
 it found.
 """
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Generator, Iterable, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from math import prod
 from pathlib import Path
@@ -40,7 +41,7 @@ from mipwright.recipe.timemean import Periods
 from mipwright.runfile import RunFile
 from mipwright.spec import VariableSpec, vocab
 from mipwright.spec.compile import compile_variable
-from mipwright.units import Conversion, Unit, conversion, scale_assumption, to_cf
+from mipwright.units import Conversion, Unit, conversion, scale_assumption, seconds, to_cf
 from mipwright.write import GridIdentity, output_label, path, split, time_range
 
 
@@ -120,7 +121,9 @@ def model_with_grids(
 class Needs:
     """What one output needs from the model: its recipe, the model variables and grid fields it
     reads, and the one grid they are on. ``streams`` says, for each variable, which stream it is
-    read from and why (ADR 0020)."""
+    read from and why (ADR 0020). ``terms``: what each field in the formula of its levels needs, by
+    the term's name (ADR 0056). ``masks``: what each mask of its inputs is made from needs, by the
+    mask's name (ADR 0060)."""
 
     branded: str
     recipe: Recipe
@@ -128,6 +131,19 @@ class Needs:
     fields: tuple[str, ...]
     grid: Grid
     streams: Mapping[str, str] = field(default_factory=dict)
+    terms: Mapping[str, Needs] = field(default_factory=dict)
+    masks: Mapping[str, Needs] = field(default_factory=dict)
+
+    @property
+    def written(self) -> tuple[Needs, ...]:
+        """What the values in the file are made from: the output's own needs, then those of its
+        levels' terms."""
+        return (self, *self.terms.values())
+
+    @property
+    def parts(self) -> tuple[Needs, ...]:
+        """All that is read: ``written``, then what the masks are made from."""
+        return (*self.written, *(m for p in self.written for m in p.masks.values()))
 
     @property
     def readers(self) -> tuple[str, ...]:
@@ -145,7 +161,15 @@ def needs(
 ) -> Needs:
     """Stage recipe: parse the output's recipe, choose the stream each variable is read from
     (by the output's frequency, the fourth part of its branded name; ADR 0020), find its grid
-    and the plugins it needs."""
+    and the plugins it needs. The same for the fields in the formula of its levels (ADR 0056)."""
+    need = _own_needs(recipes, model, found, branded)
+    return replace(need, terms=_term_needs(need, model, found))
+
+
+def _own_needs(
+    recipes: Mapping[str, str], model: ModelDescription, found: Plugins, branded: str
+) -> Needs:
+    """What the output's own recipe needs, without the terms of its levels."""
     recipe = parse(recipes[branded], model.inputs(), found.operations)
     fields = tuple(n for n in recipe.inputs if model.field_grid(n))
     parts = branded.split(".")
@@ -161,7 +185,6 @@ def needs(
     if unchosen:
         raise MipwrightError("recipe", f"{branded}: no stream for an input", tuple(unchosen))
     variables = tuple(model.resolve(n, frequency) for n in chosen)
-    _refuse_masks(branded, {v.name: v.mask for v in variables})
     _check_region(branded, variables, fields)
     on = {v.grid for v in variables} | {g.name for f in fields if (g := model.field_grid(f))}
     if len(on) != 1:
@@ -176,6 +199,7 @@ def needs(
         fields,
         grid,
         {n: f"{s} ({why})" for n, (s, why) in chosen.items()},
+        masks=_mask_needs(branded, model, found, variables, grid),
     )
     if len(need.readers) > 1:
         raise MipwrightError(
@@ -193,6 +217,56 @@ def needs(
     if absent:
         raise MipwrightError("plugin", "; ".join(absent))
     return need
+
+
+def _mask_needs(
+    branded: str,
+    model: ModelDescription,
+    found: Plugins,
+    variables: Sequence[ModelVariable],
+    grid: Grid,
+) -> dict[str, Needs]:
+    """What the masks of the inputs are made from: a variable each, read through the same stage as
+    the output's own (ADR 0060). It has no mask itself, so this ends here."""
+    made = {}
+    for name in sorted({v.mask for v in variables if v.mask is not None}):
+        with _about(f"mask {name}"):
+            made[name] = _own_needs(
+                {branded: f"`{grid.masks[name].variable}`"}, model, found, branded
+            )
+    return made
+
+
+def _term_needs(need: Needs, model: ModelDescription, found: Plugins) -> dict[str, Needs]:
+    """What the fields in the formula of the inputs' levels need: each has a recipe on the inputs'
+    stream (``level_terms``), and goes through the same stage as the output's own."""
+    said = {v.stream: dict(v.level_terms) for v in need.variables if v.level_terms}
+    if not said:
+        return {}
+    recipes, *others = said.values()
+    if any(other != recipes for other in others):
+        raise MipwrightError(
+            "model",
+            f"{need.branded}: its inputs' streams give different level_terms",
+            tuple(f"{stream}: {terms}" for stream, terms in said.items()),
+        )
+    made = {}
+    for name, text in sorted(recipes.items()):
+        with _about(f"level term {name}"):
+            made[name] = _own_needs({need.branded: text}, model, found, need.branded)
+            if any(v.level_terms for v in made[name].variables):
+                raise MipwrightError("model", f"{text}: is on levels with a formula itself")
+    return made
+
+
+@contextmanager
+def _about(what: str) -> Generator[None]:
+    """Errors in here say that they are about ``what``: a term of the levels' formula, a mask."""
+    try:
+        yield
+    except MipwrightError as err:
+        said = f"{what}: {err.message}"
+        raise MipwrightError(err.layer, said, err.problems) from err
 
 
 def _check_region(branded: str, variables: Sequence[ModelVariable], fields: Sequence[str]) -> None:
@@ -221,19 +295,6 @@ def _check_region(branded: str, variables: Sequence[ModelVariable], fields: Sequ
         )
 
 
-def _refuse_masks(branded: str, masks: Mapping[str, str | None]) -> None:
-    """Refuse inputs that are valid only where a mask is true: nothing applies the mask yet, so
-    what the model wrote outside it would be written as data."""
-    masked = tuple(f"{n}: mask {m!r}" for n, m in sorted(masks.items()) if m is not None)
-    if masked:
-        raise MipwrightError(
-            "model",
-            f"{branded}: masks are not applied yet; the reader must leave out (set to missing) the "
-            "values that are not valid, and the model description must name no mask",
-            masked,
-        )
-
-
 def find_files(
     runfile: RunFile,
     found: Plugins,
@@ -241,19 +302,22 @@ def find_files(
     years: tuple[int, int] | None = None,
 ) -> dict[str, list[Path]]:
     """Stage files: each model variable's files for the run's years, or for ``years`` of them;
-    all must exist."""
+    all must exist. The variables of the levels' terms and of the masks too."""
     first, last = years or runfile.years
     by_variable = {}
-    for name in need.readers:
-        find = file_finder(found.readers[name])
-        by_variable |= {
-            v.name: list(  # each file once: a year's files may include one of the year before
-                dict.fromkeys(
-                    f for y in range(first, last + 1) for f in find(v, runfile.input_directory, y)
+    for part in need.parts:
+        for name in part.readers:
+            find = file_finder(found.readers[name])
+            by_variable |= {
+                v.name: list(  # each file once: a year's files may include one of the year before
+                    dict.fromkeys(
+                        f
+                        for y in range(first, last + 1)
+                        for f in find(v, runfile.input_directory, y)
+                    )
                 )
-            )
-            for v in need.variables
-        }
+                for v in part.variables
+            }
     missing = [f for f in _distinct(by_variable) if not f.is_file()]
     if missing:
         raise MipwrightError(
@@ -273,7 +337,8 @@ def read_inputs(
     calendar must be the description's (``canonical.calendar_problem``), the variables must be on
     the grid's cells or be one number (``check_layout``), have the categories that the description
     names (``check_categories``), and the grid must have as many cells as
-    its label is registered with (``check_cells``)."""
+    its label is registered with (``check_cells``). Last, a variable with a ``mask`` is set to
+    missing outside it (``masked``)."""
     geometry = found.grids[need.grid.provider].geometry(need.grid, None)
     absent = [f for f in need.fields if f not in geometry.fields]
     if absent:
@@ -283,12 +348,13 @@ def read_inputs(
         )
     if need.variables:
         [reader] = need.readers
-        data = found.readers[reader].read(_distinct(by_variable), need.variables, geometry)
+        names = {v.name for v in need.variables}  # not those of the levels' terms
+        own = _distinct({n: files for n, files in by_variable.items() if n in names})
+        data = found.readers[reader].read(own, need.variables, geometry)
         data = _with_fields(data, geometry, need)
     else:  # a fixed field: the grid is all there is
         data = _grid_only(geometry, need.fields)
     data = canonical.require(data, f"grid {need.grid.name!r} with fields")
-    _refuse_masks(need.branded, {v.name: data[v.name].attrs.get("mask") for v in need.variables})
     if problem := canonical.calendar_problem(data, model.calendar):
         raise MipwrightError("model", f"{need.branded}: {problem}")
     for v in need.variables:
@@ -303,7 +369,57 @@ def read_inputs(
     check_categories(need, data)
     if canonical.layout(data) is not None:
         check_cells(need, data)
+    return masked(model, found, need, by_variable, data)
+
+
+def masked(
+    model: ModelDescription,
+    found: Plugins,
+    need: Needs,
+    by_variable: Mapping[str, list[Path]],
+    data: xr.Dataset,
+) -> xr.Dataset:
+    """``data`` with each variable that has a ``mask`` missing outside it, lazily; the variable says
+    by which rule (ADR 0060). The mask itself is worked out here. It has to be the same at all time
+    steps, on the data's cells, and with some of them inside and some outside."""
+    for name, part in need.masks.items():
+        rule = need.grid.masks[name]
+        with _about(f"mask {name}"):
+            inside = _same_at_all_times(
+                rule.inside(read_inputs(model, found, part, by_variable)[rule.variable]), rule.rule
+            )
+        problems = [
+            f"{d}: a mask can only have the horizontal dimensions of its grid"
+            for d in map(str, inside.dims)
+            if d not in canonical.HORIZONTAL
+        ] or _elsewhere(inside, data)
+        count = int(inside.sum())
+        if count in (0, inside.size):
+            problems.append(f"{rule.rule} in {'all' if count else 'none'} of {inside.size} cells")
+        if problems:
+            raise MipwrightError(
+                "model", f"{need.branded}: mask {name} doesn't fit the data", tuple(problems)
+            )
+        where = xr.DataArray(inside.values, dims=inside.dims)  # by position, not by coordinate
+        said = f"{name}: {rule.rule}, {count} of {inside.size} cells"
+        for v in need.variables:
+            if v.mask == name:
+                attrs = {**data[v.name].attrs, "mask": said}
+                data[v.name] = data[v.name].where(where).assign_attrs(attrs)
     return data
+
+
+def _same_at_all_times(inside: xr.DataArray, rule: str) -> xr.DataArray:
+    """The mask, computed, without its time steps."""
+    if canonical.TIME not in inside.dims:
+        return inside.compute()
+    first = inside.isel({canonical.TIME: 0}, drop=True).compute()
+    changed = int((inside != first).any(canonical.TIME).sum())
+    if changed:
+        raise MipwrightError(
+            "model", f"{rule} changes in time in {changed} cells; a mask has to stay the same"
+        )
+    return first
 
 
 def check_layout(need: Needs, data: xr.Dataset) -> None:
@@ -513,18 +629,21 @@ def _day(t: Clock) -> str:
 class Timing:
     """What the time stage found: each input's time method and, for a recipe with
     ``time_mean`` (or ``time_max``, ``time_min``), the output periods (None otherwise).
-    ``warnings`` don't stop the output."""
+    ``from_means``: why each input that holds means could make a maximum or minimum, and what the
+    file doesn't say about it. ``warnings`` don't stop the output."""
 
     methods: dict[str, timemethod.Method]
     periods: Periods | None
     steps: dict[str, str] = field(default_factory=dict)
     warnings: tuple[str, ...] = ()
+    from_means: tuple[str, ...] = ()
 
 
 def check_time(found: Plugins, need: Needs, data: xr.Dataset, spec: VariableSpec) -> Timing:
     """Stage time: how each input with a time axis was sampled (the file's ``time_method``, else
     the model description's, else assumed ``mean``) fits the output's ``cell_methods``. Point
-    data has no time bounds: bounds on it mean the reader read it as a mean (ADR 0015). A recipe
+    data has no time bounds: bounds on it mean the reader read it as a mean (ADR 0015). Some means
+    can make a maximum or minimum (``means_for_extremes``). A recipe
     with ``time_mean`` gets its periods from the time bounds here, so a gap or a partial month
     is refused before any value is computed (ADR 0017). First, each input's time steps are as
     long as its stream's frequency says (ADR 0020), and at the output's frequency, unless the
@@ -543,26 +662,134 @@ def check_time(found: Plugins, need: Needs, data: xr.Dataset, spec: VariableSpec
             "them as means",
             tuple(sorted(n for n, m in methods.items() if m.method == "point")),
         )
-    timemethod.fits(need.branded, methods, spec.cell_methods)
+    single = single_steps(need, data)
+    as_good, from_means = means_for_extremes(need, data, spec, methods, single)
+    timemethod.fits(need.branded, methods, spec.cell_methods, as_good)
     check_frequency(found, need, data, spec)
     periods = time_periods(need.recipe, data, found.operations, spec.frequency)
-    return Timing(methods, periods, steps, averaging_order(found, need, data, methods))
+    step = {v.name: v.time_step for v in need.variables if v.time_step and v.name in methods}
+    warnings = averaging_order(found, need, data, methods, step)
+    return Timing(methods, periods, steps, warnings, from_means)
 
 
 LONGEST_SINGLE_STEP = 3600.0
 """Seconds. A mean over at most this long is taken for a single model step, which is as good as an
-instantaneous value. Files don't say how long a model's step is: where it is shorter, an hourly mean
-is an average of several steps, and passes without a warning (ADR 0030)."""
+instantaneous value, unless the stream says how long the model's step is (``time_step``, ADR 0058).
+Files don't: where it is shorter, an hourly mean is an average of several steps, and passes without
+a warning (ADR 0030)."""
+
+
+def _step_seconds(data: xr.Dataset) -> np.ndarray | None:
+    """How long each time step is, by the time bounds; None without bounds or steps."""
+    if canonical.TIME_BOUNDS not in data or not data.sizes[canonical.TIME]:
+        return None
+    edges = as_seconds(np.asarray(data[canonical.TIME_BOUNDS].values))
+    return edges[:, 1] - edges[:, 0]
+
+
+def single_steps(need: Needs, data: xr.Dataset) -> dict[str, str]:
+    """The inputs whose every value covers exactly one time step of the model, with that step, where
+    the stream says how long it is (ADR 0058). A value can't cover less than a step: then one of the
+    two is wrong."""
+    found = _step_seconds(data)
+    if found is None:
+        return {}
+    single, problems = {}, []
+    for v in need.variables:
+        if v.time_step is None or canonical.TIME not in data[v.name].dims:
+            continue
+        step = seconds(v.time_step, layer="model")
+        if found.min() < step - 0.1:
+            problems.append(
+                f"{v.name}: stream {v.stream} has time_step {v.time_step}, and values over "
+                f"{_duration(found.min(), found.min())}"
+            )
+        elif found.max() <= step + 0.1:
+            single[v.name] = v.time_step
+    if problems:
+        raise MipwrightError(
+            "model",
+            f"{need.branded}: values over less than one time step of the model; time_step or the "
+            "time bounds are wrong",
+            tuple(problems),
+        )
+    return single
+
+
+def means_for_extremes(
+    need: Needs,
+    data: xr.Dataset,
+    spec: VariableSpec,
+    methods: Mapping[str, timemethod.Method],
+    single: Mapping[str, str],
+) -> tuple[frozenset[str], tuple[str, ...]]:
+    """The inputs that hold means and can still make this maximum or minimum, and what to note about
+    it. The highest of some means is lower than the true maximum, with two exceptions. CMIP asks for
+    the highest mean itself, over a length the spec gives (ADR 0057). Or each mean is a single time
+    step of the model, so it is that step's maximum as well (ADR 0058)."""
+    want = timemethod.output_method(spec.cell_methods)
+    if want not in ("maximum", "minimum"):
+        return frozenset(), ()
+    means = sorted(n for n, m in methods.items() if m.method == "mean")
+    if spec.extreme_of_means is None:
+        good = [n for n in means if n in single]
+        return frozenset(good), tuple(
+            f"{n}: each mean is a single time step of the model (time_step {single[n]}), so it is "
+            "the value of that step"
+            for n in good
+        )
+    asked = f"this output is the {want} of means over {spec.extreme_of_means}"
+    length = seconds(spec.extreme_of_means, layer="spec")
+    found = _step_seconds(data)
+    if means and (found is None or np.abs(found - length).max() > 0.1):
+        has = "no time bounds" if found is None else _duration(found.min(), found.max())
+        raise MipwrightError(
+            "model",
+            f"{need.branded}: {asked} (ADR 0057), and other means give another number; read a "
+            "stream with means that long",
+            tuple(f"{n}: {has}" for n in means),
+        )
+    return frozenset(means), (
+        *(f"{n}: means over {spec.extreme_of_means}; {asked}" for n in means),
+        *(
+            f"{n}: the file doesn't say what each {want} is of; {asked}"
+            for n, m in sorted(methods.items())
+            if m.method == want
+        ),
+    )
+
+
+def _duration(low: float, high: float) -> str:
+    """``28 to 31 days``, for lengths in seconds.
+
+    >>> _duration(3600.0, 3600.0), _duration(900.0, 900.0), _duration(28 * 86400.0, 31 * 86400.0)
+    ('1 hour', '15 minutes', '28 to 31 days')
+    """
+    units = ((86400.0, "day"), (3600.0, "hour"), (60.0, "minute"))
+    size, unit = next((u for u in units if high >= u[0]), (1.0, "second"))
+    low, high = low / size, high / size
+    span = f"{high:g}" if round(low, 4) == round(high, 4) else f"{low:g} to {high:g}"
+    return f"{span} {unit}{'s' * (span != '1')}"
 
 
 def averaging_order(
-    found: Plugins, need: Needs, data: xr.Dataset, methods: Mapping[str, timemethod.Method]
+    found: Plugins,
+    need: Needs,
+    data: xr.Dataset,
+    methods: Mapping[str, timemethod.Method],
+    time_step: Mapping[str, str] | None = None,
 ) -> tuple[str, ...]:
     """Warnings where an operation that is not linear works on averages: the speed of the mean wind
     is not the mean speed (ADR 0030). Either the recipe averages inside the operation, or the
-    model wrote the input as a mean, maximum, minimum or sum over more than a single step. Not
-    refused: monthly means may be all there is."""
-    longest = _longest_steps(data)
+    model wrote the input as a mean, maximum, minimum or sum over more than a single step: the
+    model's own where the stream says it (``time_step``), else an hour. Not refused: monthly means
+    may be all there is."""
+    lengths = _step_seconds(data)
+    declared = time_step or {}
+    limit = {
+        n: seconds(declared[n], layer="model") if n in declared else LONGEST_SINGLE_STEP
+        for n in methods
+    }
     warnings = []
     over_time = _over_time(found, need)
     for use in non_linear_uses(need.recipe, found.operations):
@@ -579,36 +806,25 @@ def averaging_order(
                 f"linear, so the result is not the time {made} of {op}; take it last: "
                 f"{over_time[0]}({op}(...))"
             )
-        if longest is None:
+        if lengths is None:
             continue
         for method in sorted({m.method for m in methods.values()} - {"point"}):
-            names = [n for n in use.inputs if n in methods and methods[n].method == method]
+            names = [
+                n
+                for n in use.inputs
+                if n in methods and methods[n].method == method and lengths.max() > limit[n] + 0.1
+            ]
             if not names:
                 continue
-            instead = f"; if the model has means over an hour or less, {last}"
+            steps = sorted({declared[n] for n in names if n in declared})
+            short = f"a single time step ({', '.join(steps)})" if steps else "an hour or less"
+            instead = f"; if the model has means over {short}, {last}"
             warnings.append(
                 f"{op}: in the files, each value of {', '.join(names)} is a time {method} over "
-                f"{longest}; {op} is not linear, so the result is not the time {method} of {op}"
-                + (instead if method == "mean" else "")
+                f"{_duration(lengths.min(), lengths.max())}; {op} is not linear, so the "
+                f"result is not the time {method} of {op}" + (instead if method == "mean" else "")
             )
     return tuple(warnings)
-
-
-def _longest_steps(data: xr.Dataset) -> str | None:
-    """How long the time steps are, by their bounds, when one is longer than a single model step
-    (``LONGEST_SINGLE_STEP``); else None. Data without time bounds is instantaneous, or refused
-    later."""
-    if canonical.TIME_BOUNDS not in data or not data.sizes[canonical.TIME]:
-        return None
-    edges = as_seconds(np.asarray(data[canonical.TIME_BOUNDS].values))
-    seconds = edges[:, 1] - edges[:, 0]
-    low, high = float(seconds.min()), float(seconds.max())
-    if high <= LONGEST_SINGLE_STEP + 0.1:
-        return None
-    size, unit = (86400.0, "day") if high >= 86400 else (3600.0, "hour")
-    low, high = low / size, high / size
-    span = f"{high:g}" if round(low, 4) == round(high, 4) else f"{low:g} to {high:g}"
-    return f"{span} {unit}{'s' * (span != '1')}"
 
 
 def check_steps(need: Needs, data: xr.Dataset) -> dict[str, str]:
@@ -763,8 +979,25 @@ def over_time_summary(periods: Periods | None) -> dict[str, dict[str, Any]]:
 
 def compile_spec(found: Plugins, need: Needs) -> VariableSpec:
     """Stage spec: what CMIP asks for the output, with the horizontal kind of the grid's layout
-    (as the model description declares it, so no file is read)."""
-    return spec_on(found, need.branded, need.grid.layout, need.grid.levels)
+    (as the model description declares it, so no file is read). The streams give the fields that
+    the formula of its levels has, and no others."""
+    spec = spec_on(found, need.branded, need.grid.layout, need.grid.levels)
+    asked = {t.name for t in spec.term_fields}
+    problems = [
+        f"no recipe for {name}; it belongs on the stream: level_terms: {{{name}: ...}}"
+        for name in sorted(asked - need.terms.keys())
+    ]
+    problems += [
+        f"{name}: the output's levels have no such field"
+        for name in sorted(need.terms.keys() - asked)
+    ]
+    if problems:
+        raise MipwrightError(
+            "model",
+            f"{need.branded}: level_terms don't fit the formula of its levels",
+            tuple(problems),
+        )
+    return spec
 
 
 def spec_on(found: Plugins, branded: str, layout: str, levels: Mapping[str, str]) -> VariableSpec:
@@ -799,20 +1032,111 @@ def check_units(
     return units, convert, assumed
 
 
+@dataclass(frozen=True)
+class LevelTerm:
+    """A field in the formula of an output's levels (``ps``), taken through the stages: ``data`` as
+    it was read, ``value`` as its recipe makes it (ADR 0056)."""
+
+    data: xr.Dataset
+    timing: Timing
+    value: xr.Dataset
+
+
+def level_terms(
+    runfile: RunFile,
+    model: ModelDescription,
+    found: Plugins,
+    need: Needs,
+    by_variable: Mapping[str, list[Path]],
+    spec: VariableSpec,
+) -> dict[str, LevelTerm]:
+    """The fields in the formula of the output's levels, each by itself through the stages from read
+    to evaluate, at the output's frequency and with its time method. Empty for other outputs."""
+    made = {}
+    for name, part in need.terms.items():
+        with _about(f"level term {name}"):
+            data = check_years(runfile, part, read_inputs(model, found, part, by_variable))
+            timing = check_time(found, part, data, spec)
+            value = evaluate(
+                part.recipe,
+                data,
+                found.operations,
+                canonical.LEVEL_TERM + name,
+                spec.frequency,
+                timing.periods,
+            )
+            made[name] = LevelTerm(data, timing, value)
+    return made
+
+
 def finish_output(
-    found: Plugins, need: Needs, data: xr.Dataset, spec: VariableSpec, timing: Timing
+    found: Plugins,
+    need: Needs,
+    data: xr.Dataset,
+    spec: VariableSpec,
+    timing: Timing,
+    terms: Mapping[str, LevelTerm] | None = None,
 ) -> Finished:
     """Stage finish: evaluate the recipe and finish the result; every check runs. ``timing`` is
-    the time stage's result: its output periods are not worked out again."""
+    the time stage's result: its output periods are not worked out again. ``terms``: the fields in
+    the formula of its levels (``level_terms``)."""
     result = evaluate(
         need.recipe, data, found.operations, spec.out_name, spec.frequency, timing.periods
     )
+    for name, term in (terms or {}).items():
+        with _about(f"level term {name}"):
+            result = _with_term(result, canonical.LEVEL_TERM + name, term.value, need.branded)
     return finish(result, spec, found.kinds)
+
+
+SAME_PLACE = 1e-3
+"""Degrees: the most that the cells of a mask or of a field in the levels' formula may be off the
+output's."""
+
+
+def _elsewhere(field: xr.DataArray, result: xr.Dataset) -> list[str]:
+    """How the dimensions and the cells of ``field`` differ from those of ``result``."""
+    problems = []
+    for dim in map(str, field.dims):
+        if result.sizes.get(dim) != field.sizes[dim]:
+            problems.append(f"{dim}: {field.sizes[dim]}, the output has {result.sizes.get(dim, 0)}")
+    for coord in (canonical.LAT, canonical.LON):
+        if problems or coord not in field.coords or coord not in result.coords:
+            continue
+        off = np.abs(field[coord].values.astype("f8") - result[coord].values.astype("f8"))
+        if coord == canonical.LON:
+            off = np.minimum(off % 360, 360 - off % 360)
+        if off.max() > SAME_PLACE:
+            problems.append(f"{coord}: up to {off.max():.3g} degrees off the output's cells")
+    return problems
+
+
+def _with_term(result: xr.Dataset, name: str, term: xr.Dataset, branded: str) -> xr.Dataset:
+    """``result`` with the field ``name`` of ``term``, put on it by position once both have the
+    same times and cells. By value, xarray would leave out a cell whose centre differs in the
+    last digit."""
+    problems = _elsewhere(term[name], result)
+    if not problems and canonical.TIME in term[name].dims:
+        both = canonical.TIME_BOUNDS in term and canonical.TIME_BOUNDS in result
+        time = canonical.TIME_BOUNDS if both else canonical.TIME
+        differ = term[time].values != result[time].values
+        if differ.any():
+            first = int(np.argwhere(differ)[0][0])
+            problems.append(
+                f"time: step {first + 1} is {term[time].values[first]}, "
+                f"the output's {result[time].values[first]}"
+            )
+    if problems:
+        raise MipwrightError(
+            "model", f"{branded}: not on the output's times and cells", tuple(problems)
+        )
+    return result.assign({name: term[name].variable})
 
 
 def files_read(need: Needs, by_variable: Mapping[str, list[Path]]) -> list[Path]:
     """Every file an output is made from, and the folder of its grid's files."""
-    return [*_distinct(by_variable), *([Path(need.grid.path)] if need.grid.path else [])]
+    grids = dict.fromkeys(Path(p.grid.path) for p in need.parts if p.grid.path)
+    return [*_distinct(by_variable), *grids]
 
 
 def grid_identity(grid: Grid, spec: VariableSpec) -> GridIdentity:
@@ -855,6 +1179,9 @@ def _grid_only(geometry: Geometry, fields: Sequence[str]) -> xr.Dataset:
         [n for n, v in geometry.coords.variables.items() if not set(v.dims) <= used]
     )
     coords = coords.drop_dims([d for d in coords.dims if d not in used])
-    if canonical.LEVEL_BOUNDS in coords.coords:
-        coords = coords.reset_coords(canonical.LEVEL_BOUNDS)
+    of_levels = [n for n in canonical.support(coords) if n.startswith("level_")]
+    if canonical.LEVEL in used:
+        coords = coords.reset_coords(of_levels)
+    else:  # a term of the levels' formula that is one number
+        coords = coords.drop_vars(of_levels)
     return coords.assign({f: geometry.fields[f].variable for f in fields})

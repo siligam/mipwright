@@ -1,3 +1,5 @@
+import pickle
+from dataclasses import replace
 from typing import Any, cast
 
 import pytest
@@ -23,7 +25,7 @@ FESOM: dict[str, Any] = {
         "mon": {"grid": "core2", "files": "{variable}.fesom.{year}.nc", "frequency": "mon"},
     },
     "variables": {
-        "chl": {"streams": ["mon"], "mask": "sea", "level_kind": "depth"},
+        "chl": {"streams": ["mon"], "level_kind": "depth"},
         "fgco2": {"streams": ["mon"], "variable": "CO2f", "units": "mmol m-2 d-1"},
     },
 }
@@ -84,7 +86,7 @@ def test_the_output_frequency_chooses_among_streams():
 
 def test_a_recipe_names_the_stream_where_the_frequency_cant_choose():
     model = ModelDescription.from_mapping(DAILY)
-    assert model.inputs() == ["NPPn", "NPPn@day", "NPPn@mon", "chl"]
+    assert model.inputs() == ["NPPn", "NPPn@day", "NPPn@mon", "chl", "chl@mon"]
     named = model.resolve("NPPn@day", "mon")
     assert (named.name, named.in_file, named.stream) == ("NPPn@day", "NPPn", "day")
     assert model.choose_stream("NPPn@day", "mon")[1] == "named in the recipe"
@@ -137,6 +139,18 @@ def test_the_categories_of_a_stream_reach_its_variables():
     assert not ModelDescription.from_mapping(FESOM).resolve("chl", "mon").categories
 
 
+def test_a_variable_can_be_the_key_of_a_cache_and_go_to_another_process():
+    names = {"crp": "crops", "pst": "pastures"}
+    stream = {**FESOM["streams"]["mon"], "categories": names, "level_terms": {"ps": "chl"}}
+    model = ModelDescription.from_mapping({**FESOM, "streams": {"mon": stream}})
+    chl, again = model.resolve("chl", "mon"), model.resolve("chl", "mon")
+    assert chl == again and {chl: 1}[again] == 1
+    assert pickle.loads(pickle.dumps(chl)) == chl
+    assert replace(chl, categories={}) != chl
+    # the order of the description is kept: a reader may go by it
+    assert list(chl.categories) == ["crp", "pst"]
+
+
 @pytest.mark.parametrize(
     ("categories", "said"),
     [
@@ -176,7 +190,8 @@ def test_grid_fields_are_recipe_inputs():
     grids = {"core2": {**FESOM["grids"]["core2"], "fields": ["cell_area", "level_area"]}}
     model = ModelDescription.from_mapping({**FESOM, "grids": grids})
     assert model.grids["core2"].fields == ("cell_area", "level_area")
-    assert model.inputs() == ["cell_area", "chl", "fgco2", "level_area"]
+    names = ["cell_area", "chl", "chl@mon", "fgco2", "fgco2@mon", "level_area"]
+    assert model.inputs() == names
     assert model.field_grid("cell_area") is model.grids["core2"]
     assert model.field_grid("chl") is None
 
@@ -330,6 +345,9 @@ def test_a_duration_or_level_kind_that_doesnt_exist_is_the_descriptions_problem(
     duration, kind = problems(data)
     assert duration.startswith("streams.mon.accumulated: duration '1hr' not understood")
     assert kind == ("variables.chl.level_kind: 'presure', one of pressure, depth, height, model")
+    mon = {**FESOM["streams"]["mon"], "time_step": "15 minutes"}
+    (step,) = problems({**FESOM, "streams": {"mon": mon}})
+    assert step.startswith("streams.mon.time_step: duration '15 minutes' not understood")
 
 
 def test_units_nobody_can_read_are_the_descriptions_problem():

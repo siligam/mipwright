@@ -1,5 +1,5 @@
 """Outputs every 1, 3 and 6 hours, from files on the native grid laid out as XIOS writes them,
-and the daily and monthly ones averaged from the same files (wind speed and humidity).
+and the daily and monthly ones averaged from the same files (wind speed, humidity, fluxes...).
 
 Every one of these recipes runs on a small grid, those every 3 or 6 hours here and the others in
 ``test_subdaily_others.py``; ``test_subdaily_full_size.py`` has one of each sort at the real grid
@@ -27,8 +27,18 @@ from mipwright.stages import Plugins
 
 MODEL = awiesm3.model()
 SUBDAILY = [k for k in awiesm3.recipes() if k.split(".")[3] in ("1hr", "3hr", "6hr")]
-FROM_HOURS = [*SUBDAILY, *(k for k, r in awiesm3.recipes().items() if "@oifs_1h`" in r)]
-FROM_HOURS = sorted(set(FROM_HOURS))
+MESH = MODEL.grids["core3"].fields
+OPERATIONS = Plugins.installed().operations
+
+
+def from_hours(branded: str, text: str) -> bool:
+    """Whether the recipe reads a file with steps of 1, 3 or 6 hours."""
+    names = [n for n in parse(text, MODEL.inputs(), OPERATIONS).inputs if n not in MESH]
+    steps = {MODEL.resolve(n, branded.split(".")[3]).frequency for n in names}
+    return bool(steps & {"1hr", "3hr", "6hr"})
+
+
+FROM_HOURS = sorted(k for k, r in awiesm3.recipes().items() if from_hours(k, r))
 EVERY_3_OR_6_HOURS = [k for k in FROM_HOURS if k.split(".")[3] in ("3hr", "6hr")]
 OTHERS = [k for k in FROM_HOURS if k not in EVERY_3_OR_6_HOURS]
 JANUARY = {"directory": "outdata", "years": [1850, 1850], "months": [1, 1]}
@@ -88,13 +98,12 @@ def test_every_pressure_level_output_leaves_out_what_is_below_the_ground():
 
 def test_every_recipe_that_is_not_linear_runs_here_and_so_without_a_warning():
     """``write_small`` sees no warning about averaging order; no other recipe can give one."""
-    operations = Plugins.installed().operations
     used = {
         branded
         for branded, text in awiesm3.recipes().items()
-        if non_linear_uses(parse(text, MODEL.inputs(), operations), operations)
+        if non_linear_uses(parse(text, MODEL.inputs(), OPERATIONS), OPERATIONS)
     }
-    assert len(used) == 18 and used <= set(FROM_HOURS)
+    assert len(used) == 20 and used <= set(FROM_HOURS)
 
 
 # Averages before an operation that is not linear

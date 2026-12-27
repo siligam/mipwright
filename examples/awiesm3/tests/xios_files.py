@@ -61,12 +61,13 @@ def xios(
     instant=False,
 ):
     """One XIOS file's dataset, undecoded, as the real files are laid out (small grid): the
-    year's monthly means or, with ``hours``, one ``month`` every so many hours. ``instant``:
-    snapshots stamped at the end of each step, with ``time_instant`` and bounds of no width, like
-    the real ``atmos_1h_pt_*`` and ``atmos_3h_pt_*`` (Levante, 2026-12-22)."""
+    year's monthly means or, with ``hours``, one ``month`` (None: the whole year) every so many
+    hours. ``instant``: snapshots stamped at the end of each step, with ``time_instant`` and bounds
+    of no width, like the real ``atmos_1h_pt_*`` and ``atmos_3h_pt_*`` (Levante, 2026-12-22)."""
     starts = pd.date_range(f"{year}-01-01", periods=13, freq="MS")
     if hours is not None:
-        starts = pd.date_range(starts[month - 1], starts[month], freq=f"{hours}h")
+        first, last = (month - 1, month) if month else (0, 12)
+        starts = pd.date_range(starts[first], starts[last], freq=f"{hours}h")
     steps = len(starts) - 1
     edges = np.array([(t - ORIGIN).total_seconds() for t in starts])
     bounds = np.stack([edges[:-1], edges[1:]], axis=1)
@@ -140,7 +141,7 @@ def write(tmp_path, name, units, **kwargs):
     year = kwargs.get("year", 1850)
     path = tmp_path / variable(name).files.format(year=year)
     path.parent.mkdir(parents=True, exist_ok=True)
-    ds = xios(name, units, **kwargs)
+    ds = xios(variable(name).in_file, units, **kwargs)
     ds.to_netcdf(path, engine="netcdf4")
     return path
 
@@ -158,17 +159,20 @@ def native(
     hours=None,
     month=1,
     levels=None,
+    monthly=False,
 ):
     """One XIOS file on the native grid (``atmos_day_minmax_*``), undecoded, as the real
     ones are laid out: ``cell`` with float32 ``lat``/``lon`` and their corners ``bounds_lat``/
     ``bounds_lon`` (``cell``, ``nvertex``). A small grid of ``rows`` x ``per_row`` quads (the real
     one: 40320 cells, g235); ``days`` defaults to the whole year. With ``hours``, one ``month``
     (None: the whole year) every so many hours (``atmos_1h_sfc_*``...). ``levels``: the name of the
-    level dimension and its pressures (``atmos_6h_pl7h_*``...). ``operation="instant"``:
-    snapshots."""
+    level dimension and its pressures (``atmos_6h_pl7h_*``...). ``monthly``: the year's months
+    (``atmos_mon_ml_*``). ``operation="instant"``: snapshots."""
     starts = pd.date_range(f"{year}-01-01", f"{year + 1}-01-01", freq="D")
     if days is not None:
         starts = starts[: days + 1]
+    if monthly:
+        starts = pd.date_range(f"{year}-01-01", f"{year + 1}-01-01", freq="MS")
     if hours is not None:
         first = pd.Timestamp(year, month or 1, 1)
         after = first + pd.DateOffset(months=1 if month else 12)
@@ -260,11 +264,84 @@ def subdaily(stream: str | None) -> dict:
     return {"hours": hours, "operation": operation, "levels": PLEVELS.get(stream)}
 
 
+MONTHLY_REMAPPED = {  # in the monthly files on the regular grid (read on Levante, 2026-12-27)
+    **dict.fromkeys(("sp", "msl"), "Pa"),
+    **dict.fromkeys(("2t", "skt", "t"), "K"),
+    **dict.fromkeys(("10u", "10v", "u", "v"), "m s-1"),
+    **dict.fromkeys(("tciw", "tclw", "tcwv"), "kg m-2"),
+    **dict.fromkeys(("tisr", "tsr"), "J m-2"),
+    "q": "kg*kg-1",
+    "w": "Pa s-1",
+    "z": "m2 s-2",
+}
+MONTHLY_NATIVE = {  # and on the native grid
+    **dict.fromkeys(("rldscs", "rluscs", "rsdscs", "rsuscs", "rls", "rss"), "W m-2"),
+    **dict.fromkeys(("rsdt", "rsut", "rsutcs", "rlut", "rlutcs"), "W m-2"),
+    **dict.fromkeys(("tauu", "tauv"), "Pa"),
+    **dict.fromkeys(("prc", "evspsbl", "mrro", "mrros"), "kg m-2 s-1"),
+    **dict.fromkeys(("mrso", "snw"), "kg m-2"),
+    "slt": "1",
+}
+
+
+DAILY_REMAPPED = {  # the daily files have the same units as the monthly ones (read 2026-12-27)
+    f"{name}@oifs_1d{'_pl' * (name in 'tuvqwz')}": MONTHLY_REMAPPED[name]
+    for name in ("2t", "sp", "msl", "10u", "10v", "t", "u", "v", "q", "w", "z")
+}
+DAILY_NATIVE = {
+    **{f"{name}@oifs_day_rad": "W m-2" for name in ("rls", "rss")},
+    **{
+        f"{name}@oifs_day": MONTHLY_NATIVE[name]
+        for name in ("rldscs", "rluscs", "rsdscs", "rsuscs", "rsdt", "rsut", "rsutcs", "rlut")
+    },
+    "rlutcs@oifs_day": "W m-2",
+    "prc@oifs_day": "kg m-2 s-1",
+    "tclw@oifs_day": "kg m-2",
+    "clivi": "kg m-2",
+    "prw": "kg m-2",
+}
+
+
+MODEL_LEVELS = {  # in the files on model levels (read on Levante, 2026-12-27)
+    "cl": "%",
+    "cli": "kg kg-1",
+    "clw": "kg kg-1",
+    "hus_ml": "kg*kg-1",
+    "ta_ml": "K",
+}
+
+
+def model_levels(name: str, count: int) -> dict:
+    """``native``'s options for a file on ``count`` model levels: their numbers, from the top."""
+    return {
+        "levels": ("model_levels", list(range(1, count + 1))),
+        "operation": "average",
+        "monthly": variable(name).frequency == "mon",
+    }
+
+
+def write_vtable(path, a, b):
+    """OpenIFS's table of the coefficients at the edges of its levels, a number in each line."""
+    lists = [",\n".join(f" {x:.10f}" for x in v) for v in (a, b)]
+    path.write_text(f" &NAMVV1\n  DVALH(0:)={lists[0]},\n   DVBH(0:)={lists[1]},\n /\n")
+    return path
+
+
+def write_soil_types(tmp_path, sea, **grid):
+    """OpenIFS's soil type for the land mask: 2, and 0 in the cells ``sea``."""
+    ds = native("slt", "1", value=2.0, monthly=True, operation="average", **grid)
+    ds["slt"][:, sea] = 0.0
+    path = tmp_path / variable("slt").files.format(year=1850)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    ds.to_netcdf(path, engine="netcdf4")
+    return path
+
+
 def write_native(tmp_path, name, units="K", **kwargs):
     year = kwargs.get("year", 1850)
     path = tmp_path / variable(name).files.format(year=year)
     path.parent.mkdir(parents=True, exist_ok=True)
-    native(name.partition("@")[0], units, **kwargs).to_netcdf(path, engine="netcdf4")
+    native(variable(name).in_file, units, **kwargs).to_netcdf(path, engine="netcdf4")
     return path
 
 
@@ -323,6 +400,22 @@ CORE3 = [
     6250.0,
 ]
 CORE3_NODES = 220509
+# Units in the CORE3 files that need no correction (headers read on Levante, 2026-12-27).
+FESOM_UNITS = {
+    "hnode": "m",
+    "ssh": "m",
+    "sst": "degC",
+    "sss": "1e-3",
+    "MLD4": "m",
+    "temp": "degC",
+    "salt": "1e-3",
+    "unod": "m s-1",
+    "vnod": "m s-1",
+    "sf6": "mol m-3",
+    "fh": "W m-2",
+    "fw": "m s-1",
+    "runoff": "m s-1",
+}
 
 
 def nodes_on_sphere(n):

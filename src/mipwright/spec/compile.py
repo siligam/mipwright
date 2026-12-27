@@ -32,12 +32,27 @@ from typing import Any
 
 from mipwright import region as regions
 from mipwright.errors import MipwrightError
-from mipwright.spec import AxisSpec, VariableSpec, vocab
-from mipwright.spec.tables import axis_entry, description, generic_level, header, variable_entry
+from mipwright.spec import AxisSpec, TermSpec, VariableSpec, vocab
+from mipwright.spec.tables import (
+    axis_entry,
+    description,
+    formula_term,
+    generic_level,
+    header,
+    variable_entry,
+)
 from mipwright.units import parse
 
 Claim = Callable[[str, Mapping[str, Any]], bool]
 """Does a kind take this table axis? Called with the axis name and its coordinate entry."""
+
+EXTREMES_OF_MEANS = {
+    # Its long name is "Maximum Hourly Precipitation Rate", and the data request describes the daily
+    # one as "Daily Maximum Hourly Precipitation Rate".
+    "pr_tmax-u-hxy-u": "1h",
+}
+"""The table entries that are a maximum of means, and how long each mean is. Their ``cell_methods``
+say only ``time: maximum`` (ADR 0057)."""
 
 # Coordinate entry fields that become axis attributes when they are set.
 _AXIS_ATTRS = (
@@ -50,6 +65,9 @@ _AXIS_ATTRS = (
     "valid_min",
     "valid_max",
     "climatology",
+    "formula",
+    "z_factors",
+    "z_bounds_factors",
 )
 
 
@@ -104,7 +122,10 @@ def compile_variable(
             who = f"claimed by {', '.join(takers)}" if takers else "no kind takes it"
             problems.append(f"axis {name!r}: {who}")
             continue
-        axes.append(_axis(name, axis, kind=takers[0]))
+        try:
+            axes.append(_axis(name, axis, kind=takers[0]))
+        except MipwrightError as err:
+            problems.append(err.message)
     if len(plane) == 1:
         (only,) = plane.values()
         problems.append(f"axis {only.table_axis!r} without its pair: no kind for a lone X or Y yet")
@@ -133,6 +154,7 @@ def compile_variable(
         missing_value=float(missing) if missing else None,
         region=region,
         realm=entry["modeling_realm"] or realm,
+        extreme_of_means=EXTREMES_OF_MEANS.get(f"{out_name}_{branding}"),
     )
 
 
@@ -165,7 +187,49 @@ def _axis(name: str, entry: Mapping[str, Any], *, kind: str) -> AxisSpec:
         bounds_values=_bounds_values(entry),
         attrs=MappingProxyType({k: entry[k] for k in _AXIS_ATTRS if entry.get(k)}),
         table_axis=name,
+        terms=_terms(entry),
     )
+
+
+def _terms(entry: Mapping[str, Any]) -> tuple[TermSpec, ...]:
+    """The terms of a vertical coordinate's formula. One that is the coordinate itself
+    (``a: lev``) is left out.
+
+    >>> [t.name for t in _terms(axis_entry("hybrid_height"))]
+    ['b', 'orog']
+    """
+    bounds = _pairs(entry.get("z_bounds_factors"))
+    found = []
+    for name, variable in _pairs(entry.get("z_factors")).items():
+        if variable == entry["out_name"]:
+            continue
+        term = formula_term(variable)
+        dims = term["dimensions"].split()
+        edges = bounds.get(name) if any(generic_level(d) for d in dims) else None
+        found.append(
+            TermSpec(
+                name=name,
+                out_name=term["out_name"],
+                units=term["units"] or None,
+                standard_name=term["standard_name"] or None,
+                long_name=term["long_name"] or None,
+                is_field="latitude" in dims,
+                on_levels=any(generic_level(d) for d in dims),
+                bounds_name=edges,
+                bounds_long_name=formula_term(edges)["long_name"] if edges else None,
+            )
+        )
+    return tuple(found)
+
+
+def _pairs(factors: str | None) -> dict[str, str]:
+    """``ap: ap b: b ps: ps`` as a mapping.
+
+    >>> _pairs("a: lev b: b")
+    {'a': 'lev', 'b': 'b'}
+    """
+    words = (factors or "").split()
+    return {k.removesuffix(":"): v for k, v in zip(words[::2], words[1::2], strict=True)}
 
 
 def _requested(entry: Mapping[str, Any]) -> tuple[float, ...] | tuple[str, ...] | None:

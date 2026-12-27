@@ -33,7 +33,13 @@ be right in both cases, and nobody would notice from the file. So each output ha
 
 **A maximum of means** is too low. The hottest hourly mean of a day isn't its hottest moment, so
 `time_max` takes only input that the model wrote as maxima, and `time_min` only minima
-([ADR 0039](../adr/0039-extremes-over-time.md)).
+([ADR 0039](../adr/0039-extremes-over-time.md)). There are two exceptions:
+
+- **Each mean is a single time step of the model.** Then it is that step's value, and nothing is lost. The files
+  don't show it, so the model description says how long a step is: `time_step: 1h` on the stream. With a step of
+  10 minutes, hourly means are still refused ([ADR 0058](../adr/0058-the-models-time-step.md)).
+- **CMIP asks for the highest mean.** The daily maximum of `pr` is the "Maximum Hourly Precipitation Rate", so it is
+  made from hourly means, for every model ([ADR 0057](../adr/0057-the-maximum-of-hourly-means.md)).
 
 **The mean of daily maxima** is an output of its own (`tmaxavg`, `time: maximum within days time: mean
 over days`): the typical hot day. It is `time_mean` of daily maxima, and the input's steps must be days.

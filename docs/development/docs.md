@@ -11,6 +11,7 @@ version. So a pull request that changes what people see also changes every page 
 | a command or an option | [Command line](../reference/cli.md), the page in [Using mipwright](../using/index.md) that needs it, the command tables on that page and in `README.md`, [The first real run](../plugin/first-run.md) |
 | a module | the tables in [Design](../design.md) and `AGENTS.md`, `tests/test_layers.py`, the picture in [Layers](../concepts/layers.md) |
 | a stage, or its order | [The journey of one output](../journey.md), [Reading a diagnose report](../using/diagnose.md), the stages picture (`i3`) |
+| AWI-ESM3's recipes | how many there are, on [Status](../status.md) and in [Recipes](../plugin/recipes.md), and the made-up files of the tests in `examples/awiesm3/tests/` |
 | a run file key | [Run file](../reference/run-file.md), [The run file](../using/run-file.md), every example run file |
 | a key of the model description | [Model description](../reference/model-description.md), [Describing the model](../plugin/model.md), the picture there (`i5`) |
 | an entry in the run record or the history | [The run record](../using/records.md), the record in [the journey](../journey.md) |

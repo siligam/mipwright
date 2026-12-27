@@ -20,6 +20,7 @@ accepted, so an early one may describe something a later one extends.
 | [10](../adr/0010-generic-levels-from-the-grid.md) | The grid says what a generic level is |
 | [11](../adr/0011-grid-fields-for-fixed-fields.md) | Fixed fields come from the grid |
 | [16](../adr/0016-what-a-missing-value-means.md) | What a missing value means is a model fact, with its reason |
+| [60](../adr/0060-a-mask-comes-from-a-variable.md) | A mask, such as land, comes from a variable of the model, and the run applies it |
 | [19](../adr/0019-name-in-the-files.md) | A variable can have another name in the files |
 | [20](../adr/0020-streams.md) | Streams, what a model writes, are apart from variables, what it is |
 | [27](../adr/0027-grid-paths-in-the-run-file.md) | The run file says where a grid's files are |
@@ -47,6 +48,8 @@ accepted, so an early one may describe something a later one extends.
 | [22](../adr/0022-no-means-from-point-samples.md) | Snapshots never become a mean |
 | [30](../adr/0030-averages-before-a-non-linear-operation.md) | A warning when averages reach an operation that is not linear |
 | [39](../adr/0039-extremes-over-time.md) | Maxima and minima over time are made from maxima and minima |
+| [57](../adr/0057-the-maximum-of-hourly-means.md) | The maximum hourly precipitation is made from hourly means |
+| [58](../adr/0058-the-models-time-step.md) | A stream can say how long the model's time step is |
 
 ## Outputs
 
@@ -64,6 +67,7 @@ accepted, so an early one may describe something a later one extends.
 | [33](../adr/0033-continuing-a-run.md) | A run continues only with files it would make the same way |
 | [34](../adr/0034-a-history-of-runs.md) | Each run leaves a history, failures included |
 | [35](../adr/0035-the-values-are-shown.md) | The values are shown to a person |
+| [59](../adr/0059-values-where-there-should-be-none.md) | A warning when an output for land has values everywhere |
 | [36](../adr/0036-status-reads-no-model-output.md) | The status of a run file is found without reading model output |
 | [37](../adr/0037-comparing-two-versions.md) | Two versions are compared file by file, without a tolerance |
 | [40](../adr/0040-a-long-run-as-several-files.md) | A long run is written as several files, cut between years |
@@ -82,3 +86,4 @@ accepted, so an early one may describe something a later one extends.
 | [53](../adr/0053-a-stream-can-name-its-reader.md) | A stream can name its own reader |
 | [54](../adr/0054-categories-go-by-name.md) | Land use types and other categories go by name, never by position |
 | [55](../adr/0055-a-stream-says-what-its-categories-are.md) | A stream says what the categories in its files are in CMIP's names |
+| [56](../adr/0056-levels-with-a-formula.md) | Levels with a formula: the table names the terms, the grid and the stream give them |

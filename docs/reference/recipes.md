@@ -34,7 +34,7 @@ branding) can also be for `nh`, `sh`, `ata` or `grl`, if the model wrote that nu
 | Piece | Written | Rule |
 |---|---|---|
 | variable | `NPPn` | a key of `variables` in the [model description](model-description.md) |
-| variable from one stream | `` `NPPn@fesom_day` `` | always in backticks; only for a variable in several streams |
+| variable from one stream | `` `NPPn@fesom_day` `` | always in backticks; needed only for a variable in several streams |
 | grid field | `cell_area` | one of the grid's `fields`, usable alone or with variables on that grid |
 | name that isn't a plain word | `` `2t` `` | in backticks |
 | number | `12.01`, `1e-3` | has no units |
@@ -123,10 +123,10 @@ The highest value in each period of the output's frequency.
 
 | Part | Meaning |
 |---|---|
-| `x` | a field of maxima with time bounds, at a finer frequency |
+| `x` | a field of maxima with time bounds, at a finer frequency; or of means, where each is a single [time step](model-description.md#streams) of the model, and hourly means for `pr` |
 | to | as for `time_mean` |
 | units of the result | those of `x` |
-| refuses | input that isn't a maximum (means, snapshots); an output that isn't a maximum; and what `time_mean` refuses about gaps, periods and accumulated data |
+| refuses | other means, and snapshots; an output that isn't a maximum; and what `time_mean` refuses about gaps, periods and accumulated data |
 
 ### `time_min(x)`
 

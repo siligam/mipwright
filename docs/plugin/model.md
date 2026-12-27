@@ -61,7 +61,8 @@ g236     220509  glb        Horizontal grid cell with a unstructured triangular 
 If several fit, compare the description and the region. If none does, the grid has to be registered
 with CMIP7 first. When the files are read, a grid with another number of cells than its label is refused. `description` goes into each written file's `grid` attribute.
 
-`levels` says what CMIP7's generic ocean level (`olevel`) is on this grid: depth. `fields` lists what the grid provider can give besides coordinates. Recipes use those like
+`levels` says what CMIP7's generic ocean level (`olevel`) is on this grid: depth. For the atmosphere's model levels (`alevel`), it is the name
+of the coordinate with the model's formula, such as `alternate_hybrid_sigma` for `p = ap + b*ps`. `fields` lists what the grid provider can give besides coordinates. Recipes use those like
 variables: alone for fixed fields such as `areacello`, or together with variables, for a mean weighted
 by `cell_area` for example.
 
@@ -122,6 +123,10 @@ streams:
   `sum`). XIOS writes it into every file (`online_operation`) and the reader passes it on, so
   AWI-ESM3 sets it only for LPJ-GUESS's text files. Set it where your files don't say. If
   nobody says, a field is read as a mean, and the run tells you it assumed that.
+- `time_step`: how long a time step of the model is, for the part that wrote these files. Look it up in the
+  namelist. A mean over a single step is as good as that step's maximum or minimum, so with
+  `time_step: 1h` AWI-ESM3's daily extremes of humidity can be made from hourly means. Leave it out if you aren't sure:
+  no check can find a wrong one.
 - `reader`: the reader for these files, when one part of the model writes in another way than the
   rest. AWI-ESM3's vegetation model writes text tables, so its streams say `reader: lpj_guess`. Without it, the reader at the top is used.
 - `categories`: what the model calls each land use type, soil pool or the like, and CMIP's name for it:
@@ -139,6 +144,18 @@ streams:
     Take the names from the model's source or documentation, not from their order: CMIP's order is another one.
     The run checks that the reader gave exactly these. For soil pools, CMIP has no names, so an output gets the model's
     own: `{Fast: Fast, Medium: Medium, Slow: Slow}`.
+- `level_terms`: only for files on the atmosphere's model levels. A pressure such as `ap + b*ps` needs the surface pressure
+  that belongs to the same time steps. This is the recipe for it:
+
+    ```yaml title="model.yaml"
+      oifs_mon_ml:
+        # ...
+        level_terms: {ps: time_mean(`sp@oifs_1h`)}
+    ```
+
+    The files on model levels are monthly, and the surface pressure is there every hour, so it is averaged. mipwright reads
+    it by itself and checks that it ends up on the same months and cells. `ap` and `b` don't belong here: they are
+    numbers, and come from the [grid provider](reader.md#grids-from-mesh-files).
 
 A field sampled differently from the rest of its stream doesn't belong in that stream. Give it
 a stream of its own. AWI-ESM3's `lpj_mon_landuse_area` is one: the areas of the land use types are states
@@ -172,13 +189,44 @@ The other facts are for what the files get wrong or leave out:
 - `units_correction`: units that are wrong or not CF. It names what the file says (`found`),
   the right units, and why.
 - `level_kind`: what the levels are (`pressure`, `depth`, `height`, `model`).
-- `mask`: where the values are valid (`sea`). Nothing applies a mask yet, so an output that needs
-  such a variable is refused. Set the values that aren't valid to missing in the reader instead.
+- `mask`: where the values are valid, if the files have numbers elsewhere too ([below](#a-mask-for-land-or-sea)).
 - `missing_means`: what a missing value stands for, and why.
 - `variable`: the name in the files, where it isn't the key.
 - `one_number_for`: the region, where the model has already taken the mean or the sum. FESOM writes the sea-ice
   area of each hemisphere, one number for each month: `siarean` has `one_number_for: nh`, `siareas` has `sh`. A
   recipe that takes the wrong one is refused. Without this key, a variable without cells is refused as well.
+
+### A mask for land or sea
+
+OpenIFS writes 0 over the sea for quantities that only land has, such as runoff. CMIP wants the sea missing. A 0 can't
+be taken for missing, because runoff in a desert is 0 too. So the description says where land is:
+
+```yaml title="model.yaml"
+grids:
+  oifs_native:
+    # ...
+    masks:
+      land: {variable: slt, above: 0}  # the soil type is 0 over the sea
+variables:
+  slt:
+    streams: [oifs_mon_static]
+  mrro:
+    streams: [oifs_mon_land]
+    mask: land
+```
+
+The run reads `slt`, sets `mrro` to missing in every cell where it isn't above 0, and writes the rule into the run
+record. The reader has nothing to do, and neither has the run file.
+
+- Take a variable that the model itself decides by. For a land fraction, look up from which value on the model treats a
+  cell as land: `{variable: lsm, above: 0.5}`.
+- Check that the model has only zeros outside. If not, the mask cuts away something real.
+- The mask has to be on the same grid as the variable and must not change in time. A run refuses it otherwise, and also if
+  no cell or every cell is inside.
+
+Every key: [`masks`](../reference/model-description.md#masks).
+
+### In the wrong place
 
 Put a fact in the wrong place and loading stops, saying where it belongs:
 

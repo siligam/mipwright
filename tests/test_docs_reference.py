@@ -21,7 +21,7 @@ from mipwright import canonical, conformance, model, timemethod
 from mipwright.cli import app, main
 from mipwright.errors import LAYERS, MipwrightError
 from mipwright.kinds import AxisKind
-from mipwright.model import Fill, Geometry, Grid, ModelDescription
+from mipwright.model import Fill, Geometry, Grid, Mask, ModelDescription
 from mipwright.plugins import GROUPS
 from mipwright.recipe import Operation, parse
 from mipwright.recipe.operations import BUILTIN
@@ -101,14 +101,14 @@ def test_model_description_keys():
     text = page("model-description")
     taken = {"name", "calendar", "reader", "grids", "streams", "variables"}
     taken |= (names(Grid) - {"name"}) | {*model.STREAM_FACTS, *model.VARIABLE_FACTS}
-    assert keys(text) == taken | names(Correction) | names(Fill)
+    assert keys(text) == taken | names(Correction) | names(Fill) | names(Mask)
     values = {*model.LAYOUTS, *model.FREQUENCIES, *timemethod.METHODS, *canonical.LEVEL_KINDS}
     assert values - words(text) == set()
 
 
 def test_model_description_example_loads():
     described = ModelDescription.from_mapping(yaml.safe_load(example("model-description")))
-    assert described.inputs() == ["sst"]
+    assert described.inputs() == ["sst", "sst@ocean_mon"]
 
 
 def test_operations():
@@ -134,7 +134,7 @@ def test_recipe_examples_parse():
 def test_canonical_names():
     text = page("canonical-form")
     needed = {*canonical.DIMS, *canonical.SUPPORT, *canonical.LEVEL_KINDS, *timemethod.METHODS}
-    needed |= {canonical.ACCUMULATED, timemethod.ATTR, "units", "positive", "level_kind", "mask"}
+    needed |= {canonical.ACCUMULATED, timemethod.ATTR, "units", "positive", "level_kind"}
     assert needed - words(text) == set()
 
 
@@ -203,14 +203,13 @@ def missing(branded: str, kinds: Mapping[str, Claim]) -> str:
     """What stands between mipwright and an output of the data request; "" for nothing."""
     for horizontal in ("regular_xy", "unstructured_xy"):
         try:
-            compile_variable(
-                branded, horizontal=horizontal, kinds=kinds, levels={"olevel": "depth_coord"}
-            )
+            levels = {"olevel": "depth_coord", "alevel": "alternate_hybrid_sigma"}
+            compile_variable(branded, horizontal=horizontal, kinds=kinds, levels=levels)
         except MipwrightError as err:
             if "no vendored table" in err.message:
                 return "table"
-            levels = any("'alevel'" in p or "'alevhalf'" in p for p in err.problems)
-            return "model levels" if levels else "axis or region"
+            on_levels = any("'alevhalf'" in p for p in err.problems)
+            return "model levels" if on_levels else "axis or region"
     frequency = branded.split(".")[3]
     return "" if frequency in {*_TIME_RANGE, "fx"} else "frequency"
 

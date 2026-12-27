@@ -17,6 +17,7 @@ import yaml
 from killed_worker import ONCE, file_killed_at_rsut, plan_killed_at_rsut
 from xios_files import (
     CELL_AREA,
+    FESOM_UNITS,
     INTERFACES,
     PLEV19,
     mesh_diag,
@@ -44,6 +45,7 @@ RSUT = "atmos.rsut.tavg-u-hxy-u.mon.glb"
 TA = "atmos.ta.tavg-p19-hxy-air.mon.glb"
 TASMAX = "atmos.tas.tmax-h2m-hxy-u.day.glb"
 TASMIN = "atmos.tas.tmin-h2m-hxy-u.day.glb"
+NO_RECIPE = "atmos.sci.tavg-u-hxy-u.mon.glb"  # an output AWI-ESM3 doesn't have
 ATMOS = sorted([TAS, RSUT, TA, TASMAX, TASMIN])
 IDENTITY = {
     "activity_id": "CMIP",
@@ -80,9 +82,11 @@ def outdata(tmp_path, years=(1850, 1851), skip=()):
     return directory
 
 
-def runfile(tmp_path, **changes):
-    recipes = files("awiesm3").joinpath("recipes.yaml").read_text()
-    (tmp_path / "recipes.yaml").write_text(recipes)
+def runfile(tmp_path, *, rsut="deaccumulate(tisr - tsr)", **changes):
+    """A run file and its recipes: AWI-ESM3's, but with ``rsut`` from the two fields on the regular
+    grid that the model sums over each hour. AWI-ESM3's own recipe reads it from one file."""
+    recipes = yaml.safe_load(files("awiesm3").joinpath("recipes.yaml").read_text())
+    (tmp_path / "recipes.yaml").write_text(yaml.safe_dump({**recipes, RSUT: rsut}))
     data = {
         "model": "awiesm3-lr",
         "recipes": "recipes.yaml",
@@ -284,15 +288,15 @@ def test_cli_run_with_only(tmp_path, capsys):
     assert main(["run", str(path), "--only", TAS]) == 0
     out = capsys.readouterr().out
     assert out.startswith(f"ok   {TAS} -> ")
-    assert main(["run", str(path), "--only", "atmos.pr.tavg-u-hxy-u.mon.glb"]) == 1
-    assert "--only: no recipe for atmos.pr" in capsys.readouterr().err
+    assert main(["run", str(path), "--only", NO_RECIPE]) == 1
+    assert f"--only: no recipe for {NO_RECIPE}" in capsys.readouterr().err
 
 
 def test_run_file_problems_all_at_once(tmp_path):
     path = runfile(
         tmp_path,
         input={"directory": "outdata", "years": [1851, 1850]},
-        select=["atmos.pr.tavg-u-hxy-u.mon.glb"],
+        select=[NO_RECIPE],
         identity={**IDENTITY, "source_id": "NOPE"},
         colour="blue",
     )
@@ -301,7 +305,7 @@ def test_run_file_problems_all_at_once(tmp_path):
     assert err.value.problems == (
         "colour: unknown key (known: model, recipes, identity, input, output, select, cmip)",
         "input.years: [1851, 1850], expected [first, last]",
-        "select: no recipe for 'atmos.pr.tavg-u-hxy-u.mon.glb'",
+        f"select: no recipe for '{NO_RECIPE}'",
         "identity.source_id: 'NOPE' is not a CMIP7 source",
     )
 
@@ -405,6 +409,25 @@ def test_the_numbers_of_each_output_are_shown_and_recorded(tmp_path):
     records = tmp_path / "cmorized" / "records" / "v20261220"
     record = json.loads((records / f"{outcome.path.stem}.json").read_text())
     assert record["values"] == outcome.summary.as_dict()
+
+
+def test_an_output_for_land_with_values_everywhere_gets_a_warning(tmp_path):
+    # OpenIFS writes its land variables with 0 over the sea. evspsbl, a flux of water with values
+    # everywhere, stands in for a runoff without a mask.
+    mrro = "land.mrro.tavg-u-hxy-lnd.mon.glb"
+    write_native(
+        tmp_path / "outdata", "evspsbl", "kg m-2 s-1", monthly=True, value=0.0, operation="average"
+    )
+    path = runfile(tmp_path, select=[mrro], input={"directory": "outdata", "years": [1850, 1850]})
+    (tmp_path / "recipes.yaml").write_text(f"{mrro}: evspsbl\n")
+    rf = RunFile.load(path)
+    [first] = run(rf)
+    assert first.error is None and first.summary is not None
+    assert first.summary.unmasked == "land"
+    said = f"{mrro}:\nwarning: CMIP wants values only where there is land, but every cell"
+    assert said in report([first])
+    [again] = run(rf, missing=True)  # from its record
+    assert again.kept and said in report([again])
 
 
 def test_a_file_from_before_the_numbers_is_kept(tmp_path):
@@ -786,7 +809,7 @@ def test_a_mean_cant_make_a_daily_maximum(tmp_path):
     [
         ("tasmax", "maximum", "take the maximum in the recipe: time_max(tasmax)"),
         ("time_mean(tasmax)", "maximum", "time_mean can't make it; use time_max"),
-        ("time_max(tasmax)", "average", "inputs sampled otherwise can't make it"),
+        ("time_max(tasmax)", "average", "unless each mean is a single time step"),
         (
             "tasmax",
             "average",
@@ -1004,6 +1027,45 @@ def test_zos_with_the_global_mean_taken_out_by_the_mesh_cell_area(tmp_path):
             np.testing.assert_allclose(ds["zos"].values, np.tile(want, (steps, 1)), rtol=1e-6)
 
 
+def test_monthly_ocean_from_daily_values(tmp_path):
+    """Squares are taken day by day, so they hold the variance within the month; the mixed layer
+    depth turns positive."""
+    mesh = mesh_diag(tmp_path / "core3")
+    day = np.arange(365)[:, None]
+    base = np.array([0.5, 1.0, -0.5, 0.25, 2.0, -1.0])
+    given = {
+        "sst": 10 + day % 7 + base,
+        "sss": 34 + (day % 5) / 10 + base,
+        "ssh": day % 3 + base,
+        "MLD4": -(50 + day % 11 + base),
+    }
+    directory = tmp_path / "outdata"
+    for name, value in given.items():
+        write_fesom(directory, name, FESOM_UNITS[name], value=value, missing=[4])
+    names = ("tos", "tossq", "sos", "sossq", "zossq", "mlotst", "mlotstsq")
+    select = [f"ocean.{n}.tavg-u-hxy-sea.mon.glb" for n in names]
+    one_year = {"directory": "outdata", "years": [1850, 1850], "grids": {"core3": str(mesh)}}
+    outcomes = run(RunFile.load(runfile(tmp_path, input=one_year, select=select)))
+    assert [o.error for o in outcomes] == [None] * len(names)
+    area = np.array([1.0, 2, 3, 4, 0, 6])  # the cavity has no value, so it isn't in the mean
+    height = given["ssh"] - np.average(given["ssh"], weights=area, axis=1)[:, None]
+    daily = {
+        "tos": given["sst"],
+        "tossq": given["sst"] ** 2,
+        "sos": given["sss"],
+        "sossq": given["sss"] ** 2,
+        "zossq": height**2,
+        "mlotst": -given["MLD4"],
+        "mlotstsq": given["MLD4"] ** 2,
+    }
+    for name, outcome in zip(names, outcomes, strict=True):
+        with xr.open_dataset(outcome.path) as ds:
+            assert ds.sizes["time"] == 12
+            want = daily[name][31:59].mean(axis=0)
+            want[4] = np.nan
+            np.testing.assert_allclose(ds[name].values[1], want, rtol=1e-6, err_msg=name)
+
+
 def with_grids(tmp_path, grids, select=(SICONC,)):
     given = {"directory": "outdata", "years": [1850, 1851], "grids": grids}
     return RunFile.load(runfile(tmp_path, select=list(select), input=given))
@@ -1049,7 +1111,7 @@ def test_a_path_for_a_grid_that_takes_none_is_refused(tmp_path, command):
         "input.grids.core2",
         "input.grids.oifs_remapped",
     ]
-    assert err.value.problems[0].endswith("(such grids: core3, lpj_guess)")
+    assert err.value.problems[0].endswith("(such grids: core3, lpj_guess, oifs_levels)")
 
 
 @pytest.mark.parametrize("grids", [["core3"], {"core3": None}, {"core3": ""}, "core3"])

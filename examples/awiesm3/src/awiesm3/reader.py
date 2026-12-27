@@ -13,6 +13,9 @@ What XIOS writes and what this reader does with it:
 - pressure levels are ``pressure_levels`` (``pressure_levels_7h``... in the sub-daily files) in Pa
   marked ``positive: up``, which is wrong for pressure: the level becomes ``level`` with
   ``positive: down`` and the ``level_kind`` the model description gives.
+- model levels are ``model_levels``, numbered from 1 at the top of the atmosphere and marked
+  ``positive: up``, which is wrong too. The files say no more about them: their values and the
+  terms of their formula come from the grid's geometry (``openifs_levels``).
 - native grid files (``atmos_day_minmax_*``) have ``cell`` with ``lat(cell)``, ``lon(cell)`` and
   the corners ``bounds_lat``/``bounds_lon`` (``cell``, ``nvertex``): the corners become
   ``lat_vertices``/``lon_vertices`` (``cell``, ``vertex``).
@@ -62,13 +65,14 @@ TIME = "time_counter"
 TIME_BOUNDS = "time_counter_bounds"
 NBOUNDS = "axis_nbounds"
 LEVELS = ("pressure_levels", "pressure_levels_3", "pressure_levels_6", "pressure_levels_7h", "nz")
+MODEL_LEVELS = "model_levels"
 SURFACE = "nz_sfc"  # FESOM's daily surface files: the uppermost layer only
 NODES = "nod2"
 VERTEX = "nvertex"
 CORNERS = {"bounds_lat": canonical.VERTICES[0], "bounds_lon": canonical.VERTICES[1]}
 DROP = ("time_centered", "time_centered_bounds", "time_instant", "time_instant_bounds")
 # Level kinds whose direction XIOS gets wrong, and the right one.
-POSITIVE = {"pressure": "down"}
+POSITIVE = {"pressure": "down", "model": "down"}
 
 
 def to_canonical(raw: xr.Dataset, variable: ModelVariable) -> xr.Dataset:
@@ -94,7 +98,7 @@ def to_canonical(raw: xr.Dataset, variable: ModelVariable) -> xr.Dataset:
                 TIME: canonical.TIME,
                 TIME_BOUNDS: canonical.TIME_BOUNDS,
                 NBOUNDS: canonical.BOUND,
-                **dict.fromkeys(LEVELS, canonical.LEVEL),
+                **dict.fromkeys((*LEVELS, MODEL_LEVELS), canonical.LEVEL),
                 NODES: canonical.CELL,
                 VERTEX: canonical.VERTEX,
                 **CORNERS,
@@ -129,8 +133,6 @@ def to_canonical(raw: xr.Dataset, variable: ModelVariable) -> xr.Dataset:
         attrs |= {"units_source": units.source, "units_note": units.note}
     if variable.accumulated:
         attrs[canonical.ACCUMULATED] = variable.accumulated
-    if variable.mask:
-        attrs["mask"] = variable.mask
     if method:
         attrs["time_method"] = method
     ds[name].attrs = attrs
@@ -240,6 +242,25 @@ def with_level_bounds(ds: xr.Dataset, geometry: xr.Dataset) -> xr.Dataset:
     bounds = geometry[canonical.LEVEL_BOUNDS].variable.copy(deep=False)
     level = ds[canonical.LEVEL].copy(data=want.astype("float64"))
     return ds.assign_coords({canonical.LEVEL: level}).assign({canonical.LEVEL_BOUNDS: bounds})
+
+
+def with_model_levels(ds: xr.Dataset, geometry: xr.Dataset) -> xr.Dataset:
+    """``ds`` with the geometry's levels, their bounds and the terms of their formula in place of
+    the files' numbers, which must count the same levels from 1 at the top."""
+    names = [n for n in canonical.support(geometry) if n.startswith("level_")]
+    if not canonical.level_terms(geometry):
+        raise MipwrightError("model", "the files are on model levels, and their grid has none")
+    have = np.asarray(ds[canonical.LEVEL].values)
+    count = geometry.sizes[canonical.LEVEL]
+    if not np.array_equal(have, np.arange(1, count + 1)):
+        raise MipwrightError(
+            "model",
+            f"the files' levels are {have.size}, numbered {have[0]:g} to {have[-1]:g}; the grid "
+            f"has {count}, numbered from 1 at the top (the table of another resolution?)",
+        )
+    return ds.assign_coords({canonical.LEVEL: geometry[canonical.LEVEL].variable}).assign(
+        {n: geometry[n].variable for n in names}
+    )
 
 
 CENTRE_TOLERANCE = 0.01  # degrees: XIOS's float32 centres vs the mesh's doubles (CORE3: 0.006)
@@ -377,7 +398,9 @@ class XiosReader:
         for name, a in attrs.items():  # merge drops every variable's attributes
             merged[name].attrs = a
         if geometry is not None and canonical.LEVEL in merged.dims:
-            merged = with_level_bounds(merged, geometry.coords)
+            on_model_levels = merged[canonical.LEVEL].attrs["level_kind"] == "model"
+            put = with_model_levels if on_model_levels else with_level_bounds
+            merged = put(merged, geometry.coords)
         on_cells = any(v.one_number_for is None for v in variables)
         if on_cells and geometry is not None and canonical.VERTICES[0] in geometry.coords:
             merged = with_cells(merged, geometry.coords)

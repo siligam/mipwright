@@ -5,6 +5,7 @@ from dataclasses import replace
 import numpy as np
 import pytest
 import xarray as xr
+from awiesm3 import lpj_guess
 from awiesm3.lpj_guess import READER
 from awiesm3.openifs_cells import OPENIFS_CELLS
 from lpj_files import LAYERS, points, write_cells, write_lpj
@@ -28,6 +29,11 @@ LANDUSE = {"psl": 0.1, "crp": 0.2, "pst": 0.3, "urb": 0.4}  # in the order of th
 def number(year, month, cell):
     """Another one for each year, month and cell."""
     return (year - 1850) * 100 + month + cell / 100
+
+
+def small(year, month, cell):
+    """The same for years far from 1850, whose numbers would fill the columns."""
+    return year % 100 + month / 100 + cell / 10000
 
 
 def by_landuse(year, month, cell, name):
@@ -119,6 +125,69 @@ def test_files_of_several_periods_are_joined_in_time(tmp_path):
     ds = read(tmp_path, late, write_lpj(tmp_path, "cVeg", LAND, number))
     assert ds.sizes["time"] == 120 and (np.diff(ds["time"].values).astype(int) > 0).all()
     np.testing.assert_allclose(ds["cVeg"].values[:, 9][[0, 119]], [1.09, 912.09])
+
+
+def test_values_are_read_when_they_are_needed(tmp_path, monkeypatch):
+    early = write_lpj(tmp_path, "cVeg", LAND, number)
+    late = write_lpj(tmp_path, "cVeg", LAND, number, period=(1855, 1859))
+    parsed = []
+
+    def table(path, columns):
+        parsed.append(path)
+        return lpj_guess_table(path, columns)
+
+    lpj_guess_table = lpj_guess.table
+    monkeypatch.setattr(lpj_guess, "table", table)
+    ds = read(tmp_path, early, late)
+    assert parsed == [early, late]  # checked when opened
+    parsed.clear()
+    np.testing.assert_allclose(ds["cVeg"][-1, 9].values, 912.09)
+    assert parsed == [late]
+    parsed.clear()
+    ds["cVeg"].load()
+    assert sorted(parsed) == [early, late]  # once each, not once for each month
+
+
+def test_a_file_that_changes_after_it_was_opened_is_refused(tmp_path):
+    path = write_lpj(tmp_path, "cVeg", LAND, number)
+    ds = read(tmp_path, path)
+    path.write_text(path.read_text().replace(" 1854 ", " 1855 "))
+    with pytest.raises(MipwrightError, match="has other years than when it was opened"):
+        ds["cVeg"].load()
+
+
+@pytest.mark.parametrize("first", [1600, 1675, 2259, 2300])
+def test_years_that_numpy_s_nanoseconds_can_t_hold(tmp_path, first):
+    path = write_lpj(tmp_path, "cVeg", LAND, small, period=(first, first + 4))
+    ds = read(tmp_path, path)
+    edges = [(t.year, t.month, t.day) for t in ds["time_bounds"].values[:, 0]]
+    assert edges == [(y, m, 1) for y in range(first, first + 5) for m in range(1, 13)]
+    assert (ds["time_bounds"].values[1:, 0] == ds["time_bounds"].values[:-1, 1]).all()
+    last = ds["time_bounds"].values[-1, 1]
+    assert (last.year, last.month, last.day) == (first + 5, 1, 1)
+    assert str(ds["time"].values[0]) == f"{first}-01-16 12:00:00"
+    np.testing.assert_allclose(ds["cVeg"].values[-1, 9], small(first + 4, 12, 9))
+
+
+# xarray says that it reads the finished file's dates as cftime, which is right for these years.
+@pytest.mark.filterwarnings("ignore:Unable to decode time axis into full numpy.datetime64")
+def test_a_run_writes_years_after_2261(tmp_path):
+    for period in ((2255, 2259), (2260, 2264)):
+        write_lpj(tmp_path / "outdata", "cVeg", LAND, small, period=period)
+    given = {
+        "directory": "outdata",
+        "years": [2259, 2262],
+        "grids": {"lpj_guess": str(write_cells(tmp_path / "cells.nc"))},
+    }
+    [outcome] = run(RunFile.load(runfile(tmp_path, select=[CVEG], input=given)))
+    assert outcome.error is None and outcome.path is not None
+    assert outcome.path.name.endswith("_225901-226212.nc")
+    with xr.open_dataset(
+        outcome.path, decode_times=xr.coders.CFDatetimeCoder(use_cftime=True)
+    ) as ds:
+        assert [t.year for t in ds["time"].values[::12]] == [2259, 2260, 2261, 2262]
+        want = [small(y, m, 9) for y in range(2259, 2263) for m in range(1, 13)]
+        np.testing.assert_allclose(ds["cVeg"].values[:, 9], want, rtol=1e-6)
 
 
 def test_the_folder_that_holds_the_year_is_found(tmp_path):

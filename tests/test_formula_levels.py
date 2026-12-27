@@ -1,0 +1,445 @@
+"""Levels with a formula (ADR 0056): the kind for every such coordinate of CMIP7, and a made-up
+model that differs from AWI-ESM3 in everything: height instead of pressure, numbers from the surface
+upwards, and a field without time."""
+
+from dataclasses import replace
+from types import SimpleNamespace
+from typing import Any, cast
+
+import numpy as np
+import pytest
+import xarray as xr
+from helpers import canonical_data
+
+from mipwright import canonical
+from mipwright.errors import MipwrightError
+from mipwright.finish import check, finish
+from mipwright.interactive import Workbench
+from mipwright.model import Geometry, ModelDescription
+from mipwright.provenance import model_facts
+from mipwright.recipe import parse
+from mipwright.recipe.evaluate import evaluate
+from mipwright.spec.compile import compile_variable
+from mipwright.spec.tables import axis_entry, generic_level
+from mipwright.stages import (
+    Plugins,
+    _with_term,
+    check_time,
+    compile_spec,
+    find_files,
+    finish_output,
+    level_terms,
+    needs,
+    read_inputs,
+)
+
+CL = "atmos.cl.tavg-al-hxy-u.mon.glb"
+KINDS = Plugins.installed().kinds
+CLAIMS = {name: kind.claims for name, kind in KINDS.items()}
+WITH_FORMULA = [n for n in generic_level("alevel") if axis_entry(n).get("formula")]
+EDGES = np.array([0.0, 0.2, 0.6, 1.0])
+
+
+def spec(entry: str):
+    return compile_variable(CL, horizontal="regular_xy", kinds=CLAIMS, levels={"alevel": entry})
+
+
+def levels_of(entry: str) -> dict[str, Any]:
+    """Three levels, with every term that the table lists for ``entry``: nominal values rise from
+    0.1 to 0.8, and a term on the levels is ten times as much."""
+    axis = spec(entry).axis("formula_levels")
+    dims, both = canonical.LEVEL, (canonical.LEVEL, canonical.BOUND)
+    middle, pairs = (EDGES[:-1] + EDGES[1:]) / 2, np.stack([EDGES[:-1], EDGES[1:]], axis=1)
+    attrs = {"units": axis.units or "1", "positive": axis.attrs["positive"], "level_kind": "model"}
+    found: dict[str, Any] = {"level": (dims, middle, attrs), "level_bounds": (both, pairs)}
+    for term in axis.terms:
+        units = {"units": term.units or "1"}
+        name = canonical.LEVEL_TERM + term.name
+        if term.is_field:
+            timed = term.name == "ps"
+            shape = (3, 3, 3) if timed else (3, 3)
+            on = ("time", "lat", "lon") if timed else ("lat", "lon")
+            found[name] = (on, np.arange(np.prod(shape), dtype="f8").reshape(shape), units)
+        elif term.on_levels:
+            found[name] = (dims, 10 * middle, units)
+            found[canonical.LEVEL_TERM_BOUNDS + term.name] = (both, 10 * pairs)
+        else:
+            found[name] = ((), 100000.0, units)
+    return found
+
+
+def on_levels(entry: str) -> xr.Dataset:
+    """Canonical cloud cover: 0, 1 and 2 % on the levels in the order of ``levels_of``."""
+    ds = canonical_data()
+    x = xr.concat([ds["x"] * 0 + i for i in range(3)], "level").transpose("time", "level", ...)
+    ds = ds.assign(x=x.assign_attrs(units="%")).assign(levels_of(entry))
+    return ds.set_coords("level")
+
+
+def finished(ds: xr.Dataset, entry: str) -> xr.Dataset:
+    return finish(ds, spec(entry), KINDS).dataset
+
+
+def test_the_tables_have_five_coordinates_with_a_formula():
+    assert WITH_FORMULA == [
+        "alternate_hybrid_sigma",
+        "hybrid_height",
+        "hybrid_sigma_ln_pressure",
+        "standard_hybrid_sigma",
+        "standard_sigma",
+    ]
+
+
+@pytest.mark.parametrize("entry", WITH_FORMULA)
+def test_every_coordinate_with_a_formula_is_written_from_the_table(entry):
+    done = finished(on_levels(entry), entry)
+    table = axis_entry(entry)
+    lev = done["lev"]
+    assert lev.attrs["formula"] == table["formula"]
+    assert lev.attrs["formula_terms"] == table["z_factors"]
+    assert done["lev_bnds"].attrs["formula_terms"] == table["z_bounds_factors"]
+    named = [*table["z_factors"].split()[1::2], *table["z_bounds_factors"].split()[1::2]]
+    assert [n for n in named if n not in done.variables] == []
+    assert not [n for n in done.variables if str(n).startswith("level")]
+    falling = table["stored_direction"] == "decreasing"
+    assert (np.diff(lev) < 0).all() == falling
+    # the values and every term went the same way
+    order = [2, 1, 0] if falling else [0, 1, 2]
+    assert done["cl"].isel(time=0, lat=0, lon=0).values.tolist() == order
+    np.testing.assert_allclose(done["b"] if "b" in done else 10 * lev, 10 * lev)
+
+
+@pytest.mark.parametrize("entry", ["alternate_hybrid_sigma", "hybrid_height"])
+def test_the_order_of_the_model_s_levels_makes_no_difference(entry):
+    given = on_levels(entry)
+    turned = given.isel(level=slice(None, None, -1))
+    xr.testing.assert_identical(finished(given, entry), finished(turned, entry))
+
+
+def test_the_edges_are_in_the_direction_of_the_levels():
+    done = finished(on_levels("alternate_hybrid_sigma"), "alternate_hybrid_sigma")
+    np.testing.assert_allclose(done["lev_bnds"], [[1.0, 0.6], [0.6, 0.2], [0.2, 0.0]])
+    np.testing.assert_allclose(done["ap_bnds"], [[10.0, 6.0], [6.0, 2.0], [2.0, 0.0]])
+
+
+def test_the_field_is_written_like_the_variable():
+    done = finished(on_levels("alternate_hybrid_sigma"), "alternate_hybrid_sigma")
+    ps = done["ps"]
+    assert ps.dims == ("time", "lat", "lon") and ps.dtype == "float32"
+    assert ps.attrs["standard_name"] == "surface_air_pressure" and ps.attrs["units"] == "Pa"
+    assert ps.encoding["_FillValue"] == done["cl"].encoding["_FillValue"]
+    # the latitudes were turned, and the field with them
+    assert ps.isel(time=0, lon=0).values.tolist() == [6.0 + 1, 3.0 + 1, 0.0 + 1]
+
+
+def test_terms_get_the_units_of_the_table():
+    given = on_levels("alternate_hybrid_sigma")
+    for name in ("level_term_ap", "level_term_ps"):
+        given[name] = (given[name] / 100).assign_attrs(units="hPa")
+    given["level_term_bounds_ap"] = given["level_term_bounds_ap"] / 100
+    right = finished(on_levels("alternate_hybrid_sigma"), "alternate_hybrid_sigma")
+    done = finished(given, "alternate_hybrid_sigma")
+    for name in ("ap", "ap_bnds", "ps"):
+        np.testing.assert_allclose(done[name], right[name], rtol=1e-6)
+
+
+def without(*names):
+    return lambda ds: ds.drop_vars(names)
+
+
+def changed(**attrs):
+    def change(ds):
+        ds["level"].attrs |= attrs
+        return ds
+
+    return change
+
+
+@pytest.mark.parametrize(
+    ("change", "said"),
+    [
+        (without("level_term_ps"), "no level_term_ps"),
+        (
+            without("level_term_bounds_b"),
+            "no level_term_bounds_b; the grid provider must give it",
+        ),
+        (without("level_bounds"), "no level_bounds; the grid provider must give it"),
+        (changed(level_kind="pressure"), "the data's level_kind is 'pressure', not 'model'"),
+        (
+            changed(positive="up"),
+            "level: positive is 'up'; alternate_hybrid_sigma is positive 'down'",
+        ),
+        (
+            lambda ds: ds.assign_coords(level=ds["level"].copy(data=[0.1, 0.8, 0.4])),
+            "level: the values neither increase nor decrease all the way",
+        ),
+        (
+            lambda ds: ds.assign(level_term_p0=((), 1e5, {"units": "Pa"})),
+            "level_term_p0: alternate_hybrid_sigma has no such term",
+        ),
+        (
+            lambda ds: ds.assign(level_term_b=((), 1.0, {"units": "1"})),
+            "level_term_b: dimensions []; it needs one value for each level",
+        ),
+    ],
+)
+def test_nothing_is_made_up_or_ignored(change, said):
+    with pytest.raises(MipwrightError, match="needs levels with p = ap") as err:
+        finished(change(on_levels("alternate_hybrid_sigma")), "alternate_hybrid_sigma")
+    assert err.value.problems == (said,)
+
+
+def test_the_canonical_form_checks_the_terms():
+    ds = on_levels("alternate_hybrid_sigma")
+    assert canonical.problems(ds) == []
+    assert canonical.data_variables(ds) == ["x"]
+    wrong = ds.drop_vars("level_term_ap").assign(level_term_b=("level", [1.0, 2.0, 3.0]))
+    assert canonical.problems(wrong) == [
+        "level_term_b has no units",
+        "level_term_bounds_ap without level_term_ap",
+    ]
+    flat = xr.Dataset({"x": ((), 1.0, {"units": "1"}), "level_term_b": ((), 1.0)})
+    assert canonical.problems(flat) == ["level_term_b without a level dimension"]
+
+
+def failed(ds: xr.Dataset) -> dict[str, tuple[str, ...]]:
+    results = check(ds, spec("alternate_hybrid_sigma"), KINDS)
+    return {r.name: r.messages for r in results if r.status == "fail"}
+
+
+@pytest.mark.parametrize("name", ["p0", "a", "a_bnds"])
+def test_a_term_with_missing_values_fails(name):
+    entry = "standard_hybrid_sigma"
+    done = finished(on_levels(entry), entry)
+    lost = done.assign({name: done[name].where(False)})
+    lost[name].attrs = done[name].attrs
+    [terms] = [r for r in check(lost, spec(entry), KINDS) if r.name == "formula_levels.terms"]
+    assert terms.messages == (f"{name}: {done[name].size} missing value(s)",)
+
+
+@pytest.mark.parametrize("coordinate", [False, True])
+@pytest.mark.parametrize("entry", ["standard_hybrid_sigma", "standard_sigma"])
+def test_a_result_without_levels_has_no_terms(entry, coordinate):
+    """``p0`` and ``ptop`` are one number, so their dimensions fit every result."""
+    ds = on_levels(entry).drop_vars("level_term_ps")
+    ds = ds.set_coords(canonical.support(ds)) if coordinate else ds
+    installed = Plugins.installed().operations
+    lowest = replace(installed["surface_layer"], function=lambda x: x.isel(level=0, drop=True))
+    operations = {**installed, "lowest": lowest}
+    flat = evaluate(parse("lowest(x)", ["x"], operations), ds, operations, "clt")
+    assert not [n for n in flat.variables if str(n).startswith("level")]
+    clt = "atmos.clt.tavg-u-hxy-u.mon.glb"
+    asked = compile_variable(clt, horizontal="regular_xy", kinds=CLAIMS)
+    assert "clt" in finish(flat, asked, KINDS).dataset
+    layered = evaluate(parse("x", ["x"], operations), ds, operations, "cl")
+    assert canonical.level_terms(layered) == canonical.level_terms(ds)
+
+
+def test_the_checks_find_terms_in_another_order_than_the_levels():
+    done = finished(on_levels("alternate_hybrid_sigma"), "alternate_hybrid_sigma")
+    assert failed(done) == {}
+    turned = done.assign(b=("lev", done["b"].values[::-1].copy(), done["b"].attrs))
+    assert failed(turned) == {"formula_levels.terms": ("b: 2 value(s) outside their bounds",)}
+    assert failed(done.drop_vars("ps")) == {"formula_levels.terms": ("no variable 'ps'",)}
+    upside_down = failed(done.isel(lev=slice(None, None, -1)))
+    assert upside_down["formula_levels.values"] == ("lev: not strictly decreasing",)
+
+
+def test_the_checks_never_read_the_field(no_reads):
+    ds = on_levels("alternate_hybrid_sigma")
+    ds["level_term_ps"] = ds["level_term_ps"].copy(data=no_reads(ds["level_term_ps"].shape))
+    assert canonical.problems(ds) == []
+    done = finished(on_levels("alternate_hybrid_sigma"), "alternate_hybrid_sigma")
+    for name in ("cl", "ps"):
+        done[name] = xr.Variable(done[name].dims, no_reads(done[name].shape), done[name].attrs)
+    assert "formula_levels.terms" not in failed(done)
+
+
+def test_the_accessor_knows_the_coordinate_by_its_terms():
+    for entry in WITH_FORMULA:
+        ds = on_levels(entry)
+        view = ds.mip.view(CL)
+        assert view["lev"].attrs["formula"] == axis_entry(entry)["formula"]
+        assert ds.mip.check(CL).form == "canonical"
+        assert ds.mip.check(CL).ok is False and view.mip.check(CL).ok
+
+
+# A model with height levels, from its description to the finished output
+
+
+class HeightReader:
+    """Reads made-up data: a variable on levels counted upwards, and the terrain."""
+
+    name = "heights"
+
+    def __init__(self, shift: float = 0.0) -> None:
+        self.shift = shift
+        self.read_files: list[list[str]] = []
+
+    def files(self, variable, directory, year):
+        return [directory / variable.name]
+
+    def read(self, files, variables, geometry):
+        self.read_files.append([f.name for f in files])
+        [v] = variables
+        ds = canonical_data(months=12)
+        if v.name == "terrain":
+            ds = ds.assign_coords(lat=ds["lat"] + self.shift)
+            field = ds["x"].isel(time=0, drop=True).assign_attrs(units="m")
+            return field.to_dataset(name=v.name).chunk()
+        x = xr.concat([ds["x"] * 0 + i for i in range(3)], "level").transpose("time", "level", ...)
+        ds = ds.assign(x=x.assign_attrs(units="%")).rename(x=v.name)
+        ds = ds.assign_coords(level=geometry.coords["level"].variable)
+        names = [n for n in canonical.support(geometry.coords) if n.startswith("level_")]
+        return ds.assign({n: geometry.coords[n].variable for n in names}).chunk()
+
+
+class HeightGrid:
+    name = "heights"
+
+    def geometry(self, grid, sample):
+        both = (canonical.LEVEL, canonical.BOUND)
+        height = np.array([0.0, 500.0, 5000.0, 40000.0])
+        b = np.array([1.0, 0.9, 0.3, 0.0])
+        attrs = {"units": "m", "positive": "up", "level_kind": "model"}
+        coords = {
+            "level": ("level", (height[:-1] + height[1:]) / 2, attrs),
+            "level_bounds": (both, np.stack([height[:-1], height[1:]], axis=1)),
+            "level_term_b": ("level", (b[:-1] + b[1:]) / 2, {"units": "1"}),
+            "level_term_bounds_b": (both, np.stack([b[:-1], b[1:]], axis=1)),
+        }
+        return Geometry(grid.layout, xr.Dataset(coords=coords))
+
+
+def heights(terms: Any = None, entry: str = "hybrid_height") -> ModelDescription:
+    grid = {"layout": "regular", "label": "gn", "nominal_resolution": "100 km"}
+    stream = {"frequency": "mon", "files": "{variable}"}
+    terms = {"orog": "terrain"} if terms is None else terms
+    return ModelDescription.from_mapping(
+        {
+            "name": "heights",
+            "calendar": "standard",
+            "reader": "heights",
+            "grids": {
+                "flat": {**grid, "provider": "in_file"},
+                "levels": {**grid, "provider": "heights", "levels": {"alevel": entry}},
+            },
+            "streams": {
+                "fixed": {**stream, "grid": "flat"},
+                "ml": {**stream, "grid": "levels", **({"level_terms": terms} if terms else {})},
+            },
+            "variables": {
+                "terrain": {"streams": ["fixed"]},
+                "cloud": {"streams": ["ml"], "level_kind": "model"},
+            },
+        }
+    )
+
+
+def plugins(model: ModelDescription, reader: HeightReader) -> Plugins:
+    has = Plugins.installed()
+    return replace(
+        has,
+        models={"heights": model},
+        readers={"heights": reader},
+        grids={**has.grids, "heights": HeightGrid()},
+    )
+
+
+def made(tmp_path, reader: HeightReader) -> xr.Dataset:
+    model = heights()
+    found = plugins(model, reader)
+    for name in ("cloud", "terrain"):
+        (tmp_path / name).touch()
+    runs = cast(Any, SimpleNamespace(years=(1850, 1850), months=(1, 12), input_directory=tmp_path))
+    need = needs({CL: "cloud"}, model, found, CL)
+    asked = compile_spec(found, need)
+    files = find_files(runs, found, need)
+    assert sorted(files) == ["cloud", "terrain"]
+    data = read_inputs(model, found, need, files)
+    timing = check_time(found, need, data, asked)
+    terms = level_terms(runs, model, found, need, files, asked)
+    return finish_output(found, need, data, asked, timing, terms).dataset
+
+
+@pytest.fixture
+def any_cells(monkeypatch):
+    monkeypatch.setattr("mipwright.spec.vocab.cells", lambda label: None)
+
+
+def test_a_model_on_height_levels_needs_nothing_new_in_the_core(tmp_path, any_cells):
+    reader = HeightReader()
+    done = made(tmp_path, reader)
+    assert reader.read_files == [["cloud"], ["terrain"]]  # each by itself
+    assert done["lev"].values.tolist() == [250.0, 2750.0, 22500.0]
+    assert done["lev"].attrs["formula_terms"] == "a: lev b: b orog: orog"
+    assert done["lev"].attrs["positive"] == "up"
+    assert done["orog"].dims == ("lat", "lon")  # no time
+    assert done["cl"].isel(time=0, lat=0, lon=0).values.tolist() == [0.0, 1.0, 2.0]
+
+
+def test_a_field_on_other_cells_is_refused(tmp_path, any_cells):
+    with pytest.raises(MipwrightError, match="not on the output's times and cells") as err:
+        made(tmp_path, HeightReader(shift=0.5))
+    assert err.value.problems == ("lat: up to 0.5 degrees off the output's cells",)
+
+
+def test_a_field_with_other_times_is_refused():
+    result, term = canonical_data(), canonical_data()
+    later = term.assign_coords(time=term["time"] + np.timedelta64(1, "D"))
+    later = later.assign(time_bounds=term["time_bounds"] + np.timedelta64(1, "D"))
+    with pytest.raises(MipwrightError, match="not on the output's times and cells") as err:
+        _with_term(result, "x", later, CL)
+    assert err.value.problems[0].startswith("time: step 1 is ")
+    with pytest.raises(MipwrightError) as err:
+        _with_term(result, "x", term.isel(time=slice(2)), CL)
+    assert err.value.problems == ("time: 2, the output has 3",)
+
+
+@pytest.mark.parametrize(
+    ("terms", "problems"),
+    [
+        ({}, ("no recipe for orog; it belongs on the stream: level_terms: {orog: ...}",)),
+        (
+            {"orog": "terrain", "ps": "terrain"},
+            ("ps: the output's levels have no such field",),
+        ),
+    ],
+)
+def test_the_stream_gives_the_fields_of_the_formula_and_no_others(terms, problems):
+    model = heights(terms)
+    found = plugins(model, HeightReader())
+    with pytest.raises(MipwrightError, match="level_terms don't fit the formula") as err:
+        compile_spec(found, needs({CL: "cloud"}, model, found, CL))
+    assert err.value.problems == problems
+
+
+def test_errors_in_a_term_s_recipe_name_the_term():
+    model = heights({"orog": "mountains"})
+    with pytest.raises(MipwrightError, match="level term orog: "):
+        needs({CL: "cloud"}, model, plugins(model, HeightReader()), CL)
+    model = heights({"orog": "cloud"})
+    with pytest.raises(MipwrightError, match="level term orog: cloud: is on levels with a form"):
+        needs({CL: "cloud"}, model, plugins(model, HeightReader()), CL)
+
+
+def test_level_terms_are_a_mapping_of_recipes():
+    with pytest.raises(MipwrightError) as err:
+        heights(["terrain"])
+    assert err.value.problems == ("streams.ml.level_terms: expected a recipe for each term",)
+
+
+def test_another_recipe_for_a_term_is_another_fact():
+    one, two = heights(), heights({"orog": "2 * terrain"})
+    facts = [
+        model_facts(m, needs({CL: "cloud"}, m, plugins(m, HeightReader()), CL)) for m in (one, two)
+    ]
+    assert facts[0] != facts[1]
+
+
+def test_workbench_says_what_it_can_t_do(monkeypatch, tmp_path):
+    model = heights()
+    found = plugins(model, HeightReader())
+    monkeypatch.setattr(Plugins, "installed", classmethod(lambda cls: found))
+    with pytest.raises(MipwrightError, match="its levels need orog as well"):
+        Workbench("heights", {CL: "cloud"}).read(CL, [tmp_path])

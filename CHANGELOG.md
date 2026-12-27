@@ -14,18 +14,37 @@ it with, or write a new `output.version`.
 
 What you may have to change:
 
+- AWI-ESM3's monthly `rsut` is now on OpenIFS's native grid (`g235`), like the rest of the radiation and as AWI publishes it.
+  Before, it was on the regular one (`g271`). The files get another name, and mipwright leaves the old ones where they are.
 - In a recipe with several inputs, one without cells next to one with cells is refused now, unless the model
   description says `one_number_for`. Before, it passed.
+- For plugin authors: `mask` in a model description now needs a mask of that name on the grid
+  ([`masks`](https://siligam.github.io/mipwright/reference/model-description/#masks)). Before, every run refused such a
+  variable. A reader no longer gives `mask_<name>`.
 - If you installed another release of the CMIP7 tables than the one that comes with mipwright, install it again with
-  `mipwright versions install <tag>`. mipwright calls it damaged, because it has no tables for land and land ice.
+  `mipwright versions install <tag>`. mipwright calls it damaged, because it has no tables for land, land ice and formula terms.
 
 What is new:
 
 - Means and sums that the model has already made, such as the sea-ice area of a hemisphere. The model description says
   for which region they are, with [`one_number_for`](https://siligam.github.io/mipwright/reference/model-description/#variables),
   and an output for another region is refused. Outputs for `nh` and `sh` can be written this way.
+- AWI-ESM3: 37 more monthly outputs of the atmosphere: precipitation, evaporation, pressure, surface temperature, wind and
+  wind stress, clouds and water vapour, heat fluxes, radiation with and without clouds, and wind, humidity and height on
+  19 pressure levels. Most are on OpenIFS's native grid, the others on the regular one.
+- Daily maxima and minima from means, where that is right: if a stream says with
+  [`time_step`](https://siligam.github.io/mipwright/reference/model-description/#streams) that each mean is a single time step of
+  the model, and for the maximum of `pr`, which CMIP7 wants from hourly means. With `time_step`, the warning about averages
+  before `wind_speed` and the like also goes by the model's real step, not by an hour.
+- AWI-ESM3: the daily maximum and minimum of `hurs`, and the daily maximum of `pr`.
+- AWI-ESM3: 35 daily outputs of the atmosphere: the same as the monthly ones, without surface temperature, wind stress,
+  evaporation and the net radiation at the top, and with near-surface and upper-air temperature.
+- AWI-ESM3: 17 monthly outputs of the ocean: temperature, salinity, horizontal velocity, SF6 and volume in each layer;
+  temperature and salinity at the surface, the mixed layer depth, and the squares of these and of the sea surface height;
+  and the fluxes of heat, fresh water, river water and salt into the ocean.
 - AWI-ESM3: FESOM's mean ocean temperature and salinity, ocean volume, and the area, extent and volume of sea ice in each
   hemisphere.
+- AWI-ESM3: monthly runoff (`mrro`, `mrros`), soil moisture (`mrso`) and snow (`snw`) on land, from OpenIFS.
 - AWI-ESM3: 27 monthly outputs of LPJ-GUESS, from its text files: the temperature and the liquid water of each soil layer; carbon in vegetation, soil and its pools, litter and wood products,
   primary production, respiration, carbon from fires, and the net exchange with the atmosphere. Five of
   them are for each land use type: its area, primary production, gross and net, and the respiration of plants and soil. The run
@@ -36,6 +55,25 @@ What is new:
 - Outputs with a list of names, such as `gppLut` for four land use types: also those for vegetation types and soil pools. A
   reader gives the names in the new canonical dimension
   [`category`](https://siligam.github.io/mipwright/reference/canonical-form/#dimensions), and they are matched by name.
+- Outputs on the atmosphere's model levels, such as `ta` on `alevel`, written with the formula of the levels and its terms.
+  mipwright knows five of CMIP7's formulas. The one used so far with a real model is `p = ap + b*ps`.
+- AWI-ESM3: monthly temperature, humidity, cloud cover, cloud water and cloud ice on OpenIFS's 91 levels. The run file has
+  to say where the table of the levels is: `input.grids`, `oifs_levels`, the file `vtable_L91` of the model's input.
+- `run` warns if an output is for land, sea or ice only, but every cell of a global grid has a value
+  ([Look at the values](https://siligam.github.io/mipwright/using/running/#look-at-the-values)).
+- A land mask from the model description, for models that write 0 over the sea. The grid says what the mask is made from,
+  the variable names it, and the run sets the other cells to missing
+  ([A mask for land or sea](https://siligam.github.io/mipwright/plugin/model/#a-mask-for-land-or-sea)).
+- A `variant_label`, also the parent's, that ends with a line break or has digits other than 0 to 9 is refused, and so is
+  an `output.version` with such digits. Before, they got into folder names, file names or attributes.
+- For plugin authors: a recipe and a mask can name the stream of any variable (`` `slt@static` ``), also of one that is in a
+  single stream. Before, that was refused.
+- For plugin authors: `sign_review` also lists outputs where only the standard name says which way is positive, such as `wfo`
+  (`water_flux_into_sea_water`) and `mlotst`. Before, it listed those with `positive` in CMIP's table.
+- For plugin authors: a grid provider can give the terms of a level's formula, `level_term_<name>`
+  ([canonical form](https://siligam.github.io/mipwright/reference/canonical-form/#levels-with-a-formula)), and a stream has a
+  recipe for each field in it, such as the surface pressure, in
+  [`level_terms`](https://siligam.github.io/mipwright/reference/model-description/#streams).
 - For plugin authors: a stream in the model description can name its own
   [`reader`](https://siligam.github.io/mipwright/reference/model-description/#streams), for a part of the model that writes
   its files in another way than the rest.

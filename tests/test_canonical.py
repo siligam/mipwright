@@ -30,8 +30,7 @@ def ocean() -> xr.Dataset:
     ds = unstructured().rename(tasmax="chl").expand_dims(level=[5.0, 15.0])
     ds = ds.transpose("time", "level", "cell", ...)
     ds["level"].attrs = {"units": "m", "positive": "down", "level_kind": "depth"}
-    ds["chl"].attrs = {"units": "mg m-3", "mask": "sea"}
-    ds["mask_sea"] = (("level", "cell"), np.ones((2, 4), bool))
+    ds["chl"].attrs = {"units": "mg m-3"}
     return ds
 
 
@@ -113,15 +112,6 @@ def test_level_needs_kind_and_direction():
     found = canonical.problems(ds)
     assert "level needs positive 'up' or 'down', has None" in found
     assert any(p.startswith("level needs level_kind") for p in found)
-
-
-def test_mask_must_exist_and_be_boolean():
-    ds = ocean()
-    assert "chl: mask 'sea' names no variable 'mask_sea'" in canonical.problems(
-        ds.drop_vars("mask_sea")
-    )
-    ds["mask_sea"] = ds["mask_sea"].astype("int8")
-    assert "mask_sea is int8, expected bool" in canonical.problems(ds)
 
 
 def test_missing_units_and_all_problems_at_once():

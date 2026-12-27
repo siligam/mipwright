@@ -23,7 +23,8 @@ bracketed units.
 
 ## The conformance test
 
-The test is the same for every model. AWI-ESM3's, shortened:
+The test is the same for every model. This is AWI-ESM3's, shortened. The whole of it is
+[`test_conformance.py`](https://github.com/siligam/mipwright/blob/main/examples/awiesm3/tests/test_conformance.py):
 
 ```python
 from mipwright.conformance import (
@@ -78,6 +79,9 @@ everything that is wrong at once. When nothing is, every check passes:
 files_found pass    read pass    canonical pass    lazy pass    units pass
 model_facts pass    time_order pass    time_bounds pass    year_covered pass    coordinates pass
 ```
+
+If you add a variable later, write a file for it here too. Otherwise `files_found` fails, because the kit reads every
+variable in the description.
 
 ## What a failure looks like
 

@@ -45,6 +45,7 @@ from mipwright.runfile import RunFile
 from mipwright.schedule import Lanes
 from mipwright.spec import vocab
 from mipwright.stages import (
+    LevelTerm,
     Needs,
     Plugins,
     Timing,
@@ -56,6 +57,7 @@ from mipwright.stages import (
     find_files,
     finish_output,
     grid_identity,
+    level_terms,
     needs,
     output_files,
     over_time_summary,
@@ -275,7 +277,20 @@ def _stages(
     need: Needs | None = attempt(
         "recipe",
         lambda: needs(runfile.recipes, model, found, branded),
-        lambda n: [f"{name}: stream {why}" for name, why in sorted(n.streams.items())],
+        lambda n: [
+            *(f"{name}: stream {why}" for name, why in sorted(n.streams.items())),
+            *(
+                f"level term {term}, {part.recipe.text}: {name}: stream {why}"
+                for term, part in sorted(n.terms.items())
+                for name, why in sorted(part.streams.items())
+            ),
+            *(
+                f"mask {mask}, {p.grid.masks[mask].rule}: {name}: stream {why}"
+                for p in n.written
+                for mask, part in p.masks.items()
+                for name, why in part.streams.items()
+            ),
+        ],
     )
     if need is None:
         later = ("spec", "identity", "files", "read", "years", "time", "units", "finish")
@@ -320,15 +335,29 @@ def _stages(
         return [*stages, Stage.skipped("finish", "time")]
     attempt(
         "finish",
-        lambda: _finished(found, need, data, spec, timed),
+        lambda: _finished(
+            found,
+            need,
+            data,
+            spec,
+            timed,
+            level_terms(runfile, model, found, need, by_variable, spec),
+        ),
         lambda finished: _output_notes(runfile, need, spec, finished.dataset, targets),
     )
     return stages
 
 
-def _finished(found: Plugins, need: Needs, data: xr.Dataset, spec: Any, timing: Timing) -> Finished:
+def _finished(
+    found: Plugins,
+    need: Needs,
+    data: xr.Dataset,
+    spec: Any,
+    timing: Timing,
+    terms: Mapping[str, LevelTerm],
+) -> Finished:
     """The finished output; ``run`` can write it only if it can be split into files."""
-    finished = finish_output(found, need, data, spec, timing)
+    finished = finish_output(found, need, data, spec, timing, terms)
     split(finished.dataset, spec.out_name, spec.frequency)
     return finished
 
@@ -381,8 +410,9 @@ def _read_notes(data: xr.Dataset, need: Needs, years: tuple[int, int]) -> list[s
             if fill is not None
             else ""
         )
+        mask = f"; mask {var.attrs['mask']}" if "mask" in var.attrs else ""
         number = f"; the model's number for {covers[name]}" if covers.get(name) else ""
-        notes.append(f"{name}: {sizes}; units {units}{filled}{number}")
+        notes.append(f"{name}: {sizes}; units {units}{filled}{mask}{number}")
     if canonical.TIME in data.dims:
         times = [canonical.timestamp(t) for t in data[canonical.TIME].values]
         bounds = "with" if canonical.TIME_BOUNDS in data else "without"
@@ -427,6 +457,7 @@ def _time_notes(timing: Timing) -> list[str]:
     notes += [
         f"assumed time method: {a}" for n, m in sorted(methods.items()) if (a := assumption(n, m))
     ]
+    notes += timing.from_means
     for op, made in over_time_summary(timing.periods).items():
         notes.append(
             f"{op}: {made['periods']} {made['to']} periods from {made['input_steps']} "

@@ -7,8 +7,8 @@ mipwright is an early version: names and file formats can still change. The
 
 | Outputs | How far |
 |---|---|
-| 1236 | **Described.** mipwright knows every axis and can write the file, if a model provides the input. |
-| 157 of them | **Written from real output**, of AWI-ESM3, and checked with the official CMIP7 checker. |
+| 1329 | **Described.** mipwright knows every axis and can write the file, if a model provides the input. |
+| 258 of them | **Written from real output**, of AWI-ESM3, and checked with the official CMIP7 checker. |
 
 The checker looks at names, attributes and coordinates. It can't say whether the values are right.
 
@@ -16,19 +16,20 @@ The checker looks at names, attributes and coordinates. It can't say whether the
 
 | Outputs | Which |
 |---|---|
-| 21 atmosphere, daily or monthly | near-surface temperature with its daily extremes and their monthly means, temperature on pressure levels, reflected sunlight; near-surface wind speed, with its daily maximum and the monthly mean of it, and humidity; the strongest gust of each month |
+| 96 atmosphere, daily or monthly | near-surface temperature with its daily extremes and their monthly means; near-surface wind speed, with its daily maximum and the monthly mean of it, and humidity, relative humidity with its daily extremes; the strongest gust of each month; the highest hourly precipitation of each day; daily and monthly: surface pressure, sea level pressure, wind, precipitation and snowfall, clouds and water vapour in the column, heat fluxes, radiation at the surface and at the top of the atmosphere, with and without clouds; temperature, wind, humidity and height on 19 pressure levels; and only monthly: surface temperature, wind stress, evaporation and the net radiation at the top |
+| 5 atmosphere, on model levels | monthly: temperature, humidity, cloud cover, cloud water and ice, on OpenIFS's 91 levels |
 | 68 atmosphere, every 1, 3 or 6 hours | temperature, wind, humidity, pressure, precipitation, clouds, radiation and heat fluxes at the surface; temperature, wind, humidity and height on pressure levels |
 | 22 ocean biogeochemistry | 10 monthly and 12 daily |
-| 11 ocean | cell area, volume, thickness and mass; sea surface height, daily and monthly; mean temperature and salinity, total volume |
+| 28 ocean | cell area, volume, thickness and mass; sea surface height, daily and monthly; mean temperature and salinity, total volume; and monthly: temperature, salinity, horizontal velocity and SF6 in each layer, temperature and salinity at the surface, mixed layer depth, the squares of these three and of the sea surface height, and the fluxes of heat, fresh water, river water and salt into the ocean |
 | 8 sea ice | sea-ice fraction, daily and monthly; area, extent and volume in each hemisphere |
-| 27 land | monthly: temperature and liquid water in each of 15 soil layers; carbon in vegetation, soil and each of its three pools, below-ground litter, woody debris and wood products, and in all of them together; gross and net primary production, net ecosystem and net biome production; respiration of the soil, of the plants and of each of their parts; carbon from fires; gross and net primary production, and respiration of the plants and the soil, for each of four land use types; the area of each of these types |
+| 31 land and snow | monthly: runoff, in all and at the surface, soil moisture and the mass of snow; temperature and liquid water in each of 15 soil layers; carbon in vegetation, soil and each of its three pools, below-ground litter, woody debris and wood products, and in all of them together; gross and net primary production, net ecosystem and net biome production; respiration of the soil, of the plants and of each of their parts; carbon from fires; gross and net primary production, and respiration of the plants and the soil, for each of four land use types; the area of each of these types |
 
 The official CMIP7 checker finds nothing in them, except two known findings on the outputs for
 a latitude band ([ADR 0021](adr/0021-regions.md)).
 
 ## What it can describe
 
-The CMIP7 data request (v1.2.2.6) has 1969 outputs. For 1236 of them, mipwright knows every axis
+The CMIP7 data request (v1.2.2.6) has 1969 outputs. For 1329 of them, mipwright knows every axis
 and can write the file, if a model provides the input. For the others something is missing, and
 `diagnose` says what.
 
@@ -41,11 +42,11 @@ numbers are counted by a test, not by hand.</figcaption>
 | Outputs | What is missing |
 |---|---|
 | 282 | **The table.** The tables for atmosphere, ocean, ocean biogeochemistry, sea ice, land and land ice come with mipwright. Aerosol has 197 outputs, atmospheric chemistry 85. Some of these would also need a new axis. |
-| 267 | **Another axis or region.** Fields for Antarctica and Greenland. Zonal means and ocean basins, single sites, lines across a strait, satellite-like cloud diagnostics, climatologies. |
-| 173 | **Model levels.** The atmosphere's own hybrid levels need their coefficients in the file, and there is no axis kind for that yet. |
+| 307 | **Another axis or region.** Fields for Antarctica and Greenland. Zonal means and ocean basins, single sites, lines across a strait, satellite-like cloud diagnostics, climatologies. |
+| 40 | **Edges of model levels.** Fluxes between the atmosphere's levels, and the pressure there. mipwright writes only the levels themselves. |
 | 11 | **A file name for the frequency.** Ocean outputs every ten years. The axes are known, but mipwright doesn't yet name such files; `diagnose` says so in its finish stage. |
 
-Most of the 1236 have never been tried with a real model.
+Most of the 1329 have never been tried with a real model.
 
 ## What it refuses on purpose
 
@@ -61,8 +62,8 @@ Most of the 1236 have never been tried with a real model.
   stream; it needs a 6-hourly one.
 - **Leaving out exactly what is below the ground, in a mean.** On pressure levels, CMIP7 asks for
   values where there is air. AWI-ESM3's output also has extrapolated values below the surface.
-  `above_surface` takes them out of snapshots exactly. For the monthly `ta` it is approximate: a
-  mean over steps above and below the ground can't be separated again
+  `above_surface` takes them out of snapshots exactly. For daily and monthly means, such as `ta` and `ua`, it is
+  approximate: a mean over steps above and below the ground can't be separated again
   ([ADR 0025](adr/0025-below-the-ground.md)).
 - **Curvilinear grids**, with latitude and longitude in two dimensions. There are kinds for regular
   grids and for lists of cells.

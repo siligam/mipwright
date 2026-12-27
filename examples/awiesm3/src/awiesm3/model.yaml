@@ -21,6 +21,18 @@ grids:
     # The mean cell is 161.3 km across, just over the 160 km limit to 250 km. AWI keeps 100 km,
     # as the grid is registered in CMIP's model documentation (EMD).
     nominal_resolution: 100 km
+    # OpenIFS writes 0 over the sea for what only land has. A cell is all land or all sea to it, and
+    # the soil type is 0 where it is sea.
+    masks:
+      land: {variable: slt, above: 0}
+    description: OpenIFS TCO95 native reduced Gaussian grid (40320 cells)
+  oifs_levels:  # the same cells, on OpenIFS's 91 levels. The files only number them; the run file
+    # says where the table with their coefficients is, vtable_L91 (input.grids).
+    provider: openifs_levels
+    layout: unstructured
+    label: g235
+    nominal_resolution: 100 km
+    levels: {alevel: alternate_hybrid_sigma}  # p = ap + b*ps
     description: OpenIFS TCO95 native reduced Gaussian grid (40320 cells)
   lpj_guess:  # the same cells, for LPJ-GUESS's text files, which have only the centres of those with
     # land. The run file says which OpenIFS file to take the cells from (input.grids).
@@ -53,6 +65,40 @@ streams:
     grid: oifs_remapped
     files: oifs/atm_remapped_1m_pl_{variable}_{year}-{year}.nc
     frequency: mon
+  # The same as daily means.
+  oifs_1d:
+    grid: oifs_remapped
+    files: oifs/atm_remapped_1d_{variable}_{year}-{year}.nc
+    frequency: day
+  oifs_1d_pl:
+    grid: oifs_remapped
+    files: oifs/atm_remapped_1d_pl_{variable}_{year}-{year}.nc
+    frequency: day
+  # OpenIFS monthly means on the native grid, means of every step, with CMIP's names and units.
+  oifs_mon:
+    grid: oifs_native
+    files: oifs/atmos_mon_{variable}_{year}-{year}.nc
+    frequency: mon
+  oifs_mon_netrad:  # net radiation at the surface
+    grid: oifs_native
+    files: oifs/atmos_mon_netrad_{variable}_{year}-{year}.nc
+    frequency: mon
+  oifs_mon_land:  # the file group for land; evspsbl in it is for land and sea
+    grid: oifs_native
+    files: oifs/atmos_mon_land_{variable}_{year}-{year}.nc
+    frequency: mon
+  oifs_mon_static:  # written every month, but doesn't change
+    grid: oifs_native
+    files: oifs/atmos_mon_land_static_{variable}_{year}-{year}.nc
+    frequency: mon
+  oifs_day:  # daily means on the native grid, as oifs_mon
+    grid: oifs_native
+    files: oifs/atmos_day_{variable}_{year}-{year}.nc
+    frequency: day
+  oifs_day_rad:  # net radiation at the surface
+    grid: oifs_native
+    files: oifs/atmos_day_rad_{variable}_{year}-{year}.nc
+    frequency: day
   oifs_day_minmax:  # daily extremes of the hourly values (XIOS online_operation maximum/minimum)
     grid: oifs_native
     files: oifs/atmos_day_minmax_{variable}_{year}-{year}.nc
@@ -65,6 +111,7 @@ streams:
     grid: oifs_native
     files: oifs/atmos_1h_sfc_{variable}_{year}-{year}.nc
     frequency: 1hr
+    time_step: 1h  # OpenIFS's TSTEP=3600 at this resolution; at a higher one it is shorter
   oifs_1h_own:  # hourly means, each variable in a file group of its own name (pr, ts)
     grid: oifs_native
     files: oifs/atmos_1h_{variable}_{variable}_{year}-{year}.nc
@@ -101,6 +148,19 @@ streams:
     grid: oifs_native
     files: oifs/atmos_6h_pl7h_{variable}_{year}-{year}.nc
     frequency: 6hr
+  # On model levels, means of every step. There is no monthly or daily surface pressure on the
+  # native grid, so the hourly one is averaged. The pressure of a level is linear in it, so its
+  # mean gives the mean pressure.
+  oifs_mon_ml:
+    grid: oifs_levels
+    files: oifs/atmos_mon_ml_{variable}_{year}-{year}.nc
+    frequency: mon
+    level_terms: {ps: time_mean(`sp@oifs_1h`)}
+  oifs_day_ml:
+    grid: oifs_levels
+    files: oifs/atmos_day_ml_{variable}_{year}-{year}.nc
+    frequency: day
+    level_terms: {ps: time_mean(`sp@oifs_1h`)}
   # FESOM2 + REcoM, one file per variable and year. Below-bottom and cavity cells are already
   # missing in the files (checked against the mesh, 2026-12-20).
   fesom_mon:  # monthly means
@@ -158,7 +218,7 @@ streams:
     categories: {Fast: Fast, Medium: Medium, Slow: Slow}  # CMIP has no names for them, so the model's own
 variables:
   2t:
-    streams: [oifs_1m, oifs_1h, oifs_3h_pt]
+    streams: [oifs_1m, oifs_1d, oifs_1h, oifs_3h_pt]
   2d:  # 2 m dew point, over water at every temperature (IFS documentation Cy48r1, part IV, 3.9.2):
     streams: [oifs_1h, oifs_1h_pt, oifs_3h_pt]  # no value above 2t in January, July 1850
   tisr:
@@ -166,13 +226,23 @@ variables:
   tsr:
     streams: [oifs_1m_accumulated]
   t:
-    streams: [oifs_1m_pl, oifs_6h_pl3]
+    streams: [oifs_1m_pl, oifs_1d_pl, oifs_6h_pl3]
     level_kind: pressure
-  u:  # the wind is ua, va in the plev6 and plev7h files, u, v in the plev3 ones
-    streams: [oifs_6h_pl3]
+  u:  # the wind is ua, va in the plev6 and plev7h files, u, v in the plev3 and the remapped ones
+    streams: [oifs_1m_pl, oifs_1d_pl, oifs_6h_pl3]
     level_kind: pressure
   v:
-    streams: [oifs_6h_pl3]
+    streams: [oifs_1m_pl, oifs_1d_pl, oifs_6h_pl3]
+    level_kind: pressure
+  q:  # specific humidity, hus in the other pressure level files
+    streams: [oifs_1m_pl, oifs_1d_pl]
+    units: "1"  # as for hus
+    level_kind: pressure
+  z:  # geopotential
+    streams: [oifs_1m_pl, oifs_1d_pl]
+    level_kind: pressure
+  w:  # vertical velocity, wap in the plev6 files
+    streams: [oifs_1m_pl, oifs_1d_pl]
     level_kind: pressure
   ta:
     streams: [oifs_3h_pl6, oifs_6h_pl7h]
@@ -193,6 +263,27 @@ variables:
   zg:
     streams: [oifs_6h_pl7h]
     level_kind: pressure
+  # On model levels. The names end in _ml where a variable is on pressure levels too.
+  cl:  # cloud cover, only daily
+    streams: [oifs_day_ml]
+    level_kind: model
+  cli:
+    streams: [oifs_mon_ml]
+    units: "1"  # kg of ice in a kg of air, a plain fraction
+    level_kind: model
+  clw:
+    streams: [oifs_mon_ml]
+    units: "1"  # as for cli
+    level_kind: model
+  hus_ml:
+    streams: [oifs_mon_ml]
+    variable: hus
+    units: "1"  # as for hus
+    level_kind: model
+  ta_ml:
+    streams: [oifs_mon_ml]
+    variable: ta
+    level_kind: model
   tasmax:  # daily maximum of the hourly 2 m temperature
     streams: [oifs_day_minmax]
   tasmin:
@@ -202,13 +293,15 @@ variables:
   ts:
     streams: [oifs_1h_own, oifs_3h_pt, oifs_6h_pt]
   sp:  # surface pressure
-    streams: [oifs_1m, oifs_1h, oifs_1h_pt, oifs_3h_pt, oifs_6h_pt]
+    streams: [oifs_1m, oifs_1d, oifs_1h, oifs_1h_pt, oifs_3h_pt, oifs_6h_pt]
   msl:  # mean sea level pressure
-    streams: [oifs_1h_pt, oifs_6h_pt]
+    streams: [oifs_1m, oifs_1d, oifs_1h_pt, oifs_6h_pt]
+  skt:  # skin temperature, the monthly one of ts
+    streams: [oifs_1m]
   10u:
-    streams: [oifs_1h, oifs_1h_pt, oifs_3h_pt]
+    streams: [oifs_1m, oifs_1d, oifs_1h, oifs_1h_pt, oifs_3h_pt]
   10v:
-    streams: [oifs_1h, oifs_1h_pt, oifs_3h_pt]
+    streams: [oifs_1m, oifs_1d, oifs_1h, oifs_1h_pt, oifs_3h_pt]
   100u:
     streams: [oifs_1h_pt]
   100v:
@@ -237,6 +330,64 @@ variables:
     streams: [oifs_1h]
   rsus:
     streams: [oifs_1h]
+  # The daily and monthly ones have CMIP's signs too: rlut, rsut, evspsbl and the clear-sky rluscs,
+  # rsuscs, rlutcs, rsutcs are positive up, the others down (global means of 1990 checked,
+  # 2026-12-27).
+  rldscs:
+    streams: [oifs_mon, oifs_day]
+  rluscs:
+    streams: [oifs_mon, oifs_day]
+  rsdscs:
+    streams: [oifs_mon, oifs_day]
+  rsuscs:
+    streams: [oifs_mon, oifs_day]
+  rsdt:  # sunlight at the top of the atmosphere
+    streams: [oifs_mon, oifs_day]
+  rsut:
+    streams: [oifs_mon, oifs_day]
+  rsutcs:
+    streams: [oifs_mon, oifs_day]
+  rlut:
+    streams: [oifs_mon, oifs_day]
+  rlutcs:
+    streams: [oifs_mon, oifs_day]
+  rls:  # net, down less up
+    streams: [oifs_mon_netrad, oifs_day_rad]
+  rss:
+    streams: [oifs_mon_netrad, oifs_day_rad]
+  tauu:  # stress on the surface, positive eastward
+    streams: [oifs_mon]
+  tauv:
+    streams: [oifs_mon]
+  prc:  # convective precipitation
+    streams: [oifs_mon, oifs_day]
+  evspsbl:
+    streams: [oifs_mon_land]
+  # For land only, and 0 over the sea. XIOS made CMIP's units of OpenIFS's (field_def.xml).
+  mrro:  # at the surface and below
+    streams: [oifs_mon_land]
+    mask: land
+  mrros:  # at the surface
+    streams: [oifs_mon_land]
+    mask: land
+  mrso:  # liquid and frozen, in all four soil layers of OpenIFS, down to 2.89 m
+    streams: [oifs_mon_land]
+    mask: land
+  snw:  # the water in the snow
+    streams: [oifs_mon_land]
+    mask: land
+  slt:  # soil type, 1 to 7 on land; for the mask
+    streams: [oifs_mon_static]
+  tciw:  # cloud ice in the column
+    streams: [oifs_1m]
+  tclw:  # cloud water in the column, liquid only
+    streams: [oifs_1m, oifs_day]
+  tcwv:  # water vapour in the column
+    streams: [oifs_1m]
+  clivi:  # cloud ice in the column, the daily one of tciw
+    streams: [oifs_day]
+  prw:  # water vapour in the column, the daily one of tcwv
+    streams: [oifs_day]
   CO2f:  # CO2 flux into the surface water (positive into the ocean)
     streams: [fesom_mon]
     units_correction: &carbon_mmol_m2_d
@@ -355,6 +506,40 @@ variables:
     level_kind: depth
   ssh:  # sea surface height; its global mean is a few mm, not zero (1850); missing in cavities
     streams: [fesom_2d_day]
+  sst:  # sea surface temperature
+    streams: [fesom_2d_day]
+  sss:  # sea surface salinity
+    streams: [fesom_2d_day]
+  MLD4:  # mixed layer depth, negative: 0.03 kg m-3 denser than the level closest to 10 m, as CMIP7
+    streams: [fesom_2d_day]  # defines mlotst. MLD3 has the same 0.03, but against the surface
+  temp:  # potential temperature
+    streams: [fesom_mon]
+    level_kind: depth
+  salt:
+    streams: [fesom_mon]
+    level_kind: depth
+  unod:  # velocity at the nodes, eastward (FESOM turns it back from its rotated grid)
+    streams: [fesom_mon]
+    level_kind: depth
+  vnod:  # northward
+    streams: [fesom_mon]
+    level_kind: depth
+  sf6:
+    streams: [fesom_mon]
+    level_kind: depth
+  # Fluxes at the surface. fh and fw are positive out of the ocean, and go on under the ice shelves.
+  fh:  # heat
+    streams: [fesom_mon]
+  fw:  # fresh water in all: rain, snow, evaporation, rivers, ice, icebergs. A mass divided by the
+    streams: [fesom_mon]  # ice model's density of water, 1025 kg m-3 (rhowat), the rivers' too
+  runoff:  # rivers, positive into the ocean, in m of fresh water (1000 kg m-3); missing in cavities
+    streams: [fesom_mon]
+  virtsalt:  # salinity times fw, less its global mean: positive where the ocean gets saltier
+    streams: [fesom_mon]
+    units_correction:
+      found: m s-1 psu
+      units: "1E-03 m s-1"
+      reason: practical salinity, which CMIP writes in 1E-03; psu is not a CF unit
   a_ice:  # sea-ice area fraction
     streams: [fesom_ice_day]
     units: "1"  # the file's '1' is a plain fraction: values 0 to 1.0 in 1850 (AWI: expected_units '1')
@@ -468,7 +653,7 @@ variables:
     streams: [lpj_mon]
     units: kg m-2 s-1
   fracLut:  # land use changes on January 1 only, so the twelve months of a year are the same
-    # Percent of the land in a cell: the four add up to 100 at the coast too. CMIP asks for percent of the whole cell.
+    # A cell is all land or no land in the model, so the four add up to 100 percent in each land cell, also at the coast.
     streams: [lpj_mon_landuse_area]
     units: "%"
   # For each land use type. Where a type has no area, the model writes 0, and so do we: it can't be told

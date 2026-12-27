@@ -9,7 +9,7 @@ known to mipwright: someone wrote its plugin ([Adding your model](../plugin/inde
 $ mipwright plugins
 mipwright.models: awiesm3-lr
 mipwright.readers: lpj_guess, xios
-mipwright.grids: fesom_mesh, in_file, openifs_cells
+mipwright.grids: fesom_mesh, in_file, openifs_cells, openifs_levels
 ...
 ```
 
@@ -45,6 +45,21 @@ vocabulary 2.5.11 (universe 3.4.12) is installed
 
 A run that needs another version of the tables or the vocabulary names it in its run file
 ([Tables and vocabulary versions](run-file.md#tables-and-vocabulary-versions)).
+
+### To change AWI-ESM3's plugin
+
+What you installed this way is a copy, not meant for editing. That is enough for recipes, because the run file can name a
+recipes file of your own. To add a variable to the model description, or to change the reader, work in a clone, as
+in the [quick start](../quickstart.md):
+
+```sh
+git clone https://github.com/siligam/mipwright.git
+cd mipwright
+uv sync
+```
+
+The plugin is in `examples/awiesm3`, and what you change there counts at once. The clone is the newest state, and so is
+this website. For the state of a release, run `git checkout v0.5.0` before `uv sync`.
 
 ## The two files
 

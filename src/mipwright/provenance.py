@@ -59,10 +59,10 @@ def code_used(registered: str, found: Plugins, need: Needs) -> dict[str, dict[st
     file."""
     used = {
         "mipwright.models": [registered],
-        "mipwright.readers": need.readers,
-        "mipwright.grids": [need.grid.provider],
+        "mipwright.readers": tuple(sorted({r for p in need.parts for r in p.readers})),
+        "mipwright.grids": sorted({p.grid.provider for p in need.parts}),
         "mipwright.kinds": found.kinds,
-        "mipwright.operations": need.recipe.operations,
+        "mipwright.operations": sorted({o for p in need.parts for o in p.recipe.operations}),
     }
     return packages_used(used)
 
@@ -80,9 +80,17 @@ def packages_used(used: Mapping[str, Iterable[str]]) -> dict[str, dict[str, str]
 
 def model_facts(model: ModelDescription, need: Needs) -> str:
     """For the run record: a hash of what the model description says about this output's inputs.
-    A change to another variable leaves it as it is. Where the grid's files are is no such fact."""
-    grid = replace(need.grid, path=None)
-    return fingerprint.of_text(repr((model.calendar, need.variables, need.fields, grid)))
+    A change to another variable or to a mask that isn't used leaves it as it is. Where the grid's
+    files are is no such fact."""
+    facts = [
+        (
+            p.variables,
+            p.fields,
+            replace(p.grid, path=None, masks={name: p.grid.masks[name] for name in p.masks}),
+        )
+        for p in need.parts
+    ]
+    return fingerprint.of_text(repr((model.calendar, facts)))
 
 
 def changed_since(old: Mapping[str, Any], new: Mapping[str, Any]) -> list[str]:
@@ -255,7 +263,7 @@ def _as_shorter_run(then: Mapping[str, Any], now: Mapping[str, Any]) -> dict[str
 
 _PLANNED = (
     *("mipwright", "cmip", "code", "model_facts", "model", "branded", "recipe"),
-    *("grid_path", "input_files"),
+    *("level_terms", "grid_path", "input_files"),
 )
 
 _PLANNED_INPUT = ("stream", "files", "grid", "path")
@@ -284,6 +292,7 @@ def planned_record(
     """The part of an output's record that is known before a file is opened. What is left out
     follows from it and from what is in the files (ADR 0036)."""
     grid = need.grid
+    terms = {name: part.recipe.text for name, part in need.terms.items()}
     return {
         "mipwright": __version__,
         "cmip": cmip_versions(),
@@ -294,15 +303,21 @@ def planned_record(
         "output": "",  # once it is written
         "branded": need.branded,
         "recipe": need.recipe.text,
+        **({"level_terms": terms} if terms else {}),
         "inputs": {
             **{
                 v.name: {
-                    "stream": need.streams[v.name],
+                    "stream": p.streams[v.name],
                     "files": [str(f) for f in by_variable[v.name]],
                 }
-                for v in need.variables
+                for p in need.parts
+                for v in p.variables
             },
-            **{f: {"grid": grid.name, "path": str(grid.path)} for f in need.fields},
+            **{
+                f: {"grid": p.grid.name, "path": str(p.grid.path)}
+                for p in need.parts
+                for f in p.fields
+            },
         },
         **({"grid_path": str(grid.path)} if grid.path else {}),
         "input_files": input_state(files_read(need, by_variable)),

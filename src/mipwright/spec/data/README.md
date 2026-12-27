@@ -11,6 +11,7 @@ From [WCRP-CMIP/cmip7-cmor-tables](https://github.com/WCRP-CMIP/cmip7-cmor-table
 - `CMIP7_ocean.json`: `eff196e8a2aa2f1551fb1b9eb544f0c81942cd85ab571055261e3a96026dfa89`
 - `CMIP7_seaIce.json`: `7bfd2531a33a47c0bf0155c1597db1b361c569ddbed450d53253b9c88cdf66eb`
 - `CMIP7_coordinate.json`: `04c2eb9e421821f415ff2bb63a18eb0476e4a02c905669f0f008d62e28fbdb12`
+- `CMIP7_formula_terms.json`: `ff0d69fa355bc76ef68793767d0d7f1ba27853d3e8ccfb0db956aca21fdd2094`
 - `LICENSE`: `2fb09b30c2ac4171e697ffbbb7009f86c4237345fd0d63b1daded9d38c32c0eb`
 
 Only the realms the work so far needs are here. To add one, copy `tables/CMIP7_<realm>.json`

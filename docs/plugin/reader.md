@@ -44,6 +44,8 @@ The rows that aren't plain renames are the interesting ones:
 
 - **Lazy.** Open the files with xarray and keep the data as dask arrays. `read` must not
   compute. AWI-ESM3's reader makes one chunk per time step, so joining years reads no data.
+  For files xarray can't open, such as text tables, make a dask array for each file with
+  `dask.delayed`, and keep no values from the check at opening. `lpj_guess.py` does it this way.
 - **Many small pieces are slow on a parallel file system.** A file with a chunk per hour is read in
   8760 pieces a year. AWI-ESM3's reader (`read_ahead`) first reads such a file once from front to
   back, so that the pieces come from the system's cache: more than twice as fast on Levante. Look at
@@ -54,9 +56,8 @@ The rows that aren't plain renames are the interesting ones:
 - **Units through `mipwright.units.resolve`.** Pass it the file's units and the description's
   `units` and `units_correction`. It applies the rules from [step 2](model.md) and says where
   the result came from.
-- **Carry the model facts.** Copy `accumulated` and `mask` from the description onto the data
-  variable, and the file's time method to `time_method`. (A run refuses a variable with a mask
-  for now; set values that aren't valid to missing.)
+- **Carry the model facts.** Copy `accumulated` from the description onto the data variable, and
+  the file's time method to `time_method`. A `mask` is the run's job, not yours.
 - **Coordinates in degrees.** If your model writes radians, convert centres and corners. A run
   refuses a global grid in radians.
 - **End with `canonical.require(ds, "the <name> reader")`.** It lists every way the dataset
@@ -82,6 +83,11 @@ Files can lack even more. LPJ-GUESS writes a row of text for each point with lan
 about the other cells or the corners. The `openifs_cells` provider takes both from a file of the
 atmosphere, which has the same cells. The reader puts each row into its cell and refuses a point
 that isn't the centre of one.
+
+OpenIFS's files on model levels only number them, 1 to 91. The coefficients of their formula are in a table that comes
+with the model's input. The `openifs_levels` provider reads it and returns the levels, their bounds and the terms
+[`level_term_ap` and `level_term_b`](../reference/canonical-form.md#levels-with-a-formula). The reader puts them in the place of
+the numbers, and refuses a table with another number of levels.
 
 Some of these files have a column for each land use type, `psl crp pst urb`, or for each soil pool. The reader gets the stream's
 [`categories`](model.md#streams) in `variable.categories`, finds each column by its name in the header, and gives CMIP's names
@@ -159,7 +165,7 @@ and it is all that XIOS's means need.
     | `canonical` | the dataset is canonical, its layout is the grid's, and its coordinates aren't in radians |
     | `lazy` | `read` loaded no data into memory |
     | `units` | every unit parses, and units not from the file say why |
-    | `model_facts` | `accumulated`, `mask` and `categories` reach the data, and the file's calendar and time method are the description's |
+    | `model_facts` | `accumulated` and `categories` reach the data, and the file's calendar and time method are the description's |
     | `time_order` | time stamps strictly increase |
     | `time_bounds` | each step lies in its bounds, the intervals join without gaps, and only snapshots go without bounds |
     | `year_covered` | the data covers the whole year, January 1st to January 1st; without time bounds, no step is missing |

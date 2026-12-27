@@ -57,6 +57,39 @@ def test_missing_values_dont_count():
     assert_summary(seen(bands(values)), 0.0, -6.0, 1.0, ("area",))
 
 
+LAND = "area: mean where land time: mean"
+
+
+@pytest.mark.parametrize(
+    ("cell_methods", "missing", "found"),
+    [
+        (LAND, False, "land"),
+        (LAND, True, None),
+        ("area: mean where sea_ice over sea time: mean", False, "sea"),
+        ("area: time: mean", False, None),
+        ("area: mean where air time: mean", False, None),  # nothing below the ground: can be right
+    ],
+)
+@pytest.mark.parametrize("chunks", [None, {"time": 1, "lat": 2}])
+def test_values_everywhere_in_an_output_for_a_part_of_the_globe(
+    cell_methods, missing, found, chunks
+):
+    values = np.zeros((2, 4, 2))
+    if missing:
+        values[1, 3, 1] = np.nan  # one cell in one step will do
+    ds = bands(values)
+    ds["x"].attrs["cell_methods"] = cell_methods
+    summary = seen(ds if chunks is None else ds.chunk(chunks))
+    assert summary.unmasked == found
+    assert Summary.from_record(json.loads(json.dumps(summary.as_dict()))) == summary
+
+
+def test_a_grid_that_leaves_out_a_part_of_the_globe_needs_no_missing_value():
+    ds = bands(np.zeros((2, 4, 2))).isel(lat=slice(1, None))  # as an ocean's mesh leaves out land
+    ds["x"].attrs["cell_methods"] = "area: mean where sea time: mean"
+    assert seen(ds).unmasked is None
+
+
 def test_a_step_with_nothing_and_a_file_with_nothing():
     values = np.full((2, 4, 2), np.nan)
     assert seen(bands(values)) is None

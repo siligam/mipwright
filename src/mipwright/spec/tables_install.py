@@ -147,7 +147,8 @@ def _clean(text: str) -> str:
 def layout_problems(name: str, raw: bytes) -> list[str]:
     """How a table differs from the layout of the packaged one: every entry must have the fields
     that all packaged entries have, holding the same kinds of value. More fields are fine."""
-    section = "axis_entry" if name == "CMIP7_coordinate.json" else "variable_entry"
+    sections = {"CMIP7_coordinate.json": "axis_entry", "CMIP7_formula_terms.json": "formula_entry"}
+    section = sections.get(name, "variable_entry")
     packaged = json.loads(tables.PACKAGED.joinpath(name).read_text(encoding="utf-8"))
     try:
         table = json.loads(raw)

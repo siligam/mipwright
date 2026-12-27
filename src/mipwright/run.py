@@ -39,6 +39,7 @@ from mipwright.stages import (
     find_files,
     finish_output,
     grid_identity,
+    level_terms,
     needs,
     output_files,
     over_time_summary,
@@ -467,15 +468,20 @@ def _prepare(
     data = read_inputs(model, found, need, by_variable)
     data = check_years(runfile, need, data)
     timing = check_time(found, need, data, spec)
-    methods = timing.methods
     units, convert, assumed = check_units(found, need, data, spec)
-    finished = finish_output(found, need, data, spec, timing)
+    terms = level_terms(runfile, model, found, need, by_variable, spec)
+    finished = finish_output(found, need, data, spec, timing, terms)
+    methods = {k: m for t in terms.values() for k, m in t.timing.methods.items()} | timing.methods
+    warned = (*timing.warnings, *(w for t in terms.values() for w in t.timing.warnings))
+    read_as = {str(n): v for t in terms.values() for n, v in t.data.variables.items()}
+    read_as |= {str(n): v for n, v in data.variables.items()}
+    said_of = {n: v.attrs for n, v in read_as.items()}  # a mask is read, but its variable not kept
     assumed_start = start_assumption(runfile, need, data)
     assumed_time = [a for n, m in methods.items() if (a := timemethod.assumption(n, m))]
     record = {
         **planned,
         "inputs": {
-            name: {**said, **{k: str(a) for k, a in data[name].attrs.items()}}
+            name: {**said, **{k: str(a) for k, a in said_of.get(name, {}).items()}}
             for name, said in planned["inputs"].items()
         },
         "derived_units": to_cf(units),
@@ -485,7 +491,8 @@ def _prepare(
         "time_method": {n: f"{m.method} ({m.source})" for n, m in methods.items()},
         **({"assumed_time_method": assumed_time} if assumed_time else {}),
         **({"assumed_start": [assumed_start]} if assumed_start else {}),
-        **({"averaging_order": list(timing.warnings)} if timing.warnings else {}),
+        **({"extreme_from_means": list(timing.from_means)} if timing.from_means else {}),
+        **({"averaging_order": list(warned)} if warned else {}),
         **over_time_summary(timing.periods),
         "checks": {r.name: r.status for r in finished.results},
         "values": None,  # once it is written
@@ -521,7 +528,7 @@ def _prepare(
         else:
             require_free(target)
     json.dumps(record)  # an output must not be there without its record: fail before writing it
-    read = sum(data[v.name].nbytes for v in need.variables)
+    read = sum(read_as[v.name].nbytes for p in need.written for v in p.variables)
     sizes = {target: piece[spec.out_name].nbytes for target, piece in pieces.items()}
     whole = sum(sizes.values()) or 1
     return Prepared(
@@ -531,7 +538,7 @@ def _prepare(
         kept=kept,
         record=record,
         read={target: read * size // whole for target, size in sizes.items()},
-        warnings=timing.warnings,
+        warnings=warned,
         units=spec.units + (f", positive {spec.positive}" if spec.positive else ""),
     )
 
@@ -594,8 +601,8 @@ def report(outcomes: Sequence[Outcome]) -> str:
     ]
     lines += _values_table(outcomes)
     for o in outcomes:
-        if o.warnings:
-            lines += ["", f"{o.branded}:", *(f"warning: {w}" for w in o.warnings)]
+        if warnings := (*o.warnings, *_unmasked(o)):
+            lines += ["", f"{o.branded}:", *(f"warning: {w}" for w in warnings)]
         if o.error is not None:
             lines += ["", f"{o.branded}:", str(o.error)]
             if o.files:
@@ -603,6 +610,16 @@ def report(outcomes: Sequence[Outcome]) -> str:
                 there = "1 of its files is" if n == 1 else f"{n} of its files are"
                 lines.append(f"{there} there; run --missing writes the rest")
     return "\n".join(lines)
+
+
+def _unmasked(o: Outcome) -> list[str]:
+    """The output is for a part of the globe, and there are values everywhere (ADR 0059)."""
+    parts = sorted({f.summary.unmasked for f in o.files if f.summary and f.summary.unmasked})
+    return [
+        f"CMIP wants values only where there is {part.replace('_', ' ')}, but every cell of the "
+        "globe has one. If the model writes 0 elsewhere, set those cells to missing"
+        for part in parts
+    ]
 
 
 def _verdict(o: Outcome) -> str:
