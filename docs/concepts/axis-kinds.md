@@ -22,7 +22,8 @@ must be claimed by exactly one kind. If none takes it, the output is refused.</f
 Most kinds look at the table's entry for an axis and claim it. The horizontal plane is
 different. The tables say longitude and latitude, whatever the grid, so the grid's layout in the
 model description decides. In the same way, the ocean tables ask for a generic `olevel`, and the
-grid says what that is for this model (`levels: {olevel: depth_coord}`).
+grid says what that is for this model (`levels: {olevel: depth_coord}`). The layers of the soil go to the same
+kind, `depth`. The land tables name them `sdepth`, so the grid has nothing to say there.
 
 ## Two outputs, side by side
 
@@ -46,7 +47,7 @@ are those of any month ([ADR 0041](../adr/0041-monthly-means-of-daily-extremes.m
 
 On a regular grid, bounds halfway between the points are a safe choice, so `regular_xy` writes
 them. The rows next to the poles reach the poles. A region across 0° E is refused: with longitudes from
-0 to 360 it falls into two pieces, and bounds would fill the gap between them. The corners of a mesh cell, the edges of an ocean layer and the interval of a mean can't be
+0 to 360 it falls into two pieces, and bounds would fill the gap between them. The corners of a mesh cell, the edges of a layer in the ocean or the soil and the interval of a mean can't be
 told from their centres. Those must come from the reader, and a kind that misses them stops the
 output. A list of names, such as land use types, is matched by name: a type that is
 missing or that the table doesn't know stops the output. The same goes for pressure levels: they are picked from the data, never interpolated.

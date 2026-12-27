@@ -641,6 +641,20 @@ def test_ocean_spec_takes_depth_for_olevel():
     assert [a.kind for a in s.axes] == ["unstructured_xy", "depth", "time"]
 
 
+def test_depth_takes_the_layers_of_the_soil():
+    s = compile_variable(
+        "land.tsl.tavg-sl-hxy-lnd.mon.glb", horizontal="unstructured_xy", kinds=CLAIMS
+    )
+    assert s.axis("depth").table_axis == "sdepth"
+    ds = ocean_data().rename(x="tsl")
+    ds["tsl"].attrs["units"] = "K"
+    done = finish(ds, s)
+    assert done["depth"].values.tolist() == [2.5, 7.5, 15.0]
+    assert done["depth_bnds"].values.tolist() == [[0.0, 5.0], [5.0, 10.0], [10.0, 20.0]]
+    assert done["depth"].attrs["bounds"] == "depth_bnds" and "lev" not in done
+    assert failures(done, s) == {}
+
+
 def test_depth_levels_and_bounds_from_the_data():
     s = ocean_spec()
     done = finish(ocean_data(), s)

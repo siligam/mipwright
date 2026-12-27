@@ -1,4 +1,5 @@
-"""Kind ``depth``: ocean depth on the model's own levels (``olevel`` -> ``depth_coord``).
+"""Kind ``depth``: depth on the model's own levels, in the ocean (``olevel`` -> ``depth_coord``,
+written as ``lev``) and in the soil (``sdepth``, written as ``depth``).
 
 Finishing takes the canonical ``level`` (``level_kind: depth``), converts it to the table's
 units, writes it positive down and increasing, and keeps every level the data has: the table
@@ -22,7 +23,7 @@ from mipwright.units import conversion
 
 
 class Depth:
-    """The ``depth`` kind: table axes on ocean depth with no requested values (``lev``)."""
+    """The ``depth`` kind: table axes on depth with no requested values."""
 
     name = "depth"
     canonical_dims = (canonical.LEVEL,)
@@ -31,7 +32,7 @@ class Depth:
         return (
             entry.get("axis") == "Z"
             and entry.get("standard_name") == "depth"
-            and entry.get("out_name") == "lev"
+            and entry.get("out_name") in ("lev", "depth")
             and not entry.get("value")
             and not entry.get("requested")
         )

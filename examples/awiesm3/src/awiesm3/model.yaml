@@ -401,6 +401,16 @@ variables:
   cSoilPools:  # adds up to cSoil. Slow is the model's passive pool, Medium its slow one with the surface humus
     streams: [lpj_mon_soilpools]
     units: kg m-2
+  # In 15 layers of soil, 10 cm each; the file's header says where they end. These are LPJ-GUESS's own soil:
+  # OpenIFS has another one, with four layers.
+  tsl:  # soil temperature
+    streams: [lpj_mon]
+    units: K
+    level_kind: depth
+  mrsll:  # liquid water
+    streams: [lpj_mon]
+    units: kg m-2
+    level_kind: depth
   cLitterSubSurf:
     streams: [lpj_mon]
     units: kg m-2
