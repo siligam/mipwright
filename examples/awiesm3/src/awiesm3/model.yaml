@@ -202,6 +202,13 @@ streams:
       crp: crops
       pst: pastures
       urb: urban
+  lpj_mon_landuse_area:  # a state, not a mean. It is the same all month, so also at the end, as CMIP asks
+    grid: lpj_guess
+    files: lpj_guess/{period}/{variable}_monthly.out
+    frequency: mon
+    time_method: point
+    reader: lpj_guess
+    categories: {psl: primary_and_secondary_land, crp: crops, pst: pastures, urb: urban}
   lpj_mon_soilpools:  # monthly means for each pool of carbon in the soil
     grid: lpj_guess
     files: lpj_guess/{period}/{variable}_monthly.out
@@ -645,6 +652,10 @@ variables:
   nbp:  # nep less the year's land use change, harvest, sowing and decay of products, spread over the months
     streams: [lpj_mon]
     units: kg m-2 s-1
+  fracLut:  # land use changes on January 1 only, so the twelve months of a year are the same
+    # A cell is all land or no land in the model, so the four add up to 100 percent in each land cell, also at the coast.
+    streams: [lpj_mon_landuse_area]
+    units: "%"
   # For each land use type. Where a type has no area, the model writes 0, and so do we: it can't be told
   # from a real 0 without the areas (fracLut). Weighted with these, the four add up to gpp, ra, npp and rh.
   gppLut:

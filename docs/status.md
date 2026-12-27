@@ -8,7 +8,7 @@ mipwright is an early version: names and file formats can still change. The
 | Outputs | How far |
 |---|---|
 | 1329 | **Described.** mipwright knows every axis and can write the file, if a model provides the input. |
-| 257 of them | **Written from real output**, of AWI-ESM3, and checked with the official CMIP7 checker. |
+| 258 of them | **Written from real output**, of AWI-ESM3, and checked with the official CMIP7 checker. |
 
 The checker looks at names, attributes and coordinates. It can't say whether the values are right.
 
@@ -22,7 +22,7 @@ The checker looks at names, attributes and coordinates. It can't say whether the
 | 22 ocean biogeochemistry | 10 monthly and 12 daily |
 | 28 ocean | cell area, volume, thickness and mass; sea surface height, daily and monthly; mean temperature and salinity, total volume; and monthly: temperature, salinity, horizontal velocity and SF6 in each layer, temperature and salinity at the surface, mixed layer depth, the squares of these three and of the sea surface height, and the fluxes of heat, fresh water, river water and salt into the ocean |
 | 8 sea ice | sea-ice fraction, daily and monthly; area, extent and volume in each hemisphere |
-| 30 land and snow | monthly: runoff, in all and at the surface, soil moisture and the mass of snow; temperature and liquid water in each of 15 soil layers; carbon in vegetation, soil and each of its three pools, below-ground litter, woody debris and wood products, and in all of them together; gross and net primary production, net ecosystem and net biome production; respiration of the soil, of the plants and of each of their parts; carbon from fires; gross and net primary production, and respiration of the plants and the soil, for each of four land use types |
+| 31 land and snow | monthly: runoff, in all and at the surface, soil moisture and the mass of snow; temperature and liquid water in each of 15 soil layers; carbon in vegetation, soil and each of its three pools, below-ground litter, woody debris and wood products, and in all of them together; gross and net primary production, net ecosystem and net biome production; respiration of the soil, of the plants and of each of their parts; carbon from fires; gross and net primary production, and respiration of the plants and the soil, for each of four land use types; the area of each of these types |
 
 The official CMIP7 checker finds nothing in them, except two known findings on the outputs for
 a latitude band ([ADR 0021](adr/0021-regions.md)).

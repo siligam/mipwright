@@ -45,9 +45,9 @@ What is new:
 - AWI-ESM3: FESOM's mean ocean temperature and salinity, ocean volume, and the area, extent and volume of sea ice in each
   hemisphere.
 - AWI-ESM3: monthly runoff (`mrro`, `mrros`), soil moisture (`mrso`) and snow (`snw`) on land, from OpenIFS.
-- AWI-ESM3: 26 monthly outputs of LPJ-GUESS, from its text files: the temperature and the liquid water of each soil layer; carbon in vegetation, soil and its pools, litter and wood products,
-  primary production, respiration, carbon from fires, and the net exchange with the atmosphere. Four of
-  them are for each land use type: primary production, gross and net, and the respiration of plants and soil. The run
+- AWI-ESM3: 27 monthly outputs of LPJ-GUESS, from its text files: the temperature and the liquid water of each soil layer; carbon in vegetation, soil and its pools, litter and wood products,
+  primary production, respiration, carbon from fires, and the net exchange with the atmosphere. Five of
+  them are for each land use type: its area, primary production, gross and net, and the respiration of plants and soil. The run
   file has to say where to find the cells of the grid: `input.grids`, `lpj_guess`, any OpenIFS file on the native grid.
 - The CMIP7 tables for land and land ice. mipwright knows every axis for 320 of their 415 outputs. Most of the others need
   a cut to Antarctica or Greenland.

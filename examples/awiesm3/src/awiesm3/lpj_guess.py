@@ -18,6 +18,8 @@ What LPJ-GUESS writes in AWI-ESM3 and what this reader does with it:
   comes from the grid's geometry (``openifs_cells``). A point without a cell is an error, and a
   cell without a point has a missing value.
 - each month is stamped in its middle and has its bounds, in the standard calendar.
+- a stream with ``time_method: point`` has no bounds. The stamp stays in the middle of the month,
+  where the official checker accepts it, so this is only for what doesn't change within a month.
 - there are no units and no time method in the files. The model description says both.
 
 A table has to be read whole to know what is in it: five years are 8 to 14 MB of text, with land use
@@ -232,6 +234,8 @@ def read_variable(
         },
         coords={canonical.TIME: bounds[:, 0] + (bounds[:, 1] - bounds[:, 0]) // 2},
     ).sortby(canonical.TIME)
+    if variable.time_method == "point":
+        ds = ds.drop_vars(canonical.TIME_BOUNDS)
     if variable.categories:
         ds = ds.assign_coords({canonical.CATEGORY: list(variable.categories.values())})
     if ends:
@@ -241,7 +245,7 @@ def read_variable(
         middle = layer.mean(axis=1).round(6)  # 0.15, not 0.15000000000000002
         ds = ds.assign_coords({canonical.LEVEL: (canonical.LEVEL, middle, about)})
         ds[canonical.LEVEL_BOUNDS] = ((canonical.LEVEL, canonical.BOUND), layer)
-    for name in (canonical.TIME, canonical.TIME_BOUNDS):
+    for name in sorted({canonical.TIME, canonical.TIME_BOUNDS} & set(ds.variables)):
         ds[name].encoding = {"calendar": "standard"}
     return ds.assign({variable.name: ds[variable.name].chunk({canonical.TIME: 1})})
 

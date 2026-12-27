@@ -20,6 +20,7 @@ LAND = [3, 9, 30]  # of 32 cells; cell 30 is west of Greenwich
 CVEG = "land.cVeg.tavg-u-hxy-lnd.mon.glb"
 GPP = "land.gpp.tavg-u-hxy-lnd.mon.glb"
 CSOILPOOLS = "land.cSoilPools.tavg-u-hxy-lnd.mon.glb"
+FRACLUT = "land.fracLut.tpt-u-hxy-u.mon.glb"
 TSL = "land.tsl.tavg-sl-hxy-lnd.mon.glb"
 GPPLUT = "land.gppLut.tavg-u-hxy-multi.mon.glb"
 LANDUSE = {"psl": 0.1, "crp": 0.2, "pst": 0.3, "urb": 0.4}  # in the order of the files
@@ -303,6 +304,37 @@ def test_a_run_writes_land_use_in_cmip_s_order(tmp_path):
         want = [[value(1851, m, 9, n) for n in ("psl", "pst", "crp", "urb")] for m in range(1, 13)]
         np.testing.assert_allclose(ds["gppLut"].values[:, :, 9], want, rtol=1e-6)
         assert (ds["gppLut"].values[:, 3, LAND] == 0).all()  # no area: the model's 0 stays
+
+
+def test_a_run_writes_the_areas_without_time_bounds(tmp_path):
+    def value(year, month, cell, name):
+        return 100 * LANDUSE[name] + (year - 1850) * (1 if name == "crp" else -1)
+
+    write_lpj(tmp_path / "outdata", "fracLut", LAND, value)
+    given = {
+        "directory": "outdata",
+        "years": [1851, 1852],
+        "grids": {"lpj_guess": str(write_cells(tmp_path / "cells.nc"))},
+    }
+    [outcome] = run(RunFile.load(runfile(tmp_path, select=[FRACLUT], input=given)))
+    assert outcome.error is None and outcome.path is not None
+    assert outcome.path.name.endswith("_185101-185212.nc")
+    with xr.open_dataset(outcome.path) as ds:
+        assert "time_bnds" not in ds.variables and "bounds" not in ds["time"].attrs
+        stamps = ds["time"].values.astype("datetime64[h]").astype(str)
+        assert stamps[[0, 11, 13, 23]].tolist() == [
+            "1851-01-16T12",
+            "1851-12-16T12",
+            "1852-02-15T12",
+            "1852-12-16T12",
+        ]
+        assert ds["fracLut"].attrs["cell_methods"] == "area: mean time: point"
+        want = [
+            [value(y, 1, 9, n) for n in ("psl", "pst", "crp", "urb")]
+            for y in (1851, 1852)
+            for _ in range(12)
+        ]
+        np.testing.assert_allclose(ds["fracLut"].values[:, :, 9], want, rtol=1e-6)
 
 
 def test_a_run_writes_the_soil_pools_with_the_model_s_names(tmp_path):
