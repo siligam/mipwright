@@ -29,6 +29,8 @@ What is new:
 - AWI-ESM3: 37 more monthly outputs of the atmosphere: precipitation, evaporation, pressure, surface temperature, wind and
   wind stress, clouds and water vapour, heat fluxes, radiation with and without clouds, and wind, humidity and height on
   19 pressure levels. Most are on OpenIFS's native grid, the others on the regular one.
+- AWI-ESM3: 35 daily outputs of the atmosphere: the same as the monthly ones, without surface temperature, wind stress,
+  evaporation and the net radiation at the top, and with near-surface and upper-air temperature.
 - AWI-ESM3: FESOM's mean ocean temperature and salinity, ocean volume, and the area, extent and volume of sea ice in each
   hemisphere.
 - AWI-ESM3: 26 monthly outputs of LPJ-GUESS, from its text files: the temperature and the liquid water of each soil layer; carbon in vegetation, soil and its pools, litter and wood products,
