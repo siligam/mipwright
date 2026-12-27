@@ -182,12 +182,14 @@ def _whole(value: Any) -> bool:
 
 
 def _is_version(text: str) -> bool:
-    """Whether ``text`` is v and a date.
+    """Whether ``text`` is v and a date, in ASCII digits: it names a folder.
 
     >>> _is_version("v20261222"), _is_version("v20261322"), _is_version("20261222")
     (True, False, False)
+    >>> _is_version("v\N{ARABIC-INDIC DIGIT TWO}0261222"), _is_version("v20261222\\n")
+    (False, False)
     """
-    if not re.fullmatch(r"v\d{8}", text):
+    if not re.fullmatch(r"v[0-9]{8}", text):
         return False
     try:
         datetime.strptime(text, "v%Y%m%d")

@@ -53,7 +53,8 @@ MAX_FILE_BYTES = 8 * 10**9
 YEARS_PER_FILE = (100, 50, 20, 10, 5, 2, 1)
 _NO_HARD_LINKS = {errno.EPERM, errno.ENOTSUP, errno.EOPNOTSUPP, errno.ENOSYS}
 # The vocabulary's pattern, in its parts: an initialization may be a year and month (i196011a).
-_VARIANT = re.compile(r"^(r\d+)(i(?:\d{6}[abcde]?|\d+))(p\d+)(f\d+)$")
+# ASCII digits only and no line end, because the label is part of the folder and file names.
+_VARIANT = re.compile(r"(r[0-9]+)(i(?:[0-9]{6}[abcde]?|[0-9]+))(p[0-9]+)(f[0-9]+)")
 _MINUTE = "{:04d}{:02d}{:02d}{:02d}{:02d}"
 _TIME_RANGE = {
     "yr": "{:04d}",
@@ -134,7 +135,7 @@ class Identity:
                 continue
             got[key] = str(data[key])
             if collection == "variant_label":
-                if not _VARIANT.match(got[key]):
+                if not _VARIANT.fullmatch(got[key]):
                     problems.append(f"identity.{key}: {got[key]!r} is not r<n>i<n>p<n>f<n>")
             else:
                 problems += vocab.check(collection, got[key], f"identity.{key}")
@@ -189,7 +190,13 @@ def _parent_problems(given: Mapping[str, Any], known: Sequence[str]) -> list[str
         ("variant_label", "parent_variant_label", "r<n>i<n>p<n>f<n>"),
         ("time_units", "parent_time_units", "like days since 1850-01-01"),
     ):
-        if key in given and not vocab.fits(attribute, str(given[key])):
+        if key not in given:
+            continue
+        value = str(given[key])
+        fits = vocab.fits(attribute, value)
+        if key == "variant_label":  # the vocabulary's pattern lets a line end through
+            fits = fits and _VARIANT.fullmatch(value) is not None
+        if not fits:
             problems.append(f"{where}.{key}: {given[key]!r} is not {like}")
     for key in ("branch_time_in_parent", "branch_time_in_child"):
         value = given.get(key, 0)
@@ -327,7 +334,7 @@ def global_attributes(
 ) -> dict[str, str | float]:
     """The global attributes of one output file."""
     parts = _parts(spec)
-    match = _VARIANT.match(identity.variant_label)
+    match = _VARIANT.fullmatch(identity.variant_label)
     assert match is not None  # Identity checked it
     r, i, p, f = match.groups()
     header = tables.header(parts["realm"])

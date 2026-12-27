@@ -94,6 +94,63 @@ def test_identity_problems_all_at_once():
     )
 
 
+@pytest.mark.parametrize(
+    "label", ["r1i1p1f1\n", "r\u0661i1p1f1", "../r1i1p1f1", "r1i1p1f1/../../x"]
+)
+def test_a_variant_label_fits_in_a_path(label):
+    """The first two were accepted, and got into the folder and file names."""
+    with pytest.raises(MipwrightError) as err:
+        ident(variant_label=label)
+    assert err.value.problems == (f"identity.variant_label: {label!r} is not r<n>i<n>p<n>f<n>",)
+
+
+@pytest.mark.parametrize("label", ["r1i1p1f1\n", "r\u0661i1p1f1"])
+def test_the_parents_variant_label_is_as_strict(label):
+    with pytest.raises(MipwrightError) as err:
+        ident(parent=cast(dict, IDENTITY["parent"]) | {"variant_label": label})
+    assert err.value.problems == (
+        f"identity.parent.variant_label: {label!r} is not r<n>i<n>p<n>f<n>",
+    )
+
+
+@pytest.mark.parametrize(
+    ("key", "collection"),
+    [
+        ("activity_id", "activity"),
+        ("institution_id", "institution"),
+        ("source_id", "source"),
+        ("experiment_id", "experiment"),
+    ],
+)
+@pytest.mark.parametrize("value", ["../../x", "/etc"])
+def test_an_identity_cant_leave_the_output_folder(key, collection, value):
+    with pytest.raises(MipwrightError) as err:
+        ident(**{key: value})
+    assert f"identity.{key}: {value!r} is not a CMIP7 {collection}" in err.value.problems
+
+
+def test_a_grid_label_cant_leave_the_output_folder():
+    spec = compile_variable(
+        "atmos.tas.tavg-h2m-hxy-u.mon.glb", horizontal="regular_xy", kinds=CLAIMS
+    )
+    grid = GridIdentity("../../x", "100 km")
+    with pytest.raises(MipwrightError, match="not compliant with grid_label"):
+        path(spec, ident(), grid, time_range="185001-185012", version="v20261220")
+
+
+@pytest.mark.parametrize(
+    ("branded", "problem"),
+    [
+        ("../../x.tas.tavg-h2m-hxy-u.mon.glb", "a branded name is"),
+        ("/etc/passwd.tas.tavg-h2m-hxy-u.mon.glb", "no vendored table '/etc/passwd'"),
+        ("atmos.tas.tavg-h2m-hxy-u.mon.a/b", "region 'a/b' is not a CMIP7 region"),
+    ],
+)
+def test_a_branded_name_cant_leave_the_output_folder(branded, problem):
+    with pytest.raises(MipwrightError, match=problem):
+        compile_variable(branded, horizontal="regular_xy", kinds=CLAIMS)
+
+
 def test_a_resolution_in_the_identity_is_sent_to_the_grid():
     with pytest.raises(MipwrightError) as err:
         Identity.from_mapping({**IDENTITY, "nominal_resolution": "100 km"})
