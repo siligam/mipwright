@@ -8,7 +8,7 @@ mipwright is an early version: names and file formats can still change. The
 | Outputs | How far |
 |---|---|
 | 1226 | **Described.** mipwright knows every axis and can write the file, if a model provides the input. |
-| 154 of them | **Written from real output**, of AWI-ESM3, and checked with the official CMIP7 checker. |
+| 155 of them | **Written from real output**, of AWI-ESM3, and checked with the official CMIP7 checker. |
 
 The checker looks at names, attributes and coordinates. It can't say whether the values are right.
 
@@ -21,7 +21,7 @@ The checker looks at names, attributes and coordinates. It can't say whether the
 | 22 ocean biogeochemistry | 10 monthly and 12 daily |
 | 11 ocean | cell area, volume, thickness and mass; sea surface height, daily and monthly; mean temperature and salinity, total volume |
 | 8 sea ice | sea-ice fraction, daily and monthly; area, extent and volume in each hemisphere |
-| 24 land | monthly: carbon in vegetation, soil and each of its three pools, below-ground litter, woody debris and wood products, and in all of them together; gross and net primary production, net ecosystem and net biome production; respiration of the soil, of the plants and of each of their parts; carbon from fires; gross and net primary production, and respiration of the plants and the soil, for each of four land use types |
+| 25 land | monthly: carbon in vegetation, soil and each of its three pools, below-ground litter, woody debris and wood products, and in all of them together; gross and net primary production, net ecosystem and net biome production; respiration of the soil, of the plants and of each of their parts; carbon from fires; gross and net primary production, and respiration of the plants and the soil, for each of four land use types; the area of each of these types |
 
 The official CMIP7 checker finds nothing in them, except two known findings on the outputs for
 a latitude band ([ADR 0021](adr/0021-regions.md)).

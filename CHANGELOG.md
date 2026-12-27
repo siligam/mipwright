@@ -26,9 +26,9 @@ What is new:
   and an output for another region is refused. Outputs for `nh` and `sh` can be written this way.
 - AWI-ESM3: FESOM's mean ocean temperature and salinity, ocean volume, and the area, extent and volume of sea ice in each
   hemisphere.
-- AWI-ESM3: 24 monthly outputs of LPJ-GUESS, from its text files: carbon in vegetation, soil and its pools, litter and wood products,
-  primary production, respiration, carbon from fires, and the net exchange with the atmosphere. Four of
-  them are for each land use type: primary production, gross and net, and the respiration of plants and soil. The run
+- AWI-ESM3: 25 monthly outputs of LPJ-GUESS, from its text files: carbon in vegetation, soil and its pools, litter and wood products,
+  primary production, respiration, carbon from fires, and the net exchange with the atmosphere. Five of
+  them are for each land use type: its area, primary production, gross and net, and the respiration of plants and soil. The run
   file has to say where to find the cells of the grid: `input.grids`, `lpj_guess`, any OpenIFS file on the native grid.
 - The CMIP7 tables for land and land ice. mipwright knows every axis for 310 of their 415 outputs. The others need
   soil layers, or a cut to Antarctica or Greenland.

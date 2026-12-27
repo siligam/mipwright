@@ -141,7 +141,8 @@ streams:
     own: `{Fast: Fast, Medium: Medium, Slow: Slow}`.
 
 A field sampled differently from the rest of its stream doesn't belong in that stream. Give it
-a stream of its own.
+a stream of its own. AWI-ESM3's `lpj_mon_landuse_area` is one: the areas of the land use types are states
+(`time_method: point`), the carbon fluxes in files of the same pattern are means.
 
 ## Variables
 
