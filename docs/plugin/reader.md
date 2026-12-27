@@ -44,6 +44,8 @@ The rows that aren't plain renames are the interesting ones:
 
 - **Lazy.** Open the files with xarray and keep the data as dask arrays. `read` must not
   compute. AWI-ESM3's reader makes one chunk per time step, so joining years reads no data.
+  For files xarray can't open, such as text tables, make a dask array for each file with
+  `dask.delayed`, and keep no values from the check at opening. `lpj_guess.py` does it this way.
 - **Many small pieces are slow on a parallel file system.** A file with a chunk per hour is read in
   8760 pieces a year. AWI-ESM3's reader (`read_ahead`) first reads such a file once from front to
   back, so that the pieces come from the system's cache: more than twice as fast on Levante. Look at
