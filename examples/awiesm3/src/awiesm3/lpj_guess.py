@@ -8,7 +8,11 @@ What LPJ-GUESS writes in AWI-ESM3 and what this reader does with it:
   of the variable is in the file's name only.
 - with a value for each land use type or soil pool, a row for each point and month: ``Lon Lat Year
   Mth psl crp pst urb``. The stream's ``categories`` say what the columns mean. They are found by
-  their names in the header. Another layout (daily values, soil layers in columns) is refused.
+  their names in the header.
+- with a value for each soil layer, the same with ``Depth0.1 Depth0.2 ...``: the depth in metres
+  where each layer ends. The next one starts there, the first one at the surface. A variable with
+  ``level_kind: depth`` is read this way, and gets the layers from the header.
+- another layout, such as daily values, is refused.
 - the rows are in no order that holds through the file, so each is placed by its own numbers.
 - only points with land are written. Each is the centre of a cell of OpenIFS's native grid, which
   comes from the grid's geometry (``openifs_cells``). A point without a cell is an error, and a
@@ -16,11 +20,12 @@ What LPJ-GUESS writes in AWI-ESM3 and what this reader does with it:
 - each month is stamped in its middle and has its bounds, in the standard calendar.
 - there are no units and no time method in the files. The model description says both.
 
-A file is read when it is opened: five years are 8 to 14 MB of text, with land use types 72 MB.
+A file is read when it is opened: five years are 8 to 14 MB of text, with land use types 72 MB, with
+soil layers 115 MB.
 """
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from pathlib import Path
 
 import numpy as np
@@ -33,7 +38,8 @@ from mipwright.units import resolve
 
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 MONTHLY = ("Lon", "Lat", "Year", *MONTHS)
-BY_MONTH = ("Lon", "Lat", "Year", "Mth")  # then a column for each category
+BY_MONTH = ("Lon", "Lat", "Year", "Mth")  # then a column for each category or soil layer
+LAYER = re.compile(r"Depth(\d+(?:\.\d+)?)")
 PERIOD = "{period}"
 FOLDER = re.compile(r"(\d{4})0101-(\d{4})1231")
 TOLERANCE = (
@@ -95,14 +101,14 @@ def cells_of(points: np.ndarray, geometry: xr.Dataset, path: Path) -> np.ndarray
 
 
 def monthly(
-    path: Path, geometry: xr.Dataset, categories: Mapping[str, str]
+    path: Path, geometry: xr.Dataset, columns: Sequence[str]
 ) -> tuple[np.ndarray, np.ndarray]:
-    """The years in the file, and its values by month and cell; by month, category and cell if
-    there are ``categories``, in their order."""
-    if categories:
-        rows = by_year(path, table(path, (*BY_MONTH, *categories)))
-    else:
-        rows = table(path, MONTHLY)
+    """The years in the file, and its values by month and cell; by month, column and cell if there
+    are ``columns`` (categories or soil layers), in their order."""
+    layout = (*BY_MONTH, *columns) if columns else MONTHLY
+    rows = table(path, layout)
+    if columns:
+        rows = by_year(path, rows)
     points, point = np.unique(rows[:, :2], axis=0, return_inverse=True)
     years, year = np.unique(rows[:, 2].astype(int), return_inverse=True)
     times = np.zeros((years.size, len(points)), int)
@@ -113,15 +119,15 @@ def monthly(
             f"{path}: {np.count_nonzero(times == 0)} points without a row for one of the years, "
             f"{np.count_nonzero(times > 1)} with several",
         )
-    each = (len(MONTHS), len(categories)) if categories else (len(MONTHS),)
+    each = (len(MONTHS), len(columns)) if columns else (len(MONTHS),)
     values = np.full((years.size, *each, geometry.sizes[canonical.CELL]), np.nan)
     values[year, ..., cells_of(points, geometry, path)[point]] = rows[:, 3:].reshape(-1, *each)
     return years, values.reshape(-1, *values.shape[2:])
 
 
 def by_year(path: Path, rows: np.ndarray) -> np.ndarray:
-    """Rows of one month (``Lon Lat Year Mth`` and the categories) as rows of one year: ``Lon Lat
-    Year``, then all categories of January, all of February and so on."""
+    """Rows of one month (``Lon Lat Year Mth`` and the columns) as rows of one year: ``Lon Lat
+    Year``, then all columns of January, all of February and so on."""
     rows = rows[np.lexsort(rows[:, [3, 2, 1, 0]].T)]  # by point, year and month
     year, months = rows[:: len(MONTHS), :3], np.arange(1, len(MONTHS) + 1)
     each = np.column_stack([np.repeat(year, len(months), axis=0), np.tile(months, len(year))])
@@ -137,11 +143,41 @@ def months_of(years: np.ndarray) -> np.ndarray:
     return edges.astype("datetime64[M]").astype("datetime64[ns]")
 
 
+def layers(paths: Sequence[Path]) -> dict[str, float]:
+    """The soil layers in the header of the files: the name of each column, and the depth in metres
+    where the layer ends; from the surface down."""
+    found = []
+    for path in paths:
+        try:
+            with path.open(encoding="ascii") as file:
+                names = file.readline().split()[len(BY_MONTH) :]
+        except (OSError, ValueError) as err:
+            raise MipwrightError("model", f"can't read {path}: {err}") from err
+        ends = {name: float(m[1]) for name in names if (m := LAYER.fullmatch(name))}
+        if not ends or len(ends) < len(names) or min(ends.values()) <= 0:
+            raise MipwrightError(
+                "model",
+                f"{path}: its columns are not soil layers (Depth0.1 Depth0.2 ...): "
+                f"{' '.join(names) or 'none'}",
+            )
+        found.append(dict(sorted(ends.items(), key=lambda e: e[1])))
+    if any(f != found[0] for f in found):
+        raise MipwrightError(
+            "model", "the files have different soil layers", tuple(map(str, paths))
+        )
+    return found[0]
+
+
 def read_variable(
     variable: ModelVariable, paths: Sequence[Path], geometry: xr.Dataset
 ) -> xr.Dataset:
     """One variable from its files, in canonical form, without the cells."""
-    found = [monthly(path, geometry, variable.categories) for path in paths]
+    ends = layers(paths) if variable.level_kind == "depth" else {}
+    if ends and variable.categories:
+        raise MipwrightError(
+            "model", f"{variable.name}: this reader takes categories or soil layers, not both"
+        )
+    found = [monthly(path, geometry, tuple(ends or variable.categories)) for path in paths]
     years = np.concatenate([y for y, _ in found])
     if np.unique(years).size != years.size:
         raise MipwrightError(
@@ -155,7 +191,7 @@ def read_variable(
     if variable.mask:
         attrs["mask"] = variable.mask
     values = np.concatenate([v for _, v in found])
-    over = (canonical.CATEGORY,) if variable.categories else ()
+    over = (canonical.LEVEL,) if ends else (canonical.CATEGORY,) if variable.categories else ()
     ds = xr.Dataset(
         {
             variable.name: ((canonical.TIME, *over, canonical.CELL), values, attrs),
@@ -165,6 +201,13 @@ def read_variable(
     ).sortby(canonical.TIME)
     if variable.categories:
         ds = ds.assign_coords({canonical.CATEGORY: list(variable.categories.values())})
+    if ends:
+        edges = np.array([0.0, *ends.values()])
+        layer = np.stack([edges[:-1], edges[1:]], axis=1)
+        about = {"units": "m", "positive": "down", "level_kind": variable.level_kind}
+        middle = layer.mean(axis=1).round(6)  # 0.15, not 0.15000000000000002
+        ds = ds.assign_coords({canonical.LEVEL: (canonical.LEVEL, middle, about)})
+        ds[canonical.LEVEL_BOUNDS] = ((canonical.LEVEL, canonical.BOUND), layer)
     for name in (canonical.TIME, canonical.TIME_BOUNDS):
         ds[name].encoding = {"calendar": "standard"}
     return ds.assign({variable.name: ds[variable.name].chunk({canonical.TIME: 1})})

@@ -87,6 +87,9 @@ Some of these files have a column for each land use type, `psl crp pst urb`, or 
 [`categories`](model.md#streams) in `variable.categories`, finds each column by its name in the header, and gives CMIP's names
 in the canonical `category`.
 
+Others have a column for each layer of the soil, `Depth0.1 Depth0.2 ...`, named by the depth where it ends. For a variable
+with `level_kind: depth`, the reader makes the canonical `level` and `level_bounds` from these names.
+
 The provider also gives the grid's `fields` (`cell_area`, `level_thickness`, ...) for recipes:
 alone for fixed fields, or together with variables.
 
