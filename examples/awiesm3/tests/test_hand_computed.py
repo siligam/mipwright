@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 import xarray as xr
 import yaml
+from xios_files import FESOM_UNITS
 
 from mipwright import plugins
 from mipwright.kinds import AxisKind
@@ -23,7 +24,7 @@ RECIPES = yaml.safe_load((files("awiesm3") / "recipes.yaml").read_text())
 RECIPES["atmos.rsut.tavg-u-hxy-u.mon.glb"] = "deaccumulate(tisr - tsr)"
 VARIABLES = yaml.safe_load((files("awiesm3") / "model.yaml").read_text())["variables"]
 # Not in the model description: the file's own units, and the mesh's
-UNITS = {"tisr": "J m-2", "tsr": "J m-2", "hnode": "m", "cell_thickness": "m"}
+UNITS = {"tisr": "J m-2", "tsr": "J m-2", "cell_thickness": "m"} | FESOM_UNITS
 UNITS |= dict.fromkeys(("rsdt", "rsut", "rlut"), "W m-2") | dict.fromkeys(
     ("tclw", "tciw", "clivi"), "kg m-2"
 )
@@ -47,6 +48,15 @@ CASES = [
     ("ocnBgchem.co3.tavg-ols-hxy-sea.day.glb", {"CO3": 0.2}, 0.2),  # already mol
     ("ocean.volcello.ti-ol-hxy-sea.fx.glb", {"level_area": 2e8, "level_thickness": 5}, 1e9),
     ("ocean.masscello.ti-ol-hxy-sea.fx.glb", {"cell_thickness": 10}, 10300.0),
+    ("ocean.volcello.tavg-ol-hxy-sea.mon.glb", {"level_area": 2e8, "hnode": 5}, 1e9),
+    # out of the ocean in the files, into it in CMIP
+    ("ocean.hfds.tavg-u-hxy-sea.mon.glb", {"fh": -150}, 150.0),
+    ("ocean.wfo.tavg-u-hxy-sea.mon.glb", {"fw": -4e-8}, 4.1e-5),  # 1025 kg m-3
+    ("ocean.friver.tavg-u-hxy-sea.mon.glb", {"runoff": 4e-8}, 4e-5),  # 1000 kg m-3
+    # evaporation of 4e-8 m/s at a salinity of 35: 1030 kg m-3 with 35 g of salt in a kg
+    ("ocean.vsf.tavg-u-hxy-sea.mon.glb", {"virtsalt": 1.4e-6}, 1.442e-6),
+    ("ocean.so.tavg-ol-hxy-sea.mon.glb", {"salt": 35}, 35.0),
+    ("ocean.thetao.tavg-ol-hxy-sea.mon.glb", {"temp": 4}, 4.0),  # degC, not K
     ("seaIce.siconc.tavg-u-hxy-u.day.glb", {"a_ice": 0.25}, 25.0),
     ("land.cVeg.tavg-u-hxy-lnd.mon.glb", {"cVeg": 12.5}, 12.5),  # already kg
     ("land.gpp.tavg-u-hxy-lnd.mon.glb", {"gpp": 3e-8}, 3e-8),  # already kg a second

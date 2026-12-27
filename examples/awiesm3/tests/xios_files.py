@@ -388,6 +388,22 @@ CORE3 = [
     6250.0,
 ]
 CORE3_NODES = 220509
+# Units in the CORE3 files that need no correction (headers read on Levante, 2026-12-27).
+FESOM_UNITS = {
+    "hnode": "m",
+    "ssh": "m",
+    "sst": "degC",
+    "sss": "1e-3",
+    "MLD4": "m",
+    "temp": "degC",
+    "salt": "1e-3",
+    "unod": "m s-1",
+    "vnod": "m s-1",
+    "sf6": "mol m-3",
+    "fh": "W m-2",
+    "fw": "m s-1",
+    "runoff": "m s-1",
+}
 
 
 def nodes_on_sphere(n):

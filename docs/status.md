@@ -8,7 +8,7 @@ mipwright is an early version: names and file formats can still change. The
 | Outputs | How far |
 |---|---|
 | 1329 | **Described.** mipwright knows every axis and can write the file, if a model provides the input. |
-| 236 of them | **Written from real output**, of AWI-ESM3, and checked with the official CMIP7 checker. |
+| 253 of them | **Written from real output**, of AWI-ESM3, and checked with the official CMIP7 checker. |
 
 The checker looks at names, attributes and coordinates. It can't say whether the values are right.
 
@@ -20,7 +20,7 @@ The checker looks at names, attributes and coordinates. It can't say whether the
 | 5 atmosphere, on model levels | monthly: temperature, humidity, cloud cover, cloud water and ice, on OpenIFS's 91 levels |
 | 68 atmosphere, every 1, 3 or 6 hours | temperature, wind, humidity, pressure, precipitation, clouds, radiation and heat fluxes at the surface; temperature, wind, humidity and height on pressure levels |
 | 22 ocean biogeochemistry | 10 monthly and 12 daily |
-| 11 ocean | cell area, volume, thickness and mass; sea surface height, daily and monthly; mean temperature and salinity, total volume |
+| 28 ocean | cell area, volume, thickness and mass; sea surface height, daily and monthly; mean temperature and salinity, total volume; and monthly: temperature, salinity, horizontal velocity and SF6 in each layer, temperature and salinity at the surface, mixed layer depth, the squares of these three and of the sea surface height, and the fluxes of heat, fresh water, river water and salt into the ocean |
 | 8 sea ice | sea-ice fraction, daily and monthly; area, extent and volume in each hemisphere |
 | 26 land | monthly: temperature and liquid water in each of 15 soil layers; carbon in vegetation, soil and each of its three pools, below-ground litter, woody debris and wood products, and in all of them together; gross and net primary production, net ecosystem and net biome production; respiration of the soil, of the plants and of each of their parts; carbon from fires; gross and net primary production, and respiration of the plants and the soil, for each of four land use types |
 

@@ -236,6 +236,28 @@ ocean.masscello.tavg-ol-hxy-sea.mon.glb: scale(hnode, factor=1030, units="kg m-3
 # CMIP7 wants a global mean of zero in every step (ADR 0038).
 ocean.zos.tavg-u-hxy-sea.day.glb: ssh - global_mean(ssh, cell_area)
 ocean.zos.tavg-u-hxy-sea.mon.glb: time_mean(ssh - global_mean(ssh, cell_area))
+# The same height squared, so that zossq less the square of zos is the variance.
+ocean.zossq.tavg-u-hxy-sea.mon.glb: >-
+  time_mean((ssh - global_mean(ssh, cell_area)) * (ssh - global_mean(ssh, cell_area)))
+ocean.tos.tavg-u-hxy-sea.mon.glb: time_mean(sst)
+ocean.sos.tavg-u-hxy-sea.mon.glb: time_mean(sss)
+# Squares of the daily means, then averaged: the square of the monthly mean would lose the variance.
+ocean.tossq.tavg-u-hxy-sea.mon.glb: time_mean(sst * sst)
+ocean.sossq.tavg-u-hxy-sea.mon.glb: time_mean(sss * sss)
+ocean.mlotst.tavg-u-hxy-sea.mon.glb: time_mean(-MLD4)
+ocean.mlotstsq.tavg-u-hxy-sea.mon.glb: time_mean(MLD4 * MLD4)
+ocean.thetao.tavg-ol-hxy-sea.mon.glb: temp
+ocean.so.tavg-ol-hxy-sea.mon.glb: salt
+ocean.uo.tavg-ol-hxy-sea.mon.glb: unod
+ocean.vo.tavg-ol-hxy-sea.mon.glb: vnod
+ocean.sf6.tavg-ol-hxy-sea.mon.glb: sf6
+ocean.volcello.tavg-ol-hxy-sea.mon.glb: level_area * hnode
+# Fluxes into the ocean. Each factor is the density FESOM divided by (model.yaml).
+ocean.hfds.tavg-u-hxy-sea.mon.glb: -fh
+ocean.wfo.tavg-u-hxy-sea.mon.glb: scale(-fw, factor=1025, units="kg m-3")
+ocean.friver.tavg-u-hxy-sea.mon.glb: scale(runoff, factor=1000, units="kg m-3")
+# Salinity is changed in the ocean itself, so its reference density, as for masscello.
+ocean.vsf.tavg-u-hxy-sea.mon.glb: scale(virtsalt, factor=1030, units="kg m-3")
 # Sea ice from FESOM: a fraction (a_ice) to percent.
 seaIce.siconc.tavg-u-hxy-u.day.glb: a_ice
 seaIce.siconc.tavg-u-hxy-u.mon.glb: time_mean(a_ice)

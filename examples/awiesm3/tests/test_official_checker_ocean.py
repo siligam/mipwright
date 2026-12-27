@@ -10,7 +10,7 @@ import pytest
 import xarray as xr
 from test_official_checker import KNOWN, KNOWN_IN_A_REGION, entry, findings
 from test_run import runfile
-from xios_files import CORE3, CORE3_NODES, mesh_diag, write_fesom
+from xios_files import CORE3, CORE3_NODES, FESOM_UNITS, mesh_diag, write_fesom
 
 from mipwright.run import run
 from mipwright.runfile import RunFile
@@ -31,10 +31,6 @@ RECOM = sorted(
 )
 
 
-# The files' units of the CORE3 inputs that need no correction.
-FILE_UNITS = {"hnode": "m", "ssh": "m"}
-
-
 @pytest.fixture(scope="module")
 def checked_recom(tmp_path_factory) -> dict[str, dict[str, list[str]]]:
     base = tmp_path_factory.mktemp("checker-recom")
@@ -42,8 +38,8 @@ def checked_recom(tmp_path_factory) -> dict[str, dict[str, list[str]]]:
     for name, variable in sorted(model.readable().items()):
         daily_levels = variable.stream == "fesom_day" and variable.level_kind is not None
         correction = variable.units_correction
-        if variable.grid == "core3" and (correction or name in FILE_UNITS) and not daily_levels:
-            units = correction.found if correction else FILE_UNITS[name]
+        if variable.grid == "core3" and (correction or name in FESOM_UNITS) and not daily_levels:
+            units = correction.found if correction else FESOM_UNITS[name]
             write_fesom(
                 base / "outdata",
                 name,
