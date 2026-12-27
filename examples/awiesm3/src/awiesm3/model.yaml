@@ -356,6 +356,19 @@ variables:
     streams: [oifs_mon, oifs_day]
   evspsbl:
     streams: [oifs_mon_land]
+  # For land only, and 0 over the sea. XIOS made CMIP's units of OpenIFS's (field_def.xml).
+  mrro:  # at the surface and below
+    streams: [oifs_mon_land]
+    mask: land
+  mrros:  # at the surface
+    streams: [oifs_mon_land]
+    mask: land
+  mrso:  # liquid and frozen, in all four soil layers of OpenIFS, down to 2.89 m
+    streams: [oifs_mon_land]
+    mask: land
+  snw:  # the water in the snow
+    streams: [oifs_mon_land]
+    mask: land
   slt:  # soil type, 1 to 7 on land; for the mask
     streams: [oifs_mon_static]
   tciw:  # cloud ice in the column

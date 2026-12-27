@@ -413,7 +413,7 @@ def test_the_numbers_of_each_output_are_shown_and_recorded(tmp_path):
 
 def test_an_output_for_land_with_values_everywhere_gets_a_warning(tmp_path):
     # OpenIFS writes its land variables with 0 over the sea. evspsbl, a flux of water with values
-    # everywhere, stands in for the runoff here, which AWI-ESM3 has no recipe for.
+    # everywhere, stands in for a runoff without a mask.
     mrro = "land.mrro.tavg-u-hxy-lnd.mon.glb"
     write_native(
         tmp_path / "outdata", "evspsbl", "kg m-2 s-1", monthly=True, value=0.0, operation="average"
