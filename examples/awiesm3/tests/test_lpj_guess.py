@@ -18,6 +18,7 @@ from mipwright.runfile import RunFile
 LAND = [3, 9, 30]  # of 32 cells; cell 30 is west of Greenwich
 CVEG = "land.cVeg.tavg-u-hxy-lnd.mon.glb"
 GPP = "land.gpp.tavg-u-hxy-lnd.mon.glb"
+CSOILPOOLS = "land.cSoilPools.tavg-u-hxy-lnd.mon.glb"
 GPPLUT = "land.gppLut.tavg-u-hxy-multi.mon.glb"
 LANDUSE = {"psl": 0.1, "crp": 0.2, "pst": 0.3, "urb": 0.4}  # in the order of the files
 
@@ -232,3 +233,25 @@ def test_a_run_writes_land_use_in_cmip_s_order(tmp_path):
         want = [[value(1851, m, 9, n) for n in ("psl", "pst", "crp", "urb")] for m in range(1, 13)]
         np.testing.assert_allclose(ds["gppLut"].values[:, :, 9], want, rtol=1e-6)
         assert (ds["gppLut"].values[:, 3, LAND] == 0).all()  # no area: the model's 0 stays
+
+
+def test_a_run_writes_the_soil_pools_with_the_model_s_names(tmp_path):
+    pools = {"Fast": 0.1, "Medium": 2.0, "Slow": 8.0}
+
+    def value(year, month, cell, name):
+        return pools[name] + month / 100
+
+    write_lpj(tmp_path / "outdata", "cSoilPools", LAND, value)
+    given = {
+        "directory": "outdata",
+        "years": [1851, 1851],
+        "grids": {"lpj_guess": str(write_cells(tmp_path / "cells.nc"))},
+    }
+    [outcome] = run(RunFile.load(runfile(tmp_path, select=[CSOILPOOLS], input=given)))
+    assert outcome.error is None
+    with xr.open_dataset(outcome.path) as ds:
+        assert ds["cSoilPools"].dims[:2] == ("time", "type")
+        names = [n.decode() if isinstance(n, bytes) else str(n) for n in ds["sector"].values]
+        assert names == list(pools)
+        want = [[value(1851, m, 9, n) for n in pools] for m in range(1, 13)]
+        np.testing.assert_allclose(ds["cSoilPools"].values[:, :, 9], want, rtol=1e-6)

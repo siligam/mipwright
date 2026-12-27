@@ -159,6 +159,7 @@ seaIce.sivol.tavg-u-hm-u.mon.sh: sivols
 land.cVeg.tavg-u-hxy-lnd.mon.glb: cVeg
 land.gpp.tavg-u-hxy-lnd.mon.glb: gpp
 land.cSoil.tavg-u-hxy-lnd.mon.glb: cSoil
+land.cSoilPools.tavg-u-hxy-lnd.mon.glb: cSoilPools  # fast, medium, slow
 land.cLitterSubSurf.tavg-u-hxy-lnd.mon.glb: cLitterSubSurf
 land.cLitterCwd.tavg-u-hxy-lnd.mon.glb: cLitterCwd
 land.cProduct.tavg-u-hxy-lnd.mon.glb: cProduct

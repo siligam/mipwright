@@ -83,7 +83,7 @@ about the other cells or the corners. The `openifs_cells` provider takes both fr
 atmosphere, which has the same cells. The reader puts each row into its cell and refuses a point
 that isn't the centre of one.
 
-Some of these files have a column for each land use type, `psl crp pst urb`. The reader gets the stream's
+Some of these files have a column for each land use type, `psl crp pst urb`, or for each soil pool. The reader gets the stream's
 [`categories`](model.md#streams) in `variable.categories`, finds each column by its name in the header, and gives CMIP's names
 in the canonical `category`.
 
