@@ -368,10 +368,64 @@ variables:
   sivols:  # sea-ice volume, southern hemisphere
     streams: [fesom_mon]
     one_number_for: sh
-  # LPJ-GUESS. No units in the files; these are from its source (CMIPoutput.cpp).
-  cVeg:  # added up every day of the month
+  # LPJ-GUESS. No units in the files; these are from its source (CMIPoutput.cpp). The pools (c...) are added up
+  # every day of the month, the fluxes are the month's sum over its seconds.
+  # Not every *_monthly.out holds monthly means: look in the source before you add one.
+  cVeg:
     streams: [lpj_mon]
     units: kg m-2
-  gpp:  # the month's sum over its seconds
+  gpp:
+    streams: [lpj_mon]
+    units: kg m-2 s-1
+  cSoil:  # without litter
+    streams: [lpj_mon]
+    units: kg m-2
+  cLitterSubSurf:
+    streams: [lpj_mon]
+    units: kg m-2
+  cLitterCwd:  # coarse woody debris
+    streams: [lpj_mon]
+    units: kg m-2
+  cProduct:  # harvested wood
+    streams: [lpj_mon]
+    units: kg m-2
+  cLand:  # vegetation, litter, soil and products
+    streams: [lpj_mon]
+    units: kg m-2
+  rh:
+    streams: [lpj_mon]
+    units: kg m-2 s-1
+  rhSoil:
+    streams: [lpj_mon]
+    units: kg m-2 s-1
+  rhLitter:
+    streams: [lpj_mon]
+    units: kg m-2 s-1
+  raLeaf:
+    streams: [lpj_mon]
+    units: kg m-2 s-1
+  raRoot:
+    streams: [lpj_mon]
+    units: kg m-2 s-1
+  raStem:
+    streams: [lpj_mon]
+    units: kg m-2 s-1
+  raOther:  # growth respiration
+    streams: [lpj_mon]
+    units: kg m-2 s-1
+  fFire:  # monthly with the fire model BLAZE; with GLOBFIRM the year's fires, spread over the months
+    streams: [lpj_mon]
+    units: kg m-2 s-1
+  # The model books some carbon once a year. The year's sum of these four is right, but not every month is:
+  ra:  # December has the year's correction for carbon the plants didn't have; it can turn December negative
+    streams: [lpj_mon]
+    units: kg m-2 s-1
+  npp:  # gpp - ra, so with the same correction
+    streams: [lpj_mon]
+    units: kg m-2 s-1
+  nep:  # npp - rh - fFire, less leached carbon and the year's establishment and reproduction, spread over the months
+    streams: [lpj_mon]
+    units: kg m-2 s-1
+  nbp:  # nep less the year's land use change, harvest, sowing and decay of products, spread over the months
     streams: [lpj_mon]
     units: kg m-2 s-1
