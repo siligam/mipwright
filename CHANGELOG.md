@@ -36,6 +36,9 @@ What is new:
 - AWI-ESM3: the daily maximum and minimum of `hurs`, and the daily maximum of `pr`.
 - AWI-ESM3: 35 daily outputs of the atmosphere: the same as the monthly ones, without surface temperature, wind stress,
   evaporation and the net radiation at the top, and with near-surface and upper-air temperature.
+- AWI-ESM3: 17 monthly outputs of the ocean: temperature, salinity, horizontal velocity, SF6 and volume in each layer;
+  temperature and salinity at the surface, the mixed layer depth, and the squares of these and of the sea surface height;
+  and the fluxes of heat, fresh water, river water and salt into the ocean.
 - AWI-ESM3: FESOM's mean ocean temperature and salinity, ocean volume, and the area, extent and volume of sea ice in each
   hemisphere.
 - AWI-ESM3: 26 monthly outputs of LPJ-GUESS, from its text files: the temperature and the liquid water of each soil layer; carbon in vegetation, soil and its pools, litter and wood products,

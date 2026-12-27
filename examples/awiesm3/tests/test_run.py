@@ -17,6 +17,7 @@ import yaml
 from killed_worker import ONCE, file_killed_at_rsut, plan_killed_at_rsut
 from xios_files import (
     CELL_AREA,
+    FESOM_UNITS,
     INTERFACES,
     PLEV19,
     mesh_diag,
@@ -1005,6 +1006,45 @@ def test_zos_with_the_global_mean_taken_out_by_the_mesh_cell_area(tmp_path):
         with xr.open_dataset(outcome.path) as ds:
             assert ds["zos"].dims[0] == "time" and ds.sizes["time"] == steps
             np.testing.assert_allclose(ds["zos"].values, np.tile(want, (steps, 1)), rtol=1e-6)
+
+
+def test_monthly_ocean_from_daily_values(tmp_path):
+    """Squares are taken day by day, so they hold the variance within the month; the mixed layer
+    depth turns positive."""
+    mesh = mesh_diag(tmp_path / "core3")
+    day = np.arange(365)[:, None]
+    base = np.array([0.5, 1.0, -0.5, 0.25, 2.0, -1.0])
+    given = {
+        "sst": 10 + day % 7 + base,
+        "sss": 34 + (day % 5) / 10 + base,
+        "ssh": day % 3 + base,
+        "MLD4": -(50 + day % 11 + base),
+    }
+    directory = tmp_path / "outdata"
+    for name, value in given.items():
+        write_fesom(directory, name, FESOM_UNITS[name], value=value, missing=[4])
+    names = ("tos", "tossq", "sos", "sossq", "zossq", "mlotst", "mlotstsq")
+    select = [f"ocean.{n}.tavg-u-hxy-sea.mon.glb" for n in names]
+    one_year = {"directory": "outdata", "years": [1850, 1850], "grids": {"core3": str(mesh)}}
+    outcomes = run(RunFile.load(runfile(tmp_path, input=one_year, select=select)))
+    assert [o.error for o in outcomes] == [None] * len(names)
+    area = np.array([1.0, 2, 3, 4, 0, 6])  # the cavity has no value, so it isn't in the mean
+    height = given["ssh"] - np.average(given["ssh"], weights=area, axis=1)[:, None]
+    daily = {
+        "tos": given["sst"],
+        "tossq": given["sst"] ** 2,
+        "sos": given["sss"],
+        "sossq": given["sss"] ** 2,
+        "zossq": height**2,
+        "mlotst": -given["MLD4"],
+        "mlotstsq": given["MLD4"] ** 2,
+    }
+    for name, outcome in zip(names, outcomes, strict=True):
+        with xr.open_dataset(outcome.path) as ds:
+            assert ds.sizes["time"] == 12
+            want = daily[name][31:59].mean(axis=0)
+            want[4] = np.nan
+            np.testing.assert_allclose(ds[name].values[1], want, rtol=1e-6, err_msg=name)
 
 
 def with_grids(tmp_path, grids, select=(SICONC,)):

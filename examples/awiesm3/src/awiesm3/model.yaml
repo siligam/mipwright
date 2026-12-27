@@ -476,6 +476,40 @@ variables:
     level_kind: depth
   ssh:  # sea surface height; its global mean is a few mm, not zero (1850); missing in cavities
     streams: [fesom_2d_day]
+  sst:  # sea surface temperature
+    streams: [fesom_2d_day]
+  sss:  # sea surface salinity
+    streams: [fesom_2d_day]
+  MLD4:  # mixed layer depth, negative: 0.03 kg m-3 denser than the level closest to 10 m, as CMIP7
+    streams: [fesom_2d_day]  # defines mlotst. MLD3 has the same 0.03, but against the surface
+  temp:  # potential temperature
+    streams: [fesom_mon]
+    level_kind: depth
+  salt:
+    streams: [fesom_mon]
+    level_kind: depth
+  unod:  # velocity at the nodes, eastward (FESOM turns it back from its rotated grid)
+    streams: [fesom_mon]
+    level_kind: depth
+  vnod:  # northward
+    streams: [fesom_mon]
+    level_kind: depth
+  sf6:
+    streams: [fesom_mon]
+    level_kind: depth
+  # Fluxes at the surface. fh and fw are positive out of the ocean, and go on under the ice shelves.
+  fh:  # heat
+    streams: [fesom_mon]
+  fw:  # fresh water in all: rain, snow, evaporation, rivers, ice, icebergs. A mass divided by the
+    streams: [fesom_mon]  # ice model's density of water, 1025 kg m-3 (rhowat), the rivers' too
+  runoff:  # rivers, positive into the ocean, in m of fresh water (1000 kg m-3); missing in cavities
+    streams: [fesom_mon]
+  virtsalt:  # salinity times fw, less its global mean: positive where the ocean gets saltier
+    streams: [fesom_mon]
+    units_correction:
+      found: m s-1 psu
+      units: "1E-03 m s-1"
+      reason: practical salinity, which CMIP writes in 1E-03; psu is not a CF unit
   a_ice:  # sea-ice area fraction
     streams: [fesom_ice_day]
     units: "1"  # the file's '1' is a plain fraction: values 0 to 1.0 in 1850 (AWI: expected_units '1')

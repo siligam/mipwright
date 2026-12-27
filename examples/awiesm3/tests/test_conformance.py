@@ -9,6 +9,7 @@ from lpj_files import write_cells, write_lpj
 from xios_files import (
     DAILY_NATIVE,
     DAILY_REMAPPED,
+    FESOM_UNITS,
     MODEL_LEVELS,
     MONTHLY_NATIVE,
     MONTHLY_REMAPPED,
@@ -72,7 +73,7 @@ def test_reader_conforms_for_every_variable(tmp_path):
                 write_native(tmp_path, name, MODEL_LEVELS[name], year=year, **model_levels(name, 2))
             elif variable.grid == "core3":
                 correction = variable.units_correction
-                units = correction.found if correction else "mol m-3"
+                units = correction.found if correction else FESOM_UNITS.get(name, "mol m-3")
                 write_fesom(tmp_path, name, units, year=year)
             elif variable.frequency in ("1hr", "3hr", "6hr"):
                 units = SUBDAILY_UNITS[variable.in_file]
