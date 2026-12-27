@@ -55,6 +55,8 @@ What is new:
   mipwright knows five of CMIP7's formulas. The one used so far with a real model is `p = ap + b*ps`.
 - AWI-ESM3: monthly temperature, humidity, cloud cover, cloud water and cloud ice on OpenIFS's 91 levels. The run file has
   to say where the table of the levels is: `input.grids`, `oifs_levels`, the file `vtable_L91` of the model's input.
+- For plugin authors: `sign_review` also lists outputs where only the standard name says which way is positive, such as `wfo`
+  (`water_flux_into_sea_water`) and `mlotst`. Before, it listed those with `positive` in CMIP's table.
 - For plugin authors: a grid provider can give the terms of a level's formula, `level_term_<name>`
   ([canonical form](https://siligam.github.io/mipwright/reference/canonical-form/#levels-with-a-formula)), and a stream has a
   recipe for each field in it, such as the surface pressure, in

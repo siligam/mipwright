@@ -68,16 +68,21 @@ For one output, [`mipwright explain`](../using/new-recipe.md#4-check-it) shows t
 ### Signs
 
 A CMIP table fixes a direction for fluxes (`positive: up` for outgoing radiation). Models have
-their own conventions. `sign_review(model, recipes)` lists every output whose table fixes a
-sign, with its recipe. Two of them for AWI-ESM3:
+their own conventions. For other outputs only the standard name tells: `water_flux_into_sea_water` is positive into the
+ocean, and a thickness is never negative. `sign_review(model, recipes)` lists both kinds, each output
+with its recipe. Four of them for AWI-ESM3:
 
 ```
 atmos.rtmt.tavg-u-hxy-u.mon.glb: positive down: rsdt - rsut - rlut
+ocean.mlotst.tavg-u-hxy-sea.mon.glb: ocean_mixed_layer_thickness_defined_by_sigma_t: time_mean(-MLD4)
+ocean.wfo.tavg-u-hxy-sea.mon.glb: water_flux_into_sea_water: scale(-fw, factor=1025, units="kg m-3")
 ocnBgchem.fgco2.tavg-u-hxy-sea.mon.glb: positive down: scale(CO2f, factor=12.011, units="g mol-1")
 ```
 
-Both are right. The sunlight that comes in at the top of the atmosphere, less the sunlight and the
+All four are right. The sunlight that comes in at the top of the atmosphere, less the sunlight and the
 heat that go out, is what the planet gains, which is down. REcoM's `CO2f` is the flux into the ocean, which is down.
+FESOM writes the mixed layer depth as a negative height, and its fresh water flux `fw` is positive out of the ocean, so both
+need the minus.
 
 To check a convention on real output, look at the global mean of a flux whose sign you know,
 such as outgoing longwave at the top of the atmosphere. Then pin it in your test files by

@@ -106,4 +106,7 @@ def test_definitions_to_review():
 
 def test_signs_to_review():
     review = sign_review(MODEL, awiesm3.recipes())
-    assert any(line.startswith("atmos.rsut.") for line in review)
+    listed = {line.split(".")[1] for line in review}
+    assert {"rsut", "hfds"} <= listed  # the table says which way is positive
+    assert {"wfo", "friver", "vsf", "mlotst", "evspsbl", "gpp"} <= listed  # only the name does
+    assert not {"tas", "tossq", "mlotstsq", "sos"} & listed
