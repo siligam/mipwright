@@ -43,6 +43,28 @@ def test_not_an_expression():
         parse("chl = 1", REcoM, OPS)
 
 
+@pytest.mark.parametrize(
+    ("text", "problem"),
+    [
+        ("rm -rf", "no input 'rm'"),
+        ("rm -rf /", "not an expression"),
+        ("$(rm -rf x)", "not an expression"),
+        ("`rm -rf /`", "no input 'rm -rf /'"),
+        ("__import__('os').system('true')", "not allowed in a recipe"),
+        ("eval('1')", "no operation 'eval'"),
+        ("chl.__class__", "not allowed in a recipe"),
+        ("(lambda: chl)()", "not allowed in a recipe"),
+        ("[chl for chl in pp]", "not allowed in a recipe"),
+    ],
+)
+def test_a_recipe_runs_no_code(text, problem):
+    """A recipe is arithmetic on the model's variables; no shell or Python gets its text."""
+    with pytest.raises(MipwrightError) as err:
+        parse(text, REcoM, BUILTIN)
+    assert err.value.layer == "recipe"
+    assert problem in str(err.value)
+
+
 def test_same_problem_once():
     with pytest.raises(MipwrightError) as err:
         parse("x + x", REcoM, OPS)
