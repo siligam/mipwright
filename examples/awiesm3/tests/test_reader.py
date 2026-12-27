@@ -201,7 +201,9 @@ def test_files_to_checked_output(tmp_path, branded):
     for name, (units, kwargs) in CASES[branded].items():
         for year in (1850, 1851):
             files.append(write(tmp_path, name, units, year=year, **kwargs))
-    recipe = parse(awiesm3.recipes()[branded], MODEL.inputs(), OPS)
+    # rsut from the fields on the regular grid; AWI-ESM3's own recipe reads it from one file
+    recipes = {**awiesm3.recipes(), "atmos.rsut.tavg-u-hxy-u.mon.glb": "deaccumulate(tisr - tsr)"}
+    recipe = parse(recipes[branded], MODEL.inputs(), OPS)
     data = READER.read(files, resolved(branded, recipe), None)
     assert data.sizes["time"] == 24
     out_name = branded.split(".")[1]

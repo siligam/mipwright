@@ -81,9 +81,11 @@ def outdata(tmp_path, years=(1850, 1851), skip=()):
     return directory
 
 
-def runfile(tmp_path, **changes):
-    recipes = files("awiesm3").joinpath("recipes.yaml").read_text()
-    (tmp_path / "recipes.yaml").write_text(recipes)
+def runfile(tmp_path, *, rsut="deaccumulate(tisr - tsr)", **changes):
+    """A run file and its recipes: AWI-ESM3's, but with ``rsut`` from the two fields on the regular
+    grid that the model sums over each hour. AWI-ESM3's own recipe reads it from one file."""
+    recipes = yaml.safe_load(files("awiesm3").joinpath("recipes.yaml").read_text())
+    (tmp_path / "recipes.yaml").write_text(yaml.safe_dump({**recipes, RSUT: rsut}))
     data = {
         "model": "awiesm3-lr",
         "recipes": "recipes.yaml",

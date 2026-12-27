@@ -290,8 +290,8 @@ The part in brackets says which layer the problem is in, so which file to open: 
 `recipes.yaml`, `[model]` is the model's files or its description.
 
 A recipe that gets the science wrong in a way the units can see stops before any value is
-computed. `rsut` from AWI-ESM3 needs `deaccumulate(tisr - tsr)`, because the model sums both
-fields over each hour. Without `deaccumulate`:
+computed. `rsut` can be made from `tisr` and `tsr`, but it needs `deaccumulate(tisr - tsr)`, because
+the model sums both fields over each hour. Without `deaccumulate`:
 
 ```console
   units    failed
@@ -306,7 +306,8 @@ The stages are the same for every output. What changes is what each stage finds.
 `deaccumulate(tisr - tsr)` reads two variables. Both are in the stream `oifs_1m_accumulated`,
 whose description says `accumulated: 1h`, and the reader puts that on the data. So
 `deaccumulate` knows to divide by 3600 seconds, and the units stage finds `J m-2 s-1`, which is
-`W m-2`. The record keeps both inputs' files and the accumulation period.
+`W m-2`. The record keeps both inputs' files and the accumulation period. (The recipes that come
+with AWI-ESM3 read `rsut` from a file on the native grid, which needs no calculation.)
 
 **`ocnBgchem.phyc.tavg-ol-hxy-sea.mon.glb`, on the ocean mesh.** `PhyC + DiaC`, carbon in two
 kinds of phytoplankton, from FESOM2 and REcoM. Four things are different, and none of them is in

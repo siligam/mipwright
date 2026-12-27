@@ -19,6 +19,8 @@ from mipwright.units import conversion
 OPS = {n: cast(Operation, op) for n, op in plugins.load("mipwright.operations").items()}
 CLAIMS = {n: cast(AxisKind, k).claims for n, k in plugins.load("mipwright.kinds").items()}
 RECIPES = yaml.safe_load((files("awiesm3") / "recipes.yaml").read_text())
+# From the fields the model sums over each hour; AWI-ESM3's own recipe reads it from one file
+RECIPES["atmos.rsut.tavg-u-hxy-u.mon.glb"] = "deaccumulate(tisr - tsr)"
 VARIABLES = yaml.safe_load((files("awiesm3") / "model.yaml").read_text())["variables"]
 # Not in the model description: the file's own units, and the mesh's
 UNITS = {"tisr": "J m-2", "tsr": "J m-2", "hnode": "m", "cell_thickness": "m"}

@@ -1,7 +1,6 @@
 # One recipe per CMIP7 output (branded name): only the science. Units, names, bounds and
 # attributes follow from the inputs and the CMOR tables.
 atmos.tas.tavg-h2m-hxy-u.mon.glb: "`2t`"
-atmos.rsut.tavg-u-hxy-u.mon.glb: deaccumulate(tisr - tsr)
 # The monthly mean of t holds values extrapolated below the ground; the monthly mean surface
 # pressure takes out most of them, not all: approximate (ADR 0025).
 atmos.ta.tavg-p19-hxy-air.mon.glb: above_surface(t, sp)
@@ -35,6 +34,7 @@ atmos.rluscs.tavg-u-hxy-u.mon.glb: rluscs
 atmos.rsdscs.tavg-u-hxy-u.mon.glb: rsdscs
 atmos.rsuscs.tavg-u-hxy-u.mon.glb: rsuscs
 atmos.rsdt.tavg-u-hxy-u.mon.glb: rsdt
+atmos.rsut.tavg-u-hxy-u.mon.glb: rsut
 atmos.rsutcs.tavg-u-hxy-u.mon.glb: rsutcs
 atmos.rlut.tavg-u-hxy-u.mon.glb: rlut
 atmos.rlutcs.tavg-u-hxy-u.mon.glb: rlutcs

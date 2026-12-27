@@ -51,6 +51,7 @@ NATIVE = {
     "rsdscs_tavg-u-hxy-u": ({"rsdscs": 245.0}, 245.0),
     "rsuscs_tavg-u-hxy-u": ({"rsuscs": 30.0}, 30.0),
     "rsdt_tavg-u-hxy-u": ({"rsdt": 340.0}, 340.0),
+    "rsut_tavg-u-hxy-u": ({"rsut": 100.0}, 100.0),
     "rsutcs_tavg-u-hxy-u": ({"rsutcs": 53.0}, 53.0),
     "rlut_tavg-u-hxy-u": ({"rlut": 239.0}, 239.0),
     "rlutcs_tavg-u-hxy-u": ({"rlutcs": 266.0}, 266.0),
@@ -66,7 +67,7 @@ def branded(entry: str) -> str:
 def results(base: Path, entries) -> dict[str, Path]:
     given = {"directory": "outdata", "years": [1850, 1850]}
     select = [branded(e) for e in entries]
-    outcomes = run(RunFile.load(runfile(base, input=given, select=select)))
+    outcomes = run(RunFile.load(runfile(base, rsut="rsut", input=given, select=select)))
     assert {o.branded: o.error for o in outcomes} == dict.fromkeys(select)
     assert not any(o.warnings for o in outcomes)
     paths = {o.branded: o.path for o in outcomes if o.path is not None}
