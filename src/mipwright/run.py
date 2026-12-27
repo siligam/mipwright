@@ -475,12 +475,13 @@ def _prepare(
     warned = (*timing.warnings, *(w for t in terms.values() for w in t.timing.warnings))
     read_as = {str(n): v for t in terms.values() for n, v in t.data.variables.items()}
     read_as |= {str(n): v for n, v in data.variables.items()}
+    said_of = {n: v.attrs for n, v in read_as.items()}  # a mask is read, but its variable not kept
     assumed_start = start_assumption(runfile, need, data)
     assumed_time = [a for n, m in methods.items() if (a := timemethod.assumption(n, m))]
     record = {
         **planned,
         "inputs": {
-            name: {**said, **{k: str(a) for k, a in read_as[name].attrs.items()}}
+            name: {**said, **{k: str(a) for k, a in said_of.get(name, {}).items()}}
             for name, said in planned["inputs"].items()
         },
         "derived_units": to_cf(units),
@@ -527,7 +528,7 @@ def _prepare(
         else:
             require_free(target)
     json.dumps(record)  # an output must not be there without its record: fail before writing it
-    read = sum(read_as[v.name].nbytes for p in need.parts for v in p.variables)
+    read = sum(read_as[v.name].nbytes for p in need.written for v in p.variables)
     sizes = {target: piece[spec.out_name].nbytes for target, piece in pieces.items()}
     whole = sum(sizes.values()) or 1
     return Prepared(

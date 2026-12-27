@@ -122,7 +122,8 @@ class Needs:
     """What one output needs from the model: its recipe, the model variables and grid fields it
     reads, and the one grid they are on. ``streams`` says, for each variable, which stream it is
     read from and why (ADR 0020). ``terms``: what each field in the formula of its levels needs, by
-    the term's name (ADR 0056)."""
+    the term's name (ADR 0056). ``masks``: what each mask of its inputs is made from needs, by the
+    mask's name (ADR 0060)."""
 
     branded: str
     recipe: Recipe
@@ -131,11 +132,18 @@ class Needs:
     grid: Grid
     streams: Mapping[str, str] = field(default_factory=dict)
     terms: Mapping[str, Needs] = field(default_factory=dict)
+    masks: Mapping[str, Needs] = field(default_factory=dict)
+
+    @property
+    def written(self) -> tuple[Needs, ...]:
+        """What the values in the file are made from: the output's own needs, then those of its
+        levels' terms."""
+        return (self, *self.terms.values())
 
     @property
     def parts(self) -> tuple[Needs, ...]:
-        """The output's own needs, then those of its levels' terms."""
-        return (self, *self.terms.values())
+        """All that is read: ``written``, then what the masks are made from."""
+        return (*self.written, *(m for p in self.written for m in p.masks.values()))
 
     @property
     def readers(self) -> tuple[str, ...]:
@@ -177,7 +185,6 @@ def _own_needs(
     if unchosen:
         raise MipwrightError("recipe", f"{branded}: no stream for an input", tuple(unchosen))
     variables = tuple(model.resolve(n, frequency) for n in chosen)
-    _refuse_masks(branded, {v.name: v.mask for v in variables})
     _check_region(branded, variables, fields)
     on = {v.grid for v in variables} | {g.name for f in fields if (g := model.field_grid(f))}
     if len(on) != 1:
@@ -192,6 +199,7 @@ def _own_needs(
         fields,
         grid,
         {n: f"{s} ({why})" for n, (s, why) in chosen.items()},
+        masks=_mask_needs(branded, model, found, variables, grid),
     )
     if len(need.readers) > 1:
         raise MipwrightError(
@@ -211,6 +219,24 @@ def _own_needs(
     return need
 
 
+def _mask_needs(
+    branded: str,
+    model: ModelDescription,
+    found: Plugins,
+    variables: Sequence[ModelVariable],
+    grid: Grid,
+) -> dict[str, Needs]:
+    """What the masks of the inputs are made from: a variable each, read through the same stage as
+    the output's own (ADR 0060). It has no mask itself, so this ends here."""
+    made = {}
+    for name in sorted({v.mask for v in variables if v.mask is not None}):
+        with _about(f"mask {name}"):
+            made[name] = _own_needs(
+                {branded: f"`{grid.masks[name].variable}`"}, model, found, branded
+            )
+    return made
+
+
 def _term_needs(need: Needs, model: ModelDescription, found: Plugins) -> dict[str, Needs]:
     """What the fields in the formula of the inputs' levels need: each has a recipe on the inputs'
     stream (``level_terms``), and goes through the same stage as the output's own."""
@@ -226,7 +252,7 @@ def _term_needs(need: Needs, model: ModelDescription, found: Plugins) -> dict[st
         )
     made = {}
     for name, text in sorted(recipes.items()):
-        with _about_term(name):
+        with _about(f"level term {name}"):
             made[name] = _own_needs({need.branded: text}, model, found, need.branded)
             if any(v.level_terms for v in made[name].variables):
                 raise MipwrightError("model", f"{text}: is on levels with a formula itself")
@@ -234,12 +260,12 @@ def _term_needs(need: Needs, model: ModelDescription, found: Plugins) -> dict[st
 
 
 @contextmanager
-def _about_term(name: str) -> Generator[None]:
-    """Errors in here say that they are about a term of the levels' formula."""
+def _about(what: str) -> Generator[None]:
+    """Errors in here say that they are about ``what``: a term of the levels' formula, a mask."""
     try:
         yield
     except MipwrightError as err:
-        said = f"level term {name}: {err.message}"
+        said = f"{what}: {err.message}"
         raise MipwrightError(err.layer, said, err.problems) from err
 
 
@@ -269,19 +295,6 @@ def _check_region(branded: str, variables: Sequence[ModelVariable], fields: Sequ
         )
 
 
-def _refuse_masks(branded: str, masks: Mapping[str, str | None]) -> None:
-    """Refuse inputs that are valid only where a mask is true: nothing applies the mask yet, so
-    what the model wrote outside it would be written as data."""
-    masked = tuple(f"{n}: mask {m!r}" for n, m in sorted(masks.items()) if m is not None)
-    if masked:
-        raise MipwrightError(
-            "model",
-            f"{branded}: masks are not applied yet; the reader must leave out (set to missing) the "
-            "values that are not valid, and the model description must name no mask",
-            masked,
-        )
-
-
 def find_files(
     runfile: RunFile,
     found: Plugins,
@@ -289,7 +302,7 @@ def find_files(
     years: tuple[int, int] | None = None,
 ) -> dict[str, list[Path]]:
     """Stage files: each model variable's files for the run's years, or for ``years`` of them;
-    all must exist. The variables of the levels' terms too."""
+    all must exist. The variables of the levels' terms and of the masks too."""
     first, last = years or runfile.years
     by_variable = {}
     for part in need.parts:
@@ -324,7 +337,8 @@ def read_inputs(
     calendar must be the description's (``canonical.calendar_problem``), the variables must be on
     the grid's cells or be one number (``check_layout``), have the categories that the description
     names (``check_categories``), and the grid must have as many cells as
-    its label is registered with (``check_cells``)."""
+    its label is registered with (``check_cells``). Last, a variable with a ``mask`` is set to
+    missing outside it (``masked``)."""
     geometry = found.grids[need.grid.provider].geometry(need.grid, None)
     absent = [f for f in need.fields if f not in geometry.fields]
     if absent:
@@ -341,7 +355,6 @@ def read_inputs(
     else:  # a fixed field: the grid is all there is
         data = _grid_only(geometry, need.fields)
     data = canonical.require(data, f"grid {need.grid.name!r} with fields")
-    _refuse_masks(need.branded, {v.name: data[v.name].attrs.get("mask") for v in need.variables})
     if problem := canonical.calendar_problem(data, model.calendar):
         raise MipwrightError("model", f"{need.branded}: {problem}")
     for v in need.variables:
@@ -356,7 +369,57 @@ def read_inputs(
     check_categories(need, data)
     if canonical.layout(data) is not None:
         check_cells(need, data)
+    return masked(model, found, need, by_variable, data)
+
+
+def masked(
+    model: ModelDescription,
+    found: Plugins,
+    need: Needs,
+    by_variable: Mapping[str, list[Path]],
+    data: xr.Dataset,
+) -> xr.Dataset:
+    """``data`` with each variable that has a ``mask`` missing outside it, lazily; the variable says
+    by which rule (ADR 0060). The mask itself is worked out here. It has to be the same at all time
+    steps, on the data's cells, and with some of them inside and some outside."""
+    for name, part in need.masks.items():
+        rule = need.grid.masks[name]
+        with _about(f"mask {name}"):
+            inside = _same_at_all_times(
+                rule.inside(read_inputs(model, found, part, by_variable)[rule.variable]), rule.rule
+            )
+        problems = [
+            f"{d}: a mask can only have the horizontal dimensions of its grid"
+            for d in map(str, inside.dims)
+            if d not in canonical.HORIZONTAL
+        ] or _elsewhere(inside, data)
+        count = int(inside.sum())
+        if count in (0, inside.size):
+            problems.append(f"{rule.rule} in {'all' if count else 'none'} of {inside.size} cells")
+        if problems:
+            raise MipwrightError(
+                "model", f"{need.branded}: mask {name} doesn't fit the data", tuple(problems)
+            )
+        where = xr.DataArray(inside.values, dims=inside.dims)  # by position, not by coordinate
+        said = f"{name}: {rule.rule}, {count} of {inside.size} cells"
+        for v in need.variables:
+            if v.mask == name:
+                attrs = {**data[v.name].attrs, "mask": said}
+                data[v.name] = data[v.name].where(where).assign_attrs(attrs)
     return data
+
+
+def _same_at_all_times(inside: xr.DataArray, rule: str) -> xr.DataArray:
+    """The mask, computed, without its time steps."""
+    if canonical.TIME not in inside.dims:
+        return inside.compute()
+    first = inside.isel({canonical.TIME: 0}, drop=True).compute()
+    changed = int((inside != first).any(canonical.TIME).sum())
+    if changed:
+        raise MipwrightError(
+            "model", f"{rule} changes in time in {changed} cells; a mask has to stay the same"
+        )
+    return first
 
 
 def check_layout(need: Needs, data: xr.Dataset) -> None:
@@ -991,7 +1054,7 @@ def level_terms(
     to evaluate, at the output's frequency and with its time method. Empty for other outputs."""
     made = {}
     for name, part in need.terms.items():
-        with _about_term(name):
+        with _about(f"level term {name}"):
             data = check_years(runfile, part, read_inputs(model, found, part, by_variable))
             timing = check_time(found, part, data, spec)
             value = evaluate(
@@ -1021,31 +1084,38 @@ def finish_output(
         need.recipe, data, found.operations, spec.out_name, spec.frequency, timing.periods
     )
     for name, term in (terms or {}).items():
-        with _about_term(name):
+        with _about(f"level term {name}"):
             result = _with_term(result, canonical.LEVEL_TERM + name, term.value, need.branded)
     return finish(result, spec, found.kinds)
 
 
 SAME_PLACE = 1e-3
-"""Degrees: the most that the cells of a field in the levels' formula may be off the output's."""
+"""Degrees: the most that the cells of a mask or of a field in the levels' formula may be off the
+output's."""
+
+
+def _elsewhere(field: xr.DataArray, result: xr.Dataset) -> list[str]:
+    """How the dimensions and the cells of ``field`` differ from those of ``result``."""
+    problems = []
+    for dim in map(str, field.dims):
+        if result.sizes.get(dim) != field.sizes[dim]:
+            problems.append(f"{dim}: {field.sizes[dim]}, the output has {result.sizes.get(dim, 0)}")
+    for coord in (canonical.LAT, canonical.LON):
+        if problems or coord not in field.coords or coord not in result.coords:
+            continue
+        off = np.abs(field[coord].values.astype("f8") - result[coord].values.astype("f8"))
+        if coord == canonical.LON:
+            off = np.minimum(off % 360, 360 - off % 360)
+        if off.max() > SAME_PLACE:
+            problems.append(f"{coord}: up to {off.max():.3g} degrees off the output's cells")
+    return problems
 
 
 def _with_term(result: xr.Dataset, name: str, term: xr.Dataset, branded: str) -> xr.Dataset:
     """``result`` with the field ``name`` of ``term``, put on it by position once both have the
     same times and cells. By value, xarray would leave out a cell whose centre differs in the
     last digit."""
-    problems = []
-    for dim in map(str, term[name].dims):
-        if result.sizes.get(dim) != term.sizes[dim]:
-            problems.append(f"{dim}: {term.sizes[dim]}, the output has {result.sizes.get(dim, 0)}")
-    for coord in (canonical.LAT, canonical.LON):
-        if problems or coord not in term.coords or coord not in result.coords:
-            continue
-        off = np.abs(term[coord].values.astype("f8") - result[coord].values.astype("f8"))
-        if coord == canonical.LON:
-            off = np.minimum(off % 360, 360 - off % 360)
-        if off.max() > SAME_PLACE:
-            problems.append(f"{coord}: up to {off.max():.3g} degrees off the output's cells")
+    problems = _elsewhere(term[name], result)
     if not problems and canonical.TIME in term[name].dims:
         both = canonical.TIME_BOUNDS in term and canonical.TIME_BOUNDS in result
         time = canonical.TIME_BOUNDS if both else canonical.TIME

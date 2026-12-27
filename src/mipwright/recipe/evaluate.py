@@ -90,7 +90,7 @@ def evaluate(
     known: Periods | None = None,
 ) -> xr.Dataset:
     """The recipe's result on canonical ``data``, as a canonical dataset whose one data
-    variable is ``name``. Coordinates, support variables (bounds, cell corners) and masks are
+    variable is ``name``. Coordinates and support variables (bounds, cell corners) are
     kept; a recipe with ``time_mean`` gets the time bounds of the output ``frequency``.
     ``known``: its ``time_periods``, when they are worked out already."""
     canonical.require(data, "the reader")
@@ -110,14 +110,7 @@ def evaluate(
         if set(data[v].dims) - canonical.HELPER_DIMS <= set(value.dims)
         and not (found and v == canonical.TIME_BOUNDS)
     ]
-    masks = [
-        str(v)
-        for v in data.data_vars
-        if str(v).startswith(canonical.MASK_PREFIX)
-        and set(data[v].dims) <= set(value.dims)
-        and not (found and canonical.TIME in data[v].dims)  # on the input's steps, not the periods
-    ]
-    support = {v: data[v] for v in (*keep, *masks)}
+    support = {v: data[v] for v in keep}
     if found:
         support[canonical.TIME_BOUNDS] = xr.DataArray(
             found.bounds,

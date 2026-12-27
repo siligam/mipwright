@@ -48,8 +48,22 @@ wrong place. Explained in [Describing the model](../plugin/model.md).
 | `description` | no | A sentence for the files' `grid` attribute. |
 | `levels` | no | What a generic CMIP7 level is on this grid, like `{olevel: depth_coord}` in the ocean or `{alevel: alternate_hybrid_sigma}` for the atmosphere's model levels. The names are those of the CMIP7 coordinate table. |
 | `fields` | no | A list of what the provider gives besides coordinates, like `cell_area`. Recipes use them like variables, alone or together with some. |
+| `masks` | no | The parts of the grid that a variable's `mask` can name, like `land`: [below](#masks). |
 
 A field's name must be unique: not on two grids, and not also a variable.
+
+### `masks`
+
+A name for each mask, with what it is made from, like `{land: {variable: slt, above: 0}}`:
+
+| Key | Required | Value |
+|---|---|---|
+| `variable` | yes | One of `variables`, on this grid and without a mask of its own. `variable@stream` if it is in several streams. |
+| `above` | one of the two | Cells with a larger value are inside. The limit itself is outside. |
+| `below` | one of the two | Cells with a smaller value are inside. The limit itself is outside. |
+
+A cell where the variable is missing is outside. The mask has to be the same at all time steps
+([ADR 0060](../adr/0060-a-mask-comes-from-a-variable.md)).
 
 ## `streams`
 
@@ -77,7 +91,7 @@ The key is the name recipes use.
 | `variable` | no | Its name in the files. Default: the key. |
 | `units` | no | Its units, when a file has none, or the scale when a file says only `1`. If a file has other units, that is an error. |
 | `units_correction` | no | Its units when the file is wrong: [below](#units_correction). |
-| `mask` | no | Where values are valid, like `sea`. The reader must then give a `mask_sea`. Masks are not applied yet, so an output that needs the variable is refused. |
+| `mask` | no | Where its values are valid: the name of one of its grid's [`masks`](#masks), like `land`. The run sets all other cells to missing. |
 | `missing_means` | no | What a missing value stands for: [below](#missing_means). |
 | `level_kind` | if it has levels | `pressure`, `depth`, `height` or `model`. |
 | `one_number_for` | if it has no cells | The region the model took a mean or sum over: `glb`, `nh`, `sh`, `30S-90S`, `ata` or `grl`. Only an output for the same region can use it ([ADR 0052](../adr/0052-numbers-the-model-has-made.md)). |

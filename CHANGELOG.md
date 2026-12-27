@@ -18,6 +18,9 @@ What you may have to change:
   Before, it was on the regular one (`g271`). The files get another name, and mipwright leaves the old ones where they are.
 - In a recipe with several inputs, one without cells next to one with cells is refused now, unless the model
   description says `one_number_for`. Before, it passed.
+- For plugin authors: `mask` in a model description now needs a mask of that name on the grid
+  ([`masks`](https://siligam.github.io/mipwright/reference/model-description/#masks)). Before, every run refused such a
+  variable. A reader no longer gives `mask_<name>`.
 - If you installed another release of the CMIP7 tables than the one that comes with mipwright, install it again with
   `mipwright versions install <tag>`. mipwright calls it damaged, because it has no tables for land, land ice and formula terms.
 
@@ -57,6 +60,9 @@ What is new:
   to say where the table of the levels is: `input.grids`, `oifs_levels`, the file `vtable_L91` of the model's input.
 - `run` warns if an output is for land, sea or ice only, but every cell of a global grid has a value
   ([Look at the values](https://siligam.github.io/mipwright/using/running/#look-at-the-values)).
+- A land mask from the model description, for models that write 0 over the sea. The grid says what the mask is made from,
+  the variable names it, and the run sets the other cells to missing
+  ([A mask for land or sea](https://siligam.github.io/mipwright/plugin/model/#a-mask-for-land-or-sea)).
 - For plugin authors: `sign_review` also lists outputs where only the standard name says which way is positive, such as `wfo`
   (`water_flux_into_sea_water`) and `mlotst`. Before, it listed those with `positive` in CMIP's table.
 - For plugin authors: a grid provider can give the terms of a level's formula, `level_term_<name>`

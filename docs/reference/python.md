@@ -172,7 +172,7 @@ couldn't run on everything, because a read failed for example. Its message says 
 | `canonical` | the dataset is canonical, on the grid's layout, and not in radians |
 | `lazy` | no data was loaded into memory |
 | `units` | units are CF, and units not from the file say why |
-| `model_facts` | `accumulated` and `mask` reached the data, and the file's calendar and time method are the description's |
+| `model_facts` | `accumulated` and `categories` reached the data, and the file's calendar and time method are the description's |
 | `time_order` | times increase |
 | `time_bounds` | each time is inside its bounds, without gaps between them; instantaneous data has none |
 | `year_covered` | the data covers the year from its first day to its last |
@@ -202,7 +202,7 @@ folders of grids that are built from files of their own, like `input.grids` in a
 
 | Name | Meaning |
 |---|---|
-| `read(branded, files=())` | the inputs of the output's recipe from these files, in the [canonical form](canonical-form.md). An output made from the grid alone needs no files. |
+| `read(branded, files=())` | the inputs of the output's recipe from these files, in the [canonical form](canonical-form.md). An output made from the grid alone needs no files. Not yet possible for inputs with a [mask](model-description.md#masks) or on the atmosphere's model levels. |
 | `make(branded, data)` | the recipe's result: a dataset with one variable, still canonical |
 | `recipes` | the recipes. Add or change one at any time. |
 | `model` | the `ModelDescription` |

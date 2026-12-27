@@ -21,6 +21,10 @@ grids:
     # The mean cell is 161.3 km across, just over the 160 km limit to 250 km. AWI keeps 100 km,
     # as the grid is registered in CMIP's model documentation (EMD).
     nominal_resolution: 100 km
+    # OpenIFS writes 0 over the sea for what only land has. A cell is all land or all sea to it, and
+    # the soil type is 0 where it is sea.
+    masks:
+      land: {variable: slt, above: 0}
     description: OpenIFS TCO95 native reduced Gaussian grid (40320 cells)
   oifs_levels:  # the same cells, on OpenIFS's 91 levels. The files only number them; the run file
     # says where the table with their coefficients is, vtable_L91 (input.grids).
@@ -82,6 +86,10 @@ streams:
   oifs_mon_land:  # the file group for land; evspsbl in it is for land and sea
     grid: oifs_native
     files: oifs/atmos_mon_land_{variable}_{year}-{year}.nc
+    frequency: mon
+  oifs_mon_static:  # written every month, but doesn't change
+    grid: oifs_native
+    files: oifs/atmos_mon_land_static_{variable}_{year}-{year}.nc
     frequency: mon
   oifs_day:  # daily means on the native grid, as oifs_mon
     grid: oifs_native
@@ -348,6 +356,8 @@ variables:
     streams: [oifs_mon, oifs_day]
   evspsbl:
     streams: [oifs_mon_land]
+  slt:  # soil type, 1 to 7 on land; for the mask
+    streams: [oifs_mon_static]
   tciw:  # cloud ice in the column
     streams: [oifs_1m]
   tclw:  # cloud water in the column, liquid only

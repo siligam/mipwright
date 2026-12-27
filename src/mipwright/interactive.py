@@ -157,6 +157,12 @@ class Workbench:
                 f"{branded}: its levels need {', '.join(need.terms)} as well, which has time steps "
                 "of its own; Workbench can't do that yet, mipwright run can",
             )
+        if need.masks:
+            raise MipwrightError(
+                "recipe",
+                f"{branded}: its inputs have a mask ({', '.join(need.masks)}), which is made from "
+                "files of its own; Workbench can't do that yet, mipwright run can",
+            )
         paths = [Path(f) for f in files]
         if need.variables and not paths:
             raise MipwrightError("model", f"{branded}: no files given")

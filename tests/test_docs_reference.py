@@ -21,7 +21,7 @@ from mipwright import canonical, conformance, model, timemethod
 from mipwright.cli import app, main
 from mipwright.errors import LAYERS, MipwrightError
 from mipwright.kinds import AxisKind
-from mipwright.model import Fill, Geometry, Grid, ModelDescription
+from mipwright.model import Fill, Geometry, Grid, Mask, ModelDescription
 from mipwright.plugins import GROUPS
 from mipwright.recipe import Operation, parse
 from mipwright.recipe.operations import BUILTIN
@@ -101,7 +101,7 @@ def test_model_description_keys():
     text = page("model-description")
     taken = {"name", "calendar", "reader", "grids", "streams", "variables"}
     taken |= (names(Grid) - {"name"}) | {*model.STREAM_FACTS, *model.VARIABLE_FACTS}
-    assert keys(text) == taken | names(Correction) | names(Fill)
+    assert keys(text) == taken | names(Correction) | names(Fill) | names(Mask)
     values = {*model.LAYOUTS, *model.FREQUENCIES, *timemethod.METHODS, *canonical.LEVEL_KINDS}
     assert values - words(text) == set()
 
@@ -134,7 +134,7 @@ def test_recipe_examples_parse():
 def test_canonical_names():
     text = page("canonical-form")
     needed = {*canonical.DIMS, *canonical.SUPPORT, *canonical.LEVEL_KINDS, *timemethod.METHODS}
-    needed |= {canonical.ACCUMULATED, timemethod.ATTR, "units", "positive", "level_kind", "mask"}
+    needed |= {canonical.ACCUMULATED, timemethod.ATTR, "units", "positive", "level_kind"}
     assert needed - words(text) == set()
 
 

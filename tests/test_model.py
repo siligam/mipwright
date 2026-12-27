@@ -23,7 +23,7 @@ FESOM: dict[str, Any] = {
         "mon": {"grid": "core2", "files": "{variable}.fesom.{year}.nc", "frequency": "mon"},
     },
     "variables": {
-        "chl": {"streams": ["mon"], "mask": "sea", "level_kind": "depth"},
+        "chl": {"streams": ["mon"], "level_kind": "depth"},
         "fgco2": {"streams": ["mon"], "variable": "CO2f", "units": "mmol m-2 d-1"},
     },
 }

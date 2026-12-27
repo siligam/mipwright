@@ -73,5 +73,6 @@
 <text class="code" x="706" y="496">label  <tspan class="s">(CMIP7 grid label)</tspan></text>
 <text class="code" x="706" y="516">nominal_resolution</text>
 <text class="code" x="706" y="536">path  levels  fields</text>
+<text class="code" x="706" y="556">masks</text>
 <text class="code" x="706" y="556">description</text>
 </svg>
