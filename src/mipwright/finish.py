@@ -8,7 +8,8 @@ The same for every variable, driven only by the spec and its axes' kinds:
 3. the variable gets the spec's name, and its values the spec's units (``units.conversion``);
 4. each axis's kind finishes its axis, in spec order; a support variable none used is an error;
    then only the cells in the spec's region are kept (``mipwright.region``, ADR 0021);
-5. dimensions in CF order: T, Z, Y, X by their ``axis`` attribute;
+5. dimensions in CF order: T, Z, Y, X by their ``axis`` attribute; a list of names (land use
+   types) comes after the time;
 6. the variable's attributes and encoding come from the spec, nothing from the model; its
    ``coordinates`` lists every non-dimension coordinate (CF);
 7. every check runs (each kind's and the variable's own); failures are reported together.
@@ -30,7 +31,8 @@ from mipwright.spec import VariableSpec
 from mipwright.units import conversion
 
 DTYPE = "float32"
-_AXIS_ORDER = {"T": 0, "Z": 1, "Y": 2, "X": 3}
+_AXIS_ORDER = {"T": 0, "Z": 2, "Y": 3, "X": 4}
+_NAMES, _LAST = 1, 5
 
 
 @dataclass(frozen=True)
@@ -76,7 +78,7 @@ def finish(result: xr.Dataset, spec: VariableSpec, kinds: Mapping[str, AxisKind]
         ds = region.cut(ds, spec.region, what=spec.name)
 
     var = ds[spec.out_name]
-    order = sorted(var.dims, key=lambda d: _AXIS_ORDER.get(ds[d].attrs.get("axis", ""), 4))
+    order = sorted(var.dims, key=lambda d: _rank(ds, str(d)))
     var = var.transpose(*order).astype(DTYPE)
     var.attrs = variable_attrs(spec)
     fill = _fill(spec)
@@ -147,6 +149,20 @@ def _require_axes_for_dims(
         raise MipwrightError("finish", f"{spec.name}: data and spec don't match", tuple(problems))
 
 
+def _has_names(ds: xr.Dataset, dim: str) -> bool:
+    """Whether ``dim`` is a list of names: no variable of its own, but a text coordinate."""
+    return dim not in ds.coords and any(
+        c.dims == (dim,) and c.dtype.kind == "S" for c in ds.coords.values()
+    )
+
+
+def _rank(ds: xr.Dataset, dim: str) -> int:
+    """The place of ``dim`` among the dimensions. Cells have no ``axis`` and are last."""
+    if _has_names(ds, dim):
+        return _NAMES
+    return _AXIS_ORDER.get(ds[dim].attrs.get("axis", "") if dim in ds.coords else "", _LAST)
+
+
 def _fill(spec: VariableSpec) -> np.float32 | None:
     return None if spec.missing_value is None else np.float32(spec.missing_value)
 
@@ -187,10 +203,9 @@ def _dimensions(ds: xr.Dataset, spec: VariableSpec, kinds: Mapping[str, AxisKind
     dims = [str(d) for d in ds[spec.out_name].dims]
     found = []
     for d in dims:
-        if d not in ds.coords and d != BNDS:
+        if d not in ds.coords and d != BNDS and not _has_names(ds, d):
             found.append(f"dimension {d!r} has no coordinate")
-    letters = [ds[d].attrs.get("axis", "") for d in dims if d in ds.coords]
-    ranks = [_AXIS_ORDER.get(x, 4) for x in letters]
+    ranks = [_rank(ds, d) for d in dims]
     if ranks != sorted(ranks):
-        found.append(f"dimensions {dims} are not in T, Z, Y, X order")
+        found.append(f"dimensions {dims} are not in the order T, names, Z, Y, X")
     return CheckResult.from_problems(name, found)

@@ -1,18 +1,18 @@
 <svg class="mw" viewBox="0 0 960 236" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="i17-title i17-desc">
 <title id="i17-title">The 1969 outputs of the CMIP7 data request</title>
-<desc id="i17-desc">can be written: 1197; table not included: 282; another axis or region: 306; model levels: 173; frequency without a file name: 11.</desc>
-<g><title>can be written: 1197 of 1969 outputs (61 %)</title><rect x="20" y="8" width="920" height="40" fill="transparent"/>
+<desc id="i17-desc">can be written: 1226; table not included: 282; another axis or region: 277; model levels: 173; frequency without a file name: 11.</desc>
+<g><title>can be written: 1226 of 1969 outputs (62 %)</title><rect x="20" y="8" width="920" height="40" fill="transparent"/>
 <text x="246" y="33" text-anchor="end">can be written</text>
-<path class="bar-ok" d="M260,14 h608.7 a4,4 0 0 1 4,4 v20 a4,4 0 0 1 -4,4 h-608.7 z"/>
-<text class="h" x="882.7" y="33">1197</text></g>
+<path class="bar-ok" d="M260,14 h623.5 a4,4 0 0 1 4,4 v20 a4,4 0 0 1 -4,4 h-623.5 z"/>
+<text class="h" x="897.5" y="33">1226</text></g>
 <g><title>table not included: 282 of 1969 outputs (14 %)</title><rect x="20" y="52" width="920" height="40" fill="transparent"/>
 <text x="246" y="77" text-anchor="end">table not included</text>
 <path class="bar-run" d="M260,58 h140.3 a4,4 0 0 1 4,4 v20 a4,4 0 0 1 -4,4 h-140.3 z"/>
 <text class="h" x="414.3" y="77">282</text></g>
-<g><title>another axis or region: 306 of 1969 outputs (16 %)</title><rect x="20" y="96" width="920" height="40" fill="transparent"/>
+<g><title>another axis or region: 277 of 1969 outputs (14 %)</title><rect x="20" y="96" width="920" height="40" fill="transparent"/>
 <text x="246" y="121" text-anchor="end">another axis or region</text>
-<path class="bar-run" d="M260,102 h152.6 a4,4 0 0 1 4,4 v20 a4,4 0 0 1 -4,4 h-152.6 z"/>
-<text class="h" x="426.6" y="121">306</text></g>
+<path class="bar-run" d="M260,102 h137.8 a4,4 0 0 1 4,4 v20 a4,4 0 0 1 -4,4 h-137.8 z"/>
+<text class="h" x="411.8" y="121">277</text></g>
 <g><title>model levels: 173 of 1969 outputs (9 %)</title><rect x="20" y="140" width="920" height="40" fill="transparent"/>
 <text x="246" y="165" text-anchor="end">model levels</text>
 <path class="bar-run" d="M260,146 h84.6 a4,4 0 0 1 4,4 v20 a4,4 0 0 1 -4,4 h-84.6 z"/>

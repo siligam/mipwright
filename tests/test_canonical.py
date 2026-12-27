@@ -40,6 +40,31 @@ def test_canonical_datasets_have_no_problems(make):
     assert canonical.problems(make()) == []
 
 
+def with_names(names) -> xr.Dataset:
+    return regular().expand_dims(category=len(names)).assign_coords(category=names)
+
+
+def test_categories_have_names():
+    assert canonical.problems(with_names(["crops", "urban"])) == []
+
+
+@pytest.mark.parametrize(
+    ("names", "said"),
+    [
+        ([1, 2], "category needs a name for each category, has 1, 2"),
+        (["crops", ""], "category needs a name for each category, has ''"),
+        (["crops", "crops"], "category has 'crops' more than once"),
+    ],
+)
+def test_categories_without_a_name_of_their_own(names, said):
+    assert canonical.problems(with_names(names)) == [said]
+
+
+def test_categories_without_a_coordinate():
+    [found] = canonical.problems(with_names(["crops", "urban"]).drop_vars("category"))
+    assert found == "dimension 'category' has no coordinate (the names of the categories)"
+
+
 def test_layouts():
     assert canonical.layout(regular()) == "regular"
     assert canonical.layout(unstructured()) == "unstructured"

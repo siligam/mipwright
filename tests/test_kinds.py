@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 import xarray as xr
-from helpers import LEVELS_HPA, canonical_data, native_data
+from helpers import LAND_USE, LEVELS_HPA, canonical_data, native_data, with_categories
 
 from mipwright import plugins
 from mipwright.errors import MipwrightError
@@ -45,7 +45,15 @@ def failures(ds, s):
 
 
 def test_the_kinds_are_registered_and_fit_the_protocol():
-    assert sorted(KINDS) == ["depth", "pressure", "regular_xy", "scalar", "time", "unstructured_xy"]
+    assert sorted(KINDS) == [
+        "category",
+        "depth",
+        "pressure",
+        "regular_xy",
+        "scalar",
+        "time",
+        "unstructured_xy",
+    ]
     for name, kind in KINDS.items():
         assert isinstance(kind, AxisKind)
         assert kind.name == name
@@ -790,3 +798,74 @@ def test_a_character_axis_keeps_the_text_it_requests():
     """Turning the basins into numbers was a ValueError for a kind that takes the axis."""
     axis = _axis("basin", tables._table("coordinate")["axis_entry"]["basin"], kind="basin")
     assert axis.values is not None and all(isinstance(v, str) for v in axis.values)
+
+
+# category
+
+
+GPP_LUT = "land.gppLut.tavg-u-hxy-multi.mon.glb"
+COVER = "land.landCoverFrac.tavg-u-hxy-u.mon.glb"
+
+
+def test_categories_are_written_in_the_tables_order_with_their_data():
+    s = spec(GPP_LUT)
+    names = ["urban", "crops", "primary_and_secondary_land", "pastures"]
+    data = with_categories(canonical_data(), names)
+    done = finish(data, s)
+    assert failures(done, s) == {}
+    assert [n.decode() for n in done["sector"].values] == list(LAND_USE)
+    assert done["sector"].dims == ("landuse",) and "landuse" not in done.variables
+    assert done["sector"].attrs == {"standard_name": "area_type", "long_name": "Land use type"}
+    assert done["sector"].encoding == {"dtype": "S1", "char_dim_name": "strlen"}
+    first = done["x"].isel(time=0, lat=0, lon=0).values - canonical_data()["x"].values.min()
+    urban_first = [100 * names.index(n) for n in LAND_USE]
+    np.testing.assert_array_equal(first - first.min(), urban_first)
+
+
+def test_categories_the_table_doesnt_list_keep_the_models_names_and_order():
+    s = spec(COVER)
+    done = finish(with_categories(canonical_data(), ["trees", "bare", "grass"]), s)
+    assert failures(done, s) == {}
+    assert done["sector"].values.tolist() == [b"trees", b"bare", b"grass"]
+    assert done["sector"].dims == ("type",)
+
+
+def test_missing_and_unknown_categories_are_listed():
+    data = with_categories(canonical_data(), ["pastures", "crops", "psl", "Städte"])
+    with pytest.raises(MipwrightError) as err:
+        finish(data, spec(GPP_LUT))
+    assert err.value.problems == (
+        "the data has no 'primary_and_secondary_land'",
+        "the data has no 'urban'",
+        "the table has no 'psl'",
+        "the table has no 'Städte'",
+        "'Städte' is not plain ASCII",
+    )
+
+
+def test_data_without_categories_is_refused():
+    with pytest.raises(MipwrightError, match=r"needs categories \(landuse\); the data has none"):
+        KINDS["category"].finish(canonical_data(), spec(GPP_LUT), spec(GPP_LUT).axis("category"))
+
+
+@pytest.mark.parametrize(
+    ("change", "said"),
+    [
+        (lambda ds: ds.drop_vars("sector"), "no variable 'sector'"),
+        (lambda ds: ds.isel(landuse=[1, 0, 2, 3]), "expected primary_and_secondary_land, past"),
+        (lambda ds: ds.isel(landuse=[0, 0, 2, 3]), "a name is empty or there twice"),
+        (lambda ds: ds.assign_coords(landuse=range(4)), "landuse: a variable of its own"),
+        (lambda ds: ds.assign_coords(sector=("landuse", range(4))), "expected text on (landuse,)"),
+    ],
+)
+def test_wrong_categories_fail_the_check(change, said):
+    s = spec(GPP_LUT)
+    done = finish(with_categories(canonical_data()), s)
+    assert any(said in m for m in failures(change(done), s)["category.names"])
+
+
+def test_places_are_no_categories():
+    """Basins and lines across a strait stand where other outputs have their cells."""
+    entries = tables._table("coordinate")["axis_entry"]
+    claimed = [n for n, e in sorted(entries.items()) if CLAIMS["category"](n, e)]
+    assert claimed == ["landuse", "modelvegtype", "soilpools", "vegtype"]

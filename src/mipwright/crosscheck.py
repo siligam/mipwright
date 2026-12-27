@@ -23,7 +23,7 @@ import netCDF4
 import numpy as np
 import xarray as xr
 
-from mipwright.compare import named_place
+from mipwright.compare import named_place, names_along
 from mipwright.errors import MipwrightError, reported
 from mipwright.schedule import Lanes, most_first
 from mipwright.workers import PROCESS_MEMORY, how_many, killed_twice, tried_again
@@ -593,6 +593,8 @@ def _cells(source: _Series, output: _Series, *, piece: bool) -> tuple[Any, ...]:
     for other, dim in zip(source.dims, output.dims, strict=True):
         theirs, ours = _positions(source.files[0], other), _positions(output.files[0], dim)
         same = theirs.shape == ours.shape and np.allclose(theirs, ours, rtol=1e-6, atol=1e-5)
+        if names_along(source.files[0], other) != names_along(output.files[0], dim):
+            raise MipwrightError("edge", f"{dim} is not the same in both: other names")
         if same:
             index.append(np.arange(len(ours)))
         elif piece:

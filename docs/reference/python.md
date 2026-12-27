@@ -131,7 +131,7 @@ From `mipwright.canonical`:
 |---|---|
 | `require(ds, source)` | returns `ds` if it is canonical, otherwise raises every problem |
 | `problems(ds)` | the same problems as a list |
-| `TIME`, `LAT`, `LON`, `CELL`, `LEVEL`, `BOUND`, `VERTEX` | the names of the [dimensions](canonical-form.md#dimensions) |
+| `TIME`, `LAT`, `LON`, `CELL`, `LEVEL`, `CATEGORY`, `BOUND`, `VERTEX` | the names of the [dimensions](canonical-form.md#dimensions) |
 | `TIME_BOUNDS`, `LEVEL_BOUNDS`, `VERTICES` | the names of the [bounds](canonical-form.md#coordinates-and-bounds). `VERTICES` has two, for latitude and longitude. |
 | `ACCUMULATED` | the name of the attribute `accumulated` |
 

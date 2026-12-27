@@ -57,7 +57,7 @@ which outputs. It says nothing about any single output.
 
 **The mipwright core** knows what CMIP asks for each output, from the data request, the CMOR
 tables and the CMIP7 vocabularies. It finishes each axis with an *axis kind* (time, a lat/lon
-plane, mesh cells, ocean depth, pressure levels, a scalar), and each kind brings the checks for
+plane, mesh cells, ocean depth, pressure levels, land use types, a scalar), and each kind brings the checks for
 its axis. The core never names a model; a test fails if its code does.
 
 ## Mistakes stop early, and in the right place

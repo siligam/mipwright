@@ -3,7 +3,7 @@ from typing import cast
 import numpy as np
 import pytest
 import xarray as xr
-from helpers import LEVELS_HPA, canonical_data, native_data
+from helpers import LEVELS_HPA, canonical_data, native_data, with_categories
 
 from mipwright import plugins
 from mipwright.errors import MipwrightError
@@ -72,6 +72,31 @@ def test_ta_dimensions_in_cf_order():
     assert out["ta"].dims == ("time", "plev", "lat", "lon")
 
 
+GPP_LUT = "land.gppLut.tavg-u-hxy-multi.mon.glb"
+
+
+@pytest.mark.parametrize("make", [canonical_data, native_data])
+def test_categories_come_after_the_time(make):
+    horizontal = "regular_xy" if make is canonical_data else "unstructured_xy"
+    s = compile_variable(GPP_LUT, horizontal=horizontal, kinds=CLAIMS)
+    data = with_categories(canonical_data() if make is canonical_data else monthly_cells())
+    data["x"].attrs = {"units": "kg m-2 s-1"}
+    out = finish(data, s, KINDS).dataset
+    cells = ("lat", "lon") if make is canonical_data else ("i",)
+    assert out["gppLut"].dims == ("time", "landuse", *cells)
+    assert "sector" in out["gppLut"].encoding["coordinates"].split()
+    out["gppLut"] = out["gppLut"].transpose(*cells, "time", "landuse")
+    [bad] = [r for r in check(out, s, KINDS) if r.status == "fail"]
+    assert bad.name == "variable.dimensions"
+
+
+def monthly_cells():
+    """``native_data`` with the time axis of ``canonical_data``."""
+    months = canonical_data()
+    cells = native_data(days=3).drop_vars(["time", "time_bounds"])
+    return cells.assign_coords(time=months["time"]).assign(time_bounds=months["time_bounds"])
+
+
 def test_units_are_converted_from_the_data():
     data = result(units="degC")
     out = finish(data, spec(TAS), KINDS).dataset
@@ -137,7 +162,7 @@ def test_check_finds_dimensions_out_of_order():
     failed = {r.name: r.messages for r in check(out, s, KINDS) if r.status == "fail"}
     assert failed == {
         "variable.dimensions": (
-            "dimensions ['lat', 'lon', 'plev', 'time'] are not in T, Z, Y, X order",
+            "dimensions ['lat', 'lon', 'plev', 'time'] are not in the order T, names, Z, Y, X",
         )
     }
 

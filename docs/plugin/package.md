@@ -110,7 +110,7 @@ $ uv run mipwright plugins
 mipwright.models: awiesm3-lr
 mipwright.readers: lpj_guess, xios
 mipwright.grids: fesom_mesh, in_file, openifs_cells
-mipwright.kinds: depth, pressure, regular_xy, scalar, time, unstructured_xy
+mipwright.kinds: category, depth, pressure, regular_xy, scalar, time, unstructured_xy
 mipwright.operations: above_surface, deaccumulate, global_mean, relative_humidity, scale, specific_humidity, surface_layer, time_max, time_mean, time_min, wind_speed
 ```
 

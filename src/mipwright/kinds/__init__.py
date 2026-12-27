@@ -69,6 +69,8 @@ class AxisKind(Protocol):
 
 BNDS = "bnds"
 """The bounds dimension of the output files."""
+STRLEN = "strlen"
+"""The string-length dimension of text in the output files."""
 
 # Spec attributes an output coordinate carries, in the order they are written.
 _COORDINATE_ATTRS = ("standard_name", "long_name", "units", "axis", "positive")

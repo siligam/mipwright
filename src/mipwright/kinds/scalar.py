@@ -19,11 +19,8 @@ import xarray as xr
 
 from mipwright.errors import MipwrightError
 from mipwright.findings import CheckResult
-from mipwright.kinds import BNDS, Check, attrs_problems, bounded_attrs, bounds_name
+from mipwright.kinds import BNDS, STRLEN, Check, attrs_problems, bounded_attrs, bounds_name
 from mipwright.spec import AxisSpec, VariableSpec
-
-STRLEN = "strlen"
-"""The string-length dimension of a character scalar in the file."""
 
 
 class Scalar:

@@ -49,8 +49,8 @@ Errors carry their layer (`[recipe] ...`, `[model] ...`) so a user knows which f
 ## Canonical form
 
 The contract between readers and everything after them. Fixed names by role: `time`, `lat`/`lon`
-or `cell` (with `lat_vertices`/`lon_vertices`), `level` with `positive` and `level_kind`, masks
-as boolean `mask_<name>`. Data variables keep the model's names and carry `units`. The full
+or `cell` (with `lat_vertices`/`lon_vertices`), `level` with `positive` and `level_kind`,
+`category` with a name for each, masks as boolean `mask_<name>`. Data variables keep the model's names and carry `units`. The full
 definition is the docstring of `canonical.py`; `canonical.problems()` checks it without reading
 any data.
 
