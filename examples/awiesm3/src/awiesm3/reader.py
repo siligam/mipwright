@@ -70,6 +70,8 @@ SURFACE = "nz_sfc"  # FESOM's daily surface files: the uppermost layer only
 NODES = "nod2"
 VERTEX = "nvertex"
 CORNERS = {"bounds_lat": canonical.VERTICES[0], "bounds_lon": canonical.VERTICES[1]}
+# Numpy's usual nanoseconds end in the year 2262, and xarray gives later files another type of date.
+DATES = xr.coders.CFDatetimeCoder(time_unit="us")
 DROP = ("time_centered", "time_centered_bounds", "time_instant", "time_instant_bounds")
 # Level kinds whose direction XIOS gets wrong, and the right one.
 POSITIVE = {"pressure": "down", "model": "down"}
@@ -320,7 +322,7 @@ def opened(path: Path) -> xr.Dataset:
     try:
         if in_small_pieces(path):
             read_ahead(path)
-        return xr.open_dataset(path, decode_timedelta=False)
+        return xr.open_dataset(path, decode_times=DATES, decode_timedelta=False)
     except (OSError, ValueError) as err:  # xarray says ValueError when no backend knows the file
         raise MipwrightError("model", f"can't read {path}: {err}") from err
 

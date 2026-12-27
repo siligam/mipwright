@@ -62,13 +62,13 @@ print(data)
 <xarray.Dataset> Size: 7MB
 Dimensions:      (time: 12, lat: 192, lon: 400, bound: 2)
 Coordinates:
-  * time         (time) datetime64[ns] 96B 1850-01-16T12:00:00 ... 1850-12-16...
+  * time         (time) datetime64[us] 96B 1850-01-16T12:00:00 ... 1850-12-16...
   * lat          (lat) float32 768B -89.53 -88.59 -87.66 ... 87.66 88.59 89.53
   * lon          (lon) float32 2kB 0.45 1.35 2.25 3.15 ... 357.8 358.6 359.5
 Dimensions without coordinates: bound
 Data variables:
     tisr         (time, lat, lon) float32 4MB dask.array<chunksize=(1, 192, 400), meta=np.ndarray>
-    time_bounds  (time, bound) datetime64[ns] 192B 1850-01-01 ... 1851-01-01
+    time_bounds  (time, bound) datetime64[us] 192B 1850-01-01 ... 1851-01-01
     tsr          (time, lat, lon) float32 4MB dask.array<chunksize=(1, 192, 400), meta=np.ndarray>
 ```
 
@@ -101,11 +101,11 @@ Dimensions:      (lat: 192, lon: 400, time: 12, bound: 2)
 Coordinates:
   * lat          (lat) float32 768B -89.53 -88.59 -87.66 ... 87.66 88.59 89.53
   * lon          (lon) float32 2kB 0.45 1.35 2.25 3.15 ... 357.8 358.6 359.5
-  * time         (time) datetime64[ns] 96B 1850-01-16T12:00:00 ... 1850-12-16...
+  * time         (time) datetime64[us] 96B 1850-01-16T12:00:00 ... 1850-12-16...
 Dimensions without coordinates: bound
 Data variables:
     rsut         (time, lat, lon) float32 4MB dask.array<chunksize=(1, 192, 400), meta=np.ndarray>
-    time_bounds  (time, bound) datetime64[ns] 192B 1850-01-01 ... 1851-01-01
+    time_bounds  (time, bound) datetime64[us] 192B 1850-01-01 ... 1851-01-01
 {'units': 'J m-2 s-1'}
 ```
 
@@ -124,7 +124,7 @@ print(out)
 <xarray.Dataset> Size: 4MB
 Dimensions:    (time: 12, lat: 192, lon: 400, bnds: 2)
 Coordinates:
-  * time       (time) datetime64[ns] 96B 1850-01-16T12:00:00 ... 1850-12-16T1...
+  * time       (time) datetime64[us] 96B 1850-01-16T12:00:00 ... 1850-12-16T1...
   * lat        (lat) float64 2kB -89.53 -88.59 -87.66 ... 87.66 88.59 89.53
   * lon        (lon) float64 3kB 0.45 1.35 2.25 3.15 ... 356.9 357.8 358.6 359.6
 Dimensions without coordinates: bnds
@@ -132,7 +132,7 @@ Data variables:
     rsut       (time, lat, lon) float32 4MB dask.array<chunksize=(1, 192, 400), meta=np.ndarray>
     lat_bnds   (lat, bnds) float64 3kB -90.0 -89.06 -89.06 ... 89.06 89.06 90.0
     lon_bnds   (lon, bnds) float64 6kB 0.0 0.9 0.9 1.8 ... 359.1 359.1 360.0
-    time_bnds  (time, bnds) datetime64[ns] 192B 1850-01-01 ... 1851-01-01
+    time_bnds  (time, bnds) datetime64[us] 192B 1850-01-01 ... 1851-01-01
 ```
 
 The bounds have CMIP's names, and latitude and longitude have got theirs. The variable has everything the CMIP7 table says
@@ -146,7 +146,7 @@ print(out["rsut"])
 <xarray.DataArray 'rsut' (time: 12, lat: 192, lon: 400)> Size: 4MB
 dask.array<getitem, shape=(12, 192, 400), dtype=float32, chunksize=(1, 192, 400), chunktype=numpy.ndarray>
 Coordinates:
-  * time     (time) datetime64[ns] 96B 1850-01-16T12:00:00 ... 1850-12-16T12:...
+  * time     (time) datetime64[us] 96B 1850-01-16T12:00:00 ... 1850-12-16T12:...
   * lat      (lat) float64 2kB -89.53 -88.59 -87.66 -86.72 ... 87.66 88.59 89.53
   * lon      (lon) float64 3kB 0.45 1.35 2.25 3.15 ... 356.9 357.8 358.6 359.6
 Attributes:

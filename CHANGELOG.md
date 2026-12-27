@@ -79,6 +79,8 @@ What is new:
   its files in another way than the rest.
 - For plugin authors: a stream can say what the land use types, soil pools and the like in its files are in CMIP's names, with
   [`categories`](https://siligam.github.io/mipwright/reference/model-description/#streams).
+- AWI-ESM3: a run with files from before and after the year 2262 is written now. Before, it stopped with an error about
+  `DatetimeGregorian`, and so did snapshots from 2262 on.
 
 ## 0.5.0 (2026-12-26)
 

@@ -32,6 +32,7 @@ PLEV19 = [
     500.0,
     100.0,
 ]
+DATES = xr.coders.CFDatetimeCoder(time_unit="us")  # so that files after 2262 can be made
 ORIGIN = pd.Timestamp("1845-01-01")
 TIME_ATTRS = {
     "standard_name": "time",
@@ -106,7 +107,7 @@ def xios(
     ds[name].encoding = {"_FillValue": np.float32(1e20)}
     if instant:
         ds = as_snapshots(ds, name, edges[1:])
-    return xr.decode_cf(ds)
+    return xr.decode_cf(ds, decode_times=DATES)
 
 
 def as_snapshots(ds: xr.Dataset, name: str, stamps: np.ndarray) -> xr.Dataset:
@@ -231,7 +232,7 @@ def native(
     ds[name].encoding = {"_FillValue": np.float32(1e20), "missing_value": np.float32(1e20)}
     if operation == "instant":
         ds = as_snapshots(ds, name, edges[1:])
-    return xr.decode_cf(ds)
+    return xr.decode_cf(ds, decode_times=DATES)
 
 
 PLEVELS = {  # the level dimension of each pressure level stream, with its pressures in Pa
@@ -504,7 +505,7 @@ def fesom(
     ds["bounds_lon"] = (("nod2", "nvertex"), pad(corners_lon).astype("float32"))
     ds["time_bounds"] = (("time", "axis_nbounds"), bounds)
     ds[name].encoding = {"_FillValue": np.float32(9.96921e36)}
-    return xr.decode_cf(ds)
+    return xr.decode_cf(ds, decode_times=DATES)
 
 
 CELL_AREA = 1e8
