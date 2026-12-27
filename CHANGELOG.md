@@ -26,7 +26,7 @@ What is new:
   and an output for another region is refused. Outputs for `nh` and `sh` can be written this way.
 - AWI-ESM3: FESOM's mean ocean temperature and salinity, ocean volume, and the area, extent and volume of sea ice in each
   hemisphere.
-- AWI-ESM3: 23 monthly outputs of LPJ-GUESS, from its text files: carbon in vegetation, soil, litter and wood products,
+- AWI-ESM3: 24 monthly outputs of LPJ-GUESS, from its text files: carbon in vegetation, soil and its pools, litter and wood products,
   primary production, respiration, carbon from fires, and the net exchange with the atmosphere. Four of
   them are for each land use type: primary production, gross and net, and the respiration of plants and soil. The run
   file has to say where to find the cells of the grid: `input.grids`, `lpj_guess`, any OpenIFS file on the native grid.

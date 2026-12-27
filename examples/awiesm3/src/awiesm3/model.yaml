@@ -142,6 +142,13 @@ streams:
       crp: crops
       pst: pastures
       urb: urban
+  lpj_mon_soilpools:  # monthly means for each pool of carbon in the soil
+    grid: lpj_guess
+    files: lpj_guess/{period}/{variable}_monthly.out
+    frequency: mon
+    time_method: mean
+    reader: lpj_guess
+    categories: {Fast: Fast, Medium: Medium, Slow: Slow}  # CMIP has no names for them, so the model's own
 variables:
   2t:
     streams: [oifs_1m, oifs_1h, oifs_3h_pt]
@@ -390,6 +397,9 @@ variables:
     units: kg m-2 s-1
   cSoil:  # without litter
     streams: [lpj_mon]
+    units: kg m-2
+  cSoilPools:  # adds up to cSoil. Slow is the model's passive pool, Medium its slow one with the surface humus
+    streams: [lpj_mon_soilpools]
     units: kg m-2
   cLitterSubSurf:
     streams: [lpj_mon]

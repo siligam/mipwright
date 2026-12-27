@@ -6,9 +6,9 @@ What LPJ-GUESS writes in AWI-ESM3 and what this reader does with it:
   finds the one that holds a year. ``{period}`` in a stream's ``files`` stands for it.
 - a file per variable, with a row for each point and year: ``Lon Lat Year Jan ... Dec``. The name
   of the variable is in the file's name only.
-- with a value for each land use type, a row for each point and month: ``Lon Lat Year Mth psl crp
-  pst urb``. The stream's ``categories`` say what the columns mean. They are found by their names in
-  the header. Another layout (daily values, soil layers in columns) is refused.
+- with a value for each land use type or soil pool, a row for each point and month: ``Lon Lat Year
+  Mth psl crp pst urb``. The stream's ``categories`` say what the columns mean. They are found by
+  their names in the header. Another layout (daily values, soil layers in columns) is refused.
 - the rows are in no order that holds through the file, so each is placed by its own numbers.
 - only points with land are written. Each is the centre of a cell of OpenIFS's native grid, which
   comes from the grid's geometry (``openifs_cells``). A point without a cell is an error, and a

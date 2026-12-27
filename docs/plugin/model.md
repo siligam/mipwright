@@ -137,7 +137,8 @@ streams:
     ```
 
     Take the names from the model's source or documentation, not from their order: CMIP's order is another one.
-    The run checks that the reader gave exactly these.
+    The run checks that the reader gave exactly these. For soil pools, CMIP has no names, so an output gets the model's
+    own: `{Fast: Fast, Medium: Medium, Slow: Slow}`.
 
 A field sampled differently from the rest of its stream doesn't belong in that stream. Give it
 a stream of its own.
