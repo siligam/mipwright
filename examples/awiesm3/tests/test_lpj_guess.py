@@ -169,8 +169,6 @@ def test_years_that_numpy_s_nanoseconds_can_t_hold(tmp_path, first):
     np.testing.assert_allclose(ds["cVeg"].values[-1, 9], small(first + 4, 12, 9))
 
 
-# xarray says that it reads the finished file's dates as cftime, which is right for these years.
-@pytest.mark.filterwarnings("ignore:Unable to decode time axis into full numpy.datetime64")
 def test_a_run_writes_years_after_2261(tmp_path):
     for period in ((2255, 2259), (2260, 2264)):
         write_lpj(tmp_path / "outdata", "cVeg", LAND, small, period=period)

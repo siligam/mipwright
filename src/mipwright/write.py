@@ -51,6 +51,8 @@ MAX_FILE_BYTES = 8 * 10**9
 """An output with more, uncompressed, is written as several files (``split``): in 64 chunks of about
 125 MB, which is what a reader unpacks to get one time step (ADR 0040)."""
 YEARS_PER_FILE = (100, 50, 20, 10, 5, 2, 1)
+# Dates of a written file, read back: numpy's usual nanoseconds end in the year 2262.
+_DATES = xr.coders.CFDatetimeCoder(time_unit="us")
 _NO_HARD_LINKS = {errno.EPERM, errno.ENOTSUP, errno.EOPNOTSUPP, errno.ENOSYS}
 # The vocabulary's pattern, in its parts: an initialization may be a year and month (i196011a).
 # ASCII digits only and no line end, because the label is part of the folder and file names.
@@ -300,7 +302,9 @@ def cut_as_one_run(files: Sequence[Path], name: str, frequency: str) -> bool:
     ``name`` to files with the same time steps. Opens them, but reads only their time."""
     years, ends, step = [], [0], 0
     for file in files:
-        with xr.open_dataset(file, engine="netcdf4", mask_and_scale=False) as ds:
+        with xr.open_dataset(
+            file, engine="netcdf4", decode_times=_DATES, mask_and_scale=False
+        ) as ds:
             var = ds[name]
             step = var.size // ds.sizes["time"] * var.dtype.itemsize
             years.append(_named_times(ds["time"], frequency).dt.year.values)
@@ -709,7 +713,7 @@ def _to_netcdf(ds: xr.Dataset, name: str, file: Path) -> None:
 
 def file_problems(file: Path, spec: VariableSpec, kinds: Mapping[str, AxisKind]) -> list[str]:
     """Every check of ``spec`` and esgvoc's attribute validation on a written file."""
-    with xr.open_dataset(file, engine="netcdf4") as ds:
+    with xr.open_dataset(file, engine="netcdf4", decode_times=_DATES) as ds:
         found = [
             f"{r.name}: {m}"
             for r in check(ds, spec, kinds)
