@@ -58,7 +58,7 @@ A name for each mask, with what it is made from, like `{land: {variable: slt, ab
 
 | Key | Required | Value |
 |---|---|---|
-| `variable` | yes | One of `variables`, on this grid and without a mask of its own. `variable@stream` if it is in several streams. |
+| `variable` | yes | One of `variables`, on this grid and without a mask of its own. `variable@stream` names the stream, which is needed if it is in several. |
 | `above` | one of the two | Cells with a larger value are inside. The limit itself is outside. |
 | `below` | one of the two | Cells with a smaller value are inside. The limit itself is outside. |
 

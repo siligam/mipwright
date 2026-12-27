@@ -66,6 +66,8 @@ What is new:
   ([A mask for land or sea](https://siligam.github.io/mipwright/plugin/model/#a-mask-for-land-or-sea)).
 - A `variant_label`, also the parent's, that ends with a line break or has digits other than 0 to 9 is refused, and so is
   an `output.version` with such digits. Before, they got into folder names, file names or attributes.
+- For plugin authors: a recipe and a mask can name the stream of any variable (`` `slt@static` ``), also of one that is in a
+  single stream. Before, that was refused.
 - For plugin authors: `sign_review` also lists outputs where only the standard name says which way is positive, such as `wfo`
   (`water_flux_into_sea_water`) and `mlotst`. Before, it listed those with `positive` in CMIP's table.
 - For plugin authors: a grid provider can give the terms of a level's formula, `level_term_<name>`

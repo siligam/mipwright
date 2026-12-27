@@ -17,6 +17,8 @@ from mipwright.finish import check, finish
 from mipwright.interactive import Workbench
 from mipwright.model import Geometry, ModelDescription
 from mipwright.provenance import model_facts
+from mipwright.recipe import parse
+from mipwright.recipe.evaluate import evaluate
 from mipwright.spec.compile import compile_variable
 from mipwright.spec.tables import axis_entry, generic_level
 from mipwright.stages import (
@@ -203,6 +205,34 @@ def test_the_canonical_form_checks_the_terms():
 def failed(ds: xr.Dataset) -> dict[str, tuple[str, ...]]:
     results = check(ds, spec("alternate_hybrid_sigma"), KINDS)
     return {r.name: r.messages for r in results if r.status == "fail"}
+
+
+@pytest.mark.parametrize("name", ["p0", "a", "a_bnds"])
+def test_a_term_with_missing_values_fails(name):
+    entry = "standard_hybrid_sigma"
+    done = finished(on_levels(entry), entry)
+    lost = done.assign({name: done[name].where(False)})
+    lost[name].attrs = done[name].attrs
+    [terms] = [r for r in check(lost, spec(entry), KINDS) if r.name == "formula_levels.terms"]
+    assert terms.messages == (f"{name}: {done[name].size} missing value(s)",)
+
+
+@pytest.mark.parametrize("coordinate", [False, True])
+@pytest.mark.parametrize("entry", ["standard_hybrid_sigma", "standard_sigma"])
+def test_a_result_without_levels_has_no_terms(entry, coordinate):
+    """``p0`` and ``ptop`` are one number, so their dimensions fit every result."""
+    ds = on_levels(entry).drop_vars("level_term_ps")
+    ds = ds.set_coords(canonical.support(ds)) if coordinate else ds
+    installed = Plugins.installed().operations
+    lowest = replace(installed["surface_layer"], function=lambda x: x.isel(level=0, drop=True))
+    operations = {**installed, "lowest": lowest}
+    flat = evaluate(parse("lowest(x)", ["x"], operations), ds, operations, "clt")
+    assert not [n for n in flat.variables if str(n).startswith("level")]
+    clt = "atmos.clt.tavg-u-hxy-u.mon.glb"
+    asked = compile_variable(clt, horizontal="regular_xy", kinds=CLAIMS)
+    assert "clt" in finish(flat, asked, KINDS).dataset
+    layered = evaluate(parse("x", ["x"], operations), ds, operations, "cl")
+    assert canonical.level_terms(layered) == canonical.level_terms(ds)
 
 
 def test_the_checks_find_terms_in_another_order_than_the_levels():

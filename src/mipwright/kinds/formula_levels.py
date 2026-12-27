@@ -193,21 +193,30 @@ def _bounds(ds: xr.Dataset, spec: VariableSpec, axis: AxisSpec) -> CheckResult:
 
 
 def _terms(ds: xr.Dataset, spec: VariableSpec, axis: AxisSpec) -> CheckResult:
-    """Every term is there with its attributes, and lies between its values at the edges, whose
-    pairs touch from one level to the next: else the terms aren't in the order of the levels."""
+    """Every term is there with its attributes and without missing values, and lies between its
+    values at the edges, whose pairs touch from one level to the next: else the terms aren't in the
+    order of the levels. A field, such as the surface pressure, is data: its values aren't read."""
     found = []
     for term in axis.terms:
         wrong = attrs_problems(ds, term.out_name, term_attrs(term))
         found += wrong
-        if wrong or term.is_field or not (axis.bounds and term.bounds_name):
+        if wrong or term.is_field:
+            continue
+        values = np.asarray(ds[term.out_name].values, dtype="float64")
+        if gaps := int(np.count_nonzero(~np.isfinite(values))):
+            found.append(f"{term.out_name}: {gaps} missing value(s)")
+        if not (axis.bounds and term.bounds_name):
             continue
         if missing := attrs_problems(ds, term.bounds_name, edge_attrs(term)):
             found += missing
             continue
-        values = np.asarray(ds[term.out_name].values, dtype="float64")
         edges = np.asarray(ds[term.bounds_name].values, dtype="float64")
         if edges.shape != (values.size, 2):
             found.append(f"{term.bounds_name}: {edges.shape}, expected ({values.size}, 2)")
+            continue
+        if lost := int(np.count_nonzero(~np.isfinite(edges))):
+            found.append(f"{term.bounds_name}: {lost} missing value(s)")
+        if gaps or lost:
             continue
         slack = 1e-9 * max(1.0, float(np.abs(edges).max()))
         outside = (values < edges.min(axis=1) - slack) | (values > edges.max(axis=1) + slack)

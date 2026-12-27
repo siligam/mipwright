@@ -35,7 +35,7 @@ mipwright.errors.MipwrightError: [model] model 'x': 4 problems
 """
 
 import math
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from importlib.resources.abc import Traversable
 from pathlib import Path
@@ -191,6 +191,35 @@ class Quantity:
         return self.variable or self.name
 
 
+class _Names(Mapping[str, str]):
+    """Names by name, which can't change. It can be hashed and pickled, unlike a
+    ``MappingProxyType``.
+
+    >>> _Names({"a": "x", "b": "y"}) == {"b": "y", "a": "x"}, hash(_Names({})) == hash(_Names({}))
+    (True, True)
+    """
+
+    __slots__ = ("_pairs",)
+
+    def __init__(self, names: Mapping[str, str]) -> None:
+        self._pairs = dict(names)
+
+    def __getitem__(self, name: str) -> str:
+        return self._pairs[name]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._pairs)
+
+    def __len__(self) -> int:
+        return len(self._pairs)
+
+    def __hash__(self) -> int:
+        return hash(frozenset(self._pairs.items()))
+
+    def __repr__(self) -> str:
+        return repr(self._pairs)
+
+
 @dataclass(frozen=True)
 class ModelVariable:
     """One variable in one stream, as one output reads it (``ModelDescription.resolve``). Its
@@ -221,6 +250,8 @@ class ModelVariable:
     reader gives CMIP's in the canonical ``category``.
     ``level_terms``: the recipes of the fields in its levels' formula (ADR 0056). The run follows
     them; a reader has nothing to do for them.
+
+    It can be a key of a cache and be sent to another process, both mappings included.
     """
 
     name: str
@@ -238,9 +269,13 @@ class ModelVariable:
     frequency: str | None = None
     one_number_for: str | None = None
     reader: str | None = None
-    categories: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
-    level_terms: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
+    categories: Mapping[str, str] = field(default_factory=dict)
+    level_terms: Mapping[str, str] = field(default_factory=dict)
     time_step: str | None = None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "categories", _Names(self.categories))
+        object.__setattr__(self, "level_terms", _Names(self.level_terms))
 
     @property
     def in_file(self) -> str:
@@ -321,14 +356,9 @@ class ModelDescription:
         return next((g for g in self.grids.values() if name in g.fields), None)
 
     def inputs(self) -> list[str]:
-        """Every name a recipe may use: the variables, ``variable@stream`` for a variable in
-        several streams, and the grids' fields."""
-        named = (
-            f"{v.name}@{s}"
-            for v in self.variables.values()
-            if len(v.streams) > 1
-            for s in v.streams
-        )
+        """Every name a recipe may use: the variables, ``variable@stream`` for each stream a
+        variable is in, and the grids' fields."""
+        named = (f"{v.name}@{s}" for v in self.variables.values() for s in v.streams)
         fields = (f for g in self.grids.values() for f in g.fields)
         return sorted({*self.variables, *named, *fields})
 
