@@ -12,6 +12,7 @@ awiesm3-lr = "awiesm3:model"
 [project.entry-points."mipwright.grids"]
 fesom_mesh = "awiesm3.fesom_mesh:FESOM_MESH"
 openifs_cells = "awiesm3.openifs_cells:OPENIFS_CELLS"
+openifs_levels = "awiesm3.openifs_levels:OPENIFS_LEVELS"
 
 [project.entry-points."mipwright.readers"]
 lpj_guess = "awiesm3.lpj_guess:READER"

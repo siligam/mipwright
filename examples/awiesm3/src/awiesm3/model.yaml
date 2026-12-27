@@ -22,6 +22,14 @@ grids:
     # as the grid is registered in CMIP's model documentation (EMD).
     nominal_resolution: 100 km
     description: OpenIFS TCO95 native reduced Gaussian grid (40320 cells)
+  oifs_levels:  # the same cells, on OpenIFS's 91 levels. The files only number them; the run file
+    # says where the table with their coefficients is, vtable_L91 (input.grids).
+    provider: openifs_levels
+    layout: unstructured
+    label: g235
+    nominal_resolution: 100 km
+    levels: {alevel: alternate_hybrid_sigma}  # p = ap + b*ps
+    description: OpenIFS TCO95 native reduced Gaussian grid (40320 cells)
   lpj_guess:  # the same cells, for LPJ-GUESS's text files, which have only the centres of those with
     # land. The run file says which OpenIFS file to take the cells from (input.grids).
     provider: openifs_cells
@@ -101,6 +109,19 @@ streams:
     grid: oifs_native
     files: oifs/atmos_6h_pl7h_{variable}_{year}-{year}.nc
     frequency: 6hr
+  # On model levels, means of every step. There is no monthly or daily surface pressure on the
+  # native grid, so the hourly one is averaged. The pressure of a level is linear in it, so its
+  # mean gives the mean pressure.
+  oifs_mon_ml:
+    grid: oifs_levels
+    files: oifs/atmos_mon_ml_{variable}_{year}-{year}.nc
+    frequency: mon
+    level_terms: {ps: time_mean(`sp@oifs_1h`)}
+  oifs_day_ml:
+    grid: oifs_levels
+    files: oifs/atmos_day_ml_{variable}_{year}-{year}.nc
+    frequency: day
+    level_terms: {ps: time_mean(`sp@oifs_1h`)}
   # FESOM2 + REcoM, one file per variable and year. Below-bottom and cavity cells are already
   # missing in the files (checked against the mesh, 2026-12-20).
   fesom_mon:  # monthly means
@@ -186,6 +207,27 @@ variables:
   zg:
     streams: [oifs_6h_pl7h]
     level_kind: pressure
+  # On model levels. The names end in _ml where a variable is on pressure levels too.
+  cl:  # cloud cover, only daily
+    streams: [oifs_day_ml]
+    level_kind: model
+  cli:
+    streams: [oifs_mon_ml]
+    units: "1"  # kg of ice in a kg of air, a plain fraction
+    level_kind: model
+  clw:
+    streams: [oifs_mon_ml]
+    units: "1"  # as for cli
+    level_kind: model
+  hus_ml:
+    streams: [oifs_mon_ml]
+    variable: hus
+    units: "1"  # as for hus
+    level_kind: model
+  ta_ml:
+    streams: [oifs_mon_ml]
+    variable: ta
+    level_kind: model
   tasmax:  # daily maximum of the hourly 2 m temperature
     streams: [oifs_day_minmax]
   tasmin:

@@ -82,3 +82,4 @@ accepted, so an early one may describe something a later one extends.
 | [53](../adr/0053-a-stream-can-name-its-reader.md) | A stream can name its own reader |
 | [54](../adr/0054-categories-go-by-name.md) | Land use types and other categories go by name, never by position |
 | [55](../adr/0055-a-stream-says-what-its-categories-are.md) | A stream says what the categories in its files are in CMIP's names |
+| [56](../adr/0056-levels-with-a-formula.md) | Levels with a formula: the table names the terms, the grid and the stream give them |

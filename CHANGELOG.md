@@ -17,7 +17,7 @@ What you may have to change:
 - In a recipe with several inputs, one without cells next to one with cells is refused now, unless the model
   description says `one_number_for`. Before, it passed.
 - If you installed another release of the CMIP7 tables than the one that comes with mipwright, install it again with
-  `mipwright versions install <tag>`. mipwright calls it damaged, because it has no tables for land and land ice.
+  `mipwright versions install <tag>`. mipwright calls it damaged, because it has no tables for land, land ice and formula terms.
 
 What is new:
 
@@ -36,6 +36,14 @@ What is new:
 - Outputs with a list of names, such as `gppLut` for four land use types: also those for vegetation types and soil pools. A
   reader gives the names in the new canonical dimension
   [`category`](https://siligam.github.io/mipwright/reference/canonical-form/#dimensions), and they are matched by name.
+- Outputs on the atmosphere's model levels, such as `ta` on `alevel`, written with the formula of the levels and its terms.
+  mipwright knows five of CMIP7's formulas. The one used so far with a real model is `p = ap + b*ps`.
+- AWI-ESM3: monthly temperature, humidity, cloud cover, cloud water and cloud ice on OpenIFS's 91 levels. The run file has
+  to say where the table of the levels is: `input.grids`, `oifs_levels`, the file `vtable_L91` of the model's input.
+- For plugin authors: a grid provider can give the terms of a level's formula, `level_term_<name>`
+  ([canonical form](https://siligam.github.io/mipwright/reference/canonical-form/#levels-with-a-formula)), and a stream has a
+  recipe for each field in it, such as the surface pressure, in
+  [`level_terms`](https://siligam.github.io/mipwright/reference/model-description/#streams).
 - For plugin authors: a stream in the model description can name its own
   [`reader`](https://siligam.github.io/mipwright/reference/model-description/#streams), for a part of the model that writes
   its files in another way than the rest.

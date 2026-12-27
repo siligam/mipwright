@@ -9,7 +9,8 @@ evaluated and finished (``finish_output``). Each raises one ``MipwrightError`` w
 it found.
 """
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Generator, Iterable, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from math import prod
 from pathlib import Path
@@ -120,7 +121,8 @@ def model_with_grids(
 class Needs:
     """What one output needs from the model: its recipe, the model variables and grid fields it
     reads, and the one grid they are on. ``streams`` says, for each variable, which stream it is
-    read from and why (ADR 0020)."""
+    read from and why (ADR 0020). ``terms``: what each field in the formula of its levels needs, by
+    the term's name (ADR 0056)."""
 
     branded: str
     recipe: Recipe
@@ -128,6 +130,12 @@ class Needs:
     fields: tuple[str, ...]
     grid: Grid
     streams: Mapping[str, str] = field(default_factory=dict)
+    terms: Mapping[str, Needs] = field(default_factory=dict)
+
+    @property
+    def parts(self) -> tuple[Needs, ...]:
+        """The output's own needs, then those of its levels' terms."""
+        return (self, *self.terms.values())
 
     @property
     def readers(self) -> tuple[str, ...]:
@@ -145,7 +153,15 @@ def needs(
 ) -> Needs:
     """Stage recipe: parse the output's recipe, choose the stream each variable is read from
     (by the output's frequency, the fourth part of its branded name; ADR 0020), find its grid
-    and the plugins it needs."""
+    and the plugins it needs. The same for the fields in the formula of its levels (ADR 0056)."""
+    need = _own_needs(recipes, model, found, branded)
+    return replace(need, terms=_term_needs(need, model, found))
+
+
+def _own_needs(
+    recipes: Mapping[str, str], model: ModelDescription, found: Plugins, branded: str
+) -> Needs:
+    """What the output's own recipe needs, without the terms of its levels."""
     recipe = parse(recipes[branded], model.inputs(), found.operations)
     fields = tuple(n for n in recipe.inputs if model.field_grid(n))
     parts = branded.split(".")
@@ -195,6 +211,38 @@ def needs(
     return need
 
 
+def _term_needs(need: Needs, model: ModelDescription, found: Plugins) -> dict[str, Needs]:
+    """What the fields in the formula of the inputs' levels need: each has a recipe on the inputs'
+    stream (``level_terms``), and goes through the same stage as the output's own."""
+    said = {v.stream: dict(v.level_terms) for v in need.variables if v.level_terms}
+    if not said:
+        return {}
+    recipes, *others = said.values()
+    if any(other != recipes for other in others):
+        raise MipwrightError(
+            "model",
+            f"{need.branded}: its inputs' streams give different level_terms",
+            tuple(f"{stream}: {terms}" for stream, terms in said.items()),
+        )
+    made = {}
+    for name, text in sorted(recipes.items()):
+        with _about_term(name):
+            made[name] = _own_needs({need.branded: text}, model, found, need.branded)
+            if any(v.level_terms for v in made[name].variables):
+                raise MipwrightError("model", f"{text}: is on levels with a formula itself")
+    return made
+
+
+@contextmanager
+def _about_term(name: str) -> Generator[None]:
+    """Errors in here say that they are about a term of the levels' formula."""
+    try:
+        yield
+    except MipwrightError as err:
+        said = f"level term {name}: {err.message}"
+        raise MipwrightError(err.layer, said, err.problems) from err
+
+
 def _check_region(branded: str, variables: Sequence[ModelVariable], fields: Sequence[str]) -> None:
     """A number the model made for a region (``one_number_for``) goes only into an output for that
     region: nothing in the files would show a mix-up. The other way round, an output that is one
@@ -241,19 +289,22 @@ def find_files(
     years: tuple[int, int] | None = None,
 ) -> dict[str, list[Path]]:
     """Stage files: each model variable's files for the run's years, or for ``years`` of them;
-    all must exist."""
+    all must exist. The variables of the levels' terms too."""
     first, last = years or runfile.years
     by_variable = {}
-    for name in need.readers:
-        find = file_finder(found.readers[name])
-        by_variable |= {
-            v.name: list(  # each file once: a year's files may include one of the year before
-                dict.fromkeys(
-                    f for y in range(first, last + 1) for f in find(v, runfile.input_directory, y)
+    for part in need.parts:
+        for name in part.readers:
+            find = file_finder(found.readers[name])
+            by_variable |= {
+                v.name: list(  # each file once: a year's files may include one of the year before
+                    dict.fromkeys(
+                        f
+                        for y in range(first, last + 1)
+                        for f in find(v, runfile.input_directory, y)
+                    )
                 )
-            )
-            for v in need.variables
-        }
+                for v in part.variables
+            }
     missing = [f for f in _distinct(by_variable) if not f.is_file()]
     if missing:
         raise MipwrightError(
@@ -283,7 +334,9 @@ def read_inputs(
         )
     if need.variables:
         [reader] = need.readers
-        data = found.readers[reader].read(_distinct(by_variable), need.variables, geometry)
+        names = {v.name for v in need.variables}  # not those of the levels' terms
+        own = _distinct({n: files for n, files in by_variable.items() if n in names})
+        data = found.readers[reader].read(own, need.variables, geometry)
         data = _with_fields(data, geometry, need)
     else:  # a fixed field: the grid is all there is
         data = _grid_only(geometry, need.fields)
@@ -763,8 +816,25 @@ def over_time_summary(periods: Periods | None) -> dict[str, dict[str, Any]]:
 
 def compile_spec(found: Plugins, need: Needs) -> VariableSpec:
     """Stage spec: what CMIP asks for the output, with the horizontal kind of the grid's layout
-    (as the model description declares it, so no file is read)."""
-    return spec_on(found, need.branded, need.grid.layout, need.grid.levels)
+    (as the model description declares it, so no file is read). The streams give the fields that
+    the formula of its levels has, and no others."""
+    spec = spec_on(found, need.branded, need.grid.layout, need.grid.levels)
+    asked = {t.name for t in spec.term_fields}
+    problems = [
+        f"no recipe for {name}; it belongs on the stream: level_terms: {{{name}: ...}}"
+        for name in sorted(asked - need.terms.keys())
+    ]
+    problems += [
+        f"{name}: the output's levels have no such field"
+        for name in sorted(need.terms.keys() - asked)
+    ]
+    if problems:
+        raise MipwrightError(
+            "model",
+            f"{need.branded}: level_terms don't fit the formula of its levels",
+            tuple(problems),
+        )
+    return spec
 
 
 def spec_on(found: Plugins, branded: str, layout: str, levels: Mapping[str, str]) -> VariableSpec:
@@ -799,20 +869,104 @@ def check_units(
     return units, convert, assumed
 
 
+@dataclass(frozen=True)
+class LevelTerm:
+    """A field in the formula of an output's levels (``ps``), taken through the stages: ``data`` as
+    it was read, ``value`` as its recipe makes it (ADR 0056)."""
+
+    data: xr.Dataset
+    timing: Timing
+    value: xr.Dataset
+
+
+def level_terms(
+    runfile: RunFile,
+    model: ModelDescription,
+    found: Plugins,
+    need: Needs,
+    by_variable: Mapping[str, list[Path]],
+    spec: VariableSpec,
+) -> dict[str, LevelTerm]:
+    """The fields in the formula of the output's levels, each by itself through the stages from read
+    to evaluate, at the output's frequency and with its time method. Empty for other outputs."""
+    made = {}
+    for name, part in need.terms.items():
+        with _about_term(name):
+            data = check_years(runfile, part, read_inputs(model, found, part, by_variable))
+            timing = check_time(found, part, data, spec)
+            value = evaluate(
+                part.recipe,
+                data,
+                found.operations,
+                canonical.LEVEL_TERM + name,
+                spec.frequency,
+                timing.periods,
+            )
+            made[name] = LevelTerm(data, timing, value)
+    return made
+
+
 def finish_output(
-    found: Plugins, need: Needs, data: xr.Dataset, spec: VariableSpec, timing: Timing
+    found: Plugins,
+    need: Needs,
+    data: xr.Dataset,
+    spec: VariableSpec,
+    timing: Timing,
+    terms: Mapping[str, LevelTerm] | None = None,
 ) -> Finished:
     """Stage finish: evaluate the recipe and finish the result; every check runs. ``timing`` is
-    the time stage's result: its output periods are not worked out again."""
+    the time stage's result: its output periods are not worked out again. ``terms``: the fields in
+    the formula of its levels (``level_terms``)."""
     result = evaluate(
         need.recipe, data, found.operations, spec.out_name, spec.frequency, timing.periods
     )
+    for name, term in (terms or {}).items():
+        with _about_term(name):
+            result = _with_term(result, canonical.LEVEL_TERM + name, term.value, need.branded)
     return finish(result, spec, found.kinds)
+
+
+SAME_PLACE = 1e-3
+"""Degrees: the most that the cells of a field in the levels' formula may be off the output's."""
+
+
+def _with_term(result: xr.Dataset, name: str, term: xr.Dataset, branded: str) -> xr.Dataset:
+    """``result`` with the field ``name`` of ``term``, put on it by position once both have the
+    same times and cells. By value, xarray would leave out a cell whose centre differs in the
+    last digit."""
+    problems = []
+    for dim in map(str, term[name].dims):
+        if result.sizes.get(dim) != term.sizes[dim]:
+            problems.append(f"{dim}: {term.sizes[dim]}, the output has {result.sizes.get(dim, 0)}")
+    for coord in (canonical.LAT, canonical.LON):
+        if problems or coord not in term.coords or coord not in result.coords:
+            continue
+        off = np.abs(term[coord].values.astype("f8") - result[coord].values.astype("f8"))
+        if coord == canonical.LON:
+            off = np.minimum(off % 360, 360 - off % 360)
+        if off.max() > SAME_PLACE:
+            problems.append(f"{coord}: up to {off.max():.3g} degrees off the output's cells")
+    if not problems and canonical.TIME in term[name].dims:
+        both = canonical.TIME_BOUNDS in term and canonical.TIME_BOUNDS in result
+        time = canonical.TIME_BOUNDS if both else canonical.TIME
+        differ = term[time].values != result[time].values
+        if differ.any():
+            first = int(np.argwhere(differ)[0][0])
+            problems.append(
+                f"time: step {first + 1} is {term[time].values[first]}, "
+                f"the output's {result[time].values[first]}"
+            )
+    if problems:
+        raise MipwrightError(
+            "model", f"{branded}: not on the output's times and cells", tuple(problems)
+        )
+    return result.assign({name: term[name].variable})
 
 
 def files_read(need: Needs, by_variable: Mapping[str, list[Path]]) -> list[Path]:
     """Every file an output is made from, and the folder of its grid's files."""
-    return [*_distinct(by_variable), *([Path(need.grid.path)] if need.grid.path else [])]
+    grids = dict.fromkeys(Path(p.grid.path) for p in need.parts if p.grid.path)
+    return [*_distinct(by_variable), *grids]
 
 
 def grid_identity(grid: Grid, spec: VariableSpec) -> GridIdentity:
@@ -855,6 +1009,9 @@ def _grid_only(geometry: Geometry, fields: Sequence[str]) -> xr.Dataset:
         [n for n, v in geometry.coords.variables.items() if not set(v.dims) <= used]
     )
     coords = coords.drop_dims([d for d in coords.dims if d not in used])
-    if canonical.LEVEL_BOUNDS in coords.coords:
-        coords = coords.reset_coords(canonical.LEVEL_BOUNDS)
+    of_levels = [n for n in canonical.support(coords) if n.startswith("level_")]
+    if canonical.LEVEL in used:
+        coords = coords.reset_coords(of_levels)
+    else:  # a term of the levels' formula that is one number
+        coords = coords.drop_vars(of_levels)
     return coords.assign({f: geometry.fields[f].variable for f in fields})

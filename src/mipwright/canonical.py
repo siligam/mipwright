@@ -10,6 +10,8 @@ names and quirks stop at the reader. The form, by role:
   ``lat_vertices`` and ``lon_vertices`` (``cell``, ``vertex``).
 - **vertical** (optional): dimension and coordinate ``level`` with ``units``, ``positive``
   (``up`` or ``down``) and ``level_kind`` (one of ``LEVEL_KINDS``); optional ``level_bounds``.
+  Levels with a formula (``p = ap + b*ps``) have its terms: ``level_term_<name>`` with ``units``,
+  and ``level_term_bounds_<name>`` (``level``, ``bound``) for those with a value on each level.
 - **categories** (optional): dimension and coordinate ``category``, the names of what the values
   are for, such as land use types, as text and in CMIP's words. Their order doesn't matter.
 - **data variables**: every one has a non-empty ``units`` attribute. One that is only valid
@@ -60,12 +62,15 @@ TIME_BOUNDS = "time_bounds"
 LEVEL_BOUNDS = "level_bounds"
 VERTICES = ("lat_vertices", "lon_vertices")
 LEVEL_KINDS = ("pressure", "depth", "height", "model")
+LEVEL_TERM = "level_term_"
+LEVEL_TERM_BOUNDS = "level_term_bounds_"
 MASK_PREFIX = "mask_"
 ACCUMULATED = "accumulated"
 
 SUPPORT = (TIME_BOUNDS, LEVEL_BOUNDS, *VERTICES)
 """Variables that describe a coordinate (bounds, cell corners), not model data. Recipes and
-finishing carry them along for the kinds (ADR 0009)."""
+finishing carry them along for the kinds (ADR 0009). The terms of a level's formula are support
+variables too; their names depend on the formula (``support``)."""
 
 Clock = tuple[int, int, int, int, int, int]
 """Year, month, day, hour, minute, second."""
@@ -166,10 +171,34 @@ def calendar_problem(ds: xr.Dataset, declared: str) -> str | None:
     return f"the model description says calendar {declared!r}, the files {said!r}"
 
 
+def support(ds: xr.Dataset) -> list[str]:
+    """The support variables ``ds`` has: ``SUPPORT``, then the terms of its levels' formula.
+
+    >>> support(xr.Dataset({"level_term_b": 0, "x": 0, "time_bounds": 0}))
+    ['time_bounds', 'level_term_b']
+    """
+    terms = sorted(str(n) for n in ds.variables if str(n).startswith(LEVEL_TERM))
+    return [*(n for n in SUPPORT if n in ds.variables), *terms]
+
+
+def level_terms(ds: xr.Dataset) -> list[str]:
+    """The names, as in the formula, of the terms ``ds`` has for its levels.
+
+    >>> level_terms(xr.Dataset({"level_term_b": 0, "level_term_bounds_b": 0}))
+    ['b']
+    """
+    return [
+        n.removeprefix(LEVEL_TERM)
+        for n in support(ds)
+        if n.startswith(LEVEL_TERM) and not n.startswith(LEVEL_TERM_BOUNDS)
+    ]
+
+
 def data_variables(ds: xr.Dataset) -> list[str]:
     """The variables that hold model data: not coordinates, bounds or masks. Sorted."""
+    known = support(ds)
     return sorted(
-        str(n) for n in ds.data_vars if n not in SUPPORT and not str(n).startswith(MASK_PREFIX)
+        str(n) for n in ds.data_vars if n not in known and not str(n).startswith(MASK_PREFIX)
     )
 
 
@@ -246,7 +275,8 @@ def _degrees(ds: xr.Dataset) -> list[str]:
 
 def _vertical(ds: xr.Dataset) -> list[str]:
     if LEVEL not in ds.dims:
-        return [f"{LEVEL_BOUNDS} without a {LEVEL} dimension"] if LEVEL_BOUNDS in ds else []
+        named = [n for n in support(ds) if n == LEVEL_BOUNDS or n.startswith(LEVEL_TERM)]
+        return [f"{n} without a {LEVEL} dimension" for n in named]
     if LEVEL not in ds.coords:
         return [f"dimension {LEVEL!r} has no coordinate"]
     attrs = ds[LEVEL].attrs
@@ -264,6 +294,15 @@ def _vertical(ds: xr.Dataset) -> list[str]:
         found.append(
             f"{LEVEL_BOUNDS} has dimensions {ds[LEVEL_BOUNDS].dims}, expected (level, bound)"
         )
+    terms = level_terms(ds)
+    for name in terms:
+        if not ds[LEVEL_TERM + name].attrs.get("units"):
+            found.append(f"{LEVEL_TERM}{name} has no units")
+    for bounds in (n for n in support(ds) if n.startswith(LEVEL_TERM_BOUNDS)):
+        if bounds.removeprefix(LEVEL_TERM_BOUNDS) not in terms:
+            found.append(f"{bounds} without {LEVEL_TERM}{bounds.removeprefix(LEVEL_TERM_BOUNDS)}")
+        if ds[bounds].dims != (LEVEL, BOUND):
+            found.append(f"{bounds} has dimensions {ds[bounds].dims}, expected (level, bound)")
     return found
 
 

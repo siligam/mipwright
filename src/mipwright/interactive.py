@@ -15,7 +15,7 @@ import warnings
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import xarray as xr
 
@@ -89,7 +89,7 @@ class Mip:
     def check(self, branded: str) -> Report:
         """How far the dataset is from ``branded``. Reads no values and changes nothing."""
         ds, found = self._ds, Plugins.installed()
-        specs = [_spec(found, branded, layout) for layout in sorted(canonical.LAYOUT_DIMS)]
+        specs = [_spec(found, branded, layout, ds) for layout in sorted(canonical.LAYOUT_DIMS)]
         named = specs[0].out_name in ds
         # the layout isn't known here: the one that fits best
         failed = min((_failed(ds, spec, found) for spec in specs), key=len) if named else ()
@@ -124,7 +124,7 @@ class Mip:
         found = Plugins.installed()
         layout = canonical.layout(self._ds) or min(canonical.LAYOUT_DIMS)  # none: no plane either
         lazy = self._ds.assign({n: self._ds[n].chunk() for n in canonical.data_variables(self._ds)})
-        return finish(lazy, _spec(found, branded, layout), found.kinds).dataset
+        return finish(lazy, _spec(found, branded, layout, self._ds), found.kinds).dataset
 
 
 class Workbench:
@@ -151,6 +151,12 @@ class Workbench:
         """What the recipe of ``branded`` needs, from ``files``, in the canonical form and lazily.
         An output made from the grid alone needs no files."""
         need = self._needs(branded)
+        if need.terms:
+            raise MipwrightError(
+                "recipe",
+                f"{branded}: its levels need {', '.join(need.terms)} as well, which has time steps "
+                "of its own; Workbench can't do that yet, mipwright run can",
+            )
         paths = [Path(f) for f in files]
         if need.variables and not paths:
             raise MipwrightError("model", f"{branded}: no files given")
@@ -188,7 +194,17 @@ def _failed(ds: xr.Dataset, spec: VariableSpec, found: Plugins) -> tuple[str, ..
     return tuple(f"{r.name}: {m}" for r in results if r.status == "fail" for m in r.messages)
 
 
-def _spec(found: Plugins, branded: str, layout: str) -> VariableSpec:
+def _has_formula(ds: xr.Dataset, entry: Mapping[str, Any]) -> bool:
+    """Whether the levels of ``ds``, canonical or finished, are those of the table's ``entry``."""
+    if given := canonical.level_terms(ds):
+        factors = str(entry.get("z_factors", "")).split()
+        pairs = zip(factors[::2], factors[1::2], strict=True)
+        return set(given) == {k.removesuffix(":") for k, v in pairs if v != entry["out_name"]}
+    level = ds.variables.get(entry["out_name"])
+    return level is not None and level.attrs.get("formula") == entry.get("formula")
+
+
+def _spec(found: Plugins, branded: str, layout: str, ds: xr.Dataset) -> VariableSpec:
     """What CMIP asks for, without a model. Its grid would say which axis a generic level
     (``olevel``) is. Here it is the only one that a kind can write, and the kind refuses levels of
     another sort. With several, it is left open, and the spec says so."""
@@ -201,6 +217,8 @@ def _spec(found: Plugins, branded: str, layout: str) -> VariableSpec:
             for name in tables.generic_level(generic)
             if any(kind.claims(name, tables.axis_entry(name)) for kind in found.kinds.values())
         ]
+        if len(able) > 1:  # levels with a formula say which one: the terms, or the formula itself
+            able = [name for name in able if _has_formula(ds, tables.axis_entry(name))]
         if len(able) == 1:
             levels[generic] = able[0]
     return spec_on(found, branded, layout, levels)

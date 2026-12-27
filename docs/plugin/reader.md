@@ -83,6 +83,11 @@ about the other cells or the corners. The `openifs_cells` provider takes both fr
 atmosphere, which has the same cells. The reader puts each row into its cell and refuses a point
 that isn't the centre of one.
 
+OpenIFS's files on model levels only number them, 1 to 91. The coefficients of their formula are in a table that comes
+with the model's input. The `openifs_levels` provider reads it and returns the levels, their bounds and the terms
+[`level_term_ap` and `level_term_b`](../reference/canonical-form.md#levels-with-a-formula). The reader puts them in the place of
+the numbers, and refuses a table with another number of levels.
+
 Some of these files have a column for each land use type, `psl crp pst urb`, or for each soil pool. The reader gets the stream's
 [`categories`](model.md#streams) in `variable.categories`, finds each column by its name in the header, and gives CMIP's names
 in the canonical `category`.

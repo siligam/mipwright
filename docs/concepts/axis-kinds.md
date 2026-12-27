@@ -15,7 +15,7 @@ knows one sort of axis, and how to write and check it:
 
 <figure class="mw-figure">
 --8<-- "i8-axis-kinds.svg"
-<figcaption>The seven kinds that come with mipwright. An axis
+<figcaption>The eight kinds that come with mipwright. An axis
 must be claimed by exactly one kind. If none takes it, the output is refused.</figcaption>
 </figure>
 
@@ -24,6 +24,12 @@ different. The tables say longitude and latitude, whatever the grid, so the grid
 model description decides. In the same way, the ocean tables ask for a generic `olevel`, and the
 grid says what that is for this model (`levels: {olevel: depth_coord}`). The layers of the soil go to the same
 kind, `depth`. The land tables name them `sdepth`, so the grid has nothing to say there.
+
+The atmosphere's `alevel` works the same way. Model levels have a formula for their pressure or height, and CMIP7 knows
+five of them. AWI-ESM3 says `levels: {alevel: alternate_hybrid_sigma}`, which is `p = ap + b*ps`. The kind
+`formula_levels` reads in the table which terms that formula has, and writes them next to the levels. `ap` and `b` are
+numbers for each level, from the grid. `ps`, the surface pressure, is a field, and the stream has a recipe for it
+([`level_terms`](../reference/model-description.md#streams)).
 
 ## Two outputs, side by side
 
@@ -50,7 +56,7 @@ them. The rows next to the poles reach the poles. A region across 0° E is refus
 0 to 360 it falls into two pieces, and bounds would fill the gap between them. The corners of a mesh cell, the edges of a layer in the ocean or the soil and the interval of a mean can't be
 told from their centres. Those must come from the reader, and a kind that misses them stops the
 output. A list of names, such as land use types, is matched by name: a type that is
-missing or that the table doesn't know stops the output. The same goes for pressure levels: they are picked from the data, never interpolated.
+missing or that the table doesn't know stops the output. So does a term of the levels' formula that nobody gave. The same goes for pressure levels: they are picked from the data, never interpolated.
 The nearest level counts if it is within the tolerance of the CMIP table (1 Pa), and two equally close ones are
 refused.
 
@@ -70,4 +76,5 @@ plugin, and no existing one has to change.
 More: [ADR 0003](../adr/0003-finishing-from-the-spec.md),
 [ADR 0007](../adr/0007-kinds-claim-table-axes.md),
 [ADR 0010](../adr/0010-generic-levels-from-the-grid.md),
-[ADR 0054](../adr/0054-categories-go-by-name.md).
+[ADR 0054](../adr/0054-categories-go-by-name.md),
+[ADR 0056](../adr/0056-levels-with-a-formula.md).

@@ -27,7 +27,7 @@ A dataset is on `lat` and `lon`, or on `cell`, never both.
 | `lat`, `lon` | themselves, or `cell` | with a horizontal grid | Cell centres in degrees. |
 | `lat_vertices`, `lon_vertices` | `cell`, `vertex` | for a mesh | Cell corners in degrees. |
 | `level` | `level` | with levels | The levels, with the attributes below. |
-| `level_bounds` | `level`, `bound` | for depth levels | The top and bottom of each layer. |
+| `level_bounds` | `level`, `bound` | for depth and model levels | The top and bottom of each layer. |
 | `category` | `category` | with categories | The name of each category, as text. |
 
 The canonical check itself accepts data without bounds or corners. Where the output needs them,
@@ -45,6 +45,21 @@ has the names and the order that the reader gives.
 | `units` | like `Pa` or `m` |
 | `positive` | `up` or `down` |
 | `level_kind` | `pressure`, `depth`, `height` or `model` |
+
+### Levels with a formula
+
+The atmosphere's model levels have a formula for their pressure or height, such as `p = ap + b*ps`. The terms go with the
+data, under the names in the formula:
+
+| Name | On | What it is |
+|---|---|---|
+| `level_term_<name>` | `level`, or the field's own dimensions, or none | A term, with `units`: `level_term_ap`, `level_term_b`, `level_term_ps`. |
+| `level_term_bounds_<name>` | `level`, `bound` | Its values at the edges of each level, in the same units. For terms with a value for each level. |
+
+`level` itself is the level's nominal value, in the units of the CMIP7 coordinate: for `ap + b*ps` it is `ap/p0 + b`, with
+`p0` = 100000 Pa. If a term is the level itself, like `a` in `z = a + b*orog`, it isn't given again. The reader
+gives the numbers. A field such as `ps` it leaves out: mipwright adds it, from the stream's
+[`level_terms`](model-description.md#streams).
 
 ## Data variables
 

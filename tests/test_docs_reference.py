@@ -203,14 +203,13 @@ def missing(branded: str, kinds: Mapping[str, Claim]) -> str:
     """What stands between mipwright and an output of the data request; "" for nothing."""
     for horizontal in ("regular_xy", "unstructured_xy"):
         try:
-            compile_variable(
-                branded, horizontal=horizontal, kinds=kinds, levels={"olevel": "depth_coord"}
-            )
+            levels = {"olevel": "depth_coord", "alevel": "alternate_hybrid_sigma"}
+            compile_variable(branded, horizontal=horizontal, kinds=kinds, levels=levels)
         except MipwrightError as err:
             if "no vendored table" in err.message:
                 return "table"
-            levels = any("'alevel'" in p or "'alevhalf'" in p for p in err.problems)
-            return "model levels" if levels else "axis or region"
+            on_levels = any("'alevhalf'" in p for p in err.problems)
+            return "model levels" if on_levels else "axis or region"
     frequency = branded.split(".")[3]
     return "" if frequency in {*_TIME_RANGE, "fx"} else "frequency"
 

@@ -504,6 +504,8 @@ def write(
     }
     if var.chunks is not None:  # dask: write each file chunk once, in one piece
         out[spec.out_name] = var.chunk(dict(zip(var.dims, var.encoding["chunksizes"], strict=True)))
+    for term in spec.term_fields:  # a second variable in chunks would break FILE004a (_to_netcdf)
+        out[term.out_name].encoding["contiguous"] = True
     if watch is not None:
         out[spec.out_name] = watch(out[spec.out_name])
     try:
@@ -676,7 +678,9 @@ def _to_netcdf(ds: xr.Dataset, name: str, file: Path) -> None:
     xarray writes dask data after every other variable. By then HDF5 has freed space early in
     the file, and a chunk that compresses well (a field of missing values) lands there, before
     the variable's chunk index: the official checker's FILE004a (consolidated metadata) fails.
-    Writing the data first leaves no such space.
+    Writing the data first leaves no such space. No other variable may have chunks: its index
+    would come after this one's data. So a field in the formula of the levels (``ps``) is stored
+    in one piece, uncompressed (ADR 0056).
 
     dask computes one chunk at a time (synchronous scheduler): netCDF writes are serialised by a
     lock anyway, and with threads every chunk is computed at once and waits for the lock. On
@@ -690,10 +694,10 @@ def _to_netcdf(ds: xr.Dataset, name: str, file: Path) -> None:
     alone.attrs = {}
     with dask.config.set(scheduler="synchronous"):
         alone.to_netcdf(file, engine="netcdf4", format="NETCDF4")
-    # The rest as plain variables: else xarray lists the coordinates in a global attribute
-    # (the data variable has its own ``coordinates`` already).
-    rest = ds.drop_vars(name).reset_coords()
-    rest.to_netcdf(file, mode="a", engine="netcdf4", format="NETCDF4")
+        # The rest as plain variables: else xarray lists the coordinates in a global attribute
+        # (the data variable has its own ``coordinates`` already).
+        rest = ds.drop_vars(name).reset_coords()
+        rest.to_netcdf(file, mode="a", engine="netcdf4", format="NETCDF4")
 
 
 def file_problems(file: Path, spec: VariableSpec, kinds: Mapping[str, AxisKind]) -> list[str]:

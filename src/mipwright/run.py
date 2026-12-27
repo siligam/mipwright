@@ -39,6 +39,7 @@ from mipwright.stages import (
     find_files,
     finish_output,
     grid_identity,
+    level_terms,
     needs,
     output_files,
     over_time_summary,
@@ -467,15 +468,19 @@ def _prepare(
     data = read_inputs(model, found, need, by_variable)
     data = check_years(runfile, need, data)
     timing = check_time(found, need, data, spec)
-    methods = timing.methods
     units, convert, assumed = check_units(found, need, data, spec)
-    finished = finish_output(found, need, data, spec, timing)
+    terms = level_terms(runfile, model, found, need, by_variable, spec)
+    finished = finish_output(found, need, data, spec, timing, terms)
+    methods = {k: m for t in terms.values() for k, m in t.timing.methods.items()} | timing.methods
+    warned = (*timing.warnings, *(w for t in terms.values() for w in t.timing.warnings))
+    read_as = {str(n): v for t in terms.values() for n, v in t.data.variables.items()}
+    read_as |= {str(n): v for n, v in data.variables.items()}
     assumed_start = start_assumption(runfile, need, data)
     assumed_time = [a for n, m in methods.items() if (a := timemethod.assumption(n, m))]
     record = {
         **planned,
         "inputs": {
-            name: {**said, **{k: str(a) for k, a in data[name].attrs.items()}}
+            name: {**said, **{k: str(a) for k, a in read_as[name].attrs.items()}}
             for name, said in planned["inputs"].items()
         },
         "derived_units": to_cf(units),
@@ -485,7 +490,7 @@ def _prepare(
         "time_method": {n: f"{m.method} ({m.source})" for n, m in methods.items()},
         **({"assumed_time_method": assumed_time} if assumed_time else {}),
         **({"assumed_start": [assumed_start]} if assumed_start else {}),
-        **({"averaging_order": list(timing.warnings)} if timing.warnings else {}),
+        **({"averaging_order": list(warned)} if warned else {}),
         **over_time_summary(timing.periods),
         "checks": {r.name: r.status for r in finished.results},
         "values": None,  # once it is written
@@ -521,7 +526,7 @@ def _prepare(
         else:
             require_free(target)
     json.dumps(record)  # an output must not be there without its record: fail before writing it
-    read = sum(data[v.name].nbytes for v in need.variables)
+    read = sum(read_as[v.name].nbytes for p in need.parts for v in p.variables)
     sizes = {target: piece[spec.out_name].nbytes for target, piece in pieces.items()}
     whole = sum(sizes.values()) or 1
     return Prepared(
@@ -531,7 +536,7 @@ def _prepare(
         kept=kept,
         record=record,
         read={target: read * size // whole for target, size in sizes.items()},
-        warnings=timing.warnings,
+        warnings=warned,
         units=spec.units + (f", positive {spec.positive}" if spec.positive else ""),
     )
 

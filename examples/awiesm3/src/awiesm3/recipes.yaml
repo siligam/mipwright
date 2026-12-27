@@ -5,6 +5,12 @@ atmos.rsut.tavg-u-hxy-u.mon.glb: deaccumulate(tisr - tsr)
 # The monthly mean of t holds values extrapolated below the ground; the monthly mean surface
 # pressure takes out most of them, not all: approximate (ADR 0025).
 atmos.ta.tavg-p19-hxy-air.mon.glb: above_surface(t, sp)
+# On the model's levels, native grid. The stream says which surface pressure goes with them.
+atmos.cl.tavg-al-hxy-u.mon.glb: time_mean(cl)
+atmos.cli.tavg-al-hxy-u.mon.glb: cli
+atmos.clw.tavg-al-hxy-u.mon.glb: clw
+atmos.hus.tavg-al-hxy-u.mon.glb: hus_ml
+atmos.ta.tavg-al-hxy-u.mon.glb: ta_ml
 atmos.tas.tmax-h2m-hxy-u.day.glb: tasmax
 atmos.tas.tmin-h2m-hxy-u.day.glb: tasmin
 atmos.sfcWind.tmax-h10m-hxy-u.day.glb: sfcWindmax

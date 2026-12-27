@@ -157,6 +157,7 @@ def test_a_file_two_years_need_is_read_once(tmp_path):
 
     found = SimpleNamespace(readers={"both": Reader()})
     need = SimpleNamespace(branded="x", variables=(SimpleNamespace(name="x"),), readers=("both",))
+    need.parts = (need,)
     runs = SimpleNamespace(years=(1850, 1851), input_directory=tmp_path)
     files = find_files(cast(Any, runs), cast(Any, found), cast(Any, need))
     assert [f.stem for f in files["x"]] == ["1849", "1850", "1851"]

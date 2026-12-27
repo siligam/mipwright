@@ -61,7 +61,8 @@ g236     220509  glb        Horizontal grid cell with a unstructured triangular 
 If several fit, compare the description and the region. If none does, the grid has to be registered
 with CMIP7 first. When the files are read, a grid with another number of cells than its label is refused. `description` goes into each written file's `grid` attribute.
 
-`levels` says what CMIP7's generic ocean level (`olevel`) is on this grid: depth. `fields` lists what the grid provider can give besides coordinates. Recipes use those like
+`levels` says what CMIP7's generic ocean level (`olevel`) is on this grid: depth. For the atmosphere's model levels (`alevel`), it is the name
+of the coordinate with the model's formula, such as `alternate_hybrid_sigma` for `p = ap + b*ps`. `fields` lists what the grid provider can give besides coordinates. Recipes use those like
 variables: alone for fixed fields such as `areacello`, or together with variables, for a mean weighted
 by `cell_area` for example.
 
@@ -139,6 +140,18 @@ streams:
     Take the names from the model's source or documentation, not from their order: CMIP's order is another one.
     The run checks that the reader gave exactly these. For soil pools, CMIP has no names, so an output gets the model's
     own: `{Fast: Fast, Medium: Medium, Slow: Slow}`.
+- `level_terms`: only for files on the atmosphere's model levels. A pressure such as `ap + b*ps` needs the surface pressure
+  that belongs to the same time steps. This is the recipe for it:
+
+    ```yaml title="model.yaml"
+      oifs_mon_ml:
+        # ...
+        level_terms: {ps: time_mean(`sp@oifs_1h`)}
+    ```
+
+    The files on model levels are monthly, and the surface pressure is there every hour, so it is averaged. mipwright reads
+    it by itself and checks that it ends up on the same months and cells. `ap` and `b` don't belong here: they are
+    numbers, and come from the [grid provider](reader.md#grids-from-mesh-files).
 
 A field sampled differently from the rest of its stream doesn't belong in that stream. Give it
 a stream of its own.

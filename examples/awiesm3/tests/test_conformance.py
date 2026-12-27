@@ -7,13 +7,16 @@ from dataclasses import replace
 import awiesm3
 from lpj_files import write_cells, write_lpj
 from xios_files import (
+    MODEL_LEVELS,
     PLEV19,
     SUBDAILY_UNITS,
     mesh_diag,
+    model_levels,
     subdaily,
     write,
     write_fesom,
     write_native,
+    write_vtable,
 )
 
 from mipwright.conformance import (
@@ -59,6 +62,8 @@ def test_reader_conforms_for_every_variable(tmp_path):
                     write_lpj(tmp_path, name, [3, 9, 30], lambda *_: 1.5)
             elif name == "a_ice":  # as written: daily, a bare 1, ice-free nodes missing
                 write_fesom(tmp_path, name, "1", year=year, daily=True, missing=[2])
+            elif name in MODEL_LEVELS:
+                write_native(tmp_path, name, MODEL_LEVELS[name], year=year, **model_levels(name, 2))
             elif variable.grid == "core3":
                 correction = variable.units_correction
                 units = correction.found if correction else "mol m-3"
@@ -69,7 +74,12 @@ def test_reader_conforms_for_every_variable(tmp_path):
                     tmp_path, name, units, year=year, month=None, **subdaily(variable.stream)
                 )
     mesh = mesh_diag(tmp_path / "core3")
-    paths = {"core3": mesh, "lpj_guess": write_cells(tmp_path / "cells.nc")}
+    levels = write_vtable(tmp_path / "vtable_L2", [0.0, 2000.0, 0.0], [0.0, 0.5, 1.0])
+    paths = {
+        "core3": mesh,
+        "lpj_guess": write_cells(tmp_path / "cells.nc"),
+        "oifs_levels": levels,
+    }
     given = {n: replace(MODEL.grids[n], path=str(p)) for n, p in paths.items()}
     model = replace(MODEL, grids={**MODEL.grids, **given})
     results = check_reader(model, tmp_path, YEARS)

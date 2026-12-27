@@ -171,9 +171,9 @@ def _table(name: str) -> dict[str, Any]:
 
 @cache
 def realms() -> tuple[str, ...]:
-    """The variable tables, sorted (the coordinate table is not a realm)."""
+    """The variable tables, sorted (those of coordinates and formula terms are no realms)."""
     names = (n.removeprefix("CMIP7_").removesuffix(".json") for n in table_files())
-    return tuple(n for n in names if n != "coordinate")
+    return tuple(n for n in names if n not in ("coordinate", "formula_terms"))
 
 
 def header(realm: str) -> Entry:
@@ -198,6 +198,20 @@ def axis_entry(name: str) -> Entry:
     if name not in entries:
         raise MipwrightError(
             "spec", f"no axis {name!r} in the coordinate table; {_close(name, entries)}"
+        )
+    return entries[name]
+
+
+def formula_term(name: str) -> Entry:
+    """One term of a vertical coordinate's formula, or its bounds.
+
+    >>> formula_term("ap")["units"], formula_term("ps")["standard_name"]
+    ('Pa', 'surface_air_pressure')
+    """
+    entries = _table("formula_terms")["formula_entry"]
+    if name not in entries:
+        raise MipwrightError(
+            "spec", f"no term {name!r} in the table of formula terms; {_close(name, entries)}"
         )
     return entries[name]
 
