@@ -123,6 +123,10 @@ streams:
   `sum`). XIOS writes it into every file (`online_operation`) and the reader passes it on, so
   AWI-ESM3 sets it only for LPJ-GUESS's text files. Set it where your files don't say. If
   nobody says, a field is read as a mean, and the run tells you it assumed that.
+- `time_step`: how long a time step of the model is, for the part that wrote these files. Look it up in the
+  namelist. A mean over a single step is as good as that step's maximum or minimum, so with
+  `time_step: 1h` AWI-ESM3's daily extremes of humidity can be made from hourly means. Leave it out if you aren't sure:
+  no check can find a wrong one.
 - `reader`: the reader for these files, when one part of the model writes in another way than the
   rest. AWI-ESM3's vegetation model writes text tables, so its streams say `reader: lpj_guess`. Without it, the reader at the top is used.
 - `categories`: what the model calls each land use type, soil pool or the like, and CMIP's name for it:

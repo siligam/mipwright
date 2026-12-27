@@ -68,8 +68,8 @@ when each output is finished) and errors that stop the whole command go to stand
 | `described_as` | without a description: the names under which the data request has one for the same variable, at another frequency or region |
 | `model` | `null` without a run file; else `run_file`, `model`, `recipe` (`null` if there is none yet), `streams` and `fields` |
 
-`streams` lists every stream of the model: `stream`, `grid`, `frequency`, `time_method`, `accumulated` and
-`variables`, each variable with the units the model description gives it, or `null`. `fields` has the fields
+`streams` lists every stream of the model: `stream`, `grid`, `frequency`, `time_method`, `accumulated`,
+`time_step` and `variables`, each variable with the units the model description gives it, or `null`. `fields` has the fields
 of each grid.
 
 `mipwright diagnose --json` prints one object

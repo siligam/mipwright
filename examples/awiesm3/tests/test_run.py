@@ -789,7 +789,7 @@ def test_a_mean_cant_make_a_daily_maximum(tmp_path):
     [
         ("tasmax", "maximum", "take the maximum in the recipe: time_max(tasmax)"),
         ("time_mean(tasmax)", "maximum", "time_mean can't make it; use time_max"),
-        ("time_max(tasmax)", "average", "inputs sampled otherwise can't make it"),
+        ("time_max(tasmax)", "average", "unless each mean is a single time step"),
         (
             "tasmax",
             "average",

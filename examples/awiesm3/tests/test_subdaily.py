@@ -103,7 +103,7 @@ def test_every_recipe_that_is_not_linear_runs_here_and_so_without_a_warning():
         for branded, text in awiesm3.recipes().items()
         if non_linear_uses(parse(text, MODEL.inputs(), OPERATIONS), OPERATIONS)
     }
-    assert len(used) == 18 and used <= set(FROM_HOURS)
+    assert len(used) == 20 and used <= set(FROM_HOURS)
 
 
 # Averages before an operation that is not linear

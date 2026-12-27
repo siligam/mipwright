@@ -32,6 +32,7 @@ class StreamVariables:
     frequency: str
     time_method: str | None
     accumulated: str | None
+    time_step: str | None
     variables: dict[str, str | None]
 
 
@@ -143,6 +144,7 @@ def _streams(model: ModelDescription) -> tuple[StreamVariables, ...]:
             frequency=stream.frequency,
             time_method=stream.time_method,
             accumulated=stream.accumulated,
+            time_step=stream.time_step,
             variables={
                 key: v.units_correction.units if v.units_correction else v.units
                 for key, v in sorted(model.variables.items())
@@ -162,7 +164,11 @@ def _model_lines(side: ModelSide) -> list[str]:
         names = ", ".join(
             f"{n} [{u}]".replace(" ", KEEP) if u else n for n, u in s.variables.items()
         )
-        facts = [s.time_method, f"accumulated over {s.accumulated}" if s.accumulated else None]
+        facts = [
+            s.time_method,
+            f"accumulated over {s.accumulated}" if s.accumulated else None,
+            f"time step {s.time_step}" if s.time_step else None,
+        ]
         said = ", ".join(f for f in facts if f)
         text = (names or "-") + (f" ({said})" if said else "")
         lines += _entry(f"{s.stream:<{width}}{s.frequency}", text, width + 5)

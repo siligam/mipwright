@@ -46,6 +46,14 @@ from mipwright.units import parse
 Claim = Callable[[str, Mapping[str, Any]], bool]
 """Does a kind take this table axis? Called with the axis name and its coordinate entry."""
 
+EXTREMES_OF_MEANS = {
+    # Its long name is "Maximum Hourly Precipitation Rate", and the data request describes the daily
+    # one as "Daily Maximum Hourly Precipitation Rate".
+    "pr_tmax-u-hxy-u": "1h",
+}
+"""The table entries that are a maximum of means, and how long each mean is. Their ``cell_methods``
+say only ``time: maximum`` (ADR 0057)."""
+
 # Coordinate entry fields that become axis attributes when they are set.
 _AXIS_ATTRS = (
     "axis",
@@ -146,6 +154,7 @@ def compile_variable(
         missing_value=float(missing) if missing else None,
         region=region,
         realm=entry["modeling_realm"] or realm,
+        extreme_of_means=EXTREMES_OF_MEANS.get(f"{out_name}_{branding}"),
     )
 
 

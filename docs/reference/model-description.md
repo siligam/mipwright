@@ -62,6 +62,7 @@ A stream is a set of files.
 | `frequency` | yes | `1hr`, `3hr`, `6hr`, `day`, `mon` or `yr`. Checked against the time steps read. |
 | `time_method` | no | `mean`, `point`, `maximum`, `minimum` or `sum`, when the files don't say. If neither says, `mean` is assumed and noted. If the two differ, that is an error. |
 | `accumulated` | no | The period a field is summed over: `1h`, `30min`, `3600s` or `1d`. |
+| `time_step` | no | The time step of the part of the model that wrote these files, like `1h` or `15min`, from its namelist. Means over exactly one step can make a maximum or minimum, and don't count as averages for `wind_speed` and the like ([ADR 0058](../adr/0058-the-models-time-step.md)). |
 | `reader` | no | The registered name of the reader for these files, if it isn't the one at the top. All inputs of an output need the same reader ([ADR 0053](../adr/0053-a-stream-can-name-its-reader.md)). |
 | `categories` | no | For files with a value for each land use type or the like: the model's name for each, and CMIP's, like `{crp: crops, pst: pastures}`. The data read must have exactly these ([ADR 0055](../adr/0055-a-stream-says-what-its-categories-are.md)). |
 | `level_terms` | for files on model levels | A recipe for each field in the formula of the levels, like ``{ps: time_mean(`sp@oifs_1h`)}``. An output needs exactly the fields of its formula ([ADR 0056](../adr/0056-levels-with-a-formula.md)). |

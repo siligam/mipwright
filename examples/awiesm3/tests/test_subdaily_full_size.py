@@ -1,4 +1,4 @@
-"""Ten outputs every 1, 3 and 6 hours or averaged from hourly files, one of each sort, at the real
+"""Twelve outputs every 1, 3 and 6 hours or made from hourly files, one of each sort, at the real
 grid size and through the official checker: one January, as a year of hourly data is 1.4 GB.
 
 A file of its own, so that it runs beside ``test_subdaily.py`` when the tests run in parallel.
@@ -27,6 +27,8 @@ REGION = "atmos.clt.tavg-u-hxy-u.1hr.30S-90S"
 FLUX = "atmos.hfls.tavg-u-hxy-u.3hr.glb"
 WIND = "atmos.sfcWind.tavg-h10m-hxy-u.mon.glb"
 RELATIVE = "atmos.hurs.tavg-h2m-hxy-u.day.glb"
+WETTEST = "atmos.pr.tmax-u-hxy-u.day.glb"
+DRIEST = "atmos.hurs.tmin-h2m-hxy-u.day.glb"
 SPECIFIC = "atmos.huss.tpt-h2m-hxy-u.1hr.glb"
 MOUNTAIN = 65000.0  # Pa: the first 100 cells of the full size files
 
@@ -51,7 +53,7 @@ def write_big(directory: Path, name: str) -> None:
 
 CHECKED = [
     *(HOURLY, SNAPSHOTS, AVERAGED, LEVELS, MAXIMUM, REGION, FLUX),
-    *(WIND, RELATIVE, SPECIFIC),
+    *(WIND, RELATIVE, SPECIFIC, WETTEST, DRIEST),
 ]
 
 
@@ -60,7 +62,7 @@ def written(tmp_path_factory) -> dict[str, Path]:
     base = tmp_path_factory.mktemp("subdaily")
     inputs = ("2t@oifs_1h", "2t@oifs_3h_pt", "hus@oifs_6h_pl7h", "sp@oifs_6h_pt")
     near = ("2d@oifs_1h", "10u@oifs_1h", "10v@oifs_1h", "2d@oifs_1h_pt", "sp@oifs_1h_pt")
-    for name in (*inputs, *near, "wsg10", "clt", "hfls"):
+    for name in (*inputs, *near, "wsg10", "clt", "hfls", "pr"):
         write_big(base / "outdata", name)
     outcomes = run(RunFile.load(runfile(base, input=JANUARY, select=CHECKED)))
     assert {o.branded: o.error for o in outcomes} == dict.fromkeys(CHECKED)
@@ -110,9 +112,22 @@ def test_the_record_and_diagnose_say_the_first_snapshot_may_be_missing(written):
 def test_values(written):
     with xr.open_dataset(written[HOURLY]) as ds:
         np.testing.assert_allclose(ds["tas"][:, 0], 280 + np.arange(744) / 100, rtol=1e-6)
+    with xr.open_dataset(written[WETTEST]) as ds:  # the last hour of each day
+        np.testing.assert_allclose(ds["pr"][:, 0], (23 + 24 * np.arange(31)) / 100, rtol=1e-6)
+        assert ds["pr"].attrs["cell_methods"] == "area: mean time: maximum"
     with xr.open_dataset(written[AVERAGED]) as ds:
         want = 280 + np.arange(744).reshape(-1, 6).mean(axis=1) / 100
         np.testing.assert_allclose(ds["tas"][:, 0], want, rtol=1e-6)
+
+
+def test_the_record_says_why_means_can_make_the_extremes(written):
+    root = next(p for p in written[WETTEST].parents if p.name == "cmorized")
+    for branded, why in ((WETTEST, "means over 1h"), (DRIEST, "a single time step"), (WIND, None)):
+        path = written[branded]
+        record = json.loads((root / "records" / path.parent.name / f"{path.stem}.json").read_text())
+        notes = record.get("extreme_from_means", [])
+        assert all(why in note for note in notes) if why else notes == []
+        assert len(notes) == {WETTEST: 1, DRIEST: 2, WIND: 0}[branded]
 
 
 def test_levels_below_the_ground_are_missing(written):

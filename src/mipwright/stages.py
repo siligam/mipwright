@@ -41,7 +41,7 @@ from mipwright.recipe.timemean import Periods
 from mipwright.runfile import RunFile
 from mipwright.spec import VariableSpec, vocab
 from mipwright.spec.compile import compile_variable
-from mipwright.units import Conversion, Unit, conversion, scale_assumption, to_cf
+from mipwright.units import Conversion, Unit, conversion, scale_assumption, seconds, to_cf
 from mipwright.write import GridIdentity, output_label, path, split, time_range
 
 
@@ -566,18 +566,21 @@ def _day(t: Clock) -> str:
 class Timing:
     """What the time stage found: each input's time method and, for a recipe with
     ``time_mean`` (or ``time_max``, ``time_min``), the output periods (None otherwise).
-    ``warnings`` don't stop the output."""
+    ``from_means``: why each input that holds means could make a maximum or minimum, and what the
+    file doesn't say about it. ``warnings`` don't stop the output."""
 
     methods: dict[str, timemethod.Method]
     periods: Periods | None
     steps: dict[str, str] = field(default_factory=dict)
     warnings: tuple[str, ...] = ()
+    from_means: tuple[str, ...] = ()
 
 
 def check_time(found: Plugins, need: Needs, data: xr.Dataset, spec: VariableSpec) -> Timing:
     """Stage time: how each input with a time axis was sampled (the file's ``time_method``, else
     the model description's, else assumed ``mean``) fits the output's ``cell_methods``. Point
-    data has no time bounds: bounds on it mean the reader read it as a mean (ADR 0015). A recipe
+    data has no time bounds: bounds on it mean the reader read it as a mean (ADR 0015). Some means
+    can make a maximum or minimum (``means_for_extremes``). A recipe
     with ``time_mean`` gets its periods from the time bounds here, so a gap or a partial month
     is refused before any value is computed (ADR 0017). First, each input's time steps are as
     long as its stream's frequency says (ADR 0020), and at the output's frequency, unless the
@@ -596,26 +599,134 @@ def check_time(found: Plugins, need: Needs, data: xr.Dataset, spec: VariableSpec
             "them as means",
             tuple(sorted(n for n, m in methods.items() if m.method == "point")),
         )
-    timemethod.fits(need.branded, methods, spec.cell_methods)
+    single = single_steps(need, data)
+    as_good, from_means = means_for_extremes(need, data, spec, methods, single)
+    timemethod.fits(need.branded, methods, spec.cell_methods, as_good)
     check_frequency(found, need, data, spec)
     periods = time_periods(need.recipe, data, found.operations, spec.frequency)
-    return Timing(methods, periods, steps, averaging_order(found, need, data, methods))
+    step = {v.name: v.time_step for v in need.variables if v.time_step and v.name in methods}
+    warnings = averaging_order(found, need, data, methods, step)
+    return Timing(methods, periods, steps, warnings, from_means)
 
 
 LONGEST_SINGLE_STEP = 3600.0
 """Seconds. A mean over at most this long is taken for a single model step, which is as good as an
-instantaneous value. Files don't say how long a model's step is: where it is shorter, an hourly mean
-is an average of several steps, and passes without a warning (ADR 0030)."""
+instantaneous value, unless the stream says how long the model's step is (``time_step``, ADR 0058).
+Files don't: where it is shorter, an hourly mean is an average of several steps, and passes without
+a warning (ADR 0030)."""
+
+
+def _step_seconds(data: xr.Dataset) -> np.ndarray | None:
+    """How long each time step is, by the time bounds; None without bounds or steps."""
+    if canonical.TIME_BOUNDS not in data or not data.sizes[canonical.TIME]:
+        return None
+    edges = as_seconds(np.asarray(data[canonical.TIME_BOUNDS].values))
+    return edges[:, 1] - edges[:, 0]
+
+
+def single_steps(need: Needs, data: xr.Dataset) -> dict[str, str]:
+    """The inputs whose every value covers exactly one time step of the model, with that step, where
+    the stream says how long it is (ADR 0058). A value can't cover less than a step: then one of the
+    two is wrong."""
+    found = _step_seconds(data)
+    if found is None:
+        return {}
+    single, problems = {}, []
+    for v in need.variables:
+        if v.time_step is None or canonical.TIME not in data[v.name].dims:
+            continue
+        step = seconds(v.time_step, layer="model")
+        if found.min() < step - 0.1:
+            problems.append(
+                f"{v.name}: stream {v.stream} has time_step {v.time_step}, and values over "
+                f"{_duration(found.min(), found.min())}"
+            )
+        elif found.max() <= step + 0.1:
+            single[v.name] = v.time_step
+    if problems:
+        raise MipwrightError(
+            "model",
+            f"{need.branded}: values over less than one time step of the model; time_step or the "
+            "time bounds are wrong",
+            tuple(problems),
+        )
+    return single
+
+
+def means_for_extremes(
+    need: Needs,
+    data: xr.Dataset,
+    spec: VariableSpec,
+    methods: Mapping[str, timemethod.Method],
+    single: Mapping[str, str],
+) -> tuple[frozenset[str], tuple[str, ...]]:
+    """The inputs that hold means and can still make this maximum or minimum, and what to note about
+    it. The highest of some means is lower than the true maximum, with two exceptions. CMIP asks for
+    the highest mean itself, over a length the spec gives (ADR 0057). Or each mean is a single time
+    step of the model, so it is that step's maximum as well (ADR 0058)."""
+    want = timemethod.output_method(spec.cell_methods)
+    if want not in ("maximum", "minimum"):
+        return frozenset(), ()
+    means = sorted(n for n, m in methods.items() if m.method == "mean")
+    if spec.extreme_of_means is None:
+        good = [n for n in means if n in single]
+        return frozenset(good), tuple(
+            f"{n}: each mean is a single time step of the model (time_step {single[n]}), so it is "
+            "the value of that step"
+            for n in good
+        )
+    asked = f"this output is the {want} of means over {spec.extreme_of_means}"
+    length = seconds(spec.extreme_of_means, layer="spec")
+    found = _step_seconds(data)
+    if means and (found is None or np.abs(found - length).max() > 0.1):
+        has = "no time bounds" if found is None else _duration(found.min(), found.max())
+        raise MipwrightError(
+            "model",
+            f"{need.branded}: {asked} (ADR 0057), and other means give another number; read a "
+            "stream with means that long",
+            tuple(f"{n}: {has}" for n in means),
+        )
+    return frozenset(means), (
+        *(f"{n}: means over {spec.extreme_of_means}; {asked}" for n in means),
+        *(
+            f"{n}: the file doesn't say what each {want} is of; {asked}"
+            for n, m in sorted(methods.items())
+            if m.method == want
+        ),
+    )
+
+
+def _duration(low: float, high: float) -> str:
+    """``28 to 31 days``, for lengths in seconds.
+
+    >>> _duration(3600.0, 3600.0), _duration(900.0, 900.0), _duration(28 * 86400.0, 31 * 86400.0)
+    ('1 hour', '15 minutes', '28 to 31 days')
+    """
+    units = ((86400.0, "day"), (3600.0, "hour"), (60.0, "minute"))
+    size, unit = next((u for u in units if high >= u[0]), (1.0, "second"))
+    low, high = low / size, high / size
+    span = f"{high:g}" if round(low, 4) == round(high, 4) else f"{low:g} to {high:g}"
+    return f"{span} {unit}{'s' * (span != '1')}"
 
 
 def averaging_order(
-    found: Plugins, need: Needs, data: xr.Dataset, methods: Mapping[str, timemethod.Method]
+    found: Plugins,
+    need: Needs,
+    data: xr.Dataset,
+    methods: Mapping[str, timemethod.Method],
+    time_step: Mapping[str, str] | None = None,
 ) -> tuple[str, ...]:
     """Warnings where an operation that is not linear works on averages: the speed of the mean wind
     is not the mean speed (ADR 0030). Either the recipe averages inside the operation, or the
-    model wrote the input as a mean, maximum, minimum or sum over more than a single step. Not
-    refused: monthly means may be all there is."""
-    longest = _longest_steps(data)
+    model wrote the input as a mean, maximum, minimum or sum over more than a single step: the
+    model's own where the stream says it (``time_step``), else an hour. Not refused: monthly means
+    may be all there is."""
+    lengths = _step_seconds(data)
+    declared = time_step or {}
+    limit = {
+        n: seconds(declared[n], layer="model") if n in declared else LONGEST_SINGLE_STEP
+        for n in methods
+    }
     warnings = []
     over_time = _over_time(found, need)
     for use in non_linear_uses(need.recipe, found.operations):
@@ -632,36 +743,25 @@ def averaging_order(
                 f"linear, so the result is not the time {made} of {op}; take it last: "
                 f"{over_time[0]}({op}(...))"
             )
-        if longest is None:
+        if lengths is None:
             continue
         for method in sorted({m.method for m in methods.values()} - {"point"}):
-            names = [n for n in use.inputs if n in methods and methods[n].method == method]
+            names = [
+                n
+                for n in use.inputs
+                if n in methods and methods[n].method == method and lengths.max() > limit[n] + 0.1
+            ]
             if not names:
                 continue
-            instead = f"; if the model has means over an hour or less, {last}"
+            steps = sorted({declared[n] for n in names if n in declared})
+            short = f"a single time step ({', '.join(steps)})" if steps else "an hour or less"
+            instead = f"; if the model has means over {short}, {last}"
             warnings.append(
                 f"{op}: in the files, each value of {', '.join(names)} is a time {method} over "
-                f"{longest}; {op} is not linear, so the result is not the time {method} of {op}"
-                + (instead if method == "mean" else "")
+                f"{_duration(lengths.min(), lengths.max())}; {op} is not linear, so the "
+                f"result is not the time {method} of {op}" + (instead if method == "mean" else "")
             )
     return tuple(warnings)
-
-
-def _longest_steps(data: xr.Dataset) -> str | None:
-    """How long the time steps are, by their bounds, when one is longer than a single model step
-    (``LONGEST_SINGLE_STEP``); else None. Data without time bounds is instantaneous, or refused
-    later."""
-    if canonical.TIME_BOUNDS not in data or not data.sizes[canonical.TIME]:
-        return None
-    edges = as_seconds(np.asarray(data[canonical.TIME_BOUNDS].values))
-    seconds = edges[:, 1] - edges[:, 0]
-    low, high = float(seconds.min()), float(seconds.max())
-    if high <= LONGEST_SINGLE_STEP + 0.1:
-        return None
-    size, unit = (86400.0, "day") if high >= 86400 else (3600.0, "hour")
-    low, high = low / size, high / size
-    span = f"{high:g}" if round(low, 4) == round(high, 4) else f"{low:g} to {high:g}"
-    return f"{span} {unit}{'s' * (span != '1')}"
 
 
 def check_steps(need: Needs, data: xr.Dataset) -> dict[str, str]:

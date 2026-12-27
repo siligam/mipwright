@@ -47,6 +47,8 @@ accepted, so an early one may describe something a later one extends.
 | [22](../adr/0022-no-means-from-point-samples.md) | Snapshots never become a mean |
 | [30](../adr/0030-averages-before-a-non-linear-operation.md) | A warning when averages reach an operation that is not linear |
 | [39](../adr/0039-extremes-over-time.md) | Maxima and minima over time are made from maxima and minima |
+| [57](../adr/0057-the-maximum-of-hourly-means.md) | The maximum hourly precipitation is made from hourly means |
+| [58](../adr/0058-the-models-time-step.md) | A stream can say how long the model's time step is |
 
 ## Outputs
 

@@ -29,6 +29,11 @@ What is new:
 - AWI-ESM3: 37 more monthly outputs of the atmosphere: precipitation, evaporation, pressure, surface temperature, wind and
   wind stress, clouds and water vapour, heat fluxes, radiation with and without clouds, and wind, humidity and height on
   19 pressure levels. Most are on OpenIFS's native grid, the others on the regular one.
+- Daily maxima and minima from means, where that is right: if a stream says with
+  [`time_step`](https://siligam.github.io/mipwright/reference/model-description/#streams) that each mean is a single time step of
+  the model, and for the maximum of `pr`, which CMIP7 wants from hourly means. With `time_step`, the warning about averages
+  before `wind_speed` and the like also goes by the model's real step, not by an hour.
+- AWI-ESM3: the daily maximum and minimum of `hurs`, and the daily maximum of `pr`.
 - AWI-ESM3: 35 daily outputs of the atmosphere: the same as the monthly ones, without surface temperature, wind stress,
   evaporation and the net radiation at the top, and with near-surface and upper-air temperature.
 - AWI-ESM3: FESOM's mean ocean temperature and salinity, ocean volume, and the area, extent and volume of sea ice in each

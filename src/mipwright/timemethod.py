@@ -21,6 +21,7 @@ True
 """
 
 import re
+from collections.abc import Collection
 from dataclasses import dataclass
 
 from mipwright.errors import MipwrightError
@@ -126,9 +127,12 @@ def assumption(name: str, method: Method) -> str:
     )
 
 
-def fits(branded: str, methods: dict[str, Method], cell_methods: str) -> None:
+def fits(
+    branded: str, methods: dict[str, Method], cell_methods: str, as_good: Collection[str] = ()
+) -> None:
     """Every input's method is the output's, or an error naming each one that isn't. Inputs
-    without a time axis are left out of ``methods`` by the caller.
+    without a time axis are left out of ``methods`` by the caller. ``as_good``: means that are as
+    good as the maxima or minima the output needs (``stages.means_for_extremes``).
 
     >>> fits("ocean.zos.tavg-u-hxy-sea.mon.glb", {"zos": Method("point", "declared")},
     ...      "area: mean where sea time: mean")
@@ -139,14 +143,15 @@ def fits(branded: str, methods: dict[str, Method], cell_methods: str) -> None:
     want = output_method(cell_methods)
     if want is None:
         return
-    wrong = [
-        f"{name}: {m.method} ({m.source})"
-        for name, m in sorted(methods.items())
-        if m.method != want
-    ]
+    unfit = {n: m for n, m in sorted(methods.items()) if m.method != want and n not in as_good}
+    wrong = [f"{name}: {m.method} ({m.source})" for name, m in unfit.items()]
     if wrong:
+        only_means = {m.method for m in unfit.values()} == {"mean"}
         hint = (
-            "if the method is wrong, fix time_method in the model description"
+            f"the {want} of some means is not the true one, unless each mean is a single time step "
+            "of the model: then say so with time_step on the stream (ADR 0058)"
+            if only_means and want in ("maximum", "minimum")
+            else "if the method is wrong, fix time_method in the model description"
             if want != "mean" or all(m.method != "point" for m in methods.values())
             else "a mean is not made from instantaneous samples (ADR 0022): have the model "
             "write means, or use the output's point (tpt) version if the data request has one"

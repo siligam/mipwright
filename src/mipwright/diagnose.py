@@ -450,6 +450,7 @@ def _time_notes(timing: Timing) -> list[str]:
     notes += [
         f"assumed time method: {a}" for n, m in sorted(methods.items()) if (a := assumption(n, m))
     ]
+    notes += timing.from_means
     for op, made in over_time_summary(timing.periods).items():
         notes.append(
             f"{op}: {made['periods']} {made['to']} periods from {made['input_steps']} "
