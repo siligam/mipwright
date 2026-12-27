@@ -27,8 +27,9 @@ with every problem found:
                    and its reader must find it there;
   ``coordinates``  latitudes and longitudes (and cell corners) are in range.
 
-- ``sign_review``: the outputs whose CMIP table fixes a sign (``positive``), with their recipes,
-  for someone who knows the model's convention to check; files can't tell.
+- ``sign_review``: the outputs whose sign CMIP fixes, with their recipes, for someone who knows
+  the model's convention to check; files can't tell. The table fixes it (``positive``), or the
+  standard name does (``water_flux_into_sea_water``).
 - ``definition_review``: every output's recipe beside CMIP's description of it, for someone who
   knows the model to check that they mean the same; a part of a sum passes every other check.
 - ``factor_review``: the outputs with an input whose file units name no scale (``1``), read as
@@ -46,6 +47,7 @@ dimensions and coordinates only, never a data variable's values.
 ['lazy: t 1990: loaded']
 """
 
+import re
 import textwrap
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from itertools import pairwise
@@ -124,11 +126,34 @@ def _registered(what: str, name: str, plugins: Mapping[str, Any], kind: type) ->
     return []
 
 
+_SIGN_IN_NAME = re.compile(
+    r"(^|_)(into|out_of|upward|downward|eastward|northward|x|y|from_direction|flux|transport"
+    r"|tendency|productivity|streamfunction|(?<!optical_)thickness|depth_below_geoid)(_|$)"
+    r"|^depth(_|$)|^(root|water_table)_depth$"
+)
+"""Standard names that say which way is positive: a direction, a flux named for what it brings
+(precipitation), a change, or a thickness or depth, which a model may count as a negative height."""
+
+
+def _fixes_sign(standard_name: str | None) -> bool:
+    """Whether a CF standard name says which way is positive. A square has no sign.
+
+    >>> [_fixes_sign(n) for n in ("water_flux_into_sea_water", "ocean_mixed_layer_thickness")]
+    [True, True]
+    >>> [_fixes_sign(n) for n in ("square_of_ocean_mixed_layer_thickness", "air_temperature")]
+    [False, False]
+    """
+    name = standard_name or ""
+    return bool(_SIGN_IN_NAME.search(name)) and not name.startswith("square_of_")
+
+
 def sign_review(
     model: ModelDescription, recipes: Mapping[str, str], found: Plugins | None = None
 ) -> list[str]:
-    """Each output whose table fixes a sign, with its recipe: ``branded: positive up: -thb_t``.
-    Recipes that don't compile are left out (``check_model`` reports them)."""
+    """Each output whose sign CMIP fixes, with its recipe. Where the table does it:
+    ``branded: positive up: -thb_t``. Where only the standard name does:
+    ``branded: water_flux_into_sea_water: -fw``. Recipes that don't compile are left out
+    (``check_model`` reports them)."""
     found = found or Plugins.installed()
     lines = []
     for branded in sorted(recipes):
@@ -138,6 +163,8 @@ def sign_review(
             continue
         if spec.positive:
             lines.append(f"{branded}: positive {spec.positive}: {recipes[branded]}")
+        elif _fixes_sign(spec.standard_name):
+            lines.append(f"{branded}: {spec.standard_name}: {recipes[branded]}")
     return lines
 
 
