@@ -34,7 +34,7 @@ branding) can also be for `nh`, `sh`, `ata` or `grl`, if the model wrote that nu
 | Piece | Written | Rule |
 |---|---|---|
 | variable | `NPPn` | a key of `variables` in the [model description](model-description.md) |
-| variable from one stream | `` `NPPn@fesom_day` `` | always in backticks; only for a variable in several streams |
+| variable from one stream | `` `NPPn@fesom_day` `` | always in backticks; needed only for a variable in several streams |
 | grid field | `cell_area` | one of the grid's `fields`, usable alone or with variables on that grid |
 | name that isn't a plain word | `` `2t` `` | in backticks |
 | number | `12.01`, `1e-3` | has no units |

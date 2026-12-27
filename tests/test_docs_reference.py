@@ -108,7 +108,7 @@ def test_model_description_keys():
 
 def test_model_description_example_loads():
     described = ModelDescription.from_mapping(yaml.safe_load(example("model-description")))
-    assert described.inputs() == ["sst"]
+    assert described.inputs() == ["sst", "sst@ocean_mon"]
 
 
 def test_operations():

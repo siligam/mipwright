@@ -91,7 +91,8 @@ def evaluate(
 ) -> xr.Dataset:
     """The recipe's result on canonical ``data``, as a canonical dataset whose one data
     variable is ``name``. Coordinates and support variables (bounds, cell corners) are
-    kept; a recipe with ``time_mean`` gets the time bounds of the output ``frequency``.
+    kept, those of the levels only if the result has levels; a recipe with ``time_mean`` gets the
+    time bounds of the output ``frequency``.
     ``known``: its ``time_periods``, when they are worked out already."""
     canonical.require(data, "the reader")
     units = derive_units(recipe, {n: data[n].attrs["units"] for n in recipe.inputs}, operations)
@@ -117,7 +118,13 @@ def evaluate(
             dims=(canonical.TIME, canonical.BOUND),
             coords={canonical.TIME: value[canonical.TIME]},
         )
-    return xr.Dataset({name: value, **support})
+    out = xr.Dataset({name: value, **support})
+    if canonical.LEVEL in out.dims:
+        return out
+    # a term of the levels' formula can be one number, whose dimensions fit any result; the result
+    # itself can be a term too, such as the surface pressure
+    of_levels = [v for v in canonical.support(out) if v.startswith("level_") and v != name]
+    return out.drop_vars(of_levels)
 
 
 def _name(node: ast.Name, recipe: Recipe) -> str:

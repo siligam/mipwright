@@ -10,6 +10,7 @@ import pytest
 import xarray as xr
 from helpers import canonical_data
 
+from mipwright import interactive
 from mipwright.errors import MipwrightError
 from mipwright.model import ModelDescription
 from mipwright.provenance import model_facts
@@ -95,6 +96,29 @@ def test_the_limit_can_be_an_upper_one_and_the_mask_without_time(tmp_path):
     masks = {"land": {"variable": "soil", "below": 3}}
     x = read(tmp_path, Reader(monthly=False), masks=masks)["runoff"]
     assert (np.isfinite(x.values[1]) == (SOIL < 3)).all()
+
+
+@pytest.mark.parametrize("streams", [["s"], ["s", "daily"]])
+def test_the_mask_can_name_the_stream_of_its_variable(tmp_path, streams):
+    given = describe({"land": {"variable": "soil@s", "above": 0}}, soil={"streams": streams})
+    given["streams"]["daily"] = {"grid": "g", "files": "{variable}_day_{year}", "frequency": "day"}
+    model = ModelDescription.from_mapping(given)
+    found = replace(Plugins.installed(), readers={"toy": Reader()})
+    need = needs({OUT: "runoff"}, model, found, OUT)
+    [soil] = need.masks["land"].variables
+    assert (soil.name, soil.in_file, soil.stream) == ("soil@s", "soil", "s")
+
+
+def test_the_workbench_refuses_data_that_nobody_masked(monkeypatch):
+    model = ModelDescription.from_mapping(describe())
+    found = replace(Plugins.installed(), readers={"toy": Reader()})
+    monkeypatch.setattr(interactive.Plugins, "installed", lambda: found)
+    monkeypatch.setattr(interactive, "model_with_grids", lambda *_: model)
+    bench = interactive.Workbench("toy", {OUT: "runoff"})
+    data = canonical_data().rename(x="runoff")
+    for step in (lambda: bench.read(OUT), lambda: bench.make(OUT, data)):
+        with pytest.raises(MipwrightError, match=r"have a mask \(land\)"):
+            step()
 
 
 def test_missing_means_does_not_fill_the_outside(tmp_path):

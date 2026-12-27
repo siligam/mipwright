@@ -157,12 +157,7 @@ class Workbench:
                 f"{branded}: its levels need {', '.join(need.terms)} as well, which has time steps "
                 "of its own; Workbench can't do that yet, mipwright run can",
             )
-        if need.masks:
-            raise MipwrightError(
-                "recipe",
-                f"{branded}: its inputs have a mask ({', '.join(need.masks)}), which is made from "
-                "files of its own; Workbench can't do that yet, mipwright run can",
-            )
+        _refuse_masks(need)
         paths = [Path(f) for f in files]
         if need.variables and not paths:
             raise MipwrightError("model", f"{branded}: no files given")
@@ -174,6 +169,7 @@ class Workbench:
         """The recipe's result on ``data``, one variable, still canonical and lazy. Before that, the
         time and units stages; what ``run`` would warn about is a Python warning."""
         need = self._needs(branded)
+        _refuse_masks(need)
         absent = sorted(set(need.recipe.inputs) - {str(n) for n in data.variables})
         if absent:
             raise MipwrightError(
@@ -193,6 +189,17 @@ class Workbench:
         if branded not in self.recipes:
             raise MipwrightError("recipe", f"no recipe for {branded}")
         return needs(self.recipes, self.model, self._found, branded)
+
+
+def _refuse_masks(need: Needs) -> None:
+    """Refuse an output whose inputs have a mask: nothing here applies it, so what the model wrote
+    outside it would pass as data."""
+    if need.masks:
+        raise MipwrightError(
+            "recipe",
+            f"{need.branded}: its inputs have a mask ({', '.join(need.masks)}), which is made from "
+            "files of its own; Workbench can't do that yet, mipwright run can",
+        )
 
 
 def _failed(ds: xr.Dataset, spec: VariableSpec, found: Plugins) -> tuple[str, ...]:
