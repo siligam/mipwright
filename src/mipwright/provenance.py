@@ -13,11 +13,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from mipwright import __version__, fingerprint, plugins
+from mipwright import __version__, fingerprint, mip, plugins
 from mipwright.errors import MipwrightError
 from mipwright.model import ModelDescription
 from mipwright.runfile import RunFile
-from mipwright.spec import tables, vocab
 from mipwright.stages import Needs, Plugins, files_read
 
 
@@ -28,27 +27,25 @@ def cmip_versions() -> dict[str, str | bool]:
     >>> cmip_versions()["tables"]
     'DR-1.2.2.6-v1.0.1'
     """
-    used = {"tables": tables.version(), **vocab.versions()}
-    tested = {
-        "tables": tables.TAG,
-        "vocabulary": vocab.DB_VERSION,
-        "universe": vocab.UNIVERSE_VERSION,
-    }
-    return {**used, "tested": used == tested}
+    profile = mip.active()
+    used = profile.versions()
+    return {"era": profile.era, **used, "tested": used == profile.tested()}
 
 
 def untested() -> str | None:
     """What to say when the versions in use aren't the ones this mipwright was tested with."""
-    used = cmip_versions()
+    used, tested = mip.active().versions(), mip.active().tested()
     notes = []
-    if used["tables"] != tables.TAG:
+    if used["tables"] != tested["tables"]:
         notes.append(
-            f"tables {used['tables']} are not the ones this mipwright was tested with, {tables.TAG}"
+            f"tables {used['tables']} are not the ones this mipwright was tested with, "
+            f"{tested['tables']}"
         )
-    if (used["vocabulary"], used["universe"]) != (vocab.DB_VERSION, vocab.UNIVERSE_VERSION):
+    rest = ("vocabulary", "universe")
+    if any(used.get(k) != tested.get(k) for k in rest):
         notes.append(
             f"vocabulary {used['vocabulary']} (universe {used['universe']}) is not the one this "
-            f"mipwright was tested with, {vocab.DB_VERSION} (universe {vocab.UNIVERSE_VERSION})"
+            f"mipwright was tested with, {tested['vocabulary']} (universe {tested['universe']})"
         )
     return "; ".join(notes) or None
 

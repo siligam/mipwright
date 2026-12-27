@@ -280,7 +280,7 @@ def test_outputs_with_the_same_words_but_another_recipe_are_apart():
 
 
 def test_an_output_cmip_does_not_describe_stays_on_the_list(monkeypatch):
-    monkeypatch.setattr("mipwright.spec.compile.description", lambda compound: None)
+    monkeypatch.setattr("mipwright.mips.cmip7.tables.description", lambda compound: None)
     (tas,) = definitions({"atmos.tas.tavg-h2m-hxy-u.mon.glb": "t"})
     assert "Near-Surface Air Temperature: (CMIP has no description)" in tas
 
@@ -294,7 +294,7 @@ def test_a_recipe_that_does_not_compile_is_left_to_check_model():
 def test_the_same_words_spaced_differently_are_the_same(monkeypatch):
     spaced = {"glb": "a mean.  Of t", "30S-90S": "a mean. Of t"}
     monkeypatch.setattr(
-        "mipwright.spec.compile.description", lambda compound: spaced[compound.split(".")[-1]]
+        "mipwright.mips.cmip7.tables.description", lambda compound: spaced[compound.split(".")[-1]]
     )
     name = "atmos.tas.tavg-h2m-hxy-u.mon"
     (tas,) = definitions({f"{name}.glb": "t", f"{name}.30S-90S": "t"})

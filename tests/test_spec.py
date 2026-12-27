@@ -5,8 +5,8 @@ from importlib.resources import files
 import pytest
 
 from mipwright.errors import MipwrightError
-from mipwright.spec import tables, vocab
-from mipwright.spec.compile import compile_variable
+from mipwright.mip import compile_variable
+from mipwright.mips.cmip7 import tables, vocab
 
 # Stand-ins for the kinds' claims; the real ones come with the kind modules.
 CLAIMS = {
@@ -34,7 +34,7 @@ def spec(branded):
 
 @pytest.mark.parametrize("name", sorted(CHECKSUMS))
 def test_vendored_tables_are_unchanged(name):
-    data = files("mipwright.spec").joinpath("data", name).read_bytes()
+    data = files("mipwright.mips.cmip7").joinpath("data", name).read_bytes()
     assert hashlib.sha256(data).hexdigest() == CHECKSUMS[name]
 
 

@@ -37,13 +37,12 @@ from typing import Any, Literal
 
 import xarray as xr
 
-from mipwright import canonical
+from mipwright import canonical, mip
 from mipwright.errors import MipwrightError, reported
 from mipwright.finish import Finished
 from mipwright.provenance import cmip_versions, untested
 from mipwright.runfile import RunFile
 from mipwright.schedule import Lanes
-from mipwright.spec import vocab
 from mipwright.stages import (
     LevelTerm,
     Needs,
@@ -68,10 +67,7 @@ from mipwright.timemethod import assumption
 from mipwright.units import to_cf
 from mipwright.workers import PROCESS_MEMORY, how_many, killed_twice, new_worker, tried_again
 from mipwright.write import (
-    TRACKING_PREFIX,
-    global_attributes,
     overlapping,
-    path,
     split,
 )
 
@@ -368,17 +364,17 @@ def _identity(runfile: RunFile, need: Needs, spec: Any) -> None:
     grid = grid_identity(need.grid, spec)
     problems = []
     try:
-        path(spec, runfile.identity, grid, time_range=None, version=runfile.version)
+        mip.active().path(spec, runfile.identity, grid, time_range=None, version=runfile.version)
     except MipwrightError as err:
         problems += [err.message, *err.problems]
-    attrs = global_attributes(
+    attrs = mip.active().global_attributes(
         spec,
         runfile.identity,
         grid,
-        tracking_id=TRACKING_PREFIX + "00000000-0000-0000-0000-000000000000",
+        tracking_id=mip.active().tracking_prefix + "00000000-0000-0000-0000-000000000000",
         creation_date=datetime.now(UTC),
     )
-    problems += vocab.attribute_problems(attrs)
+    problems += mip.active().attribute_problems(attrs)
     if problems:
         raise MipwrightError(
             "edge", f"{need.branded}: file name and global attributes", tuple(problems)

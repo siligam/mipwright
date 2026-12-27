@@ -19,11 +19,11 @@ from typing import Any, Literal
 
 import xarray as xr
 
-from mipwright import canonical
+from mipwright import canonical, mip
 from mipwright.errors import MipwrightError
 from mipwright.finish import check, finish
 from mipwright.recipe.evaluate import evaluate
-from mipwright.spec import VariableSpec, tables
+from mipwright.spec import VariableSpec
 from mipwright.stages import (
     Needs,
     Plugins,
@@ -221,8 +221,9 @@ def _spec(found: Plugins, branded: str, layout: str, ds: xr.Dataset) -> Variable
     """What CMIP asks for, without a model. Its grid would say which axis a generic level
     (``olevel``) is. Here it is the only one that a kind can write, and the kind refuses levels of
     another sort. With several, it is left open, and the spec says so."""
-    parts = branded.split(".")
-    asked = tables.variable_entry(parts[0], "_".join(parts[1:3])) if len(parts) == 5 else {}
+    profile = mip.active()
+    asked = profile.entry(profile.parse(branded))
+    tables = profile.tables
     levels = {}
     for generic in asked.get("dimensions", ()):
         able = [

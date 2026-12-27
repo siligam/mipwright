@@ -8,7 +8,7 @@ from mipwright import plugins
 from mipwright.errors import MipwrightError
 from mipwright.finish import check, finish
 from mipwright.kinds import AxisKind
-from mipwright.spec.compile import compile_variable
+from mipwright.mip import compile_variable
 
 KINDS = {n: cast(AxisKind, k) for n, k in plugins.load("mipwright.kinds").items()}
 CLAIMS = {name: kind.claims for name, kind in KINDS.items()}

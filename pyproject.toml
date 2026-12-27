@@ -5,7 +5,7 @@ description = "mipwright: CMORization where models plug in as data and every out
 readme = "README.md"
 requires-python = ">=3.14"
 license = "MIT"
-license-files = ["LICENSE", "src/mipwright/spec/data/LICENSE"]
+license-files = ["LICENSE", "src/mipwright/mips/cmip7/data/LICENSE"]
 dependencies = [
     "cyclopts>=5.10.0",
     "dask>=2026.11.0",
@@ -44,6 +44,9 @@ docs = [
 
 [project.scripts]
 mipwright = "mipwright.cli:main"
+
+[project.entry-points."mipwright.mips"]
+cmip7 = "mipwright.mips.cmip7.profile:PROFILE"
 
 [project.entry-points."mipwright.grids"]
 in_file = "mipwright.model:IN_FILE"

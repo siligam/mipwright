@@ -8,9 +8,9 @@ from concurrent.futures import ProcessPoolExecutor
 from multiprocessing import get_context
 from typing import Literal
 
+from mipwright import mip
 from mipwright.errors import MipwrightError
 from mipwright.resources import cores, free_memory
-from mipwright.spec import tables, vocab
 from mipwright.stages import Plugins
 
 
@@ -62,13 +62,13 @@ def new_worker() -> ProcessPoolExecutor:
         1,
         mp_context=get_context("spawn"),
         initializer=_use_versions,
-        initargs=(tables.version(), vocab.versions()["vocabulary"]),
+        initargs=(mip.active().era, mip.active().chosen()),
     )
 
 
-def _use_versions(tag: str, vocabulary: str) -> None:
-    tables.use(tag)
-    vocab.use(vocabulary)
+def _use_versions(era: str, versions: dict[str, str]) -> None:
+    if problems := mip.use(era).choose(versions):
+        raise MipwrightError("spec", f"can't use {era} as the run does", tuple(problems))
 
 
 def tried_again(name: str) -> str:

@@ -29,10 +29,10 @@ from mipwright import canonical, plugins
 from mipwright.errors import MipwrightError
 from mipwright.finish import finish
 from mipwright.kinds import AxisKind
+from mipwright.mip import compile_variable
 from mipwright.model import ModelVariable
 from mipwright.recipe import Operation, parse
 from mipwright.recipe.evaluate import derive_units, evaluate
-from mipwright.spec.compile import compile_variable
 from mipwright.units import Correction, conversion, to_cf
 
 MODEL = awiesm3.model()

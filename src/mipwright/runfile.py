@@ -32,9 +32,9 @@ from typing import Any
 
 import yaml
 
+from mipwright import mip
 from mipwright.errors import MipwrightError
-from mipwright.spec import tables, vocab
-from mipwright.write import Identity
+from mipwright.mip import Identity
 
 
 @dataclass(frozen=True)
@@ -204,38 +204,16 @@ def _repeated(names: Sequence[Any]) -> list[str]:
 
 
 def _use_cmip(cmip: Any) -> list[str]:
-    """Use the versions a run file's ``cmip`` names, or the tested ones; the problems if that
-    can't be done, and then nothing is chosen."""
+    """Use the era and the versions a run file's ``cmip`` names, or the tested ones; the problems
+    if that can't be done, and then nothing is chosen."""
     cmip = {} if cmip is None else cmip
     if not isinstance(cmip, Mapping):
-        return [f"cmip: {cmip!r}, expected a mapping (tables, vocabulary)"]
-    known = ("tables", "vocabulary")
-    problems = [
-        f"cmip.{k}: unknown key (known: {', '.join(known)})"
-        for k in sorted(map(str, cmip))
-        if k not in known
-    ]
-    chosen: list[tuple[Any, str]] = []
-    for key, source, default, fixed in (
-        ("tables", tables, tables.TAG, tables.FIXED_TAG),
-        ("vocabulary", vocab, vocab.DB_VERSION, vocab.FIXED_VERSION),
-    ):
-        version = cmip.get(key, default)
-        if not isinstance(version, str) or not fixed.fullmatch(version):
-            problems.append(
-                f"cmip.{key}: {version!r} is not a fixed version like {default}; mipwright "
-                "versions update writes the newest versions' numbers into the run file"
-            )
-            continue
-        try:
-            source.find(version)
-        except MipwrightError as err:
-            problems.append(f"cmip.{key}: {err.message}")
-        chosen.append((source, version))
-    if not problems:
-        for source, version in chosen:
-            source.use(version)
-    return problems
+        return [f"cmip: {cmip!r}, expected a mapping (era, tables, vocabulary)"]
+    try:
+        profile = mip.use(str(cmip.get("era", mip.DEFAULT)))
+    except MipwrightError as err:
+        return [f"cmip.era: {err.message}"]
+    return profile.choose({k: v for k, v in cmip.items() if k != "era"})
 
 
 def records_folder(runfile: RunFile) -> Path:

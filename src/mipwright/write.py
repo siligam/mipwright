@@ -22,10 +22,8 @@ import re
 import uuid
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
-from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from itertools import pairwise
-from math import isfinite
 from pathlib import Path
 from typing import Any
 
@@ -34,13 +32,13 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
+from mipwright import mip
 from mipwright.errors import MipwrightError
 from mipwright.finish import check
 from mipwright.kinds import AxisKind
-from mipwright.spec import VariableSpec, tables, vocab
+from mipwright.mip import GridIdentity, Identity
+from mipwright.spec import VariableSpec
 
-MIP_ERA = "CMIP7"
-TRACKING_PREFIX = "hdl:21.14107/"
 COMPLEVEL = 1
 MIN_CHUNK_BYTES = 4 * 1024 * 1024
 MAX_CHUNKS = 64
@@ -54,9 +52,6 @@ YEARS_PER_FILE = (100, 50, 20, 10, 5, 2, 1)
 # Dates of a written file, read back: numpy's usual nanoseconds end in the year 2262.
 _DATES = xr.coders.CFDatetimeCoder(time_unit="us")
 _NO_HARD_LINKS = {errno.EPERM, errno.ENOTSUP, errno.EOPNOTSUPP, errno.ENOSYS}
-# The vocabulary's pattern, in its parts: an initialization may be a year and month (i196011a).
-# ASCII digits only and no line end, because the label is part of the folder and file names.
-_VARIANT = re.compile(r"(r[0-9]+)(i(?:[0-9]{6}[abcde]?|[0-9]+))(p[0-9]+)(f[0-9]+)")
 _MINUTE = "{:04d}{:02d}{:02d}{:02d}{:02d}"
 _TIME_RANGE = {
     "yr": "{:04d}",
@@ -71,168 +66,6 @@ _TIME_RANGE = {
 _FILE_RANGE = re.compile(r"(?P<output>.+)_(?P<first>\d+)-(?P<last>\d+)\.nc")
 """A file name with its time range: both ends have the same digits for one frequency, so they
 compare as text."""
-
-
-@dataclass(frozen=True)
-class Parent:
-    """The parent run. ``activity_id``, ``experiment_id`` and ``mip_era`` come from the
-    vocabulary (the experiment's parent), the rest from the run file."""
-
-    activity_id: str
-    experiment_id: str
-    mip_era: str
-    source_id: str
-    variant_label: str
-    time_units: str
-    branch_time_in_parent: float
-    branch_time_in_child: float
-
-
-@dataclass(frozen=True)
-class Identity:
-    """Who made the data and in which run: the same for every file of a run."""
-
-    activity_id: str
-    institution_id: str
-    source_id: str
-    experiment_id: str
-    variant_label: str
-    license_id: str
-    parent: Parent | None = None
-
-    @classmethod
-    def from_mapping(cls, data: Mapping[str, Any]) -> Identity:
-        """From the run file's ``identity`` section; every problem at once, checked against the
-        CMIP7 vocabularies."""
-        fields = (
-            "activity_id",
-            "institution_id",
-            "source_id",
-            "experiment_id",
-            "variant_label",
-            "license_id",
-        )
-        collections = (
-            "activity",
-            "institution",
-            "source",
-            "experiment",
-            "variant_label",
-            "license",
-        )
-        problems = [
-            f"identity.{k}: unknown key"
-            for k in sorted(data, key=str)
-            if k not in (*fields, "parent", "nominal_resolution")
-        ]
-        if "nominal_resolution" in data:
-            problems.append(
-                "identity.nominal_resolution: belongs to each grid; say it in the model "
-                "description (grids.<name>.nominal_resolution) and remove it here"
-            )
-        got: dict[str, str] = {}
-        for key, collection in zip(fields, collections, strict=True):
-            if key not in data:
-                problems.append(f"identity.{key}: missing")
-                continue
-            got[key] = str(data[key])
-            if collection == "variant_label":
-                if not _VARIANT.fullmatch(got[key]):
-                    problems.append(f"identity.{key}: {got[key]!r} is not r<n>i<n>p<n>f<n>")
-            else:
-                problems += vocab.check(collection, got[key], f"identity.{key}")
-        if "activity_id" in got and "experiment_id" in got:
-            activity = vocab.activity(got["experiment_id"])
-            known = got["activity_id"] in vocab.terms("activity")
-            if known and activity is not None and got["activity_id"] != activity:
-                problems.append(
-                    f"identity.activity_id: {got['experiment_id']} belongs to {activity}, "
-                    f"not {got['activity_id']}"
-                )
-        parent = None
-        expected = vocab.parent(got["experiment_id"]) if "experiment_id" in got else None
-        given = data.get("parent")
-        experiments = vocab.terms("experiment")
-        if expected is not None and not isinstance(given, Mapping):
-            problems.append(
-                f"identity.parent: {got['experiment_id']} has a parent "
-                f"({expected[1]}); describe the branch"
-            )
-        elif expected is None and given is not None and got.get("experiment_id") in experiments:
-            problems.append(
-                f"identity.parent: {got['experiment_id']} has no parent in CMIP7; remove it"
-            )
-        elif expected is not None and isinstance(given, Mapping):
-            need = ("variant_label", "time_units", "branch_time_in_parent", "branch_time_in_child")
-            problems += [f"identity.parent.{k}: missing" for k in need if k not in given]
-            problems += _parent_problems(given, (*need, "source_id"))
-            if not problems:
-                parent = Parent(
-                    activity_id=expected[0],
-                    experiment_id=expected[1],
-                    mip_era=expected[2],
-                    source_id=str(given.get("source_id", got.get("source_id", ""))),
-                    variant_label=str(given["variant_label"]),
-                    time_units=str(given["time_units"]),
-                    branch_time_in_parent=float(given["branch_time_in_parent"]),
-                    branch_time_in_child=float(given["branch_time_in_child"]),
-                )
-        if problems:
-            raise MipwrightError("edge", "run identity: problems", tuple(problems))
-        return cls(**got, parent=parent)
-
-
-def _parent_problems(given: Mapping[str, Any], known: Sequence[str]) -> list[str]:
-    """What is wrong with the values under ``identity.parent``."""
-    where = "identity.parent"
-    problems = [f"{where}.{k}: unknown key" for k in sorted(given, key=str) if k not in known]
-    if "source_id" in given:
-        problems += vocab.check("source", str(given["source_id"]), f"{where}.source_id")
-    for key, attribute, like in (
-        ("variant_label", "parent_variant_label", "r<n>i<n>p<n>f<n>"),
-        ("time_units", "parent_time_units", "like days since 1850-01-01"),
-    ):
-        if key not in given:
-            continue
-        value = str(given[key])
-        fits = vocab.fits(attribute, value)
-        if key == "variant_label":  # the vocabulary's pattern lets a line end through
-            fits = fits and _VARIANT.fullmatch(value) is not None
-        if not fits:
-            problems.append(f"{where}.{key}: {given[key]!r} is not {like}")
-    for key in ("branch_time_in_parent", "branch_time_in_child"):
-        value = given.get(key, 0)
-        if isinstance(value, bool) or not isinstance(value, int | float) or not isfinite(value):
-            problems.append(f"{where}.{key}: {value!r} is not a number")
-    return problems
-
-
-@dataclass(frozen=True)
-class GridIdentity:
-    """What the files say about the grid: its CMIP7 label, the class of its cells' size
-    (``100 km``) and, optionally, a description."""
-
-    label: str
-    nominal_resolution: str
-    description: str | None = None
-
-
-ONE_CELL = {
-    "glb": "g010",
-    "nh": "g011",
-    "sh": "g012",
-    "30S-90S": "g015",
-    "grl": "g016",
-    "ata": "g017",
-}
-"""The grids with one cell, by region: the official checker asks for these (ADR 0050)."""
-
-
-def output_label(spec: VariableSpec, label: str) -> str:
-    """The grid label of an output made on the grid ``label``: the same, unless the output is one
-    number for its region (``hm`` in its branded name), which has a label of its own (ADR 0050)."""
-    parts = _parts(spec)
-    return ONE_CELL.get(parts["region"], label) if parts["horizontal"] == "hm" else label
 
 
 def time_range(ds: xr.Dataset, frequency: str) -> str | None:
@@ -312,118 +145,6 @@ def cut_as_one_run(files: Sequence[Path], name: str, frequency: str) -> bool:
     return _cuts(np.concatenate(years), step) == ends
 
 
-def _parts(spec: VariableSpec) -> dict[str, str]:
-    """The pieces of a branded name:
-    ``realm.variable.temporal-vertical-horizontal-area.frequency.region``."""
-    realm, _out, branding, _frequency, region = spec.name.split(".")
-    temporal, vertical, horizontal, area = branding.split("-")
-    return {
-        "realm": realm,
-        "branding": branding,
-        "temporal": temporal,
-        "vertical": vertical,
-        "horizontal": horizontal,
-        "area": area,
-        "region": region,
-    }
-
-
-def global_attributes(
-    spec: VariableSpec,
-    identity: Identity,
-    grid: GridIdentity,
-    *,
-    tracking_id: str,
-    creation_date: datetime,
-) -> dict[str, str | float]:
-    """The global attributes of one output file."""
-    parts = _parts(spec)
-    match = _VARIANT.fullmatch(identity.variant_label)
-    assert match is not None  # Identity checked it
-    r, i, p, f = match.groups()
-    header = tables.header(parts["realm"])
-    attrs: dict[str, str | float] = {
-        "Conventions": header["Conventions"],
-        "activity_id": identity.activity_id,
-        "area_label": parts["area"],
-        "branded_variable": f"{spec.out_name}_{parts['branding']}",
-        "branding_suffix": parts["branding"],
-        "creation_date": creation_date.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "data_specs_version": vocab.single("data_specs_version"),
-        "drs_specs": vocab.single("drs_specs"),
-        "experiment_id": identity.experiment_id,
-        "forcing_index": f,
-        "frequency": spec.frequency,
-        "grid_label": grid.label,
-        "horizontal_label": parts["horizontal"],
-        "initialization_index": i,
-        "institution_id": identity.institution_id,
-        "license_id": identity.license_id,
-        "mip_era": MIP_ERA,
-        "nominal_resolution": grid.nominal_resolution,
-        "physics_index": p,
-        "product": header["product"],
-        "realization_index": r,
-        "realm": spec.realm or parts["realm"],
-        "region": parts["region"],
-        "source_id": identity.source_id,
-        "temporal_label": parts["temporal"],
-        "tracking_id": tracking_id,
-        "variable_id": spec.out_name,
-        "variant_label": identity.variant_label,
-        "vertical_label": parts["vertical"],
-    }
-    if identity.parent is not None:
-        p_ = identity.parent
-        attrs |= {
-            "branch_time_in_child": p_.branch_time_in_child,
-            "branch_time_in_parent": p_.branch_time_in_parent,
-            "parent_activity_id": p_.activity_id,
-            "parent_experiment_id": p_.experiment_id,
-            "parent_mip_era": p_.mip_era,
-            "parent_source_id": p_.source_id,
-            "parent_time_units": p_.time_units,
-            "parent_variant_label": p_.variant_label,
-        }
-    if grid.description:
-        attrs["grid"] = grid.description
-    if spec.cell_measures:
-        # CF: variables named in cell_measures that are not in this file (areacella is
-        # published once per grid, not with every variable).
-        attrs["external_variables"] = " ".join(spec.cell_measures.split()[1::2])
-    return attrs
-
-
-def path(
-    spec: VariableSpec,
-    identity: Identity,
-    grid: GridIdentity,
-    *,
-    time_range: str | None,
-    version: str,
-) -> Path:
-    """Directory and file name by the CMIP7 DRS; ``version`` like ``v20261220``."""
-    parts = _parts(spec)
-    mapping = {
-        "drs_specs": vocab.single("drs_specs"),
-        "mip_era": MIP_ERA,
-        "activity": identity.activity_id,
-        "institution": identity.institution_id,
-        "source": identity.source_id,
-        "experiment": identity.experiment_id,
-        "variant_label": identity.variant_label,
-        "region": parts["region"],
-        "frequency": spec.frequency,
-        "variable": spec.out_name,
-        "branding_suffix": parts["branding"],
-        "grid_label": grid.label,
-        "directory_date": version,
-    }
-    directory = vocab.drs("directory", mapping)
-    name = vocab.drs("file_name", mapping | ({"time_range": time_range} if time_range else {}))
-    return Path(directory) / name
-
-
 def chunks(shape: tuple[int, ...], itemsize: int) -> tuple[int, ...]:
     """Whole time steps per chunk, at least ``MIN_CHUNK_BYTES`` uncompressed (or all of them),
     and at most ``MAX_CHUNKS`` chunks.
@@ -471,7 +192,7 @@ def chunks(shape: tuple[int, ...], itemsize: int) -> tuple[int, ...]:
 
 def new_tracking_id() -> str:
     """An ID for one file, as CMIP7 wants it: a Handle nobody else has."""
-    return TRACKING_PREFIX + str(uuid.uuid4())
+    return mip.active().tracking_prefix + str(uuid.uuid4())
 
 
 def write(
@@ -492,14 +213,16 @@ def write(
     ``tracking_id``: the file's ID, for a caller that keeps it (default: a new one).
     ``watch`` gets the variable as it goes into the file and gives it back unchanged
     (``mipwright.summary``)."""
-    target = Path(root) / path(
+    target = Path(root) / mip.active().path(
         spec, identity, grid, time_range=time_range(ds, spec.frequency), version=version
     )
     require_free(target, overwrite=overwrite)
-    if wrong := vocab.check("nominal_resolution", grid.nominal_resolution, f"grid {grid.label}"):
+    if wrong := mip.active().vocabulary.check(
+        "nominal_resolution", grid.nominal_resolution, f"grid {grid.label}"
+    ):
         raise MipwrightError("edge", wrong[0])  # before anything is computed
     out = ds.copy()
-    out.attrs = global_attributes(
+    out.attrs = mip.active().global_attributes(
         spec,
         identity,
         grid,
@@ -573,8 +296,8 @@ def changed_attributes(
 ) -> list[str]:
     """What the written ``file`` says about itself that ``write`` would now say otherwise, apart
     from its own id and date."""
-    now = global_attributes(
-        spec, identity, grid, tracking_id=TRACKING_PREFIX, creation_date=datetime.now(UTC)
+    now = mip.active().global_attributes(
+        spec, identity, grid, tracking_id=new_tracking_id(), creation_date=datetime.now(UTC)
     )
     with xr.open_dataset(file, engine="netcdf4", decode_times=False) as ds:
         then = {k: v.item() if isinstance(v, np.generic) else v for k, v in ds.attrs.items()}
@@ -727,5 +450,5 @@ def file_problems(file: Path, spec: VariableSpec, kinds: Mapping[str, AxisKind])
                 f"file.chunks: {spec.out_name} chunks {sizes} are under {MIN_CHUNK_BYTES} B "
                 "and not the whole variable"
             )
-        found += [f"global attributes: {p}" for p in vocab.attribute_problems(ds.attrs)]
+        found += [f"global attributes: {p}" for p in mip.active().attribute_problems(ds.attrs)]
     return found

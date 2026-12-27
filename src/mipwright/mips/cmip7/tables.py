@@ -1,8 +1,8 @@
 """The CMIP7 CMOR tables and the data request's descriptions.
 
 A process uses one version of them: the one a run file names (``use``), else the one in the
-package, which this mipwright was tested with (``TAG``; ``spec/data/``, sources and checksums
-in its README). Others are installed next to the vocabularies by ``spec/tables_install.py``
+package, which this mipwright was tested with (``TAG``; ``mips/cmip7/data/``, sources and checksums
+in its README). Others are installed next to the vocabularies by ``mips/cmip7/tables_install.py``
 and read only if they are still what was installed (ADR 0024). The descriptions are always
 installed, those for the packaged tables too: the data request states no licence, so mipwright
 doesn't pass them on.
@@ -32,13 +32,13 @@ from pathlib import Path
 from typing import Any
 
 from mipwright.errors import MipwrightError
-from mipwright.spec import vocab
+from mipwright.mips.cmip7 import vocab
 
 TAG = "DR-1.2.2.6-v1.0.1"
 FIXED_TAG = re.compile(r"DR-(\d+(?:\.\d+)+)-v\d+(?:\.\d+)+")
 """A release of the tables; the group is the data request they were made from."""
 
-PACKAGED = files(__package__ or "mipwright.spec").joinpath("data")
+PACKAGED = files(__package__ or "mipwright.mips.cmip7").joinpath("data")
 DESCRIPTIONS = "dreq_descriptions.json"
 DESCRIPTIONS_SHA256 = "2be7c526d1d6d0a525daae72f9e4957d311a420cc34450f3f0980fc3114b57a9"
 """The descriptions for ``TAG``, as ``tables_install.descriptions`` makes them."""
@@ -247,7 +247,8 @@ def _realm(realm: str) -> str:
     if realm not in realms():
         raise MipwrightError(
             "spec",
-            f"no vendored table {realm!r}; vendored: {', '.join(realms())} (spec/data/README.md)",
+            f"no vendored table {realm!r}; vendored: {', '.join(realms())} "
+            "(mips/cmip7/data/README.md)",
         )
     return realm
 

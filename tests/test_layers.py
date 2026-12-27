@@ -21,14 +21,17 @@ ALLOWED: dict[str, set[str]] = {
     "canonical": {"errors"},
     "region": {"errors", "findings"},
     "spec": {"errors", "findings", "region", "units"},
+    "mip": {"errors", "plugins", "spec"},
+    "mips": {"errors", "mip", "spec"},  # one package per era; nothing imports them
     "model": {"errors", "canonical", "region", "timemethod", "units"},
     "recipe": {"errors", "canonical", "units"},
     "kinds": {"errors", "findings", "canonical", "spec", "units"},
     "finish": {"errors", "findings", "canonical", "region", "spec", "kinds", "units"},
-    "write": {"errors", "finish", "kinds", "spec"},
+    "write": {"errors", "finish", "kinds", "mip", "spec"},
     "plugins": {"errors"},
-    "runfile": {"errors", "spec", "write"},
+    "runfile": {"errors", "mip"},
     "stages": {
+        "mip",
         "canonical",
         "errors",
         "finish",
@@ -44,6 +47,7 @@ ALLOWED: dict[str, set[str]] = {
         "write",
     },
     "provenance": {
+        "mip",
         "__init__",
         "errors",
         "fingerprint",
@@ -53,7 +57,7 @@ ALLOWED: dict[str, set[str]] = {
         "spec",
         "stages",
     },
-    "workers": {"errors", "resources", "spec", "stages"},
+    "workers": {"errors", "mip", "resources", "stages"},
     "run": {
         "__init__",
         "errors",
@@ -72,6 +76,7 @@ ALLOWED: dict[str, set[str]] = {
         "write",
     },
     "diagnose": {
+        "mip",
         "canonical",
         "errors",
         "finish",
@@ -85,15 +90,25 @@ ALLOWED: dict[str, set[str]] = {
         "workers",
         "write",
     },
-    "explain": {"errors", "model", "runfile", "spec", "stages"},
-    "interactive": {"canonical", "errors", "finish", "recipe", "spec", "stages"},
-    "status": {"errors", "history", "provenance", "runfile", "stages", "write"},
+    "explain": {"mip", "model", "runfile", "stages"},
+    "interactive": {"canonical", "errors", "finish", "mip", "recipe", "spec", "stages"},
+    "status": {"errors", "history", "mip", "provenance", "runfile", "stages", "write"},
     "compare": {"errors", "provenance", "summary"},
     "crosscheck": {"compare", "errors", "schedule", "workers"},
     "record": {"errors"},
-    "conformance": {"canonical", "errors", "findings", "model", "stages", "timemethod", "units"},
-    "versions": {"errors", "spec"},
+    "conformance": {
+        "canonical",
+        "errors",
+        "findings",
+        "mip",
+        "model",
+        "stages",
+        "timemethod",
+        "units",
+    },
+    "versions": {"errors", "mip"},
     "cli": {
+        "mip",
         "__init__",
         "compare",
         "crosscheck",
@@ -162,3 +177,8 @@ def test_recipes_dont_know_the_spec():
     """Recipes are science on canonical data; what CMIP wants is finishing's business."""
     assert "spec" not in ALLOWED["recipe"]
     assert "kinds" not in ALLOWED["recipe"]
+
+
+def test_core_names_no_mip_era():
+    """What one era decides is in its profile, found through its entry point (ADR 0061)."""
+    assert {_layer(p) for p in MODULES if "mips" in _imports(p)} <= {"mips"}

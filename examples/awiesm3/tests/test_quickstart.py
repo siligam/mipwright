@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from mipwright.cli import main
-from mipwright.spec import vocab
+from mipwright.mips.cmip7 import vocab
 
 FULL_SIZE = True  # the grids have as many cells as their labels say (conftest.py)
 ROOT = Path(__file__).parents[3]

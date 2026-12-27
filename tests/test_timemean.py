@@ -13,10 +13,10 @@ from mipwright import plugins
 from mipwright.errors import MipwrightError
 from mipwright.finish import finish
 from mipwright.kinds import AxisKind
+from mipwright.mip import compile_variable
 from mipwright.recipe import Operation, parse
 from mipwright.recipe.evaluate import evaluate
 from mipwright.recipe.timemean import _equal_steps, _mean_per_period, extreme, mean, periods
-from mipwright.spec.compile import compile_variable
 
 OPS = {n: cast(Operation, op) for n, op in plugins.load("mipwright.operations").items()}
 KINDS = {n: cast(AxisKind, k) for n, k in plugins.load("mipwright.kinds").items()}

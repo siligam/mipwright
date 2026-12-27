@@ -27,6 +27,7 @@ def test_plugins_lists_every_group(capsys):
     assert main(["plugins"]) == 0
     out = capsys.readouterr().out.splitlines()
     assert [line.split(":")[0] for line in out] == [
+        "mipwright.mips",
         "mipwright.models",
         "mipwright.readers",
         "mipwright.grids",

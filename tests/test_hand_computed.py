@@ -14,7 +14,7 @@ from mipwright.finish import finish
 from mipwright.kinds import AxisKind
 from mipwright.kinds.regular_xy import edges
 from mipwright.kinds.unstructured_xy import around
-from mipwright.spec.compile import compile_variable
+from mipwright.mip import compile_variable
 
 KINDS = {n: cast(AxisKind, k) for n, k in plugins.load("mipwright.kinds").items()}
 CLAIMS = {name: kind.claims for name, kind in KINDS.items()}

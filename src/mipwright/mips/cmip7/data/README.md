@@ -16,7 +16,7 @@ From [WCRP-CMIP/cmip7-cmor-tables](https://github.com/WCRP-CMIP/cmip7-cmor-table
 
 Only the realms the work so far needs are here. To add one, copy `tables/CMIP7_<realm>.json`
 from the same tag and add its checksum here and in `tests/test_spec.py`. To move to a new tag,
-replace all files together and update `TAG` in `spec/tables.py`.
+replace all files together and update `TAG` in `mips/cmip7/tables.py`.
 
 A run file can name another release (`cmip.tables`, ADR 0024). `mipwright versions install <tag>`
 puts it next to the vocabularies, not here.
@@ -33,5 +33,5 @@ Such a file, `dreq_descriptions.json`, can be made from the `Description` of eve
 It is not in this folder, because that repository states no licence. `mipwright versions install`
 downloads the data request tag `v1.2.2.6` from its source and makes the file on your machine. Only
 whitespace and the Markdown escapes `\_` and `\*` are stripped. The result must have the checksum
-`DESCRIPTIONS_SHA256` in `spec/tables.py`. When you change `TAG`, run the command: its error names
+`DESCRIPTIONS_SHA256` in `mips/cmip7/tables.py`. When you change `TAG`, run the command: its error names
 the new checksum.

@@ -42,20 +42,10 @@ REGIONS = (GLOBAL, *BANDS, *NOT_YET)
 CHECK = "region"
 
 
-def is_one_number(branded: str) -> bool:
-    """Whether the output is one number for its whole region: ``hm`` in its branded name.
-
-    >>> is_one_number("seaIce.siarea.tavg-u-hm-u.mon.nh"), is_one_number("out")
-    (True, False)
-    """
-    parts = branded.split(".")
-    return len(parts) == 5 and parts[2].split("-")[2:3] == ["hm"]
-
-
 def problem(region: str, *, has_plane: bool, one_number: bool = False) -> str | None:
     """Why ``region`` can't be written for an output, or None if it can. ``has_plane``: the
     output has a horizontal plane to cut (not a scalar or a zonal mean). ``one_number``: it is a
-    single number for the region (``is_one_number``), so nothing is cut.
+    single number for the region (``OutputName.one_number``), so nothing is cut.
 
     >>> problem("sh", has_plane=True)
     "region 'sh' is a hemisphere: CMIP7 uses it for hemisphere sums, which mipwright doesn't ..."

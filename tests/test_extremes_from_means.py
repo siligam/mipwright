@@ -11,11 +11,11 @@ import pytest
 import xarray as xr
 
 from mipwright.errors import MipwrightError
+from mipwright.mips.cmip7.profile import EXTREMES_OF_MEANS
+from mipwright.mips.cmip7.tables import _table, realms
 from mipwright.model import ModelVariable
 from mipwright.recipe import parse
 from mipwright.spec import VariableSpec
-from mipwright.spec.compile import EXTREMES_OF_MEANS
-from mipwright.spec.tables import _table, realms
 from mipwright.stages import Needs, Plugins, check_time
 
 FOUND = Plugins.installed()

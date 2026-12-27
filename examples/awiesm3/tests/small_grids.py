@@ -4,7 +4,7 @@
 import pytest
 
 from mipwright import workers
-from mipwright.spec import vocab
+from mipwright.mips.cmip7 import vocab
 
 _use_versions = workers._use_versions
 
@@ -13,8 +13,8 @@ def _any_number(label: str) -> None:
     """Every label as if registered without a number of cells."""
 
 
-def _worker(tag: str, vocabulary: str) -> None:
-    _use_versions(tag, vocabulary)
+def _worker(era: str, versions: dict[str, str]) -> None:
+    _use_versions(era, versions)
     pytest.MonkeyPatch().setattr(vocab, "cells", _any_number)  # until the process ends
 
 

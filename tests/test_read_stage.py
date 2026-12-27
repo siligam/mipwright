@@ -11,8 +11,8 @@ import xarray as xr
 from helpers import canonical_data
 
 from mipwright.errors import MipwrightError
+from mipwright.mips.cmip7 import vocab
 from mipwright.model import Geometry, ModelDescription
-from mipwright.spec import vocab
 from mipwright.stages import Needs, Plugins, _with_fields, needs, read_inputs
 
 

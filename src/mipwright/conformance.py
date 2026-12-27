@@ -57,7 +57,7 @@ from typing import Any
 import numpy as np
 import xarray as xr
 
-from mipwright import canonical, timemethod
+from mipwright import canonical, mip, timemethod
 from mipwright.canonical import Clock, clock, days_from
 from mipwright.errors import MipwrightError, reported
 from mipwright.findings import CheckResult
@@ -183,7 +183,9 @@ def definition_review(
             spec = compile_spec(found, needs(recipes, model, found, branded))
         except MipwrightError:
             continue
-        realm, name, output = branded.split(".", 2)
+        parsed = mip.active().parse(branded)
+        realm, name = parsed.group, parsed.variable
+        output = branded.removeprefix(f"{realm}.{name}.")
         words = f"{spec.long_name or name}: {spec.comment or '(CMIP has no description)'}"
         words = " ".join(words.split())  # the same text is spaced differently here and there
         entries = variables.setdefault(f"{realm}.{name}", {})

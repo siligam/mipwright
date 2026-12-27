@@ -9,9 +9,9 @@ from mipwright import plugins
 from mipwright.errors import MipwrightError
 from mipwright.finish import finish
 from mipwright.kinds import AxisKind
+from mipwright.mip import compile_variable
 from mipwright.recipe import Operation, parse
 from mipwright.recipe.evaluate import derive_units, evaluate
-from mipwright.spec.compile import compile_variable
 from mipwright.units import to_cf
 
 OPS = {n: cast(Operation, op) for n, op in plugins.load("mipwright.operations").items()}

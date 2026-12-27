@@ -15,6 +15,9 @@ name on the left is the name used in YAML files and recipes.
 | `mipwright.grids` | a [`GridProvider`](#gridprovider) | a grid's `provider` |
 | `mipwright.operations` | an [`Operation`](#operation) | recipes |
 | `mipwright.kinds` | an [`AxisKind`](#axiskind) | nobody: a kind claims its axes |
+| `mipwright.mips` | what one MIP era decides, such as names, tables and paths ([ADR 0061](../adr/0061-the-mip-profile.md)) | `cmip.era` in the run file |
+
+`mipwright.mips` is for mipwright itself for now: only CMIP7 is there, and its interface can change in any version.
 
 One name registered twice in a group is an error that names both packages.
 
