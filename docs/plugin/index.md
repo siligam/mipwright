@@ -7,9 +7,11 @@ builds one, step by step, for a real model.
 ## The example: AWI-ESM3
 
 AWI-ESM3 couples the OpenIFS atmosphere with the FESOM2 ocean and sea ice, and REcoM's
-biogeochemistry runs inside FESOM. All three write their output through XIOS. The atmosphere
+biogeochemistry runs inside FESOM. These three write their output through XIOS, and LPJ-GUESS, the
+vegetation model, writes text tables. The atmosphere
 writes on a regular grid that XIOS remapped, except the daily extremes, which stay on the
-native grid. The ocean writes on FESOM's unstructured mesh. So one plugin has to deal with three
+native grid. The vegetation model runs on that native grid too. The ocean writes on FESOM's
+unstructured mesh. So one plugin has to deal with three
 grids, files from hourly to monthly, accumulated fields and units that aren't CF. That covers most
 of what you'll meet in your own model.
 

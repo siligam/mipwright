@@ -8,7 +8,7 @@ mipwright is an early version: names and file formats can still change. The
 | Outputs | How far |
 |---|---|
 | 1197 | **Described.** mipwright knows every axis and can write the file, if a model provides the input. |
-| 130 of them | **Written from real output**, of AWI-ESM3, and checked with the official CMIP7 checker. |
+| 132 of them | **Written from real output**, of AWI-ESM3, and checked with the official CMIP7 checker. |
 
 The checker looks at names, attributes and coordinates. It can't say whether the values are right.
 
@@ -21,6 +21,7 @@ The checker looks at names, attributes and coordinates. It can't say whether the
 | 22 ocean biogeochemistry | 10 monthly and 12 daily |
 | 11 ocean | cell area, volume, thickness and mass; sea surface height, daily and monthly; mean temperature and salinity, total volume |
 | 8 sea ice | sea-ice fraction, daily and monthly; area, extent and volume in each hemisphere |
+| 2 land | carbon in vegetation and gross primary production, monthly |
 
 The official CMIP7 checker finds nothing in them, except two known findings on the outputs for
 a latitude band ([ADR 0021](adr/0021-regions.md)).
@@ -70,5 +71,5 @@ Most of the 1197 have never been tried with a real model.
 
 - The [open issues](https://github.com/siligam/mipwright/issues): the tables for aerosol and
   atmospheric chemistry, and the atmosphere's model levels. They wait for a model that needs them.
-- For land: axes for land use types, vegetation types, soil pools and soil layers, and a reader for
+- For land: axes for land use types, vegetation types, soil pools and soil layers, and more outputs of
   LPJ-GUESS, the vegetation model in AWI-ESM3.

@@ -16,9 +16,10 @@ identity:
     branch_time_in_parent: 1826
     branch_time_in_child: 0
 input:
-  directory: outdata   # relative to this file: the run's outdata (oifs/, fesom/ below it)
+  directory: outdata   # relative to this file: the run's outdata (oifs/, fesom/, lpj_guess/ below it)
   years: [1850, 1851]
   grids:
     core3: /path/to/fesom2/core3   # the FESOM mesh: the run's meshpath (namelist.config)
+    lpj_guess: outdata/oifs/atmos_day_minmax_tasmax_1850-1850.nc   # any OpenIFS file on the native grid
 output:
   root: cmorized

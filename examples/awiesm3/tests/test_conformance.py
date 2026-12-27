@@ -1,10 +1,11 @@
 """The conformance kit on the AWI-ESM3 plugin: every variable of the model description, two years,
 on files laid out as XIOS writes them (FESOM's mesh written here, as the description's mesh path
-is on Levante)."""
+is on Levante) and as LPJ-GUESS does."""
 
 from dataclasses import replace
 
 import awiesm3
+from lpj_files import write_cells, write_lpj
 from xios_files import (
     PLEV19,
     SUBDAILY_UNITS,
@@ -53,7 +54,10 @@ def test_reader_conforms_for_every_variable(tmp_path):
             write_native(tmp_path, name, year=year)
         write_native(tmp_path, "sfcWindmax", "m s-1", year=year)
         for name, variable in MODEL.readable().items():
-            if name == "a_ice":  # as written: daily, a bare 1, ice-free nodes missing
+            if variable.reader == "lpj_guess":
+                if year == YEARS[0]:  # one file for five years
+                    write_lpj(tmp_path, name, [3, 9, 30], lambda y, m, c: 1.5)
+            elif name == "a_ice":  # as written: daily, a bare 1, ice-free nodes missing
                 write_fesom(tmp_path, name, "1", year=year, daily=True, missing=[2])
             elif variable.grid == "core3":
                 correction = variable.units_correction
@@ -65,9 +69,9 @@ def test_reader_conforms_for_every_variable(tmp_path):
                     tmp_path, name, units, year=year, month=None, **subdaily(variable.stream)
                 )
     mesh = mesh_diag(tmp_path / "core3")
-    model = replace(
-        MODEL, grids={**MODEL.grids, "core3": replace(MODEL.grids["core3"], path=str(mesh))}
-    )
+    paths = {"core3": mesh, "lpj_guess": write_cells(tmp_path / "cells.nc")}
+    given = {n: replace(MODEL.grids[n], path=str(p)) for n, p in paths.items()}
+    model = replace(MODEL, grids={**MODEL.grids, **given})
     results = check_reader(model, tmp_path, YEARS)
     assert failures(results) == []
     assert {r.status for r in results} == {"pass"}

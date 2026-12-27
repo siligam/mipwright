@@ -68,7 +68,9 @@ by `cell_area` for example.
 `core3` doesn't say where the mesh files are, because that differs by machine. The run file does, in
 `input.grids`.
 
-A third grid, `oifs_native`, holds the daily extremes on OpenIFS's own grid.
+A third grid, `oifs_native`, holds the daily extremes on OpenIFS's own grid. The vegetation model uses
+the same cells, but its files don't have all of them, so it has an entry of its own, `lpj_guess`, with
+another provider.
 
 ### Nominal resolution
 
@@ -117,11 +119,11 @@ streams:
   over each one-hour model step. That is a fact about how these files were written, so it sits
   on the stream, and `oifs_1m_accumulated` exists just to say it.
 - `time_method`: how the fields were sampled in time (`mean`, `point`, `maximum`, `minimum`,
-  `sum`). AWI-ESM3 never sets it, because XIOS writes it into every file
-  (`online_operation`) and the reader passes it on. Set it where your files don't say. If
+  `sum`). XIOS writes it into every file (`online_operation`) and the reader passes it on, so
+  AWI-ESM3 sets it only for LPJ-GUESS's text files. Set it where your files don't say. If
   nobody says, a field is read as a mean, and the run tells you it assumed that.
 - `reader`: the reader for these files, when one part of the model writes in another way than the
-  rest, such as a land model with text tables. Without it, the reader at the top is used.
+  rest. AWI-ESM3's vegetation model writes text tables, so its stream says `reader: lpj_guess`. Without it, the reader at the top is used.
 
 A field sampled differently from the rest of its stream doesn't belong in that stream. Give it
 a stream of its own.

@@ -45,7 +45,7 @@ part of an earlier one (`time_mean`: 8, then 17), so where two differ, the later
 | Which layer may import which | `tests/test_layers.py` | |
 | Core names no model (awi, xios, time_counter...) | | `tests/test_no_model_code.py` |
 | Quick start: made-up model output, run file and recipes | `examples/quickstart/`, `docs/quickstart.md` | `examples/awiesm3/tests/test_quickstart.py` |
-| Example model package: AWI-ESM3 description, recipes, XIOS reader | `examples/awiesm3/src/awiesm3/` | `examples/awiesm3/tests/` |
+| Example model package: AWI-ESM3 description, recipes, readers for XIOS and LPJ-GUESS | `examples/awiesm3/src/awiesm3/` | `examples/awiesm3/tests/` |
 
 ## Commands
 

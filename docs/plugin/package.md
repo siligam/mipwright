@@ -72,27 +72,31 @@ directly. The tests use it.
 ## Entry points
 
 mipwright doesn't import a plugin by name. It looks up **entry points**, which the package declares
-in its `pyproject.toml`. AWI-ESM3's declares three:
+in its `pyproject.toml`. AWI-ESM3's declares five:
 
 ```toml title="pyproject.toml"
 [project.entry-points."mipwright.models"]
 awiesm3-lr = "awiesm3:model"                     # the model description
 
 [project.entry-points."mipwright.readers"]
+lpj_guess = "awiesm3.lpj_guess:READER"           # the reader of the vegetation model's streams
 xios = "awiesm3.reader:READER"                   # the reader the description names
 
 [project.entry-points."mipwright.grids"]
 fesom_mesh = "awiesm3.fesom_mesh:FESOM_MESH"     # builds FESOM's grid from its mesh files
+openifs_cells = "awiesm3.openifs_cells:OPENIFS_CELLS"  # takes the cells from another file
 ```
 
 - **`mipwright.models`**: the model description, or a function that returns one. AWI-ESM3's
   `model()` loads `model.yaml` from the package. The name on the left (`awiesm3-lr`) is what a
   run file puts under `model:`.
 - **`mipwright.readers`**: the reader. The description says `reader: xios`, and the reader's
-  `name` must be `xios` too.
+  `name` must be `xios` too. LPJ-GUESS, the vegetation model, writes text tables, so its stream
+  names a reader of its own, `lpj_guess`.
 - **`mipwright.grids`**: only needed when a grid isn't in the output files. FESOM's files have
   no level bounds, and their cells are open at the coast, so `fesom_mesh` builds both from the
-  mesh files.
+  mesh files. LPJ-GUESS's have only the centres of the cells with land. `openifs_cells` takes all
+  cells, with their corners, from a file of the atmosphere.
   A grid whose coordinates are in every file uses `in_file`, which comes with mipwright.
 
 ## Install it
@@ -104,8 +108,8 @@ registered. For AWI-ESM3:
 ```console
 $ uv run mipwright plugins
 mipwright.models: awiesm3-lr
-mipwright.readers: xios
-mipwright.grids: fesom_mesh, in_file
+mipwright.readers: lpj_guess, xios
+mipwright.grids: fesom_mesh, in_file, openifs_cells
 mipwright.kinds: depth, pressure, regular_xy, scalar, time, unstructured_xy
 mipwright.operations: above_surface, deaccumulate, global_mean, relative_humidity, scale, specific_humidity, surface_layer, time_max, time_mean, time_min, wind_speed
 ```
