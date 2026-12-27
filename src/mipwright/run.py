@@ -600,8 +600,8 @@ def report(outcomes: Sequence[Outcome]) -> str:
     ]
     lines += _values_table(outcomes)
     for o in outcomes:
-        if o.warnings:
-            lines += ["", f"{o.branded}:", *(f"warning: {w}" for w in o.warnings)]
+        if warnings := (*o.warnings, *_unmasked(o)):
+            lines += ["", f"{o.branded}:", *(f"warning: {w}" for w in warnings)]
         if o.error is not None:
             lines += ["", f"{o.branded}:", str(o.error)]
             if o.files:
@@ -609,6 +609,16 @@ def report(outcomes: Sequence[Outcome]) -> str:
                 there = "1 of its files is" if n == 1 else f"{n} of its files are"
                 lines.append(f"{there} there; run --missing writes the rest")
     return "\n".join(lines)
+
+
+def _unmasked(o: Outcome) -> list[str]:
+    """The output is for a part of the globe, and there are values everywhere (ADR 0059)."""
+    parts = sorted({f.summary.unmasked for f in o.files if f.summary and f.summary.unmasked})
+    return [
+        f"CMIP wants values only where there is {part.replace('_', ' ')}, but every cell of the "
+        "globe has one. If the model writes 0 elsewhere, set those cells to missing"
+        for part in parts
+    ]
 
 
 def _verdict(o: Outcome) -> str:
