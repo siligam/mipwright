@@ -46,7 +46,7 @@ wrong place. Explained in [Describing the model](../plugin/model.md).
 | `nominal_resolution` | yes | CMIP's class for the size of the cells, like `100 km` ([how to find it](../plugin/model.md#nominal-resolution)). |
 | `path` | no | Where the provider finds its files, such as a mesh directory. Leave it out when that differs by machine: the run file's [`input.grids`](run-file.md#input) says it. |
 | `description` | no | A sentence for the files' `grid` attribute. |
-| `levels` | no | What a generic CMIP7 level is on this grid, like `{olevel: depth_coord}`. |
+| `levels` | no | What a generic CMIP7 level is on this grid, like `{olevel: depth_coord}` in the ocean or `{alevel: alternate_hybrid_sigma}` for the atmosphere's model levels. The names are those of the CMIP7 coordinate table. |
 | `fields` | no | A list of what the provider gives besides coordinates, like `cell_area`. Recipes use them like variables, alone or together with some. |
 
 A field's name must be unique: not on two grids, and not also a variable.
@@ -64,6 +64,7 @@ A stream is a set of files.
 | `accumulated` | no | The period a field is summed over: `1h`, `30min`, `3600s` or `1d`. |
 | `reader` | no | The registered name of the reader for these files, if it isn't the one at the top. All inputs of an output need the same reader ([ADR 0053](../adr/0053-a-stream-can-name-its-reader.md)). |
 | `categories` | no | For files with a value for each land use type or the like: the model's name for each, and CMIP's, like `{crp: crops, pst: pastures}`. The data read must have exactly these ([ADR 0055](../adr/0055-a-stream-says-what-its-categories-are.md)). |
+| `level_terms` | for files on model levels | A recipe for each field in the formula of the levels, like ``{ps: time_mean(`sp@oifs_1h`)}``. An output needs exactly the fields of its formula ([ADR 0056](../adr/0056-levels-with-a-formula.md)). |
 
 ## `variables`
 

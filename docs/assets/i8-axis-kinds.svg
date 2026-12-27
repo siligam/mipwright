@@ -1,6 +1,6 @@
-<svg class="mw" viewBox="0 0 960 620" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="i8-title i8-desc">
+<svg class="mw" viewBox="0 0 960 686" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="i8-title i8-desc">
 <title id="i8-title">Axis kinds claim the axes of the spec</title>
-<desc id="i8-desc">Each axis the CMIP7 tables ask for is taken by one kind, which writes the coordinates in the file. longitude + latitude (on a regular grid): kind regular_xy, chosen by the grid, writes lat, lon, lat_bnds, lon_bnds (increasing, 0 to 360; bounds halfway). longitude + latitude (on a mesh): kind unstructured_xy, chosen by the grid, writes i, latitude, longitude, vertices_* (a cell index; the corners come from the reader). time (every output but fixed fields): kind time, claims it, writes time, time_bnds (days since 1850-01-01; a snapshot has no bounds). plev19 (pressure levels): kind pressure, claims it, writes plev (exactly the levels the table asks for). olevel (ocean levels: depth_coord on this grid): kind depth, claims it, writes lev, lev_bnds (metres, positive down). height2m, osurf (a single value): kind scalar, claims it, writes height, seasurface (the table&#x27;s value; no dimension). landuse, vegtype (a list of names): kind category, claims it, writes sector (the names, in the table&#x27;s order). time2, for the mean January of many years: no kind takes it, so the output is refused at the spec stage.</desc>
+<desc id="i8-desc">Each axis the CMIP7 tables ask for is taken by one kind, which writes the coordinates in the file. longitude + latitude (on a regular grid): kind regular_xy, chosen by the grid, writes lat, lon, lat_bnds, lon_bnds (increasing, 0 to 360; bounds halfway). longitude + latitude (on a mesh): kind unstructured_xy, chosen by the grid, writes i, latitude, longitude, vertices_* (a cell index; the corners come from the reader). time (every output but fixed fields): kind time, claims it, writes time, time_bnds (days since 1850-01-01; a snapshot has no bounds). plev19 (pressure levels): kind pressure, claims it, writes plev (exactly the levels the table asks for). olevel (ocean levels: depth_coord on this grid): kind depth, claims it, writes lev, lev_bnds (metres, positive down). alevel (model levels: alternate_hybrid_sigma on this grid): kind formula_levels, claims it, writes lev, ap, b, ps and bounds (the terms of the formula p = ap + b*ps). height2m, osurf (a single value): kind scalar, claims it, writes height, seasurface (the table&#x27;s value; no dimension). landuse, vegtype (a list of names): kind category, claims it, writes sector (the names, in the table&#x27;s order). time2, for the mean January of many years: no kind takes it, so the output is refused at the spec stage.</desc>
 <defs><marker id="i8-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <text class="h spec-t" x="20" y="28">an axis the tables ask for</text>
 <text class="h core-t" x="372" y="28">the kind that takes it</text>
@@ -64,32 +64,43 @@
 <text class="code" x="626" y="338">lev, lev_bnds</text>
 <text class="s" x="626" y="357">metres, positive down</text>
 <rect class="spec" x="20" y="382" width="300" height="52" rx="8"/>
-<text class="code" x="34" y="404">height2m, osurf</text>
-<text class="s" x="34" y="423">a single value</text>
+<text class="code" x="34" y="404">alevel</text>
+<text class="s" x="34" y="423">model levels: alternate_hybrid_sigma here</text>
 <path class="line" d="M322,408 H368" marker-end="url(#i8-arrow)"/>
 <rect class="core" x="372" y="382" width="188" height="52" rx="8"/>
-<text class="h" x="386" y="404">scalar</text>
+<text class="h" x="386" y="404">formula_levels</text>
 <text class="s" x="386" y="423">claims it</text>
 <path class="line" d="M562,408 H608" marker-end="url(#i8-arrow)"/>
 <rect class="ok" x="612" y="382" width="328" height="52" rx="8"/>
-<text class="code" x="626" y="404">height, seasurface</text>
-<text class="s" x="626" y="423">the table&#x27;s value; no dimension</text>
+<text class="code" x="626" y="404">lev, ap, b, ps, *_bnds</text>
+<text class="s" x="626" y="423">the terms of the formula p = ap + b*ps</text>
 <rect class="spec" x="20" y="448" width="300" height="52" rx="8"/>
-<text class="code" x="34" y="470">landuse, vegtype</text>
-<text class="s" x="34" y="489">a list of names</text>
+<text class="code" x="34" y="470">height2m, osurf</text>
+<text class="s" x="34" y="489">a single value</text>
 <path class="line" d="M322,474 H368" marker-end="url(#i8-arrow)"/>
 <rect class="core" x="372" y="448" width="188" height="52" rx="8"/>
-<text class="h" x="386" y="470">category</text>
+<text class="h" x="386" y="470">scalar</text>
 <text class="s" x="386" y="489">claims it</text>
 <path class="line" d="M562,474 H608" marker-end="url(#i8-arrow)"/>
 <rect class="ok" x="612" y="448" width="328" height="52" rx="8"/>
-<text class="code" x="626" y="470">sector</text>
-<text class="s" x="626" y="489">the names, in the table&#x27;s order</text>
-<rect class="spec" x="20" y="524" width="300" height="52" rx="8"/>
-<text class="code" x="34" y="546">time2</text>
-<text class="s" x="34" y="565">the mean January of many years</text>
-<path class="dash" d="M322,550 H368" marker-end="url(#i8-arrow)"/>
-<rect class="stop" x="372" y="524" width="568" height="52" rx="8"/>
-<text class="h stop-t" x="386" y="546">no kind takes it</text>
-<text class="s" x="386" y="565">the output is refused at the spec stage, before any file is opened</text>
+<text class="code" x="626" y="470">height, seasurface</text>
+<text class="s" x="626" y="489">the table&#x27;s value; no dimension</text>
+<rect class="spec" x="20" y="514" width="300" height="52" rx="8"/>
+<text class="code" x="34" y="536">landuse, vegtype</text>
+<text class="s" x="34" y="555">a list of names</text>
+<path class="line" d="M322,540 H368" marker-end="url(#i8-arrow)"/>
+<rect class="core" x="372" y="514" width="188" height="52" rx="8"/>
+<text class="h" x="386" y="536">category</text>
+<text class="s" x="386" y="555">claims it</text>
+<path class="line" d="M562,540 H608" marker-end="url(#i8-arrow)"/>
+<rect class="ok" x="612" y="514" width="328" height="52" rx="8"/>
+<text class="code" x="626" y="536">sector</text>
+<text class="s" x="626" y="555">the names, in the table&#x27;s order</text>
+<rect class="spec" x="20" y="590" width="300" height="52" rx="8"/>
+<text class="code" x="34" y="612">time2</text>
+<text class="s" x="34" y="631">the mean January of many years</text>
+<path class="dash" d="M322,616 H368" marker-end="url(#i8-arrow)"/>
+<rect class="stop" x="372" y="590" width="568" height="52" rx="8"/>
+<text class="h stop-t" x="386" y="612">no kind takes it</text>
+<text class="s" x="386" y="631">the output is refused at the spec stage, before any file is opened</text>
 </svg>

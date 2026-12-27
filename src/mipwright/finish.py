@@ -59,7 +59,7 @@ def finish(result: xr.Dataset, spec: VariableSpec, kinds: Mapping[str, AxisKind]
 
     source_units = result[name].attrs["units"]
     convert = conversion(source_units, spec.units, layer="finish", what=spec.out_name)
-    keep = [name, *(v for v in canonical.SUPPORT if v in result)]
+    keep = [name, *canonical.support(result)]
     ds = result[keep].rename({name: spec.out_name})
     ds[spec.out_name] = convert.apply(ds[spec.out_name])
 
@@ -67,7 +67,7 @@ def finish(result: xr.Dataset, spec: VariableSpec, kinds: Mapping[str, AxisKind]
         ds = kinds[axis.kind].finish(ds, spec, axis)
     # each support variable must be used (renamed or dropped) by a kind, never written under
     # its canonical name (ADR 0009)
-    left = [v for v in canonical.SUPPORT if v in ds.variables]
+    left = canonical.support(ds)
     if left:
         used_by = ", ".join(sorted({a.kind for a in spec.axes}))
         raise MipwrightError(
@@ -81,14 +81,19 @@ def finish(result: xr.Dataset, spec: VariableSpec, kinds: Mapping[str, AxisKind]
     order = sorted(var.dims, key=lambda d: _rank(ds, str(d)))
     var = var.transpose(*order).astype(DTYPE)
     var.attrs = variable_attrs(spec)
-    fill = _fill(spec)
-    var.encoding = {"dtype": DTYPE, "_FillValue": fill, "coordinates": _coordinates(ds, var)}
-    if fill is not None:
-        var.encoding["missing_value"] = fill  # CMIP7 wants both
+    var.encoding = _encoding(ds, var, spec)
+    fields = {}
+    for term in spec.term_fields:  # as the variable, but without its levels
+        given = ds[term.out_name]
+        field = given.transpose(*(d for d in order if d in given.dims)).astype(DTYPE)
+        field.attrs = dict(given.attrs)
+        field.encoding = _encoding(ds, field, spec)
+        fields[term.out_name] = field
     ds = ds.copy()  # new attrs and encoding dicts: never change the caller's variables
     ds[spec.out_name] = var
+    ds = ds.assign(fields)
     for other in ds.variables:
-        if other != spec.out_name:
+        if other != spec.out_name and other not in fields:
             ds[other].encoding.update({"_FillValue": None, "coordinates": None})
     ds.attrs = {}
 
@@ -161,6 +166,12 @@ def _rank(ds: xr.Dataset, dim: str) -> int:
     if _has_names(ds, dim):
         return _NAMES
     return _AXIS_ORDER.get(ds[dim].attrs.get("axis", "") if dim in ds.coords else "", _LAST)
+
+
+def _encoding(ds: xr.Dataset, var: xr.DataArray, spec: VariableSpec) -> dict[str, object]:
+    fill = _fill(spec)
+    encoding = {"dtype": DTYPE, "_FillValue": fill, "coordinates": _coordinates(ds, var)}
+    return encoding if fill is None else encoding | {"missing_value": fill}  # CMIP7 wants both
 
 
 def _fill(spec: VariableSpec) -> np.float32 | None:

@@ -48,6 +48,7 @@ def test_the_kinds_are_registered_and_fit_the_protocol():
     assert sorted(KINDS) == [
         "category",
         "depth",
+        "formula_levels",
         "pressure",
         "regular_xy",
         "scalar",

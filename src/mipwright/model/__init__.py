@@ -59,6 +59,7 @@ STREAM_FACTS = (
     "accumulated",
     "reader",
     "categories",
+    "level_terms",
 )
 VARIABLE_FACTS = (
     "streams",
@@ -113,7 +114,9 @@ class Stream:
     the year), at ``frequency`` (``mon``, ``day``, ...). ``time_method`` and ``accumulated`` are
     said here when they hold for every field in it. ``reader`` names the reader of these files
     where it isn't the model's (ADR 0053). ``categories`` is for files with a value for each land
-    use type or the like: the model's name for each, and CMIP's (``pst: pastures``, ADR 0055)."""
+    use type or the like: the model's name for each, and CMIP's (``pst: pastures``, ADR 0055).
+    ``level_terms`` is for files on levels with a formula: a recipe for each field in it
+    (``ps: time_mean(sp)``, ADR 0056)."""
 
     name: str
     grid: str
@@ -123,6 +126,7 @@ class Stream:
     accumulated: str | None = None
     reader: str | None = None
     categories: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
+    level_terms: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
 
 
 @dataclass(frozen=True)
@@ -171,6 +175,8 @@ class ModelVariable:
     ``reader``: the name of the reader of its files, the stream's or else the model's (ADR 0053).
     ``categories``: the model's name for each category in the files, and CMIP's (ADR 0055). The
     reader gives CMIP's in the canonical ``category``.
+    ``level_terms``: the recipes of the fields in its levels' formula (ADR 0056). The run follows
+    them; a reader has nothing to do for them.
     """
 
     name: str
@@ -189,6 +195,7 @@ class ModelVariable:
     one_number_for: str | None = None
     reader: str | None = None
     categories: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
+    level_terms: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
 
     @property
     def in_file(self) -> str:
@@ -366,6 +373,7 @@ class ModelDescription:
             one_number_for=q.one_number_for,
             reader=stream.reader or self.reader,
             categories=stream.categories,
+            level_terms=stream.level_terms,
         )
 
     @classmethod
@@ -431,12 +439,23 @@ class ModelDescription:
                 rest,
                 where,
                 ("grid", "files", "frequency"),
-                ("time_method", "accumulated", "reader", "categories"),
+                ("time_method", "accumulated", "reader", "categories", "level_terms"),
                 problems,
             )
-            _text(got, where, [f for f in STREAM_FACTS if f != "categories"], problems)
+            mappings = ("categories", "level_terms")
+            _text(got, where, [f for f in STREAM_FACTS if f not in mappings], problems)
             if "categories" in got:
                 got["categories"] = _categories(got["categories"], f"{where}categories", problems)
+            if "level_terms" in got:
+                terms = got["level_terms"]
+                if (
+                    not isinstance(terms, Mapping)
+                    or not terms
+                    or not all(isinstance(x, str) and x for kv in terms.items() for x in kv)
+                ):
+                    problems.append(f"{where}level_terms: expected a recipe for each term")
+                    terms = {}
+                got["level_terms"] = MappingProxyType(dict(terms))
             if isinstance(got.get("accumulated"), str):
                 try:
                     seconds(got["accumulated"], layer="model")
@@ -546,9 +565,9 @@ class ModelDescription:
 @dataclass(frozen=True)
 class Geometry:
     """A grid's geometry in canonical names: ``coords`` holds ``lat``, ``lon`` (and
-    ``lat_vertices``, ``lon_vertices``, ``level``, ``level_bounds`` when known) as coordinates
-    only; ``fields`` holds the grid's fields (``Grid.fields``) as data variables with units, on
-    the same dimensions."""
+    ``lat_vertices``, ``lon_vertices``, ``level``, ``level_bounds`` and the terms of the levels'
+    formula, ``level_term_<name>``, when known) as coordinates only; ``fields`` holds the grid's
+    fields (``Grid.fields``) as data variables with units, on the same dimensions."""
 
     layout: str
     coords: xr.Dataset

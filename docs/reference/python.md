@@ -133,6 +133,8 @@ From `mipwright.canonical`:
 | `problems(ds)` | the same problems as a list |
 | `TIME`, `LAT`, `LON`, `CELL`, `LEVEL`, `CATEGORY`, `BOUND`, `VERTEX` | the names of the [dimensions](canonical-form.md#dimensions) |
 | `TIME_BOUNDS`, `LEVEL_BOUNDS`, `VERTICES` | the names of the [bounds](canonical-form.md#coordinates-and-bounds). `VERTICES` has two, for latitude and longitude. |
+| `LEVEL_TERM`, `LEVEL_TERM_BOUNDS` | what the names of the [terms of a level's formula](canonical-form.md#levels-with-a-formula) and of their bounds start with |
+| `support(ds)`, `level_terms(ds)` | the names of the bounds and terms in `ds`, and those of the terms alone, as in the formula |
 | `ACCUMULATED` | the name of the attribute `accumulated` |
 
 ## The conformance kit

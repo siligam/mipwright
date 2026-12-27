@@ -106,9 +106,8 @@ def evaluate(
     value.attrs = {"units": to_cf(units)}
     keep = [
         v
-        for v in canonical.SUPPORT
-        if v in data
-        and set(data[v].dims) - canonical.HELPER_DIMS <= set(value.dims)
+        for v in canonical.support(data)
+        if set(data[v].dims) - canonical.HELPER_DIMS <= set(value.dims)
         and not (found and v == canonical.TIME_BOUNDS)
     ]
     masks = [
