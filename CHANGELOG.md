@@ -44,6 +44,7 @@ What is new:
   and the fluxes of heat, fresh water, river water and salt into the ocean.
 - AWI-ESM3: FESOM's mean ocean temperature and salinity, ocean volume, and the area, extent and volume of sea ice in each
   hemisphere.
+- AWI-ESM3: monthly runoff (`mrro`, `mrros`), soil moisture (`mrso`) and snow (`snw`) on land, from OpenIFS.
 - AWI-ESM3: 26 monthly outputs of LPJ-GUESS, from its text files: the temperature and the liquid water of each soil layer; carbon in vegetation, soil and its pools, litter and wood products,
   primary production, respiration, carbon from fires, and the net exchange with the atmosphere. Four of
   them are for each land use type: primary production, gross and net, and the respiration of plants and soil. The run

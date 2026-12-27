@@ -278,7 +278,9 @@ MONTHLY_NATIVE = {  # and on the native grid
     **dict.fromkeys(("rldscs", "rluscs", "rsdscs", "rsuscs", "rls", "rss"), "W m-2"),
     **dict.fromkeys(("rsdt", "rsut", "rsutcs", "rlut", "rlutcs"), "W m-2"),
     **dict.fromkeys(("tauu", "tauv"), "Pa"),
-    **dict.fromkeys(("prc", "evspsbl"), "kg m-2 s-1"),
+    **dict.fromkeys(("prc", "evspsbl", "mrro", "mrros"), "kg m-2 s-1"),
+    **dict.fromkeys(("mrso", "snw"), "kg m-2"),
+    "slt": "1",
 }
 
 
@@ -322,6 +324,16 @@ def write_vtable(path, a, b):
     """OpenIFS's table of the coefficients at the edges of its levels, a number in each line."""
     lists = [",\n".join(f" {x:.10f}" for x in v) for v in (a, b)]
     path.write_text(f" &NAMVV1\n  DVALH(0:)={lists[0]},\n   DVBH(0:)={lists[1]},\n /\n")
+    return path
+
+
+def write_soil_types(tmp_path, sea, **grid):
+    """OpenIFS's soil type for the land mask: 2, and 0 in the cells ``sea``."""
+    ds = native("slt", "1", value=2.0, monthly=True, operation="average", **grid)
+    ds["slt"][:, sea] = 0.0
+    path = tmp_path / variable("slt").files.format(year=1850)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    ds.to_netcdf(path, engine="netcdf4")
     return path
 
 

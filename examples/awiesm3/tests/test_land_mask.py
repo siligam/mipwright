@@ -1,18 +1,15 @@
-"""OpenIFS writes 0 over the sea for what only land has. Its soil type says where that is, from a
-file to the finished output, its record and ``diagnose``."""
+"""Runoff, soil water and snow from OpenIFS, which writes 0 over the sea for them. Its soil
+type says where that is, from a file to the finished output, its record and ``diagnose``."""
 
 import json
 import os
-from dataclasses import replace
 
-import awiesm3
 import numpy as np
 import pytest
 import xarray as xr
 from test_run import runfile
-from xios_files import native, variable, write_native
+from xios_files import MONTHLY_NATIVE, variable, write_native, write_soil_types
 
-from mipwright import stages
 from mipwright.diagnose import diagnose
 from mipwright.errors import MipwrightError
 from mipwright.interactive import Workbench
@@ -20,38 +17,51 @@ from mipwright.run import run
 from mipwright.runfile import RunFile
 
 MRRO = "land.mrro.tavg-u-hxy-lnd.mon.glb"
+OUTPUTS = {  # and a number for each, to tell them apart
+    MRRO: 0.0,  # as in a desert
+    "land.mrros.tavg-u-hxy-lnd.mon.glb": 1e-5,
+    "land.mrso.tavg-u-hxy-lnd.mon.glb": 700.0,
+    "landIce.snw.tavg-u-hxy-lnd.mon.glb": 40.0,
+}
 SEA = [0, 5, 31]  # of 32 cells
 
 
 @pytest.fixture
-def land(tmp_path, monkeypatch):
-    """A run file for ``mrro``. evspsbl stands in for the runoff: AWI-ESM3 has no recipe for it."""
-    model = awiesm3.model()
-    evspsbl = replace(model.variables["evspsbl"], mask="land")
-    changed = replace(model, variables={**model.variables, "evspsbl": evspsbl})
-    monkeypatch.setattr(stages, "model_description", lambda found, name: changed)
+def land(tmp_path):
+    """A run file for ``mrro``, and the files for all four."""
     out = tmp_path / "outdata"
-    monthly = {"monthly": True, "operation": "average"}
-    write_native(out, "evspsbl", "kg m-2 s-1", value=0.0, **monthly)
-    soil = native("slt", "1", value=2.0, **monthly)
-    soil["slt"][:, SEA] = 0.0
-    soil.to_netcdf(out / variable("slt").files.format(year=1850), engine="netcdf4")
-    path = runfile(tmp_path, select=[MRRO], input={"directory": "outdata", "years": [1850, 1850]})
-    (tmp_path / "recipes.yaml").write_text(f"{MRRO}: evspsbl\n")
-    return RunFile.load(path)
+    for branded, value in OUTPUTS.items():
+        name = branded.split(".")[1]
+        options = {"monthly": True, "operation": "average", "value": value}
+        write_native(out, name, MONTHLY_NATIVE[name], **options)
+    write_soil_types(out, SEA)
+    return run_file(tmp_path, [MRRO])
 
 
-def test_the_sea_is_missing_in_the_file_and_the_record_says_why(land, tmp_path):
+def run_file(base, select):
+    given = {"directory": "outdata", "years": [1850, 1850]}
+    return RunFile.load(runfile(base, select=select, input=given))
+
+
+def test_each_output_has_its_numbers_on_land_and_none_over_the_sea(land, tmp_path):
+    outcomes = run(run_file(tmp_path, list(OUTPUTS)))
+    assert {o.branded: o.error for o in outcomes} == dict.fromkeys(OUTPUTS)
+    for o in outcomes:
+        assert o.warnings == () and o.summary is not None and o.summary.unmasked is None
+        assert o.path is not None
+        with xr.open_dataset(o.path) as ds:
+            x = ds[o.branded.split(".")[1]].values
+            assert x.shape == (12, 32)
+            assert (np.isnan(x) == np.isin(np.arange(32), SEA)).all()
+            assert x[~np.isnan(x)] == pytest.approx(OUTPUTS[o.branded])
+
+
+def test_the_record_says_how_the_mask_was_made(land, tmp_path):
     [outcome] = run(land)
-    assert outcome.error is None and outcome.path is not None
-    assert outcome.summary is not None and outcome.summary.unmasked is None
-    with xr.open_dataset(outcome.path) as ds:
-        missing = np.isnan(ds["mrro"].values)
-        assert missing.shape == (12, 32)
-        assert (missing == np.isin(np.arange(32), SEA)).all()
+    assert outcome.path is not None
     [path] = (tmp_path / "cmorized" / "records").rglob(f"{outcome.path.stem}.json")
     record = json.loads(path.read_text())
-    assert record["inputs"]["evspsbl"]["mask"] == "land: slt > 0, 29 of 32 cells"
+    assert record["inputs"]["mrro"]["mask"] == "land: slt > 0, 29 of 32 cells"
     [file] = record["inputs"]["slt"]["files"]
     assert file in record["input_files"]
 
@@ -74,6 +84,6 @@ def test_diagnose_shows_the_mask(land):
 
 
 def test_the_workbench_says_that_it_can_not(land):
-    bench = Workbench("awiesm3-lr", {MRRO: "evspsbl"})
+    bench = Workbench("awiesm3-lr", {MRRO: "mrro"})
     with pytest.raises(MipwrightError, match=r"have a mask \(land\), which is made from files"):
         bench.read(MRRO)

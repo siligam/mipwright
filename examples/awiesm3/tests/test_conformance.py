@@ -60,7 +60,6 @@ def test_reader_conforms_for_every_variable(tmp_path):
             write(tmp_path, name, units, year=year, hours=24, month=None, **levels)
         for name, units in DAILY_NATIVE.items():
             write_native(tmp_path, name, units, year=year, operation="average")
-        write_native(tmp_path, "slt", "1", year=year, monthly=True, operation="average", value=2.0)
         for name in ("tasmax", "tasmin"):
             write_native(tmp_path, name, year=year)
         write_native(tmp_path, "sfcWindmax", "m s-1", year=year)
