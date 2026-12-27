@@ -45,6 +45,18 @@ says so.
 The numbers are in the [record](records.md) too, as `values`. An output where every value is missing
 has no line in the table, and `null` in its record.
 
+One mistake `run` can see by itself. Some outputs are for a part of the globe only: `cell_methods` says
+`area: mean where land`. If the grid covers the whole globe and no value is missing, there is something else over the
+sea, usually 0:
+
+```text
+land.mrro.tavg-u-hxy-lnd.mon.glb:
+warning: CMIP wants values only where there is land, but every cell of the globe has one. If the model writes 0 elsewhere, set those cells to missing
+```
+
+The file is there all the same, but don't publish it like this. The place to set the cells to missing is the
+[reader](../plugin/model.md#variables). `diagnose` reads no values, so it can't warn you.
+
 ## A long run becomes several files
 
 An output of more than 8 GB, uncompressed, is written as several files. They are cut between years, in

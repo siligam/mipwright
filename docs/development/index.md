@@ -40,7 +40,8 @@ and needs a decision record.
 layer at fault. A run on a cluster can wait hours for a job, so one error per try is expensive.
 
 **Checks never read the data.** They look at names, attributes, dimensions and coordinates. That
-keeps them cheap enough to run on every file, every time, whatever its size.
+keeps them cheap enough to run on every file, every time, whatever its size. What `run` sees while it writes
+the values can lead to a warning, never to a failed check ([ADR 0059](../adr/0059-values-where-there-should-be-none.md)).
 
 **Never fill in what you don't know.** If a cell's corners or a mean's interval are missing, refuse.
 Where mipwright does assume something, it says so in the report and in the run record.

@@ -86,7 +86,8 @@ DiaC:  # carbon in diatoms
 ```
 
 `fesom_mon` has monthly files, so nothing has to be averaged. If a variable is in the model's files but not
-in the description, it has to be [added there](../plugin/model.md) first.
+in the description, it has to be [added there](../plugin/model.md) first. For AWI-ESM3, that takes
+[a clone](index.md#to-change-awi-esm3s-plugin).
 
 Don't go by the name alone. `PhyC` looks like `phyc`, but it is only the small phytoplankton.
 The model's documentation, or someone who works on that part of the model, knows what a variable

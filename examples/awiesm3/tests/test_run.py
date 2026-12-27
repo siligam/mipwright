@@ -411,6 +411,25 @@ def test_the_numbers_of_each_output_are_shown_and_recorded(tmp_path):
     assert record["values"] == outcome.summary.as_dict()
 
 
+def test_an_output_for_land_with_values_everywhere_gets_a_warning(tmp_path):
+    # OpenIFS writes its land variables with 0 over the sea. evspsbl, a flux of water with values
+    # everywhere, stands in for the runoff here, which AWI-ESM3 has no recipe for.
+    mrro = "land.mrro.tavg-u-hxy-lnd.mon.glb"
+    write_native(
+        tmp_path / "outdata", "evspsbl", "kg m-2 s-1", monthly=True, value=0.0, operation="average"
+    )
+    path = runfile(tmp_path, select=[mrro], input={"directory": "outdata", "years": [1850, 1850]})
+    (tmp_path / "recipes.yaml").write_text(f"{mrro}: evspsbl\n")
+    rf = RunFile.load(path)
+    [first] = run(rf)
+    assert first.error is None and first.summary is not None
+    assert first.summary.unmasked == "land"
+    said = f"{mrro}:\nwarning: CMIP wants values only where there is land, but every cell"
+    assert said in report([first])
+    [again] = run(rf, missing=True)  # from its record
+    assert again.kept and said in report([again])
+
+
 def test_a_file_from_before_the_numbers_is_kept(tmp_path):
     outdata(tmp_path)
     rf = RunFile.load(runfile(tmp_path, select=[TAS]))

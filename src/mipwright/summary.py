@@ -6,6 +6,9 @@ seen on their way into the file, chunk by chunk, so nothing is read or computed 
 Each value counts by the size of its cell, from the bounds the file has anyway: the area, and on
 levels with bounds the thickness. Time steps count the same, and so do levels without bounds.
 
+It also sees whether anything is missing. An output for land only, with a value in every cell of the
+globe, has something else over the sea, usually 0 (ADR 0059).
+
 >>> ds = xr.Dataset(
 ...     {
 ...         "x": (("time", "lat"), np.array([[1.0, 5.0]])),
@@ -16,10 +19,11 @@ levels with bounds the thickness. Time steps count the same, and so do levels wi
 >>> seen = Watch(ds, "x")
 >>> _ = seen(ds["x"])
 >>> seen.summary()  # each band is half of the hemisphere
-Summary(mean=3.0, minimum=1.0, maximum=5.0, weights=('area',))
+Summary(mean=3.0, minimum=1.0, maximum=5.0, weights=('area',), unmasked=None)
 """
 
 import math
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -27,11 +31,27 @@ from typing import Any
 import numpy as np
 import xarray as xr
 
+# CF's area types that are never the whole globe. Without `air`, which is about levels below the
+# ground, and without those where a cell that has none can still have a value, such as clouds.
+PARTS = frozenset(
+    {
+        "floating_ice_shelf",
+        "grounded_ice_sheet",
+        "ice_free_sea",
+        "ice_sheet",
+        "land",
+        "sea",
+        "sea_ice",
+    }
+)
+WHOLE = 0.99  # of the sphere. OpenIFS's native cells cover 0.9999 of it, FESOM's ocean 0.72
+
 
 @dataclass(frozen=True)
 class Summary:
     """``weights`` says what the mean is weighted by (``area``, ``thickness``); empty: every value
-    counts the same.
+    counts the same. ``unmasked``: the part of the globe the output is for, such as ``land``, if
+    there is a value everywhere else too; None if all is well.
 
     >>> Summary(1.0, 0.0, 2.0, ("area",)).as_dict()
     {'mean': 1.0, 'minimum': 0.0, 'maximum': 2.0, 'weights': ['area']}
@@ -41,6 +61,7 @@ class Summary:
     minimum: float
     maximum: float
     weights: tuple[str, ...] = ()
+    unmasked: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
         """For the run record. JSON has no infinite numbers, so they are text there."""
@@ -48,6 +69,7 @@ class Summary:
         return {
             **{k: v if math.isfinite(v) else str(v) for k, v in numbers.items()},
             "weights": list(self.weights),
+            **({"unmasked": self.unmasked} if self.unmasked else {}),
         }
 
     @classmethod
@@ -55,7 +77,7 @@ class Summary:
         """What ``as_dict`` gave; None for a record without it (an older one).
 
         >>> Summary.from_record({"mean": 1, "minimum": 0, "maximum": 2, "weights": []})
-        Summary(mean=1.0, minimum=0.0, maximum=2.0, weights=())
+        Summary(mean=1.0, minimum=0.0, maximum=2.0, weights=(), unmasked=None)
         >>> Summary.from_record(None) is None
         True
         """
@@ -63,7 +85,8 @@ class Summary:
             return None
         try:
             numbers = (float(given[k]) for k in ("mean", "minimum", "maximum"))
-            return cls(*numbers, weights=tuple(map(str, given["weights"])))
+            weights = tuple(map(str, given["weights"]))
+            return cls(*numbers, weights=weights, unmasked=given.get("unmasked"))
         except KeyError, TypeError, ValueError:
             return None
 
@@ -75,6 +98,9 @@ class Watch:
     def __init__(self, ds: xr.Dataset, name: str) -> None:
         self._weights, self._by = weights(ds, name)
         self._shape = ds[name].shape
+        part = only_where(ds[name].attrs.get("cell_methods", ""))
+        self._part = part if part and _whole_globe(ds, ds[name]) else None
+        self._missing: set[tuple[int, ...]] = set()  # the chunks with a missing value
         # by the chunk's place, so one computed twice counts once
         self._parts: dict[tuple[int, ...], list[tuple[float, float, float, float]]] = {}
 
@@ -90,9 +116,10 @@ class Watch:
         size = np.broadcast_to(self._weights, self._shape)[tuple(slice(*p) for p in place)]
         # one step at a time: a chunk can have gigabytes, and float64 copies of it twice as many
         steps = zip(values, size, strict=True) if values.ndim > 1 else [(values, size)]
-        self._parts[tuple(start for start, _ in place)] = [
-            part for step in steps if (part := _part(*step)) is not None
-        ]
+        at = tuple(start for start, _ in place)
+        self._parts[at] = [part for step in steps if (part := _part(*step)) is not None]
+        if self._part and np.isnan(values).any():
+            self._missing.add(at)
         return values
 
     def summary(self) -> Summary | None:
@@ -103,7 +130,29 @@ class Watch:
         with np.errstate(invalid="ignore"):
             mean = float(np.sum([p[0] for p in parts]) / total)
         low, high = min(p[2] for p in parts), max(p[3] for p in parts)
-        return Summary(mean, low, high, self._by)
+        return Summary(mean, low, high, self._by, None if self._missing else self._part)
+
+
+def only_where(cell_methods: str) -> str | None:
+    """The part of the globe an output is for, if its ``cell_methods`` name one.
+
+    >>> only_where("area: mean where land time: mean")
+    'land'
+    >>> only_where("area: mean where sea_ice over sea time: mean")  # a value in all of the sea
+    'sea'
+    >>> only_where("area: time: mean") is None
+    True
+    """
+    found = re.search(r"\bwhere (\w+)(?: over (\w+))?", cell_methods)
+    part = found and (found[2] or found[1])
+    return part if part in PARTS else None
+
+
+def _whole_globe(ds: xr.Dataset, var: xr.DataArray) -> bool:
+    """Whether the cells cover the globe. An ocean model's mesh leaves out the land, so there a
+    value in every cell is right."""
+    area = _area(ds, var)
+    return area is not None and float(area.sum()) > WHOLE * 4 * np.pi
 
 
 def _part(values: np.ndarray, size: np.ndarray) -> tuple[float, float, float, float] | None:
