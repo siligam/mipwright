@@ -20,6 +20,7 @@ accepted, so an early one may describe something a later one extends.
 | [10](../adr/0010-generic-levels-from-the-grid.md) | The grid says what a generic level is |
 | [11](../adr/0011-grid-fields-for-fixed-fields.md) | Fixed fields come from the grid |
 | [16](../adr/0016-what-a-missing-value-means.md) | What a missing value means is a model fact, with its reason |
+| [60](../adr/0060-a-mask-comes-from-a-variable.md) | A mask, such as land, comes from a variable of the model, and the run applies it |
 | [19](../adr/0019-name-in-the-files.md) | A variable can have another name in the files |
 | [20](../adr/0020-streams.md) | Streams, what a model writes, are apart from variables, what it is |
 | [27](../adr/0027-grid-paths-in-the-run-file.md) | The run file says where a grid's files are |

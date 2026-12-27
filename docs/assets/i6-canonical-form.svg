@@ -1,6 +1,6 @@
 <svg class="mw" viewBox="0 0 960 774" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="i6-title i6-desc">
 <title id="i6-title">From XIOS names to canonical form</title>
-<desc id="i6-desc">What the XIOS reader does with AWI-ESM3's files, by role. Time: time_counter becomes time, time_counter_bounds becomes time_bounds on time and bound, time_centered is dropped. Horizontal: lat and lon of the remapped files stay lat and lon (regular layout); FESOM's nod2 becomes cell (unstructured layout); bounds_lat and bounds_lon on cell and nvertex become lat_vertices and lon_vertices on cell and vertex. Vertical: pressure_levels in Pa marked positive up becomes level, positive down, level_kind pressure; FESOM's nz becomes level, with level_bounds from the mesh; the one-layer nz_sfc is dropped, so a surface field has no level. Data: XIOS's online_operation becomes time_method (average is mean, instant is point); units written as [mmol/m3] become mmol m-3, with units_source and units_note saying why; accumulated and mask come from the model description; XIOS's other attributes and on-disk encodings are dropped, only the calendar is kept.</desc>
+<desc id="i6-desc">What the XIOS reader does with AWI-ESM3's files, by role. Time: time_counter becomes time, time_counter_bounds becomes time_bounds on time and bound, time_centered is dropped. Horizontal: lat and lon of the remapped files stay lat and lon (regular layout); FESOM's nod2 becomes cell (unstructured layout); bounds_lat and bounds_lon on cell and nvertex become lat_vertices and lon_vertices on cell and vertex. Vertical: pressure_levels in Pa marked positive up becomes level, positive down, level_kind pressure; FESOM's nz becomes level, with level_bounds from the mesh; the one-layer nz_sfc is dropped, so a surface field has no level. Data: XIOS's online_operation becomes time_method (average is mean, instant is point); units written as [mmol/m3] become mmol m-3, with units_source and units_note saying why; accumulated comes from the model description; XIOS's other attributes and on-disk encodings are dropped, only the calendar is kept.</desc>
 <defs><marker id="i6-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <text class="big model-t" x="140" y="30">what XIOS writes</text>
 <text class="s" x="140" y="52">model names and quirks</text>
@@ -95,7 +95,7 @@
 <text class="s" x="152" y="691">the description&#x27;s facts</text>
 <path class="line" d="M462,678.0 H546" marker-end="url(#i6-arrow)"/>
 <rect class="core" x="550" y="658" width="390" height="40" rx="7"/>
-<text class="code" x="562" y="675" font-weight="700">accumulated, mask</text>
+<text class="code" x="562" y="675" font-weight="700">accumulated</text>
 <text class="s" x="562" y="691">on the data variable</text>
 <rect class="model" x="140" y="706" width="320" height="40" rx="7"/>
 <text class="code" x="152" y="723" font-weight="700">interval_*, cell_methods</text>

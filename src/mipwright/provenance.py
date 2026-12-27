@@ -80,8 +80,16 @@ def packages_used(used: Mapping[str, Iterable[str]]) -> dict[str, dict[str, str]
 
 def model_facts(model: ModelDescription, need: Needs) -> str:
     """For the run record: a hash of what the model description says about this output's inputs.
-    A change to another variable leaves it as it is. Where the grid's files are is no such fact."""
-    facts = [(p.variables, p.fields, replace(p.grid, path=None)) for p in need.parts]
+    A change to another variable or to a mask that isn't used leaves it as it is. Where the grid's
+    files are is no such fact."""
+    facts = [
+        (
+            p.variables,
+            p.fields,
+            replace(p.grid, path=None, masks={name: p.grid.masks[name] for name in p.masks}),
+        )
+        for p in need.parts
+    ]
     return fingerprint.of_text(repr((model.calendar, facts)))
 
 

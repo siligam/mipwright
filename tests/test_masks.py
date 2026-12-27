@@ -1,0 +1,210 @@
+"""Masks from the model description, applied by the run for every reader alike (ADR 0060)."""
+
+from dataclasses import replace
+from types import SimpleNamespace
+from typing import Any, cast
+
+import dask.array
+import numpy as np
+import pytest
+import xarray as xr
+from helpers import canonical_data
+
+from mipwright.errors import MipwrightError
+from mipwright.model import ModelDescription
+from mipwright.provenance import model_facts
+from mipwright.stages import Plugins, find_files, needs, read_inputs
+
+SOIL = np.array([[0.0, 2.0, 3.0], [1.0, np.nan, 0.0], [5.0, 5.0, 0.0]])
+LAND = SOIL > 0
+OUT = "land.mrro.tavg-u-hxy-lnd.mon.glb"
+
+
+class Reader:
+    """``runoff`` is 0 in one cell of the land, as in a desert, and over the sea. ``soil`` is there
+    for each month, or without time."""
+
+    name = "toy"
+
+    def __init__(self, soil=SOIL, monthly=True, shift=0.0):
+        self.soil, self.monthly, self.shift = soil, monthly, shift
+
+    def read(self, files, variables, geometry):
+        ds = canonical_data()
+        [name] = {v.name for v in variables} - {"heat"} or {"heat"}
+        if name != "soil":
+            flow = np.where(LAND, SOIL, 0.0) * np.arange(3.0).reshape(3, 1, 1)
+            x = ds["x"].copy(data=flow.astype("float32")).chunk({"time": 1})
+            return ds.drop_vars("x").assign({v.name: x for v in variables})
+        soil = np.broadcast_to(self.soil, (3, 3, 3))
+        ds = ds.assign(soil=ds["x"].copy(data=soil).chunk({"time": 1})).drop_vars("x")
+        ds = ds.assign_coords(lat=ds["lat"] + self.shift)
+        return ds if self.monthly else ds.isel(time=0, drop=True).drop_vars("time_bounds")
+
+
+def describe(masks: Any = None, **variables: Any) -> dict[str, Any]:
+    grid = {"provider": "in_file", "layout": "regular", "label": "gn"}
+    grid["nominal_resolution"] = "100 km"
+    stream = {"files": "{variable}_{year}", "frequency": "mon"}
+    return {
+        "name": "toy",
+        "calendar": "standard",
+        "reader": "toy",
+        "grids": {
+            "g": {**grid, "masks": masks or {"land": {"variable": "soil", "above": 0}}},
+            "other": grid,
+        },
+        "streams": {"s": {**stream, "grid": "g"}, "far": {**stream, "grid": "other"}},
+        "variables": {
+            "soil": {"streams": ["s"]},
+            "runoff": {"streams": ["s"], "mask": "land"},
+            "heat": {"streams": ["s"]},
+            **variables,
+        },
+    }
+
+
+def read(tmp_path, reader: Any = None, recipe="runoff", masks: Any = None, **variables: Any):
+    model = ModelDescription.from_mapping(describe(masks, **variables))
+    found = replace(Plugins.installed(), readers={"toy": reader or Reader()})
+    need = needs({OUT: recipe}, model, found, OUT)
+    for name in ("soil", "runoff", "heat"):
+        (tmp_path / f"{name}_1850").touch()
+    runs = cast(Any, SimpleNamespace(years=(1850, 1850), months=(1, 12), input_directory=tmp_path))
+    return read_inputs(model, found, need, find_files(runs, found, need))
+
+
+def test_values_outside_are_missing_and_a_zero_inside_stays(tmp_path):
+    x = read(tmp_path)["runoff"]
+    assert isinstance(x.data, dask.array.Array)
+    assert x.dtype == "float32" and x.dims == ("time", "lat", "lon")
+    assert (np.isfinite(x.values) == LAND).all()
+    assert (x.values[0][LAND] == 0).all()  # the first month is 0 everywhere
+    assert (x.values[2][LAND] == 2 * SOIL[LAND]).all()
+    assert x.attrs["mask"] == "land: soil > 0, 5 of 9 cells"
+    assert x.attrs["units"]
+
+
+def test_only_the_variable_that_names_the_mask_gets_it(tmp_path):
+    data = read(tmp_path, recipe="runoff + heat")
+    assert np.isnan(data["runoff"].values).any() and not np.isnan(data["heat"].values).any()
+    assert "mask" not in data["heat"].attrs
+
+
+def test_the_limit_can_be_an_upper_one_and_the_mask_without_time(tmp_path):
+    masks = {"land": {"variable": "soil", "below": 3}}
+    x = read(tmp_path, Reader(monthly=False), masks=masks)["runoff"]
+    assert (np.isfinite(x.values[1]) == (SOIL < 3)).all()
+
+
+def test_missing_means_does_not_fill_the_outside(tmp_path):
+    fill = {"value": 7, "reason": "a test"}
+    runoff = {"streams": ["s"], "mask": "land", "missing_means": fill}
+    x = read(tmp_path, runoff=runoff)["runoff"]
+    assert np.isnan(x.values[1][~LAND]).all()
+
+
+def test_the_masks_files_are_found_but_its_values_are_not_an_input(tmp_path):
+    model = ModelDescription.from_mapping(describe())
+    found = replace(Plugins.installed(), readers={"toy": Reader()})
+    need = needs({OUT: "runoff"}, model, found, OUT)
+    assert [v.name for p in need.parts for v in p.variables] == ["runoff", "soil"]
+    assert [v.name for p in need.written for v in p.variables] == ["runoff"]
+    runs = cast(Any, SimpleNamespace(years=(1850, 1850), months=(1, 12), input_directory=tmp_path))
+    with pytest.raises(MipwrightError, match="2 input file") as err:
+        find_files(runs, found, need)
+    assert any(p.endswith("soil_1850") for p in err.value.problems)
+
+
+@pytest.mark.parametrize(
+    ("reader", "message"),
+    [
+        (
+            Reader(soil=np.stack([SOIL, SOIL, np.zeros((3, 3))])),
+            "mask land: soil > 0 changes in time in 5 cells; a mask has to stay the same",
+        ),
+        (Reader(soil=np.zeros((3, 3))), "soil > 0 in none of 9 cells"),
+        (Reader(soil=np.ones((3, 3))), "soil > 0 in all of 9 cells"),
+        (Reader(shift=0.5), "lat: up to 0.5 degrees off the output's cells"),
+    ],
+)
+def test_a_mask_that_can_not_be_right_is_refused(tmp_path, reader, message):
+    with pytest.raises(MipwrightError) as err:
+        read(tmp_path, reader)
+    assert err.value.layer == "model" and message in str(err.value)
+
+
+@pytest.mark.parametrize(
+    ("masks", "variables", "problem"),
+    [
+        (
+            None,
+            {"runoff": {"streams": ["s"], "mask": "sea"}},
+            "variables.runoff.mask: grid 'g' has no mask 'sea' (masks: land)",
+        ),
+        (
+            None,
+            {"runoff": {"streams": ["far"], "mask": "land"}},
+            "variables.runoff.mask: grid 'other' has no mask 'land' (masks: none)",
+        ),
+        (
+            None,
+            {"runoff": {"streams": ["s"], "mask": "land", "one_number_for": "glb"}},
+            "variables.runoff.mask: one number for a region has no cells",
+        ),
+        (
+            None,
+            {"soil": {"streams": ["far"]}},
+            "grids.g.masks.land.variable: 'soil' is on grid other",
+        ),
+        (
+            None,
+            {"soil": {"streams": ["s"], "mask": "land"}},
+            "grids.g.masks.land.variable: 'soil' has a mask itself",
+        ),
+        (
+            {"land": {"variable": "slt", "above": 0}},
+            {},
+            "grids.g.masks.land.variable: 'slt' is not a variable of the model",
+        ),
+        (
+            {"land": {"variable": "soil"}},
+            {"runoff": {"streams": ["s"]}},
+            "grids.g.masks.land: expected one limit, above or below, got 0",
+        ),
+        (
+            {"land": {"variable": "soil", "above": "0"}},
+            {"runoff": {"streams": ["s"]}},
+            "grids.g.masks.land.above: expected a number, got '0'",
+        ),
+        (
+            {"land": "soil > 0"},
+            {"runoff": {"streams": ["s"]}},
+            "grids.g.masks.land: expected a mapping with variable, and above or below",
+        ),
+    ],
+)
+def test_a_description_whose_masks_can_not_work_does_not_load(masks, variables, problem):
+    with pytest.raises(MipwrightError) as err:
+        ModelDescription.from_mapping(describe(masks, **variables))
+    assert err.value.problems == (problem,)
+
+
+def test_another_limit_makes_an_output_out_of_date_only_if_it_uses_the_mask():
+    found = replace(Plugins.installed(), readers={"toy": Reader()})
+
+    def facts(limit: float, recipe: str) -> str:
+        masks = {"land": {"variable": "soil", "above": limit}}
+        model = ModelDescription.from_mapping(describe(masks))
+        return model_facts(model, needs({OUT: recipe}, model, found, OUT))
+
+    assert facts(0, "runoff") != facts(1, "runoff")
+    assert facts(0, "heat") == facts(1, "heat")
+
+
+def test_xarray_is_not_asked_to_match_cells_by_value(tmp_path):
+    """A centre that differs in the last digit would drop the cell."""
+    x = read(tmp_path, Reader(shift=1e-6))["runoff"]
+    assert x.sizes == {"time": 3, "lat": 3, "lon": 3}
+    assert (np.isfinite(x.values) == LAND).all()
+    assert isinstance(x, xr.DataArray)

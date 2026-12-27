@@ -98,29 +98,6 @@ def test_other_names_for_the_same_calendar_are_fine(same):
     assert read(replace(model(), calendar=same)).sizes["time"] == 3
 
 
-def test_a_variable_with_a_mask_is_refused_before_reading():
-    """Nothing applied the mask: what the model wrote outside it went into the file."""
-    with pytest.raises(MipwrightError) as err:
-        needs({"out": "x"}, model(mask="sea"), Plugins.installed(), "out")
-    assert "masks are not applied yet" in str(err.value)
-    assert err.value.problems == ("x: mask 'sea'",)
-
-
-class WithMask(WithGaps):
-    def read(self, files, variables, geometry):
-        ds = super().read(files, variables, geometry)
-        ds["mask_sea"] = (("lat", "lon"), np.ones((3, 3), bool))
-        return ds.assign(x=ds["x"].assign_attrs(mask="sea"))
-
-
-def test_a_mask_only_the_reader_knows_is_refused_too():
-    description = model()
-    found = replace(Plugins.installed(), readers={"gaps": WithMask()})
-    need = needs({"out": "x"}, description, found, "out")
-    with pytest.raises(MipwrightError, match="masks are not applied yet"):
-        read_inputs(description, found, need, {"x": []})
-
-
 def _levels(data_levels, field_levels):
     data = canonical_data(levels=data_levels)
     data = data.assign_coords(level=data["level"].astype("float32"))

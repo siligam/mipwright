@@ -54,8 +54,8 @@ land.mrro.tavg-u-hxy-lnd.mon.glb:
 warning: CMIP wants values only where there is land, but every cell of the globe has one. If the model writes 0 elsewhere, set those cells to missing
 ```
 
-The file is there all the same, but don't publish it like this. The place to set the cells to missing is the
-[reader](../plugin/model.md#variables). `diagnose` reads no values, so it can't warn you.
+The file is there all the same, but don't publish it like this. The model description can say where land is, with a
+[mask](../plugin/model.md#a-mask-for-land-or-sea). `diagnose` reads no values, so it can't warn you.
 
 ## A long run becomes several files
 

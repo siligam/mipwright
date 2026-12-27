@@ -150,11 +150,10 @@ def test_inputs_are_not_changed():
     xr.testing.assert_identical(data, before)
 
 
-def test_bounds_and_masks_follow_only_when_their_dimensions_do():
+def test_bounds_follow_only_when_their_dimensions_do():
     data = radiation()
-    data["mask_sea"] = (("lat", "lon"), np.ones((3, 3), bool))
     result = run("deaccumulate(tsr)", data)
-    assert sorted(map(str, result.data_vars)) == ["mask_sea", "out", "time_bounds"]
+    assert sorted(map(str, result.data_vars)) == ["out", "time_bounds"]
 
 
 def test_a_recipe_that_is_one_input_leaves_the_inputs_attributes_alone():

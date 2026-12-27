@@ -274,16 +274,6 @@ def test_periods_of_hours_start_at_midnight_and_are_whole():
     assert "1850-02-28T18: steps from 1850-02-28 19:00:00" in str(err.value)
 
 
-def test_a_mask_on_the_input_steps_does_not_follow_the_mean():
-    """Its times are the input's: with the output's, the dataset couldn't be put together."""
-    data = daily()
-    data["mask_sea"] = (("time", "cell"), np.ones((59, 4), bool))
-    data["mask_land"] = (("cell",), np.ones(4, bool))
-    out = run("time_mean(x)", data)
-    assert "mask_sea" not in out and "mask_land" in out
-    assert out.sizes["time"] == 2
-
-
 def test_the_mean_of_a_field_without_time_says_what_to_write():
     data = daily()
     data["cell_area"] = (("cell",), np.ones(4), {"units": "m2"})

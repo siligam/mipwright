@@ -188,8 +188,6 @@ def read_variable(
     attrs = {"units": units.units, "units_source": units.source, "units_note": units.note}
     if variable.accumulated:
         attrs[canonical.ACCUMULATED] = variable.accumulated
-    if variable.mask:
-        attrs["mask"] = variable.mask
     values = np.concatenate([v for _, v in found])
     over = (canonical.LEVEL,) if ends else (canonical.CATEGORY,) if variable.categories else ()
     ds = xr.Dataset(

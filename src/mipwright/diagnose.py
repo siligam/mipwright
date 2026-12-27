@@ -284,6 +284,12 @@ def _stages(
                 for term, part in sorted(n.terms.items())
                 for name, why in sorted(part.streams.items())
             ),
+            *(
+                f"mask {mask}, {p.grid.masks[mask].rule}: {name}: stream {why}"
+                for p in n.written
+                for mask, part in p.masks.items()
+                for name, why in part.streams.items()
+            ),
         ],
     )
     if need is None:
@@ -404,8 +410,9 @@ def _read_notes(data: xr.Dataset, need: Needs, years: tuple[int, int]) -> list[s
             if fill is not None
             else ""
         )
+        mask = f"; mask {var.attrs['mask']}" if "mask" in var.attrs else ""
         number = f"; the model's number for {covers[name]}" if covers.get(name) else ""
-        notes.append(f"{name}: {sizes}; units {units}{filled}{number}")
+        notes.append(f"{name}: {sizes}; units {units}{filled}{mask}{number}")
     if canonical.TIME in data.dims:
         times = [canonical.timestamp(t) for t in data[canonical.TIME].values]
         bounds = "with" if canonical.TIME_BOUNDS in data else "without"

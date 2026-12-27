@@ -15,7 +15,7 @@ with every problem found:
                    radians isn't (ICON writes radians; mipwright's canonical form is degrees);
   ``lazy``         no data variable is loaded into memory by ``read``;
   ``units``        every data variable's units parse, and units not from the file say why;
-  ``model_facts``  ``accumulated``, ``mask`` and ``categories`` from the description reach the
+  ``model_facts``  ``accumulated`` and ``categories`` from the description reach the
                    data, and a calendar or ``time_method`` the file says agrees with the
                    description's;
   ``time_order``   time stamps strictly increase;
@@ -427,15 +427,12 @@ def _checks(
         out["model_facts"].append(f"{variable.name} is not in the dataset read")
     else:
         attrs = data[variable.name].attrs
-        for key, want in (
-            (canonical.ACCUMULATED, variable.accumulated),
-            ("mask", variable.mask),
-        ):
-            if want is not None and attrs.get(key) != want:
-                out["model_facts"].append(
-                    f"{variable.name}: the description says {key} {want!r}, "
-                    f"the data has {attrs.get(key)!r}"
-                )
+        summed = attrs.get(canonical.ACCUMULATED)
+        if variable.accumulated is not None and summed != variable.accumulated:
+            out["model_facts"].append(
+                f"{variable.name}: the description says accumulated {variable.accumulated!r}, "
+                f"the data has {summed!r}"
+            )
         if problem := variable.categories_problem(data):
             out["model_facts"].append(problem)
         said = attrs.get(timemethod.ATTR)

@@ -54,9 +54,8 @@ The rows that aren't plain renames are the interesting ones:
 - **Units through `mipwright.units.resolve`.** Pass it the file's units and the description's
   `units` and `units_correction`. It applies the rules from [step 2](model.md) and says where
   the result came from.
-- **Carry the model facts.** Copy `accumulated` and `mask` from the description onto the data
-  variable, and the file's time method to `time_method`. (A run refuses a variable with a mask
-  for now; set values that aren't valid to missing.)
+- **Carry the model facts.** Copy `accumulated` from the description onto the data variable, and
+  the file's time method to `time_method`. A `mask` is the run's job, not yours.
 - **Coordinates in degrees.** If your model writes radians, convert centres and corners. A run
   refuses a global grid in radians.
 - **End with `canonical.require(ds, "the <name> reader")`.** It lists every way the dataset
@@ -164,7 +163,7 @@ and it is all that XIOS's means need.
     | `canonical` | the dataset is canonical, its layout is the grid's, and its coordinates aren't in radians |
     | `lazy` | `read` loaded no data into memory |
     | `units` | every unit parses, and units not from the file say why |
-    | `model_facts` | `accumulated`, `mask` and `categories` reach the data, and the file's calendar and time method are the description's |
+    | `model_facts` | `accumulated` and `categories` reach the data, and the file's calendar and time method are the description's |
     | `time_order` | time stamps strictly increase |
     | `time_bounds` | each step lies in its bounds, the intervals join without gaps, and only snapshots go without bounds |
     | `year_covered` | the data covers the whole year, January 1st to January 1st; without time bounds, no step is missing |

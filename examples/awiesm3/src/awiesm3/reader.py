@@ -133,8 +133,6 @@ def to_canonical(raw: xr.Dataset, variable: ModelVariable) -> xr.Dataset:
         attrs |= {"units_source": units.source, "units_note": units.note}
     if variable.accumulated:
         attrs[canonical.ACCUMULATED] = variable.accumulated
-    if variable.mask:
-        attrs["mask"] = variable.mask
     if method:
         attrs["time_method"] = method
     ds[name].attrs = attrs

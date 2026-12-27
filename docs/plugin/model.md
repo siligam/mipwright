@@ -188,13 +188,44 @@ The other facts are for what the files get wrong or leave out:
 - `units_correction`: units that are wrong or not CF. It names what the file says (`found`),
   the right units, and why.
 - `level_kind`: what the levels are (`pressure`, `depth`, `height`, `model`).
-- `mask`: where the values are valid (`sea`). Nothing applies a mask yet, so an output that needs
-  such a variable is refused. Set the values that aren't valid to missing in the reader instead.
+- `mask`: where the values are valid, if the files have numbers elsewhere too ([below](#a-mask-for-land-or-sea)).
 - `missing_means`: what a missing value stands for, and why.
 - `variable`: the name in the files, where it isn't the key.
 - `one_number_for`: the region, where the model has already taken the mean or the sum. FESOM writes the sea-ice
   area of each hemisphere, one number for each month: `siarean` has `one_number_for: nh`, `siareas` has `sh`. A
   recipe that takes the wrong one is refused. Without this key, a variable without cells is refused as well.
+
+### A mask for land or sea
+
+OpenIFS writes 0 over the sea for quantities that only land has, such as runoff. CMIP wants the sea missing. A 0 can't
+be taken for missing, because runoff in a desert is 0 too. So the description says where land is:
+
+```yaml title="model.yaml"
+grids:
+  oifs_native:
+    # ...
+    masks:
+      land: {variable: slt, above: 0}  # the soil type is 0 over the sea
+variables:
+  slt:
+    streams: [oifs_mon_static]
+  mrro:
+    streams: [oifs_mon_land]
+    mask: land
+```
+
+The run reads `slt`, sets `mrro` to missing in every cell where it isn't above 0, and writes the rule into the run
+record. The reader has nothing to do, and neither has the run file.
+
+- Take a variable that the model itself decides by. For a land fraction, look up from which value on the model treats a
+  cell as land: `{variable: lsm, above: 0.5}`.
+- Check that the model has only zeros outside. If not, the mask cuts away something real.
+- The mask has to be on the same grid as the variable and must not change in time. A run refuses it otherwise, and also if
+  no cell or every cell is inside.
+
+Every key: [`masks`](../reference/model-description.md#masks).
+
+### In the wrong place
 
 Put a fact in the wrong place and loading stops, saying where it belongs:
 

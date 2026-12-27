@@ -71,14 +71,12 @@ Each has the name the recipe uses, in the model's units. Its attributes:
 | `units_source`, `units_note` | when the units aren't the file's | `declared`, `refined` or `corrected`, and why |
 | `accumulated` | for summed fields | the period, like `1h`, from the model description |
 | `time_method` | when the file says it | `mean`, `point`, `maximum`, `minimum` or `sum` |
-| `mask` | for masked fields | the mask's name, like `sea`, from the model description |
 
-A mask is a variable of its own, `mask_sea` for `sea`: true or false, on dimensions the
-data has too. No stage applies masks yet, and a run refuses a variable that has one: leave values
-that aren't valid missing.
+Values that aren't valid are missing.
 
 After reading, the run adds `missing_means` and `missing_note` where the model description says
-what a missing value stands for. A reader doesn't set those.
+what a missing value stands for, and `mask` where it has set the cells outside a
+[mask](model-description.md#masks) to missing. A reader doesn't set those.
 
 ## What isn't checked here
 

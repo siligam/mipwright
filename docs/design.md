@@ -4,7 +4,7 @@
 
 - A new model needs no change to the core: a model package (mostly data) and recipes for the
   variables that are computed.
-- A new kind of structure (ocean depth, a mesh layout, a mask) is one new module and its tests,
+- A new kind of structure (ocean depth, a mesh layout) is one new module and its tests,
   with no edits to existing modules.
 - A direct variable is one line (`tas: 2t`). A wrong recipe is refused before any data is read,
   with a message that names the problem and the layer it is in.
@@ -50,7 +50,7 @@ Errors carry their layer (`[recipe] ...`, `[model] ...`) so a user knows which f
 
 The contract between readers and everything after them. Fixed names by role: `time`, `lat`/`lon`
 or `cell` (with `lat_vertices`/`lon_vertices`), `level` with `positive` and `level_kind`,
-the terms of a level's formula as `level_term_<name>`, `category` with a name for each, masks as boolean `mask_<name>`. Data variables keep the model's names and carry `units`. The full
+the terms of a level's formula as `level_term_<name>`, `category` with a name for each. Data variables keep the model's names and carry `units`. The full
 definition is the docstring of `canonical.py`; `canonical.problems()` checks it without reading
 any data.
 

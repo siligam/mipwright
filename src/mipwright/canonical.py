@@ -14,13 +14,13 @@ names and quirks stop at the reader. The form, by role:
   and ``level_term_bounds_<name>`` (``level``, ``bound``) for those with a value on each level.
 - **categories** (optional): dimension and coordinate ``category``, the names of what the values
   are for, such as land use types, as text and in CMIP's words. Their order doesn't matter.
-- **data variables**: every one has a non-empty ``units`` attribute. One that is only valid
-  where a mask is true names it in ``mask``; the mask is a boolean variable ``mask_<name>``.
+- **data variables**: every one has a non-empty ``units`` attribute.
   One that is summed over each model step since the last output says over how long in
   ``accumulated`` (a duration: ``1h``, ``3600s``, ``1d``). One whose file says how it was
   sampled in time says it in ``time_method`` (``mipwright.timemethod``); a point (instantaneous)
   variable has no ``time_bounds``. One whose missing values the model description filled in
-  says with what and why in ``missing_means`` and ``missing_note``.
+  says with what and why in ``missing_means`` and ``missing_note``. One that the run has set to
+  missing outside a mask says which in ``mask``.
 
 ``problems(ds)`` lists everything that doesn't fit, all at once. It reads attributes, dimensions,
 dtypes and coordinates only, never a data variable's values, so it is cheap on lazy data.
@@ -64,7 +64,6 @@ VERTICES = ("lat_vertices", "lon_vertices")
 LEVEL_KINDS = ("pressure", "depth", "height", "model")
 LEVEL_TERM = "level_term_"
 LEVEL_TERM_BOUNDS = "level_term_bounds_"
-MASK_PREFIX = "mask_"
 ACCUMULATED = "accumulated"
 
 SUPPORT = (TIME_BOUNDS, LEVEL_BOUNDS, *VERTICES)
@@ -195,11 +194,9 @@ def level_terms(ds: xr.Dataset) -> list[str]:
 
 
 def data_variables(ds: xr.Dataset) -> list[str]:
-    """The variables that hold model data: not coordinates, bounds or masks. Sorted."""
+    """The variables that hold model data: not coordinates or bounds. Sorted."""
     known = support(ds)
-    return sorted(
-        str(n) for n in ds.data_vars if n not in known and not str(n).startswith(MASK_PREFIX)
-    )
+    return sorted(str(n) for n in ds.data_vars if n not in known)
 
 
 def problems(ds: xr.Dataset) -> list[str]:
@@ -329,14 +326,4 @@ def _variables(ds: xr.Dataset) -> list[str]:
         extra = sorted(str(d) for d in da.dims if d not in DIMS)
         if extra:
             found.append(f"{name}: dimensions {', '.join(extra)} are not canonical")
-        mask = da.attrs.get("mask")
-        if mask is None:
-            continue
-        mask_name = MASK_PREFIX + str(mask)
-        if mask_name not in ds:
-            found.append(f"{name}: mask {mask!r} names no variable {mask_name!r}")
-        elif ds[mask_name].dtype != bool:
-            found.append(f"{mask_name} is {ds[mask_name].dtype}, expected bool")
-        elif not set(ds[mask_name].dims) <= set(da.dims):
-            found.append(f"{mask_name} has dimensions {name} doesn't have")
     return found
