@@ -61,12 +61,13 @@ def xios(
     instant=False,
 ):
     """One XIOS file's dataset, undecoded, as the real files are laid out (small grid): the
-    year's monthly means or, with ``hours``, one ``month`` every so many hours. ``instant``:
-    snapshots stamped at the end of each step, with ``time_instant`` and bounds of no width, like
-    the real ``atmos_1h_pt_*`` and ``atmos_3h_pt_*`` (Levante, 2026-12-22)."""
+    year's monthly means or, with ``hours``, one ``month`` (None: the whole year) every so many
+    hours. ``instant``: snapshots stamped at the end of each step, with ``time_instant`` and bounds
+    of no width, like the real ``atmos_1h_pt_*`` and ``atmos_3h_pt_*`` (Levante, 2026-12-22)."""
     starts = pd.date_range(f"{year}-01-01", periods=13, freq="MS")
     if hours is not None:
-        starts = pd.date_range(starts[month - 1], starts[month], freq=f"{hours}h")
+        first, last = (month - 1, month) if month else (0, 12)
+        starts = pd.date_range(starts[first], starts[last], freq=f"{hours}h")
     steps = len(starts) - 1
     edges = np.array([(t - ORIGIN).total_seconds() for t in starts])
     bounds = np.stack([edges[:-1], edges[1:]], axis=1)
@@ -140,7 +141,7 @@ def write(tmp_path, name, units, **kwargs):
     year = kwargs.get("year", 1850)
     path = tmp_path / variable(name).files.format(year=year)
     path.parent.mkdir(parents=True, exist_ok=True)
-    ds = xios(name, units, **kwargs)
+    ds = xios(variable(name).in_file, units, **kwargs)
     ds.to_netcdf(path, engine="netcdf4")
     return path
 
@@ -278,6 +279,24 @@ MONTHLY_NATIVE = {  # and on the native grid
     **dict.fromkeys(("rsdt", "rsut", "rsutcs", "rlut", "rlutcs"), "W m-2"),
     **dict.fromkeys(("tauu", "tauv"), "Pa"),
     **dict.fromkeys(("prc", "evspsbl"), "kg m-2 s-1"),
+}
+
+
+DAILY_REMAPPED = {  # the daily files have the same units as the monthly ones (read 2026-12-27)
+    f"{name}@oifs_1d{'_pl' * (name in 'tuvqwz')}": MONTHLY_REMAPPED[name]
+    for name in ("2t", "sp", "msl", "10u", "10v", "t", "u", "v", "q", "w", "z")
+}
+DAILY_NATIVE = {
+    **{f"{name}@oifs_day_rad": "W m-2" for name in ("rls", "rss")},
+    **{
+        f"{name}@oifs_day": MONTHLY_NATIVE[name]
+        for name in ("rldscs", "rluscs", "rsdscs", "rsuscs", "rsdt", "rsut", "rsutcs", "rlut")
+    },
+    "rlutcs@oifs_day": "W m-2",
+    "prc@oifs_day": "kg m-2 s-1",
+    "tclw@oifs_day": "kg m-2",
+    "clivi": "kg m-2",
+    "prw": "kg m-2",
 }
 
 

@@ -25,7 +25,7 @@ VARIABLES = yaml.safe_load((files("awiesm3") / "model.yaml").read_text())["varia
 # Not in the model description: the file's own units, and the mesh's
 UNITS = {"tisr": "J m-2", "tsr": "J m-2", "hnode": "m", "cell_thickness": "m"}
 UNITS |= dict.fromkeys(("rsdt", "rsut", "rlut"), "W m-2") | dict.fromkeys(
-    ("tclw", "tciw"), "kg m-2"
+    ("tclw", "tciw", "clivi"), "kg m-2"
 )
 UNITS |= {"level_area": "m2", "level_thickness": "m"}
 
@@ -35,6 +35,7 @@ CASES = [
     # what comes in at the top, less what goes out
     ("atmos.rtmt.tavg-u-hxy-u.mon.glb", {"rsdt": 340, "rsut": 100, "rlut": 239}, 1.0),
     ("atmos.clwvi.tavg-u-hxy-u.mon.glb", {"tclw": 0.05, "tciw": 0.02}, 0.07),  # liquid and ice
+    ("atmos.clwvi.tavg-u-hxy-u.day.glb", {"tclw": 0.05, "clivi": 0.02}, 0.07),
     # 86.4 mmol a day is 1e-3 mmol, 1e-6 mol a second; a mol of carbon is 0.012011 kg
     ("ocnBgchem.intpp.tavg-u-hxy-sea.mon.glb", {"NPPn": 60, "NPPd": 26.4}, 1e-6),
     ("ocnBgchem.intpbn.tavg-u-hxy-sea.mon.30S-90S", {"NNAn": 60, "NNAd": 26.4}, 1e-6),

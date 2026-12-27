@@ -7,6 +7,8 @@ from dataclasses import replace
 import awiesm3
 from lpj_files import write_cells, write_lpj
 from xios_files import (
+    DAILY_NATIVE,
+    DAILY_REMAPPED,
     MODEL_LEVELS,
     MONTHLY_NATIVE,
     MONTHLY_REMAPPED,
@@ -52,6 +54,11 @@ def test_reader_conforms_for_every_variable(tmp_path):
             write(tmp_path, name, units, year=year, **levels)
         for name, units in MONTHLY_NATIVE.items():
             write_native(tmp_path, name, units, year=year, monthly=True, operation="average")
+        for name, units in DAILY_REMAPPED.items():
+            levels = {"levels": PLEV19} if name.endswith("_pl") else {}
+            write(tmp_path, name, units, year=year, hours=24, month=None, **levels)
+        for name, units in DAILY_NATIVE.items():
+            write_native(tmp_path, name, units, year=year, operation="average")
         for name in ("tasmax", "tasmin"):
             write_native(tmp_path, name, year=year)
         write_native(tmp_path, "sfcWindmax", "m s-1", year=year)
