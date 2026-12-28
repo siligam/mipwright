@@ -17,6 +17,10 @@ What you may have to change:
 - A name that is twice in the recipes, the run file or the model description is refused now, with its lines. Before, the
   last one was used and nothing said so. Delete the one you don't want.
 
+What is new:
+
+- For AWI-ESM3, the vertical velocity of the ocean (`wo`) also as daily means.
+
 ## 0.7.0 (2026-12-28)
 
 What you may have to change:

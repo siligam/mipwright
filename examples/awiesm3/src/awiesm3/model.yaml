@@ -182,7 +182,7 @@ streams:
     grid: core3
     files: fesom/{variable}.fesom.{year}.nc
     frequency: mon
-  fesom_day:  # REcoM daily means on the full levels (XIOS average, interval_write 1 d)
+  fesom_day:  # daily means of REcoM and of the vertical velocity, on the full levels (XIOS average, interval_write 1 d)
     grid: core3
     files: fesom/{variable}_day.fesom.{year}.nc
     frequency: day
@@ -549,7 +549,7 @@ variables:
     streams: [fesom_mon]
     level_kind: depth
   w_sea:  # vertical velocity, upward, at the edges between the layers. w is the atmosphere's
-    streams: [fesom_mon]
+    streams: [fesom_mon, fesom_day]
     variable: w
     level_kind: depth
   sf6:
