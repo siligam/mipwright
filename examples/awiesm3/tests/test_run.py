@@ -147,7 +147,9 @@ def test_outputs_side_by_side_are_the_ones_written_one_by_one(tmp_path, capsys):
     path = runfile(tmp_path, output={"root": "two", "version": "v20261220"})
     assert main(["run", str(path), "--jobs", "2"]) == 1
     said = capsys.readouterr()
-    assert said.out.strip() == report(one).replace(f"{tmp_path}/one/", f"{tmp_path}/two/")
+    shown, *notes = said.out.strip().split("\n\nnote: ")
+    assert shown == report(one).replace(f"{tmp_path}/one/", f"{tmp_path}/two/")
+    assert ["areacella on grid" in n for n in notes] == [True, True]  # the areas (ADR 0064)
     lines = said.err.splitlines()
     assert sorted(line for line in lines if line.startswith("...")) == [
         *(f"... {branded}" for branded in sorted(ATMOS)),

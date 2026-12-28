@@ -57,6 +57,20 @@ warning: CMIP wants values only where there is land, but every cell of the globe
 The file is there all the same, but don't publish it like this. The model description can say where land is, with a
 [mask](../plugin/model.md#a-mask-for-land-or-sea). `diagnose` reads no values, so it can't warn you.
 
+## Are the cell areas there?
+
+Whoever takes a mean over the globe needs the area of each cell. A file doesn't have it. It only names the variable
+that does, `areacella` or `areacello`, and that is an output of its own, one for each grid. If you haven't
+written it, `run` says so at the end:
+
+```text
+note: 2 outputs name areacella on grid g271 for the area of the cells, and there is no such file yet (written by atmos.areacella.ti-u-hxy-u.fx.glb@oifs_regular_cells)
+```
+
+The same goes for the volume of the ocean's cells, `volcello`. You need each of them once, so any `output.version` in the
+same folder counts. It is only a note, because the area may also come from somewhere else. If no recipe writes it, the
+note says that instead.
+
 ## A long run becomes several files
 
 An output of more than 8 GB, uncompressed, is written as several files. They are cut between years, in

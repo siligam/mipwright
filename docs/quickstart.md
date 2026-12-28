@@ -149,10 +149,13 @@ ok   atmos.tas.tavg-h2m-hxy-u.mon.glb -> .../tas_tavg-h2m-hxy-u_mon_glb_g271_AWI
                                         mean     minimum     maximum
 atmos.rsut.tavg-u-hxy-u.mon.glb        112.6           0       296.6  W m-2, positive up
 atmos.tas.tavg-h2m-hxy-u.mon.glb       287.7         247       302.2  K
+
+note: 2 outputs name areacella on grid g271 for the area of the cells, and there is no such file yet (no recipe writes it)
 ```
 
 The table is for you to look at: no check can tell whether a flux has the right sign
-([more](using/running.md#look-at-the-values)).
+([more](using/running.md#look-at-the-values)). The note is no problem here. For files you publish, the area of the cells
+belongs with them ([more](using/running.md#are-the-cell-areas-there)).
 
 The files are below `cmorized/`, in the directories CMIP7 prescribes. `cmorized/records/` has, by version, a
 record for each: what was read, how it was computed, and the result of every check.

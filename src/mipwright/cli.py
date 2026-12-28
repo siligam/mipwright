@@ -16,6 +16,7 @@ from mipwright.crosscheck import crosscheck as crosscheck_folder
 from mipwright.diagnose import diagnose as diagnose_outputs
 from mipwright.errors import MipwrightError
 from mipwright.explain import explain as explain_output
+from mipwright.measures import missing_measures
 from mipwright.plugins import GROUPS, load
 from mipwright.provenance import untested
 from mipwright.record import find_record
@@ -239,6 +240,8 @@ def run(
         missing=missing,
     )
     print(report(outcomes))
+    for note in missing_measures(chosen, outcomes):
+        print(f"\nnote: {note}")
     return 0 if all(o.error is None for o in outcomes) else 1
 
 

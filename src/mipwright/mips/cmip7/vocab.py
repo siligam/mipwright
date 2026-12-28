@@ -277,6 +277,8 @@ def cells(label: str) -> int | None:
 
 
 ICE_SHEET_CELLS = "area: areacellg"
+LEFT_TO_THE_MODEL = "--"
+"""How a term begins that names no variable: ``--MODEL``, where each model has other cells."""
 
 
 def cell_measures(entry: str) -> str | None:
@@ -287,6 +289,10 @@ def cell_measures(entry: str) -> str | None:
     the atmosphere's: outputs on an ice sheet model's grid are for Antarctica or Greenland, which
     mipwright can't cut out yet.
 
+    For some, such as the velocity of sea ice, CMIP leaves it to the model (``--MODEL``). That is no
+    value for a file, so these have none.
+
+    >>> cell_measures("siu_tavg-u-hxy-si")
     >>> cell_measures("acabf_tavg-u-hxy-is"), cell_measures("thetao_tavg-ol-hxy-sea")
     ('area: areacella', 'area: areacello volume: volcello')
     """
@@ -294,7 +300,7 @@ def cell_measures(entry: str) -> str | None:
     measures = list(getattr(term, "cell_measures", None) or ())
     if "area: areacella" in measures and ICE_SHEET_CELLS in measures:
         measures.remove(ICE_SHEET_CELLS)
-    return " ".join(measures) or None
+    return " ".join(m for m in measures if not m.startswith(LEFT_TO_THE_MODEL)) or None
 
 
 def activity(experiment: str) -> str | None:
