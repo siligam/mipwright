@@ -1132,7 +1132,7 @@ def test_a_path_for_a_grid_that_takes_none_is_refused(tmp_path, command):
         "input.grids.oifs_remapped",
     ]
     assert err.value.problems[0].endswith(
-        "(such grids: core3, core3_triangles, lpj_guess, oifs_levels)"
+        "(such grids: core3, core3_triangles, lpj_guess, oifs_levels, oifs_regular_cells)"
     )
 
 

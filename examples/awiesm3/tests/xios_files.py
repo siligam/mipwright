@@ -614,6 +614,7 @@ def triangle_diag(directory, count=20, per_ring=3, shift=0.0):
             "face_nodes": (("n3", "elem"), faces.T.astype("int32") + 1, {"start_index": 1}),
             "lat": ("nod2", lat + shift, {"units": "degrees_north"}),
             "lon": ("nod2", lon, {"units": "degrees_east"}),
+            "elem_area": ("elem", 1e9 + np.arange(count)),  # the real file gives no units
         }
     )
     ds.to_netcdf(directory / "fesom.mesh.diag.nc")

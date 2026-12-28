@@ -223,6 +223,10 @@ ocnBgchem.zmicro.tavg-ol-hxy-sea.day.glb: Zoo3C
 ocnBgchem.zooc.tavg-ol-hxy-sea.day.glb: HetC + Zoo2C + Zoo3C
 # Fixed fields from the FESOM mesh (as AWI's published ones).
 ocean.areacello.ti-u-hxy-u.fx.glb: cell_area
+ocean.areacello.ti-u-hxy-u.fx.glb@core3_triangles: triangle_area
+# The atmosphere's cells, on its native grid (which is the land's too) and on the regular one.
+atmos.areacella.ti-u-hxy-u.fx.glb: native_cell_area
+atmos.areacella.ti-u-hxy-u.fx.glb@oifs_regular_cells: regular_cell_area
 ocean.volcello.ti-ol-hxy-sea.fx.glb: level_area * level_thickness
 ocean.thkcello.ti-ol-hxy-sea.fx.glb: cell_thickness
 # masscello: FESOM is Boussinesq, so mass per area is the reference density times the
