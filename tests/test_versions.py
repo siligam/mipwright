@@ -458,6 +458,12 @@ def test_the_packaged_tables_have_the_layout():
         )
 
 
+def test_a_run_file_with_a_name_twice_is_not_changed():
+    text = "model: m\ncmip: {tables: a}\ncmip: {tables: b}\n"
+    with pytest.raises(MipwrightError, match="cmip: there 2 times, on lines 2 and 3"):
+        versions.with_versions(text, {"tables": "c"})
+
+
 def test_a_run_file_that_cant_be_written_is_left_whole(tmp_path):
     path = tmp_path / "run.yaml"
     path.write_text("model: x\n")

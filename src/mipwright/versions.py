@@ -10,7 +10,7 @@ from typing import Any
 
 import yaml
 
-from mipwright import mip
+from mipwright import mip, yamltext
 from mipwright.errors import MipwrightError
 
 Progress = Callable[[str], None]
@@ -65,11 +65,13 @@ def _replace_text(path: Path, text: str) -> None:
 
 def _load(text: str, path: Path) -> dict[Any, Any]:
     try:
-        data = yaml.safe_load(text)
+        data, repeated = yamltext.parse(text)
     except yaml.YAMLError as err:
         raise MipwrightError("edge", f"{path}: {err}") from err
     if not isinstance(data, dict):
         raise MipwrightError("edge", f"{path}: expected a mapping at the top")
+    if repeated:
+        raise MipwrightError("edge", f"{path}: problems in the run file", tuple(repeated))
     if not isinstance(data.get("cmip"), dict | None):
         raise MipwrightError("edge", f"{path}: cmip: expected a mapping (era, tables, vocabulary)")
     return data

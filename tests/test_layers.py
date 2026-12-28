@@ -11,6 +11,7 @@ SRC = Path(__file__).parents[1] / "src" / "mipwright"
 ALLOWED: dict[str, set[str]] = {
     "errors": set(),
     "findings": set(),
+    "yamltext": set(),
     "units": {"errors"},
     "timemethod": {"errors"},
     "fingerprint": set(),
@@ -23,13 +24,13 @@ ALLOWED: dict[str, set[str]] = {
     "spec": {"errors", "findings", "region", "units"},
     "mip": {"errors", "plugins", "spec"},
     "mips": {"errors", "mip", "spec"},  # one package per era; nothing imports them
-    "model": {"errors", "canonical", "region", "timemethod", "units"},
+    "model": {"errors", "canonical", "region", "timemethod", "units", "yamltext"},
     "recipe": {"errors", "canonical", "units"},
     "kinds": {"errors", "findings", "canonical", "spec", "units"},
     "finish": {"errors", "findings", "canonical", "region", "spec", "kinds", "units"},
     "write": {"errors", "finish", "kinds", "mip", "spec"},
     "plugins": {"errors"},
-    "runfile": {"errors", "mip"},
+    "runfile": {"errors", "mip", "yamltext"},
     "stages": {
         "mip",
         "canonical",
@@ -107,7 +108,7 @@ ALLOWED: dict[str, set[str]] = {
         "timemethod",
         "units",
     },
-    "versions": {"errors", "mip"},
+    "versions": {"errors", "mip", "yamltext"},
     "cli": {
         "mip",
         "__init__",

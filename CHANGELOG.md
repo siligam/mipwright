@@ -10,6 +10,13 @@ After any update, `mipwright status` and `mipwright run --missing` call the file
 out of date, because another version made them. Finish a set of outputs with the version you started
 it with, or write a new `output.version`.
 
+## Unreleased
+
+What you may have to change:
+
+- A name that is twice in the recipes, the run file or the model description is refused now, with its lines. Before, the
+  last one was used and nothing said so. Delete the one you don't want.
+
 ## 0.7.0 (2026-12-28)
 
 What you may have to change:
