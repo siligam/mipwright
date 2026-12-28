@@ -45,7 +45,7 @@ from typing import Any, Protocol, runtime_checkable
 import xarray as xr
 import yaml
 
-from mipwright import canonical, region, timemethod
+from mipwright import canonical, region, timemethod, yamltext
 from mipwright.errors import MipwrightError
 from mipwright.units import Correction, parse, seconds
 
@@ -457,17 +457,21 @@ class ModelDescription:
         """Load from a YAML file (or a package resource); a YAML error is a ``[model]`` error
         naming the file."""
         try:
-            data = yaml.safe_load(path.read_text(encoding="utf-8"))
+            data, repeated = yamltext.parse(path.read_text(encoding="utf-8"))
         except (OSError, yaml.YAMLError) as err:
             raise MipwrightError("model", f"{path}: {err}") from err
         if not isinstance(data, Mapping):
             raise MipwrightError("model", f"{path}: expected a mapping at the top")
-        return cls.from_mapping(data)
+        return cls._build(data, repeated)
 
     @classmethod
     def from_mapping(cls, data: Mapping[str, Any]) -> ModelDescription:
         """Build from plain data (parsed YAML). Raises one ``MipwrightError`` with every problem."""
-        problems: list[str] = []
+        return cls._build(data, [])
+
+    @classmethod
+    def _build(cls, data: Mapping[str, Any], problems: list[str]) -> ModelDescription:
+        """Build from plain data; ``problems`` are those already found in its file."""
         top = _fields(
             data, "", ("name", "calendar", "reader"), ("grids", "streams", "variables"), problems
         )

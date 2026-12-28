@@ -1,6 +1,7 @@
 # Recipes
 
 A YAML file, usually `recipes.yaml`: branded name on the left, one expression on the right.
+A name can be there only once.
 
 ```yaml title="recipes.yaml"
 atmos.tas.tavg-h2m-hxy-u.mon.glb: "`2t`"

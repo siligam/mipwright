@@ -42,6 +42,7 @@ Next to the layers there are small modules with one job each:
 | `provenance.py`, `summary.py`, `fingerprint.py`, `history.py` | what goes into the records: how a file was made and whether it can stay, the values, which code it was, what each run did |
 | `schedule.py`, `workers.py`, `resources.py` | which file is written next and in which process, how many processes fit, and how much memory one used |
 | `versions.py` | the `mipwright versions` commands, and the versions in a run file |
+| `yamltext.py` | reading YAML, and finding a name that is there twice |
 | `plugins.py`, `conformance.py` | finding plugins, and checking a model plugin |
 | `errors.py`, `findings.py` | how a problem and the result of a check are reported |
 

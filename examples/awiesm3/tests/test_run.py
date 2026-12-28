@@ -101,6 +101,23 @@ def runfile(tmp_path, *, rsut="deaccumulate(tisr - tsr)", **changes):
     return path
 
 
+def test_names_that_are_there_twice_are_refused_with_their_lines(tmp_path):
+    path = runfile(tmp_path, select=[TAS])
+    recipes = tmp_path / "recipes.yaml"
+    recipes.write_text(f'{TAS}: "`2t`"\n{RSUT}: tsr\n{TAS}: "`2d`"\n')
+    path.write_text(path.read_text() + "model: other\nselct: []\n")
+    lines = path.read_text().splitlines()
+    first = next(i for i, line in enumerate(lines, 1) if line.startswith("model:"))
+    with pytest.raises(MipwrightError) as err:
+        RunFile.load(path)
+    assert err.value.layer == "edge"
+    assert err.value.problems == (
+        f"model: there 2 times, on lines {first} and {len(lines) - 1}",
+        "selct: unknown key (known: model, recipes, identity, input, output, select, cmip)",
+        f"recipes: {recipes}: {TAS}: there 2 times, on lines 1 and 3",
+    )
+
+
 def test_five_outputs_from_files_to_checked_cmip7_files(tmp_path):
     outdata(tmp_path)
     outcomes = run(RunFile.load(runfile(tmp_path)))

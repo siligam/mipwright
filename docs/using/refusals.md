@@ -156,6 +156,17 @@ Write the activity the message names, or check that `experiment_id` is the one y
 
 Delete the `parent` section, often left over from a copied run file.
 
+### A name that is there twice
+
+```text
+[edge] .../run.yaml: problems in the run file
+  - recipes: .../recipes.yaml: atmos.tas.tavg-h2m-hxy-u.mon.glb: there 2 times, on lines 1 and 3
+```
+
+Delete one of the two. YAML readers usually take the last one without a word, so a recipe further down would replace
+the one you are looking at. The same goes for the run file itself, and for the model description, where the message
+starts with `[model]` ([ADR 0065](../adr/0065-a-name-that-is-there-twice.md)).
+
 ### A run file from before version 0.1.0
 
 ```text

@@ -23,7 +23,7 @@ variables:
 ```
 
 Loading it lists every problem at once. An unknown key is an error, and so is a known one in the
-wrong place. Explained in [Describing the model](../plugin/model.md).
+wrong place, or a name that is there twice. Explained in [Describing the model](../plugin/model.md).
 
 ## Top level
 

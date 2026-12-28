@@ -32,7 +32,7 @@ from typing import Any
 
 import yaml
 
-from mipwright import mip
+from mipwright import mip, yamltext
 from mipwright.errors import MipwrightError
 from mipwright.mip import Identity
 
@@ -60,13 +60,13 @@ class RunFile:
         path = Path(path).resolve()
         here = path.parent
         try:
-            data = yaml.safe_load(path.read_text(encoding="utf-8"))
+            data, repeated = yamltext.parse(path.read_text(encoding="utf-8"))
         except (OSError, yaml.YAMLError) as err:
             raise MipwrightError("edge", f"{path}: {err}") from err
         if not isinstance(data, Mapping):
             raise MipwrightError("edge", f"{path}: expected a mapping at the top")
         known = ("model", "recipes", "identity", "input", "output", "select", "cmip")
-        problems = [
+        problems = repeated + [
             f"{k}: unknown key (known: {', '.join(known)})"
             for k in sorted(data, key=str)
             if k not in known
@@ -76,10 +76,11 @@ class RunFile:
         if "recipes" in data:
             file = here / str(data["recipes"])
             try:
-                loaded = yaml.safe_load(file.read_text(encoding="utf-8"))
+                loaded, repeated = yamltext.parse(file.read_text(encoding="utf-8"))
             except (OSError, yaml.YAMLError, ValueError) as err:
                 problems.append(f"recipes: {file}: {err}")
             else:
+                problems += [f"recipes: {file}: {p}" for p in repeated]
                 if not isinstance(loaded, Mapping) or not loaded:
                     problems.append(f"recipes: {file}: expected branded names with their recipes")
                 else:

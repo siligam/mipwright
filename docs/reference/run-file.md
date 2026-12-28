@@ -21,6 +21,7 @@ output:
 
 `recipes`, `input.directory` and `output.root` are relative to the run file, not to the folder
 you are in. The file is checked as a whole when it is loaded, and every problem is listed.
+A key that is there twice is a problem too.
 Explained in [The run file](../using/run-file.md).
 
 ## Top level

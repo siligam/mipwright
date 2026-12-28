@@ -266,6 +266,21 @@ def test_from_yaml_names_the_file_on_errors(tmp_path):
         ModelDescription.from_yaml(path)
 
 
+def test_a_name_that_is_there_twice_is_listed_with_the_other_problems(tmp_path):
+    path = tmp_path / "model.yaml"
+    path.write_text(
+        "name: m\ncalendar: standard\nreadr: r\nvariables:\n"
+        "  sst: {streams: [mon]}\n  sst: {streams: [day], streams: [mon]}\n"
+    )
+    with pytest.raises(MipwrightError) as err:
+        ModelDescription.from_yaml(path)
+    assert err.value.problems[:2] == (
+        "variables.sst: there 2 times, on lines 5 and 6",
+        "variables.sst.streams: there 2 times, on lines 6 and 6",
+    )
+    assert any(p.startswith("readr: unknown key") for p in err.value.problems)
+
+
 DIC_FIX = {"found": "[mmol/m3]", "units": "mmol m-3", "reason": "REcoM puts units in brackets"}
 
 
