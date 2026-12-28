@@ -51,8 +51,8 @@ mipwright isn't on PyPI, so `[tool.uv.sources]` says where it comes from, and wh
 ```python title="src/mymodel/__init__.py"
 from importlib.resources import files
 
-import yaml
-
+from mipwright import yamltext
+from mipwright.errors import MipwrightError
 from mipwright.model import ModelDescription
 
 _HERE = files(__name__)
@@ -63,11 +63,16 @@ def model() -> ModelDescription:
 
 
 def recipes() -> dict[str, str]:
-    return yaml.safe_load(_HERE.joinpath("recipes.yaml").read_text(encoding="utf-8"))
+    text = _HERE.joinpath("recipes.yaml").read_text(encoding="utf-8")
+    recipes, repeated = yamltext.parse(text)
+    if repeated:
+        raise MipwrightError("recipe", "recipes.yaml: names that are there twice", tuple(repeated))
+    return recipes
 ```
 
 mipwright calls `model()`. Runs don't need `recipes()`, because a run file names its recipes file
-directly. The tests use it.
+directly. The tests use it. PyYAML alone would keep the last of two recipes with the same name and say nothing, so
+`recipes()` refuses them, as a run does.
 
 ## Entry points
 
