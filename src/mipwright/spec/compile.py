@@ -170,6 +170,7 @@ def _terms(tables: TableSet, entry: Mapping[str, Any]) -> tuple[TermSpec, ...]:
                 on_levels=any(tables.generic_level(d) for d in dims),
                 bounds_name=edges,
                 bounds_long_name=tables.formula_term(edges)["long_name"] if edges else None,
+                type=term.get("type") or None,
             )
         )
     return tuple(found)

@@ -192,6 +192,54 @@ def test_check_finds_a_missing_missing_value():
     assert failed == {"variable.attrs": ("missing_value None, expected 1e+20",)}
 
 
+# the data types of coordinates (ADR 0067)
+
+
+def type_problems(ds, s):
+    return {r.name: r.messages for r in check(ds, s, KINDS)}["coordinates.type"]
+
+
+@pytest.mark.parametrize("name", ["lat", "lon_bnds", "height"])
+def test_a_coordinate_in_another_type_is_found(name):
+    s = spec(TAS)
+    out = finish(result(), s, KINDS).dataset
+    out[name] = out[name].astype("float32")
+    assert type_problems(out, s) == (
+        f"{name}: stored as float32, expected float64 ('double' in the table)",
+    )
+
+
+@pytest.mark.parametrize("name", ["time", "time_bnds"])
+def test_a_times_type_is_the_one_it_is_written_in(name):
+    s = spec(TAS)
+    out = finish(result(), s, KINDS).dataset
+    assert type_problems(out, s) == ()
+    out[name].encoding["dtype"] = "int64"
+    assert type_problems(out, s) == (
+        f"{name}: stored as int64, expected float64 ('double' in the table)",
+    )
+
+
+def test_text_must_be_stored_as_characters():
+    s = spec("ocnBgchem.dfe.tavg-ols-hxy-sea.mon.glb")
+    out = finish(result(units="mol m-3"), s, KINDS).dataset
+    assert type_problems(out, s) == ()
+    out["seasurface"] = ((), 0.0)
+    assert type_problems(out, s) == (
+        "seasurface: stored as float64, expected text ('character' in the table)",
+    )
+
+
+@pytest.mark.parametrize("name", ["latitude", "vertices_longitude"])
+def test_the_types_on_a_native_grid_are_checked_too(name):
+    s = compile_variable(TASMAX, horizontal="unstructured_xy", kinds=CLAIMS)
+    out = finish(native_data(), s, KINDS).dataset
+    out[name] = out[name].astype("float32")
+    assert type_problems(out, s) == (
+        f"{name}: stored as float32, expected float64 ('double' in the table)",
+    )
+
+
 # native grid (ADR 0009)
 
 
