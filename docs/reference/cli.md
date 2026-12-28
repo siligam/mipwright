@@ -79,6 +79,7 @@ of each grid.
 |---|---|
 | `run_file`, `model` | the run file's path, the model's name |
 | `cmip` | `tables`, `vocabulary` and `universe`: the versions used; `tested`: whether they are the ones this mipwright was tested with |
+| `warnings` | what is unusual about the run but can be right, such as [years beyond the experiment](../using/run-file.md#the-span); mostly empty |
 | `ok` | true when every output is |
 | `outputs` | a list: `branded`, `ok`, `would_write` and `stages` of each output |
 | `not_checked` | what diagnose can't check |

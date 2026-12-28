@@ -37,6 +37,8 @@ What is new:
 - For AWI-ESM3, the vertical velocity of the ocean (`wo`) also as daily means.
 - `mipwright run` [warns](https://siligam.github.io/mipwright/using/running/#look-at-the-values) if a time step has no
   value, or an infinite one, and says which is the first.
+- `diagnose` and `run` warn if the years go beyond the experiment: `esm-hist` goes from 1850 to 2021. The files are
+  written all the same. The [run file page](https://siligam.github.io/mipwright/using/run-file/#the-span) says more.
 - Depths and model levels in float32 are read by their decimals, as latitudes and longitudes are: 0.45, not
   0.44999998807907104. If you have a reader or a grid provider of your own, `as_float64` from `mipwright.canonical` does
   this.

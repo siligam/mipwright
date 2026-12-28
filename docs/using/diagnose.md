@@ -148,6 +148,7 @@ $ mipwright diagnose run.yaml --only atmos.tas.tavg-h2m-hxy-u.mon.glb --json
     "universe": "3.4.12",
     "tested": true
   },
+  "warnings": [],
   "ok": true,
   "outputs": [
     {

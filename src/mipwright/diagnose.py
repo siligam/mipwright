@@ -130,6 +130,7 @@ class Diagnosis:
     outputs: tuple[OutputDiagnosis, ...]
     cmip: Mapping[str, str | bool]
     note: str | None = None
+    warnings: tuple[str, ...] = ()
 
     @property
     def ok(self) -> bool:
@@ -145,6 +146,7 @@ class Diagnosis:
             "run_file": self.run_file,
             "model": self.model,
             "cmip": dict(self.cmip),
+            "warnings": list(self.warnings),
             "ok": self.ok,
             "outputs": [
                 {
@@ -166,6 +168,7 @@ class Diagnosis:
         )
         if self.note:
             lines.append(f"note: {self.note}")
+        lines += [f"warning: {w}" for w in self.warnings]
         for o in self.outputs:
             lines.append(f"{'ok  ' if o.ok else 'FAIL'} {o.branded}")
             for s in o.stages:
@@ -205,7 +208,14 @@ def diagnose(
         for branded in runfile.select:
             progress(branded)
             outputs.append(_one(runfile, model, found, branded))
-    return Diagnosis(str(runfile.path), model.name, tuple(outputs), cmip_versions(), untested())
+    return Diagnosis(
+        str(runfile.path),
+        model.name,
+        tuple(outputs),
+        cmip_versions(),
+        untested(),
+        runfile.warnings,
+    )
 
 
 def _one(runfile: RunFile, model: Any, found: Plugins, branded: str) -> OutputDiagnosis:

@@ -132,7 +132,10 @@ def _how_made(record: Mapping[str, Any]) -> dict[str, Any]:
         else:
             flat[prefix] = value
 
-    own = ("run_file", "output", "tracking_id", "values", "started", "written", "input_files")
+    own = {
+        *("run_file", "run_file_warnings", "output", "tracking_id"),
+        *("values", "started", "written", "input_files"),
+    }
     add("", {k: v for k, v in record.items() if k not in own})
     return {k: v for k, v in flat.items() if not (k.startswith("code.") and k.endswith(".commit"))}
 
@@ -298,6 +301,7 @@ def planned_record(
         "code": code_used(runfile.model, found, need),
         "model_facts": model_facts(model, need),
         "run_file": str(runfile.path),
+        **({"run_file_warnings": list(runfile.warnings)} if runfile.warnings else {}),
         "model": model.name,
         "output": "",  # once it is written
         "branded": mip.split(need.branded)[0],

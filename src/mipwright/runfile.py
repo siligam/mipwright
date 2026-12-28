@@ -158,6 +158,22 @@ class RunFile:
             grid_paths={name: here / where for name, where in sorted(grids.items())},
         )
 
+    @property
+    def warnings(self) -> tuple[str, ...]:
+        """What is unusual about the run, but can be right: years that the vocabulary doesn't have
+        for the experiment (ADR 0070)."""
+        experiment = self.identity.experiment_id
+        first, last = mip.active().vocabulary.years(experiment)
+        if (first is None or first <= self.years[0]) and (last is None or self.years[1] <= last):
+            return ()
+        ends = (("from", first), ("to", last))
+        goes = " ".join(f"{word} {year}" for word, year in ends if year is not None)
+        return (
+            f"input.years: {list(self.years)}, but {experiment} goes {goes} in the vocabulary. "
+            "That can be right, such as for a run that went on for longer; else look at the "
+            "identity",
+        )
+
 
 def _section(
     data: Mapping[str, Any], name: str, known: Sequence[str], problems: list[str]

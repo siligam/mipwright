@@ -327,6 +327,18 @@ def parent(experiment: str) -> tuple[str, str, str] | None:
     )
 
 
+def years(experiment: str) -> tuple[int | None, int | None]:
+    """The first and the last year of an experiment; None where the vocabulary sets none.
+
+    >>> years("esm-hist"), years("G7-1p5K-SAI"), years("piControl")
+    ((1850, 2021), (2035, None), (None, None))
+    """
+    term = terms("experiment").get(experiment)
+    ends = (getattr(term, f"{end}_timestamp", None) for end in ("start", "end"))
+    first, last = (None if t is None else t.year for t in ends)
+    return first, last
+
+
 def drs(kind: str, mapping: Mapping[str, str]) -> str:
     """A directory or file name (``kind``) from its DRS parts, by esgvoc's generator. It is
     remembered: esgvoc asks its database for every part, and ``watch`` needs the same names at
