@@ -8,8 +8,7 @@ layout ``regular``, it is a file on the grid that XIOS remaps to, which has only
 cells end halfway between them, and at the poles.
 
 The grid's one field, whatever its name, is the area of the cells. Every cell of both grids lies
-between two latitudes and two longitudes, so its area on a sphere is exact. The areas in OASIS's
-``areas.nc`` are not: they take a cell for flat, which makes those next to the poles 21% too large.
+between two latitudes and two longitudes, so its area on a sphere is exact.
 The radius is the one FESOM's mesh and OASIS have, so that the areas of the ocean and the atmosphere
 fit together.
 """
