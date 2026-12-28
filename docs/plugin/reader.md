@@ -79,6 +79,11 @@ The `fesom_mesh` grid provider reads the mesh files from the grid's `path` (whic
 takes level bounds and cells from it, and checks that the mesh's levels and centres match the
 file's. A mesh from another setup fails here, with a message that ends "(wrong mesh?)".
 
+FESOM's mesh file has the triangles as lists of three nodes. The `fesom_triangles` provider makes cells
+of them. Look at two things in a mesh of your own: CF wants a cell's corners anticlockwise, seen from
+above, and FESOM lists them clockwise; and the middle of a cell across the date line or near a pole
+isn't the mean of its corners' longitudes.
+
 Files can lack even more. LPJ-GUESS writes a row of text for each point with land, and nothing
 about the other cells or the corners. The `openifs_cells` provider takes both from a file of the
 atmosphere, which has the same cells. The reader puts each row into its cell and refuses a point

@@ -28,6 +28,10 @@ What XIOS writes and what this reader does with it:
   the field has no level (ADR 0018), once its depth is the mesh's top layer's. The files have
   no level bounds and open cells at the coast: bounds, centres and corners come from the
   grid's geometry (``fesom_mesh``), whose levels and centres must match the files'.
+- FESOM's fields on the triangles of its mesh have ``elem`` in place of ``nod2``, with 3 corners.
+  The centre in the files is up to 0.17 degrees off the middle of the triangle near the pole, so
+  the middle of the file's corners takes its place, and that is what must match the mesh
+  (``fesom_triangles``).
 - FESOM's means and sums over the globe or a hemisphere (``volo``, ``siarean``) have only
   ``time``. The model description names their region (``one_number_for``), and they get no cells.
 - XIOS's ``online_operation`` says how a variable was sampled in time: it becomes the canonical
@@ -58,6 +62,7 @@ import netCDF4
 import numpy as np
 import xarray as xr
 
+from awiesm3.fesom_triangles import middle, on_sphere
 from mipwright import canonical
 from mipwright.errors import MipwrightError
 from mipwright.model import Geometry, ModelVariable, by_file_name, year_files
@@ -71,6 +76,7 @@ EDGES = "nz1"  # FESOM: the edges between its layers. In the mesh's own file nz1
 MODEL_LEVELS = "model_levels"
 SURFACE = "nz_sfc"  # FESOM's daily surface files: the uppermost layer only
 NODES = "nod2"
+TRIANGLES = "elem"
 VERTEX = "nvertex"
 CORNERS = {"bounds_lat": canonical.VERTICES[0], "bounds_lon": canonical.VERTICES[1]}
 # Numpy's usual nanoseconds end in the year 2262, and xarray gives later files another type of date.
@@ -105,12 +111,16 @@ def to_canonical(raw: xr.Dataset, variable: ModelVariable) -> xr.Dataset:
                 NBOUNDS: canonical.BOUND,
                 **dict.fromkeys((*LEVELS, EDGES, MODEL_LEVELS), canonical.LEVEL),
                 NODES: canonical.CELL,
+                TRIANGLES: canonical.CELL,
                 VERTEX: canonical.VERTEX,
                 **CORNERS,
             }.items()
             if k in ds.variables or k in ds.dims
         }
     )
+    if TRIANGLES in raw[name].dims and all(v in ds for v in canonical.VERTICES):
+        lat, lon = middle(*(ds[v].values for v in canonical.VERTICES))
+        ds = ds.assign_coords(lat=(canonical.CELL, lat), lon=(canonical.CELL, lon))
     ds = ds.copy()  # own attrs and encodings: never change the opened file's dataset
     method = time_method(name, raw[name].attrs.get("online_operation"))
     if (method or variable.time_method) == "point" and no_interval(ds):
@@ -279,17 +289,20 @@ CENTRE_TOLERANCE = 0.01  # degrees: XIOS's float32 centres vs the mesh's doubles
 
 
 def with_cells(ds: xr.Dataset, geometry: xr.Dataset) -> xr.Dataset:
-    """``ds`` with the geometry's centres and corners in place of the file's. The centres must
-    agree within ``CENTRE_TOLERANCE``."""
+    """``ds`` with the geometry's centres and corners in place of the file's. The centres must be
+    within ``CENTRE_TOLERANCE`` of each other on the sphere: near a pole, a small distance is
+    many degrees of longitude."""
     if canonical.CELL not in ds.dims or ds.sizes[canonical.CELL] != geometry.sizes[canonical.CELL]:
         raise MipwrightError(
             "model",
             f"the files have {ds.sizes.get(canonical.CELL)} cells, the mesh "
             f"{geometry.sizes[canonical.CELL]} (wrong mesh?)",
         )
-    dlat = np.abs(ds[canonical.LAT].values - geometry[canonical.LAT].values)
-    dlon = np.abs((ds[canonical.LON].values - geometry[canonical.LON].values + 180) % 360 - 180)
-    off = int(np.count_nonzero((dlat > CENTRE_TOLERANCE) | (dlon > CENTRE_TOLERANCE)))
+    have, want = (
+        on_sphere(d[canonical.LAT].values, d[canonical.LON].values) for d in (ds, geometry)
+    )
+    apart = np.rad2deg(2 * np.arcsin(np.clip(np.linalg.norm(have - want, axis=-1) / 2, 0, 1)))
+    off = int(np.count_nonzero(~(apart <= CENTRE_TOLERANCE)))  # a missing centre is off too
     if off:
         raise MipwrightError(
             "model",

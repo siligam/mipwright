@@ -15,7 +15,14 @@ import pytest
 import xarray as xr
 from awiesm3.reader import READER
 from test_run import runfile
-from xios_files import SUBDAILY_UNITS, subdaily, write_native
+from xios_files import (
+    FESOM_UNITS,
+    SUBDAILY_UNITS,
+    subdaily,
+    triangle_diag,
+    write_fesom,
+    write_native,
+)
 
 from mipwright.cli import main
 from mipwright.diagnose import diagnose
@@ -59,11 +66,14 @@ WANT = {"ps": SEA_LEVEL, "tas": 293.15, "hurs": 100.0, "sfcWind": 7 * 2**0.5, "h
 def write_small(base: Path, select: list[str]) -> dict[str, Path]:
     """The files of the outputs in ``select``, from one January on a small grid."""
     for name, v in MODEL.readable().items():
-        if v.frequency in ("1hr", "3hr", "6hr"):
+        if v.grid == "core3_triangles" and v.frequency == "3hr":
+            write_fesom(base / "outdata", name, FESOM_UNITS[v.in_file], value=7.0, days=31)
+        elif v.frequency in ("1hr", "3hr", "6hr"):
             options = subdaily(v.stream)
             value = SMALL.get(v.in_file, 7.0)
             write_native(base / "outdata", name, SUBDAILY_UNITS[v.in_file], value=value, **options)
-    outcomes = run(RunFile.load(runfile(base, input=JANUARY, select=select)))
+    given = {**JANUARY, "grids": {"core3_triangles": str(triangle_diag(base / "mesh"))}}
+    outcomes = run(RunFile.load(runfile(base, input=given, select=select)))
     assert {o.branded: o.error for o in outcomes} == dict.fromkeys(select)
     assert not any(o.warnings for o in outcomes)
     return {o.branded: o.path for o in outcomes if o.path is not None}

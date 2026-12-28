@@ -260,6 +260,11 @@ ocean.wfo.tavg-u-hxy-sea.mon.glb: scale(-fw, factor=1025, units="kg m-3")
 ocean.friver.tavg-u-hxy-sea.mon.glb: scale(runoff, factor=1000, units="kg m-3")
 # Salinity is changed in the ocean itself, so its reference density, as for masscello.
 ocean.vsf.tavg-u-hxy-sea.mon.glb: scale(virtsalt, factor=1030, units="kg m-3")
+# Stress on the ocean, on the triangles of FESOM's mesh.
+ocean.tauuo.tavg-u-hxy-sea.mon.glb: tx_sur
+ocean.tauvo.tavg-u-hxy-sea.mon.glb: ty_sur
+ocean.tauuo.tavg-u-hxy-sea.3hr.glb: tx_sur
+ocean.tauvo.tavg-u-hxy-sea.3hr.glb: ty_sur
 # Sea ice from FESOM: a fraction (a_ice) to percent.
 seaIce.siconc.tavg-u-hxy-u.day.glb: a_ice
 seaIce.siconc.tavg-u-hxy-u.mon.glb: time_mean(a_ice)
