@@ -10,6 +10,20 @@ After any update, `mipwright status` and `mipwright run --missing` call the file
 out of date, because another version made them. Finish a set of outputs with the version you started
 it with, or write a new `output.version`.
 
+## Unreleased
+
+What you may have to change:
+
+- If your code imports `mipwright.spec.tables`, `mipwright.spec.vocab`, or `Identity` from `mipwright.write`: they are in
+  `mipwright.mips.cmip7` and `mipwright.mip` now. They were never on the
+  [Python page](https://siligam.github.io/mipwright/reference/python/), so most plugins have nothing to do.
+
+What is new:
+
+- All that CMIP7 decides, such as names, tables, vocabulary, attributes and paths, is in one place, the MIP profile, so that
+  a later CMIP era doesn't touch the rest. The files stay the same. The run record says `"era": "cmip7"`, and a run file can
+  say it too, with [`cmip.era`](https://siligam.github.io/mipwright/reference/run-file/#cmip).
+
 ## 0.6.0 (2026-12-28)
 
 What you may have to change:

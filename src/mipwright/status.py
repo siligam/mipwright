@@ -23,7 +23,8 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Any, Literal, get_args
 
-from mipwright.errors import reported
+from mipwright import mip
+from mipwright.errors import MipwrightError, reported
 from mipwright.history import duration, histories, last_said, look_for, seconds_since
 from mipwright.provenance import keep, planned_record
 from mipwright.runfile import RunFile, records_folder
@@ -31,7 +32,6 @@ from mipwright.stages import Plugins, chosen_model, compile_spec, find_files, gr
 from mipwright.write import (
     changed_attributes,
     cut_as_one_run,
-    path,
     time_ranges,
     years_in_name,
 )
@@ -302,8 +302,11 @@ def _columns(rows: Mapping[tuple[str, ...], Mapping[str, int]], states: Sequence
 
 def _group(branded: str) -> tuple[str, str]:
     """The realm and the frequency in a branded name, which may be one CMIP doesn't have."""
-    parts = branded.split(".")
-    return parts[0], parts[3] if len(parts) > 3 else "?"
+    try:
+        name = mip.active().parse(branded)
+    except MipwrightError:
+        return branded.split(".")[0], "?"
+    return name.group, name.frequency
 
 
 def _by_reason(outputs: Sequence[OutputStatus]) -> list[tuple[list[str], tuple[str, ...]]]:
@@ -389,7 +392,7 @@ def _one(
         need = needs(runfile.recipes, model, found, branded)
         spec = compile_spec(found, need)
         grid = grid_identity(need.grid, spec)
-        unranged = runfile.output_root / path(
+        unranged = runfile.output_root / mip.active().path(
             spec, runfile.identity, grid, time_range=None, version=runfile.version
         )
     except Exception as err:  # a plugin's bug too: the other outputs have a status

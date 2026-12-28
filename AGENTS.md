@@ -14,7 +14,7 @@ part of an earlier one (`time_mean`: 8, then 17), so where two differ, the later
 | Canonical form (names by role, levels) | `src/mipwright/canonical.py` | `tests/test_canonical.py` |
 | Model description (YAML catalogue), readers, grid providers | `src/mipwright/model/` | `tests/test_model.py`, `tests/test_stream_reader.py`, `tests/test_stream_categories.py` |
 | Recipes (expressions, units, evaluation, built-in operations) | `src/mipwright/recipe/` | `tests/test_recipe.py`, `tests/test_evaluate.py`, `tests/test_timemean.py`, `tests/test_air.py` |
-| What CMIP asks for one variable (vendored tables in `spec/data/`) | `src/mipwright/spec/` | `tests/test_spec.py` |
+| What CMIP asks for one variable (vendored tables in `mips/cmip7/data/`) | `src/mipwright/spec/` | `tests/test_spec.py` |
 | Finishing: the fixed sequence and the variable checks | `src/mipwright/finish.py` | `tests/test_finish.py` |
 | Time methods: how an input was sampled, against the output's `cell_methods` (ADR 0015) | `src/mipwright/timemethod.py` | `tests/test_timemethod.py` |
 | Masks: a land mask from a variable of the model, applied after reading (ADR 0060) | `src/mipwright/stages.py`, `src/mipwright/model/` | `tests/test_masks.py`, `examples/awiesm3/tests/test_land_mask.py` |
@@ -22,8 +22,9 @@ part of an earlier one (`time_mean`: 8, then 17), so where two differ, the later
 | Axis kinds (claims, finishing and checks per kind; built-ins registered in pyproject) | `src/mipwright/kinds/` | `tests/test_kinds.py`, `tests/test_formula_levels.py` |
 | Plugins (entry point groups) | `src/mipwright/plugins.py` | `tests/test_plugins.py` |
 | Conformance kit: what every model plugin must do (guide: `docs/plugin/`) | `src/mipwright/conformance.py` | `tests/test_conformance.py`, `examples/*/tests/test_conformance.py` |
-| CMIP7 vocabularies (esgvoc, the only importer) | `src/mipwright/spec/vocab.py` | `tests/test_write.py`, `tests/test_versions.py` |
-| Choosing the tables and the vocabulary, `mipwright versions` (ADR 0024) | `src/mipwright/versions.py`, `src/mipwright/spec/tables_install.py`, `src/mipwright/spec/vocab.py` | `tests/test_versions.py` |
+| The MIP profile: all that one MIP era decides, such as names, attributes and paths (ADR 0061) | `src/mipwright/mip.py`, `src/mipwright/mips/cmip7/profile.py` | `tests/test_layers.py`, `tests/test_mip_profile.py` |
+| CMIP7 vocabularies (esgvoc, the only importer) | `src/mipwright/mips/cmip7/vocab.py` | `tests/test_write.py`, `tests/test_versions.py` |
+| Choosing the tables and the vocabulary, `mipwright versions` (ADR 0024) | `src/mipwright/versions.py`, `src/mipwright/mips/cmip7/versions.py`, `src/mipwright/mips/cmip7/tables_install.py`, `src/mipwright/mips/cmip7/vocab.py` | `tests/test_versions.py` |
 | The run file: its keys and the checks on them | `src/mipwright/runfile.py` | `tests/test_docs_reference.py`, `examples/awiesm3/tests/test_run.py` |
 | The stages of one output, from its recipe to the finished dataset; `run` and `diagnose` share them (ADR 0012) | `src/mipwright/stages.py` | `tests/test_read_stage.py`, `tests/test_years.py`, `tests/test_streams.py`, `tests/test_averaging_order.py` |
 | Running a run file (`mipwright run`): preparing, writing, side by side, the report | `src/mipwright/run.py` | `examples/awiesm3/tests/test_run.py`, `examples/awiesm3/tests/test_several_files.py` |
@@ -66,6 +67,7 @@ Run `uv run pre-commit install` once per clone and NEVER commit with `--no-verif
 - NEVER push to `main`, it is protected: work on a branch and open a pull request. Its checks have to pass.
 - NEVER import against the layer direction; when `tests/test_layers.py` fails, move the code,
   don't widen `ALLOWED` without an ADR.
+- NEVER import from `mips/` or branch on a MIP era in core code: ask the profile (`mip.active()`, ADR 0061).
 - NEVER branch on a model or a layout in core code. A model difference goes in its reader or
   description; a structural one is an axis kind.
 - ALWAYS raise `MipwrightError` with the layer at fault, and report every problem found, not the first.

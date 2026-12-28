@@ -15,12 +15,12 @@ from mipwright import canonical
 from mipwright.errors import MipwrightError
 from mipwright.finish import check, finish
 from mipwright.interactive import Workbench
+from mipwright.mip import compile_variable
+from mipwright.mips.cmip7.tables import axis_entry, generic_level
 from mipwright.model import Geometry, ModelDescription
 from mipwright.provenance import model_facts
 from mipwright.recipe import parse
 from mipwright.recipe.evaluate import evaluate
-from mipwright.spec.compile import compile_variable
-from mipwright.spec.tables import axis_entry, generic_level
 from mipwright.stages import (
     Plugins,
     _with_term,
@@ -364,7 +364,7 @@ def made(tmp_path, reader: HeightReader) -> xr.Dataset:
 
 @pytest.fixture
 def any_cells(monkeypatch):
-    monkeypatch.setattr("mipwright.spec.vocab.cells", lambda label: None)
+    monkeypatch.setattr("mipwright.mips.cmip7.vocab.cells", lambda label: None)
 
 
 def test_a_model_on_height_levels_needs_nothing_new_in_the_core(tmp_path, any_cells):

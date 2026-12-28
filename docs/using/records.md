@@ -9,6 +9,7 @@ time:
 {
   "mipwright": "0.6.0",
   "cmip": {
+    "era": "cmip7",
     "tables": "DR-1.2.2.6-v1.0.1",
     "vocabulary": "2.5.11",
     "universe": "3.4.12",
@@ -74,7 +75,7 @@ What each part answers:
 | `run_file`, `model`, `branded`, `output` | which run file and model, which output, and the path the file was written to |
 | `tracking_id` | which file: the same ID is in the file's global attributes, and no other file has it. A file that was copied or renamed still has it, and [`mipwright record`](#the-record-of-a-file) finds its record |
 | `output_files` | only for an output of [several files](running.md#a-long-run-becomes-several-files): the names of all of them, as they were in the run that wrote this file |
-| `cmip` | which CMOR tables, vocabulary and universe the file was written by, and whether that is the tested combination |
+| `cmip` | which MIP era, CMOR tables, vocabulary and universe the file was written by, and whether that is the tested combination |
 | `code` | which code made it: for mipwright and the model's package, the version, a hash of the Python files, and the git commit where there is one (`+changes`: the files differ from it) |
 | `model_facts` | a hash of what the model description says about this output's inputs: units, streams, grid |
 | `recipe`, `inputs` | what was read: each input's stream and why, its files, and what the reader said about it (units and where they came from, time method, accumulation period, what a missing value means, its mask). What only a mask is made from has just its stream and files |
@@ -94,6 +95,7 @@ vocabulary than the tested ones is marked `tested: false`:
 
 ```json
   "cmip": {
+    "era": "cmip7",
     "tables": "DR-1.2.2.5-v1.0.2",
     "vocabulary": "2.5.11",
     "universe": "3.4.12",

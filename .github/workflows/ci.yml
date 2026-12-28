@@ -18,8 +18,8 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --locked
-      # The CMIP7 vocabularies (pinned in spec/vocab.py) and the data request's descriptions
-      # (spec/tables.py), downloaded once and cached.
+      # The CMIP7 vocabularies (pinned in mips/cmip7/vocab.py) and the data request's descriptions
+      # (mips/cmip7/tables.py), downloaded once and cached.
       - uses: actions/cache@v6
         with:
           path: ~/.local/share/esgvoc

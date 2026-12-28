@@ -11,8 +11,9 @@ from mipwright import plugins
 from mipwright.errors import MipwrightError
 from mipwright.kinds import AxisKind, bounds_problems
 from mipwright.kinds.regular_xy import edges
-from mipwright.spec import tables
-from mipwright.spec.compile import _axis, compile_variable
+from mipwright.mip import compile_variable
+from mipwright.mips.cmip7 import tables
+from mipwright.spec.compile import _axis
 
 KINDS = {n: cast(AxisKind, k) for n, k in plugins.load("mipwright.kinds").items()}
 CLAIMS = {name: kind.claims for name, kind in KINDS.items()}
@@ -789,7 +790,7 @@ def test_every_scalar_that_must_have_bounds_gets_them_from_the_table():
     layers = {n for n, e in entries.items() if e["value"] and e["must_have_bounds"] == "yes"}
     assert len(layers) == 10
     for name in layers:
-        axis = _axis(name, entries[name], kind="scalar")
+        axis = _axis(tables, name, entries[name], kind="scalar")
         assert axis.bounds_values is not None, name
         assert min(axis.bounds_values) <= float(cast(float, axis.value)) <= max(axis.bounds_values)
 
@@ -811,7 +812,7 @@ def test_bounds_with_missing_values_fail():
 
 def test_a_character_axis_keeps_the_text_it_requests():
     """Turning the basins into numbers was a ValueError for a kind that takes the axis."""
-    axis = _axis("basin", tables._table("coordinate")["axis_entry"]["basin"], kind="basin")
+    axis = _axis(tables, "basin", tables._table("coordinate")["axis_entry"]["basin"], kind="basin")
     assert axis.values is not None and all(isinstance(v, str) for v in axis.values)
 
 

@@ -21,16 +21,17 @@ from mipwright import canonical, conformance, model, timemethod
 from mipwright.cli import app, main
 from mipwright.errors import LAYERS, MipwrightError
 from mipwright.kinds import AxisKind
+from mipwright.mip import Identity, Parent, compile_variable
+from mipwright.mips.cmip7 import tables
 from mipwright.model import Fill, Geometry, Grid, Mask, ModelDescription
 from mipwright.plugins import GROUPS
 from mipwright.recipe import Operation, parse
 from mipwright.recipe.operations import BUILTIN
 from mipwright.runfile import RunFile
-from mipwright.spec import tables
-from mipwright.spec.compile import Claim, compile_variable
+from mipwright.spec.compile import Claim
 from mipwright.stages import Plugins
 from mipwright.units import Correction
-from mipwright.write import _TIME_RANGE, Identity, Parent
+from mipwright.write import _TIME_RANGE
 
 PAGES = Path(__file__).parents[1] / "docs" / "reference"
 AWIESM3_RECIPES = PAGES.parents[1] / "examples/awiesm3/src/awiesm3/recipes.yaml"
@@ -49,7 +50,7 @@ RUN_KEYS = {
     "months": "months",
     "grid_paths": "grids",
 }
-SECTIONS = {"input", "output", "cmip", "tables", "vocabulary"}
+SECTIONS = {"input", "output", "cmip", "era", "tables", "vocabulary"}
 
 
 def page(name: str) -> str:

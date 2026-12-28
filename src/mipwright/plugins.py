@@ -2,6 +2,7 @@
 
 Groups and what an entry point in each must load:
 
+- ``mipwright.mips``: a ``MipProfile`` (what one MIP era decides);
 - ``mipwright.models``: a ``ModelDescription`` (or a function returning one);
 - ``mipwright.readers``: a ``Reader``;
 - ``mipwright.grids``: a ``GridProvider``;
@@ -19,6 +20,7 @@ from importlib.metadata import Distribution, EntryPoint, entry_points
 from mipwright.errors import MipwrightError
 
 GROUPS = (
+    "mipwright.mips",
     "mipwright.models",
     "mipwright.readers",
     "mipwright.grids",

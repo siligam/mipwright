@@ -17,16 +17,12 @@ from mipwright.compare import named_place, names_along
 from mipwright.errors import MipwrightError
 from mipwright.finish import finish
 from mipwright.kinds import AxisKind
-from mipwright.spec import vocab
-from mipwright.spec.compile import compile_variable
+from mipwright.mip import GridIdentity, Identity, compile_variable
+from mipwright.mips.cmip7 import vocab
+from mipwright.mips.cmip7.profile import ONE_CELL, PROFILE
 from mipwright.write import (
-    ONE_CELL,
-    GridIdentity,
-    Identity,
     chunks,
     file_problems,
-    global_attributes,
-    path,
     split,
     time_range,
     write,
@@ -135,7 +131,7 @@ def test_a_grid_label_cant_leave_the_output_folder():
     )
     grid = GridIdentity("../../x", "100 km")
     with pytest.raises(MipwrightError, match="not compliant with grid_label"):
-        path(spec, ident(), grid, time_range="185001-185012", version="v20261220")
+        PROFILE.path(spec, ident(), grid, time_range="185001-185012", version="v20261220")
 
 
 @pytest.mark.parametrize(
@@ -213,7 +209,7 @@ def test_an_experiment_without_a_parent_takes_none():
 
 def test_realm_lists_every_realm_of_the_variable():
     spec, _ = finished("atmos.evspsbl.tavg-u-hxy-u.mon.glb", units="kg m-2 s-1")
-    attrs = global_attributes(
+    attrs = PROFILE.global_attributes(
         spec, ident(), GRID, tracking_id=f"hdl:21.14107/{uuid.uuid4()}", creation_date=NOW
     )
     assert attrs["realm"] == "atmos land"
@@ -222,7 +218,7 @@ def test_realm_lists_every_realm_of_the_variable():
 
 def test_global_attributes_pass_esgvoc():
     spec, _ = finished("atmos.tas.tavg-h2m-hxy-u.mon.glb")
-    attrs = global_attributes(
+    attrs = PROFILE.global_attributes(
         spec, ident(), GRID, tracking_id=f"hdl:21.14107/{uuid.uuid4()}", creation_date=NOW
     )
     assert attrs["external_variables"] == "areacella"
@@ -280,7 +276,7 @@ def test_a_name_is_asked_of_esgvoc_once(monkeypatch):
     vocab._drs.cache_clear()
 
     def name(version: str, time_range: str | None = None, **changed: str) -> Path:
-        return path(spec, ident(**changed), GRID, time_range=time_range, version=version)
+        return PROFILE.path(spec, ident(**changed), GRID, time_range=time_range, version=version)
 
     first = name("v20261220")
     assert name("v20261220") == first
@@ -410,7 +406,7 @@ def test_fixed_fields_have_no_time_range():
     assert time_range(fixed, "fx") is None
     with pytest.raises(MipwrightError, match="no time in the data, but frequency 'mon'"):
         time_range(fixed, "mon")
-    name = path(spec, ident(), GRID, time_range=None, version="v20261220").name
+    name = PROFILE.path(spec, ident(), GRID, time_range=None, version="v20261220").name
     assert name == "areacello_ti-u-hxy-u_fx_glb_g271_AWI-ESM3-5-2-cc-LR_esm-hist_r1i1p1f1.nc"
 
 
@@ -437,7 +433,7 @@ def test_an_initialization_may_be_a_date(label):
     """The vocabulary allows it, for forecasts started in November 1960."""
     spec, _ = finished("atmos.tas.tavg-h2m-hxy-u.mon.glb")
     identity = ident(variant_label=label)
-    attrs = global_attributes(
+    attrs = PROFILE.global_attributes(
         spec, identity, GRID, tracking_id=f"hdl:21.14107/{uuid.uuid4()}", creation_date=NOW
     )
     assert attrs["initialization_index"] == label[2:].split("p")[0]

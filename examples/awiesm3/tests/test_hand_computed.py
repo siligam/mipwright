@@ -12,9 +12,9 @@ from xios_files import FESOM_UNITS
 
 from mipwright import plugins
 from mipwright.kinds import AxisKind
+from mipwright.mip import compile_variable
 from mipwright.recipe import Operation, parse
 from mipwright.recipe.evaluate import evaluate
-from mipwright.spec.compile import compile_variable
 from mipwright.units import conversion
 
 OPS = {n: cast(Operation, op) for n, op in plugins.load("mipwright.operations").items()}

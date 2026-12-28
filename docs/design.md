@@ -27,7 +27,8 @@ says why.</figcaption>
 | Model description | `model/` | model plugin | its grids, streams (sets of files) and variables |
 | Canonical form | `canonical.py` | core | nothing model- or CMIP-specific |
 | Recipe | `recipe/` | user | model variable names, operations |
-| Spec | `spec/` | core | data request, CMOR tables, CVs |
+| Spec | `spec/` | core | what one output must look like, compiled from a table entry |
+| MIP profile | `mip.py`, `mips/` | core | all that CMIP7 decides: output names, tables, vocabulary, attributes and paths ([ADR 0061](adr/0061-the-mip-profile.md)) |
 | Axis kinds | `kinds/` | core or plugin | one kind of axis: finishing and checks |
 | Finishing | `finish.py` | core | the fixed sequence from a result to the output |
 | Edges | `runfile.py`, `stages.py`, `write.py`, `run.py`, `diagnose.py`, `status.py`, `watch.py`, `compare.py`, `crosscheck.py`, `explain.py`, `record.py`, `interactive.py`, `cli.py` | core | files, run files, run records |
@@ -40,7 +41,7 @@ Next to the layers there are small modules with one job each:
 | `region.py` | CMIP7's regions, and the cut to a latitude band |
 | `provenance.py`, `summary.py`, `fingerprint.py`, `history.py` | what goes into the records: how a file was made and whether it can stay, the values, which code it was, what each run did |
 | `schedule.py`, `workers.py`, `resources.py` | which file is written next and in which process, how many processes fit, and how much memory one used |
-| `versions.py` | installing and choosing the CMIP7 tables and the vocabulary |
+| `versions.py` | the `mipwright versions` commands, and the versions in a run file |
 | `plugins.py`, `conformance.py` | finding plugins, and checking a model plugin |
 | `errors.py`, `findings.py` | how a problem and the result of a check are reported |
 

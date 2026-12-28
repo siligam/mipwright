@@ -80,7 +80,7 @@ rules, and says where a change goes.
 
 ## License
 
-[MIT](LICENSE). The CMOR tables in `src/mipwright/spec/data/` have [their own](src/mipwright/spec/data/LICENSE)
+[MIT](LICENSE). The CMOR tables in `src/mipwright/mips/cmip7/data/` have [their own](src/mipwright/mips/cmip7/data/LICENSE)
 (BSD 3-Clause).
 
 [design]: https://siligam.github.io/mipwright/design/

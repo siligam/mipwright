@@ -11,7 +11,7 @@ import pytest
 from mipwright.cli import main
 from mipwright.crosscheck import LIMIT, Output, crosscheck
 from mipwright.errors import MipwrightError
-from mipwright.spec import tables
+from mipwright.mips.cmip7 import tables
 
 RUN = "M_historical_r1i1p1f1"
 LATS = np.array([-80.0, -50.0, 0.0, 50.0])

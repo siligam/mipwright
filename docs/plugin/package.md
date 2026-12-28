@@ -109,6 +109,7 @@ registered. For AWI-ESM3:
 
 ```console
 $ uv run mipwright plugins
+mipwright.mips: cmip7
 mipwright.models: awiesm3-lr
 mipwright.readers: lpj_guess, xios
 mipwright.grids: fesom_mesh, in_file, openifs_cells, openifs_levels
@@ -116,8 +117,8 @@ mipwright.kinds: category, depth, formula_levels, pressure, regular_xy, scalar, 
 mipwright.operations: above_surface, deaccumulate, global_mean, relative_humidity, scale, specific_humidity, surface_layer, time_max, time_mean, time_min, wind_speed
 ```
 
-The last two groups are mipwright's own: the axis kinds it knows and the operations recipes can
-use. They are registered the same way.
+The first group and the last two are mipwright's own: the MIP era it writes, the axis kinds it knows and
+the operations recipes can use. They are registered the same way.
 
 If two packages register the same name in one group, that is an error that names both. One
 plugin never quietly replaces another.

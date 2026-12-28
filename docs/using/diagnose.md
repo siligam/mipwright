@@ -142,6 +142,7 @@ $ mipwright diagnose run.yaml --only atmos.tas.tavg-h2m-hxy-u.mon.glb --json
   "run_file": ".../run.yaml",
   "model": "awiesm3-lr",
   "cmip": {
+    "era": "cmip7",
     "tables": "DR-1.2.2.6-v1.0.1",
     "vocabulary": "2.5.11",
     "universe": "3.4.12",

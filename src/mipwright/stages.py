@@ -19,12 +19,13 @@ from typing import Any
 import numpy as np
 import xarray as xr
 
-from mipwright import canonical, plugins, region, timemethod
+from mipwright import canonical, mip, plugins, region, timemethod
 from mipwright.canonical import Clock, clock, days_from
 from mipwright.errors import MipwrightError
 from mipwright.finish import Finished, finish
 from mipwright.kinds import AxisKind, as_seconds
 from mipwright.kinds.time import STEP_DAYS, step_days
+from mipwright.mip import GridIdentity
 from mipwright.model import (
     IN_FILE,
     Geometry,
@@ -39,10 +40,9 @@ from mipwright.recipe import Operation, Recipe, non_linear_uses, parse
 from mipwright.recipe.evaluate import derive_units, evaluate, time_periods
 from mipwright.recipe.timemean import Periods
 from mipwright.runfile import RunFile
-from mipwright.spec import VariableSpec, vocab
-from mipwright.spec.compile import compile_variable
+from mipwright.spec import VariableSpec
 from mipwright.units import Conversion, Unit, conversion, scale_assumption, seconds, to_cf
-from mipwright.write import GridIdentity, output_label, path, split, time_range
+from mipwright.write import split, time_range
 
 
 @dataclass(frozen=True)
@@ -166,14 +166,21 @@ def needs(
     return replace(need, terms=_term_needs(need, model, found))
 
 
+def _frequency(branded: str) -> str | None:
+    """The output's frequency; None for a name the spec stage will refuse."""
+    try:
+        return mip.active().parse(branded).frequency
+    except MipwrightError:
+        return None
+
+
 def _own_needs(
     recipes: Mapping[str, str], model: ModelDescription, found: Plugins, branded: str
 ) -> Needs:
     """What the output's own recipe needs, without the terms of its levels."""
     recipe = parse(recipes[branded], model.inputs(), found.operations)
     fields = tuple(n for n in recipe.inputs if model.field_grid(n))
-    parts = branded.split(".")
-    frequency = parts[3] if len(parts) == 5 else None
+    frequency = _frequency(branded)
     chosen: dict[str, tuple[str, str]] = {}
     unchosen: list[str] = []
     for n in recipe.inputs:
@@ -274,16 +281,17 @@ def _check_region(branded: str, variables: Sequence[ModelVariable], fields: Sequ
     region: nothing in the files would show a mix-up. The other way round, an output that is one
     number for a region other than the globe needs such inputs, because no operation makes it from
     a field yet (ADR 0052)."""
-    parts = branded.split(".")
-    if len(parts) != 5:
+    try:
+        name = mip.active().parse(branded)
+    except MipwrightError:  # the spec stage says what is wrong with it
         return
-    wanted = parts[4]
+    wanted = name.region
     problems = [
         f"{v.name}: the model's number for {v.one_number_for}, the output is for {wanted}"
         for v in variables
         if v.one_number_for not in (None, wanted)
     ]
-    if region.is_one_number(branded) and wanted != region.GLOBAL and wanted in region.REGIONS:
+    if name.one_number and wanted != region.GLOBAL and wanted in region.REGIONS:
         with_cells = [*(v.name for v in variables if v.one_number_for is None), *fields]
         problems += [
             f"{name}: a field; no operation makes one number for {wanted} from it yet"
@@ -468,7 +476,7 @@ def check_cells(need: Needs, data: xr.Dataset) -> None:
     """The data has as many cells as CMIP7 has registered for the grid's label (ADR 0049), before
     a region is cut out. A label registered without a number passes, and so does one that isn't
     registered: the identity stage refuses that."""
-    registered = vocab.cells(need.grid.label)
+    registered = mip.active().cells(need.grid.label)
     sizes = [data.sizes[d] for d in canonical.LAYOUT_DIMS[need.grid.layout]]
     if registered is None or registered == prod(sizes):
         return
@@ -1012,7 +1020,7 @@ def spec_on(found: Plugins, branded: str, layout: str, levels: Mapping[str, str]
             "plugin", f"{branded}: {len(horizontal)} kinds for the {layout} layout"
         )
     claims = {name: kind.claims for name, kind in found.kinds.items()}
-    return compile_variable(branded, horizontal=horizontal[0], kinds=claims, levels=levels)
+    return mip.compile_variable(branded, horizontal=horizontal[0], kinds=claims, levels=levels)
 
 
 def check_units(
@@ -1142,7 +1150,7 @@ def files_read(need: Needs, by_variable: Mapping[str, list[Path]]) -> list[Path]
 def grid_identity(grid: Grid, spec: VariableSpec) -> GridIdentity:
     """What an output's file name and attributes say about its grid. For a global mean the label is
     that of a single cell; resolution and description stay those of the grid it is made from."""
-    label = output_label(spec, grid.label)
+    label = mip.active().output_label(spec, grid.label)
     return GridIdentity(label, grid.nominal_resolution, grid.description)
 
 
@@ -1152,7 +1160,7 @@ def output_files(
     """The files the ``finished`` output is written to, each with its part of the time."""
     return {
         runfile.output_root
-        / path(
+        / mip.active().path(
             spec,
             runfile.identity,
             grid,

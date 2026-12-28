@@ -31,6 +31,29 @@ decides whether they become two dimensions (``regular_xy``) or one cell index
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
+from typing import Any, Protocol
+
+
+@dataclass(frozen=True)
+class OutputName:
+    """An output's name taken apart, the same for every MIP era (``mipwright.mip``). ``text`` is the
+    name as recipes write it; ``group`` the table or realm it is listed under. ``one_number``: one
+    number for the whole region, without cells."""
+
+    text: str
+    variable: str
+    frequency: str
+    group: str
+    region: str = "glb"
+    one_number: bool = False
+
+
+class TableSet(Protocol):
+    """An era's coordinate tables, in CMOR's layout."""
+
+    def axis_entry(self, name: str) -> dict[str, Any]: ...
+    def generic_level(self, name: str) -> tuple[str, ...]: ...
+    def formula_term(self, name: str) -> dict[str, Any]: ...
 
 
 @dataclass(frozen=True)
@@ -89,11 +112,12 @@ class AxisSpec:
 class VariableSpec:
     """Everything the output file must say about one variable.
 
-    ``name`` is the CMIP7 branded name; ``mask`` is where the values are valid (``sea`` for
-    "area: mean where sea"), or None. ``missing_value`` is the table's fill value. ``comment``
-    is the data request's description of the output. ``region`` is the branded name's last
-    part (``glb``, ``30S-90S``; ``mipwright.region``). ``realm`` is every realm the variable belongs
-    to, its table's first (``atmos land``), as the ``realm`` global attribute lists them.
+    ``name`` is the output's name as its MIP era writes it; ``mask`` is where the values are
+    valid (``sea`` for "area: mean where sea"), or None. ``missing_value`` is the table's
+    fill value. ``comment`` is the data request's description of the output. ``region`` is the
+    branded name's last part (``glb``, ``30S-90S``; ``mipwright.region``). ``realm`` is every
+    realm the variable belongs to, its table's first (``atmos land``), as the ``realm``
+    global attribute lists them.
     ``extreme_of_means``: for a maximum of means, how long each of them is (``1h``, ADR 0057).
     """
 
@@ -113,6 +137,7 @@ class VariableSpec:
     region: str = "glb"
     realm: str | None = None
     extreme_of_means: str | None = None
+    one_number: bool = False
 
     @property
     def dimension_axes(self) -> tuple[AxisSpec, ...]:

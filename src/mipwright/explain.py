@@ -12,10 +12,9 @@ import textwrap
 from dataclasses import asdict, dataclass
 from typing import Any
 
-from mipwright.errors import MipwrightError
+from mipwright import mip
 from mipwright.model import ModelDescription
 from mipwright.runfile import RunFile
-from mipwright.spec import tables
 from mipwright.stages import Plugins, chosen_model
 
 WIDTH = 88
@@ -101,17 +100,13 @@ class Explanation:
 def explain(branded: str, runfile: RunFile | None = None) -> Explanation:
     """What CMIP asks for in ``branded``; with a run file, by the tables it names, and with its
     recipe and its model's variables. The output needs no recipe."""
-    parts = branded.split(".")
-    if len(parts) != 5:
-        raise MipwrightError(
-            "spec", f"{branded!r}: a branded name is realm.variable.branding.frequency.region"
-        )
-    realm, out_name, branding = parts[:3]
-    entry = tables.variable_entry(realm, f"{out_name}_{branding}")
-    description = entry["comment"] or tables.description(branded)
+    profile = mip.active()
+    name = profile.parse(branded)
+    entry = profile.entry(name)
+    description = entry["comment"] or None
     return Explanation(
         branded=branded,
-        tables=tables.version(),
+        tables=profile.versions()["tables"],
         long_name=entry["long_name"] or None,
         standard_name=entry["standard_name"] or None,
         units=entry["units"],
@@ -119,7 +114,7 @@ def explain(branded: str, runfile: RunFile | None = None) -> Explanation:
         positive=entry["positive"] or None,
         dimensions=tuple(entry["dimensions"]),
         description=description,
-        described_as=() if description else tables.described(f"{realm}.{out_name}.{branding}"),
+        described_as=() if description else profile.described(name),
         model=_model_side(branded, runfile) if runfile else None,
     )
 

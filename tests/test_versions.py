@@ -17,9 +17,9 @@ import requests
 from mipwright import versions
 from mipwright.cli import main
 from mipwright.errors import MipwrightError
+from mipwright.mips.cmip7 import tables, tables_install, vocab
 from mipwright.provenance import cmip_versions, untested
 from mipwright.runfile import RunFile, _use_cmip
-from mipwright.spec import tables, tables_install, vocab
 
 OTHER = "99.0.0"  # knows an institution AWX in place of AWI
 OTHER_UNIVERSE = "98.0.0"
@@ -64,7 +64,7 @@ def upstream(monkeypatch) -> dict[str, bytes]:
 ANSWERS = """
 import json, os, sys
 from mipwright.provenance import cmip_versions, untested
-from mipwright.spec import tables, vocab
+from mipwright.mips.cmip7 import tables, vocab
 from mipwright.runfile import _use_cmip
 assert _use_cmip(json.loads(sys.argv[1])) == []
 print("ready", flush=True)
@@ -136,6 +136,7 @@ def test_two_pairs_at_the_same_time(store):
     assert (b["lookup"], b["validation"]) == (["AWX"], ["AWX"])
     assert (a["versions"]["tested"], a["note"]) == (True, None)
     assert b["versions"] == {
+        "era": "cmip7",
         "tables": OTHER_TABLES,
         "vocabulary": OTHER,
         "universe": OTHER_UNIVERSE,

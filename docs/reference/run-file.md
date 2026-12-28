@@ -88,6 +88,7 @@ A long run becomes [several files](../using/running.md#a-long-run-becomes-severa
 
 | Key | Required | Value |
 |---|---|---|
+| `era` | no | The MIP era. Default, and so far the only one: `cmip7`. |
 | `tables` | no | A release of the CMOR tables. Default: `DR-1.2.2.6-v1.0.1`, which comes with mipwright. |
 | `vocabulary` | no | A version of the CMIP7 vocabulary. Default: `2.5.11`. |
 

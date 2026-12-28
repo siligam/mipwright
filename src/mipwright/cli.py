@@ -10,7 +10,7 @@ from typing import Annotated, Any, Literal, Protocol
 
 from cyclopts import App, CycloptsError, Parameter, Token
 
-from mipwright import __version__
+from mipwright import __version__, mip
 from mipwright.compare import compare as compare_versions
 from mipwright.crosscheck import crosscheck as crosscheck_folder
 from mipwright.diagnose import diagnose as diagnose_outputs
@@ -22,7 +22,6 @@ from mipwright.record import find_record
 from mipwright.run import report
 from mipwright.run import run as run_outputs
 from mipwright.runfile import RunFile
-from mipwright.spec import vocab
 from mipwright.status import STATES, SeveralStatus
 from mipwright.status import status as status_of
 from mipwright.versions import install as install_version
@@ -406,10 +405,12 @@ def grids(*, cells: Annotated[int | None, Parameter(metavar="N")] = None) -> int
     Args:
         cells: Only grids with N cells (a regular grid: latitudes times longitudes).
     """
-    if not (found := vocab.grids(cells)):
+    profile = mip.active()
+    if not (found := profile.grids(cells)):
         print(
-            f"no grid with {cells} cells in CMIP7 vocabulary {vocab.versions()['vocabulary']}; a "
-            "newer one may have it (mipwright versions update), else it has to be registered",
+            f"no grid with {cells} cells in {profile.era.upper()} vocabulary "
+            f"{profile.versions()['vocabulary']}; a newer one may have it (mipwright versions "
+            "update), else it has to be registered",
             file=sys.stderr,
         )
         return 1

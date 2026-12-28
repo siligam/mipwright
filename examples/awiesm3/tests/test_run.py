@@ -124,6 +124,7 @@ def test_five_outputs_from_files_to_checked_cmip7_files(tmp_path):
     )
     assert record["recipe"] == "deaccumulate(tisr - tsr)"
     assert record["cmip"] == {
+        "era": "cmip7",
         "tables": "DR-1.2.2.6-v1.0.1",
         "vocabulary": "2.5.11",
         "universe": "3.4.12",

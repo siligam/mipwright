@@ -18,7 +18,7 @@ from typing import Any
 import requests
 
 from mipwright.errors import MipwrightError
-from mipwright.spec import tables
+from mipwright.mips.cmip7 import tables
 
 _TABLES = "https://raw.githubusercontent.com/WCRP-CMIP/cmip7-cmor-tables/{tag}/tables/{name}"
 _TAGS = "https://api.github.com/repos/WCRP-CMIP/cmip7-cmor-tables/tags?per_page=100&page={page}"

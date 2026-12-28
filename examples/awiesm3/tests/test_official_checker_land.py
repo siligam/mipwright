@@ -8,9 +8,9 @@ from test_official_checker import G235, KNOWN, findings
 from test_run import runfile
 from xios_files import MODEL, MONTHLY_NATIVE, write_native, write_soil_types
 
+from mipwright.mips.cmip7 import vocab
 from mipwright.run import run
 from mipwright.runfile import RunFile
-from mipwright.spec import vocab
 
 FULL_SIZE = True  # the grid has as many cells as its label says (conftest.py)
 LAND = [b for b in sorted(awiesm3.recipes()) if b.startswith(("land.", "landIce."))]
