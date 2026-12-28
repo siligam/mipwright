@@ -39,6 +39,25 @@ def test_canonical_datasets_have_no_problems(make):
     assert canonical.problems(make()) == []
 
 
+def test_levels_at_the_edges_of_layers():
+    ds = ocean()
+    ds["level"].attrs["level_at"] = "edges"
+    assert canonical.problems(ds) == [] and canonical.on_edges(ds)
+    ds["level_bounds"] = (("level", "bound"), np.zeros((2, 2)))
+    assert canonical.problems(ds) == [
+        "level is at the edges of the layers, and edges have no level_bounds"
+    ]
+
+
+def test_levels_are_at_edges_or_nothing_is_said():
+    ds = ocean()
+    ds["level"].attrs["level_at"] = "middle"
+    assert canonical.problems(ds) == [
+        "level has level_at 'middle'; it is 'edges', or not there for layers"
+    ]
+    assert not canonical.on_edges(ds)
+
+
 def with_names(names) -> xr.Dataset:
     return regular().expand_dims(category=len(names)).assign_coords(category=names)
 

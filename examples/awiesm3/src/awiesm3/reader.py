@@ -21,7 +21,9 @@ What XIOS writes and what this reader does with it:
   ``lat_vertices``/``lon_vertices`` (``cell``, ``vertex``).
 - FESOM files (``<VAR>.fesom.<year>.nc``) have ``time`` with ``time_bounds``, nodes ``nod2``
   with 8 corners (padded by repeating one), and z-levels ``nz`` (mid-points, positive down):
-  ``nod2`` becomes ``cell`` and ``nz`` becomes ``level``. The daily surface files
+  ``nod2`` becomes ``cell`` and ``nz`` becomes ``level``. The vertical velocity is on ``nz1``, the
+  edges between the layers: also ``level``, with ``level_at: edges`` (ADR 0062), once its depths
+  are the edges of the mesh's layers. The daily surface files
   (``<VAR>_sfc.fesom.<year>.nc``) have one layer ``nz_sfc``, the uppermost: it is dropped, so
   the field has no level (ADR 0018), once its depth is the mesh's top layer's. The files have
   no level bounds and open cells at the coast: bounds, centres and corners come from the
@@ -65,6 +67,7 @@ TIME = "time_counter"
 TIME_BOUNDS = "time_counter_bounds"
 NBOUNDS = "axis_nbounds"
 LEVELS = ("pressure_levels", "pressure_levels_3", "pressure_levels_6", "pressure_levels_7h", "nz")
+EDGES = "nz1"  # FESOM: the edges between its layers. In the mesh's own file nz1 are the mid-points
 MODEL_LEVELS = "model_levels"
 SURFACE = "nz_sfc"  # FESOM's daily surface files: the uppermost layer only
 NODES = "nod2"
@@ -100,7 +103,7 @@ def to_canonical(raw: xr.Dataset, variable: ModelVariable) -> xr.Dataset:
                 TIME: canonical.TIME,
                 TIME_BOUNDS: canonical.TIME_BOUNDS,
                 NBOUNDS: canonical.BOUND,
-                **dict.fromkeys((*LEVELS, MODEL_LEVELS), canonical.LEVEL),
+                **dict.fromkeys((*LEVELS, EDGES, MODEL_LEVELS), canonical.LEVEL),
                 NODES: canonical.CELL,
                 VERTEX: canonical.VERTEX,
                 **CORNERS,
@@ -229,16 +232,23 @@ def surface_is_top_layer(raw: xr.Dataset, geometry: xr.Dataset, path: Path) -> N
 
 def with_level_bounds(ds: xr.Dataset, geometry: xr.Dataset) -> xr.Dataset:
     """``ds`` with the geometry's levels and ``level_bounds``, if it has bounds. The geometry's
-    levels must be the files' levels; the files have them as float32, so the mesh's replace them."""
+    levels must be the files' levels; the files have them as float32, so the mesh's replace them.
+    Files with the depths of the layers' edges get those of the mesh, and no bounds."""
     if canonical.LEVEL_BOUNDS not in geometry:
         return ds
     have = np.asarray(ds[canonical.LEVEL].values)
     want = np.asarray(geometry[canonical.LEVEL].values)
+    layers = np.asarray(geometry[canonical.LEVEL_BOUNDS].values)
+    edges = np.append(layers[:, 0], layers[-1, 1])
+    if have.shape == edges.shape and np.allclose(np.abs(have), edges, rtol=0, atol=1e-3):
+        level = ds[canonical.LEVEL].copy(data=edges.astype("float64"))
+        level.attrs[canonical.LEVEL_AT] = canonical.EDGES
+        return ds.assign_coords({canonical.LEVEL: level})
     if have.shape != want.shape or not np.allclose(have, want, rtol=0, atol=1e-3):
         raise MipwrightError(
             "model",
             f"the files' {have.size} levels are not the mesh's {want.size} mid-points "
-            "(wrong mesh?)",
+            f"or their {edges.size} edges (wrong mesh?)",
             (f"files: {have.tolist()}", f"mesh: {want.tolist()}"),
         )
     bounds = geometry[canonical.LEVEL_BOUNDS].variable.copy(deep=False)

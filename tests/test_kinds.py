@@ -691,6 +691,13 @@ def test_depth_refuses_pressure_levels():
         finish(ds, ocean_spec())
 
 
+def test_depth_refuses_the_edges_of_layers():
+    ds = ocean_data(bounds=False)
+    ds["level"].attrs["level_at"] = "edges"
+    with pytest.raises(MipwrightError, match="use layer_mean in the recipe"):
+        finish(ds, ocean_spec())
+
+
 def test_depth_checks_find_gaps_and_negative_depths():
     s = ocean_spec()
     done = finish(ocean_data(), s)

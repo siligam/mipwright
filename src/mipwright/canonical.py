@@ -10,6 +10,8 @@ names and quirks stop at the reader. The form, by role:
   ``lat_vertices`` and ``lon_vertices`` (``cell``, ``vertex``).
 - **vertical** (optional): dimension and coordinate ``level`` with ``units``, ``positive``
   (``up`` or ``down``) and ``level_kind`` (one of ``LEVEL_KINDS``); optional ``level_bounds``.
+  Values between the layers instead of in them (an ocean's vertical velocity) say so with
+  ``level_at: edges``: one level more than there are layers, and no ``level_bounds``.
   Levels with a formula (``p = ap + b*ps``) have its terms: ``level_term_<name>`` with ``units``,
   and ``level_term_bounds_<name>`` (``level``, ``bound``) for those with a value on each level.
 - **categories** (optional): dimension and coordinate ``category``, the names of what the values
@@ -62,6 +64,9 @@ TIME_BOUNDS = "time_bounds"
 LEVEL_BOUNDS = "level_bounds"
 VERTICES = ("lat_vertices", "lon_vertices")
 LEVEL_KINDS = ("pressure", "depth", "height", "model")
+LEVEL_AT = "level_at"
+EDGES = "edges"
+"""``level_at: edges`` on the level coordinate: the values are at the edges of the layers."""
 LEVEL_TERM = "level_term_"
 LEVEL_TERM_BOUNDS = "level_term_bounds_"
 ACCUMULATED = "accumulated"
@@ -180,6 +185,16 @@ def support(ds: xr.Dataset) -> list[str]:
     return [*(n for n in SUPPORT if n in ds.variables), *terms]
 
 
+def on_edges(x: xr.DataArray | xr.Dataset) -> bool:
+    """Whether ``x`` has its values at the edges of the layers, not in them.
+
+    >>> level = xr.DataArray([0.0, 5.0], dims="level", attrs={"level_at": "edges"})
+    >>> on_edges(xr.DataArray([1.0, 2.0], dims="level", coords={"level": level}))
+    True
+    """
+    return LEVEL in x.dims and LEVEL in x.coords and x[LEVEL].attrs.get(LEVEL_AT) == EDGES
+
+
 def level_terms(ds: xr.Dataset) -> list[str]:
     """The names, as in the formula, of the terms ``ds`` has for its levels.
 
@@ -287,6 +302,11 @@ def _vertical(ds: xr.Dataset) -> list[str]:
             f"{LEVEL} needs level_kind, one of {', '.join(LEVEL_KINDS)}; "
             f"has {attrs.get('level_kind')!r}"
         )
+    at = attrs.get(LEVEL_AT, EDGES)
+    if at != EDGES:
+        found.append(f"{LEVEL} has {LEVEL_AT} {at!r}; it is {EDGES!r}, or not there for layers")
+    if on_edges(ds) and LEVEL_BOUNDS in ds:
+        found.append(f"{LEVEL} is at the edges of the layers, and edges have no {LEVEL_BOUNDS}")
     if LEVEL_BOUNDS in ds and ds[LEVEL_BOUNDS].dims != (LEVEL, BOUND):
         found.append(
             f"{LEVEL_BOUNDS} has dimensions {ds[LEVEL_BOUNDS].dims}, expected (level, bound)"

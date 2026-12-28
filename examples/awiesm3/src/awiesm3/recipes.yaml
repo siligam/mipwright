@@ -250,6 +250,8 @@ ocean.thetao.tavg-ol-hxy-sea.mon.glb: temp
 ocean.so.tavg-ol-hxy-sea.mon.glb: salt
 ocean.uo.tavg-ol-hxy-sea.mon.glb: unod
 ocean.vo.tavg-ol-hxy-sea.mon.glb: vnod
+# FESOM has the vertical velocity at the edges of the layers. Between them it is linear (ADR 0062).
+ocean.wo.tavg-ol-hxy-sea.mon.glb: layer_mean(w_sea)
 ocean.sf6.tavg-ol-hxy-sea.mon.glb: sf6
 ocean.volcello.tavg-ol-hxy-sea.mon.glb: level_area * hnode
 # Fluxes into the ocean. Each factor is the density FESOM divided by (model.yaml).

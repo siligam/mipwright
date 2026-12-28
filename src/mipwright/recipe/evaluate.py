@@ -29,6 +29,7 @@ mipwright.errors.MipwrightError: [recipe] 'tisr + `2t`': 1 problem
 import ast
 from collections.abc import Mapping
 
+import numpy as np
 import xarray as xr
 
 from mipwright import canonical
@@ -92,7 +93,7 @@ def evaluate(
     """The recipe's result on canonical ``data``, as a canonical dataset whose one data
     variable is ``name``. Coordinates and support variables (bounds, cell corners) are
     kept, those of the levels only if the result has levels; a recipe with ``time_mean`` gets the
-    time bounds of the output ``frequency``.
+    time bounds of the output ``frequency``, one with ``layer_mean`` the edges as level bounds.
     ``known``: its ``time_periods``, when they are worked out already."""
     canonical.require(data, "the reader")
     units = derive_units(recipe, {n: data[n].attrs["units"] for n in recipe.inputs}, operations)
@@ -117,6 +118,13 @@ def evaluate(
             found.bounds,
             dims=(canonical.TIME, canonical.BOUND),
             coords={canonical.TIME: value[canonical.TIME]},
+        )
+    if canonical.on_edges(data) and canonical.LEVEL in value.dims and not canonical.on_edges(value):
+        edges = data[canonical.LEVEL].values.astype("float64")
+        support[canonical.LEVEL_BOUNDS] = xr.DataArray(
+            np.stack([edges[:-1], edges[1:]], axis=1),
+            dims=(canonical.LEVEL, canonical.BOUND),
+            coords={canonical.LEVEL: value[canonical.LEVEL]},
         )
     out = xr.Dataset({name: value, **support})
     if canonical.LEVEL in out.dims:
@@ -215,6 +223,7 @@ def _value(
             return -walk(operand)
         case ast.BinOp(op=op, left=left, right=right):
             a, b = walk(left), walk(right)
+            _same_levels(a, b, _text(node, recipe))
             if isinstance(op, ast.Mult | ast.Div):
                 period = _accumulation(a, b, op, _text(node, recipe))
                 out = a * b if isinstance(op, ast.Mult) else a / b
@@ -276,6 +285,18 @@ def _same_accumulation(a: xr.DataArray | float, b: xr.DataArray | float, text: s
             raise MipwrightError(
                 "recipe", f"{text}: accumulated over {pa or 'nothing'} and {pb or 'nothing'}"
             )
+
+
+def _same_levels(a: xr.DataArray | float, b: xr.DataArray | float, text: str) -> None:
+    """Values at the edges of the layers don't go with values in them. xarray would keep the depths
+    that both have, which are none, and the result would be empty."""
+    both = [x for x in (a, b) if isinstance(x, xr.DataArray) and canonical.LEVEL in x.dims]
+    if len({canonical.on_edges(x) for x in both}) == 2:
+        raise MipwrightError(
+            "recipe",
+            f"{text}: one side is at the edges of the layers, the other in them; layer_mean brings "
+            "the first into the layers",
+        )
 
 
 def _text(node: ast.expr, recipe: Recipe) -> str:

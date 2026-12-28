@@ -142,6 +142,20 @@ The uppermost layer of data on depth levels, as it is.
 | units of the result | those of `x` |
 | refuses | a field without levels, or on levels that aren't depths |
 
+### `layer_mean(x)`
+
+Values at the edges of the ocean's layers, brought into the layers: the mean of a layer's upper and
+lower edge.
+
+| Part | Meaning |
+|---|---|
+| `x` | a field at the edges of layers in depth; the reader [marks it](canonical-form.md#coordinates-and-bounds) with `level_at: edges` |
+| levels of the result | one fewer than the edges: the mid-points, with the edges as bounds |
+| units of the result | those of `x` |
+| refuses | a field without levels, or in the layers already, or on levels that aren't depths |
+
+A layer is missing where one of its edges is.
+
 ### `above_surface(x, surface_pressure)`
 
 Pressure-level data where there is air. A value is missing where its level's pressure is higher

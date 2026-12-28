@@ -524,6 +524,10 @@ variables:
   vnod:  # northward
     streams: [fesom_mon]
     level_kind: depth
+  w_sea:  # vertical velocity, upward, at the edges between the layers. w is the atmosphere's
+    streams: [fesom_mon]
+    variable: w
+    level_kind: depth
   sf6:
     streams: [fesom_mon]
     level_kind: depth

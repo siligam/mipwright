@@ -39,6 +39,7 @@ def test_the_builtins_are_registered():
         "above_surface",
         "deaccumulate",
         "global_mean",
+        "layer_mean",
         "relative_humidity",
         "scale",
         "specific_humidity",
@@ -217,6 +218,92 @@ def test_surface_dfe_finishes_with_the_surface_coordinate():
     assert done["dfe"].dims == ("time", "lat", "lon")
     assert done["dfe"].encoding["coordinates"] == "seasurface"
     assert done["seasurface"].values.item() == b"ocean_surface_layer"
+
+
+# layer_mean
+
+
+def on_edges(positive="down", edges=(0.0, 10.0, 20.0, 40.0)):
+    """Canonical data at the edges of three layers: 0, 1, 4 and 9 from the first edge on, in
+    every cell and step."""
+    ds = canonical_data(levels=list(edges))
+    ds["level"].attrs = {
+        "units": "m",
+        "positive": positive,
+        "level_kind": "depth",
+        "level_at": "edges",
+    }
+    squares = xr.DataArray(np.arange(4.0) ** 2, dims="level")
+    ds["x"] = (ds["x"] * 0 + squares).transpose(*ds["x"].dims).assign_attrs(units="m s-1")
+    return ds
+
+
+def column(ds, name="out"):
+    return ds[name].isel(time=0, lat=0, lon=0).values.tolist()
+
+
+def test_layer_mean_is_the_mean_of_the_two_edges():
+    out = run("layer_mean(x)", on_edges())
+    assert column(out) == [0.5, 2.5, 6.5]
+    assert out["level"].values.tolist() == [5.0, 15.0, 30.0]
+    assert out["level"].attrs == {"units": "m", "positive": "down", "level_kind": "depth"}
+    assert out["level_bounds"].values.tolist() == [[0.0, 10.0], [10.0, 20.0], [20.0, 40.0]]
+    assert out["out"].attrs == {"units": "m s-1"}
+
+
+def test_a_layer_without_one_of_its_edges_is_missing():
+    ds = on_edges()
+    ds["x"] = ds["x"].where(ds["level"] < 40)
+    got = column(run("layer_mean(x)", ds))
+    assert got[:2] == [0.5, 2.5] and np.isnan(got[2])
+
+
+def test_layer_mean_whichever_way_the_edges_are_stored():
+    out = run("layer_mean(x)", on_edges(positive="up", edges=(-40.0, -20.0, -10.0, 0.0)), name="wo")
+    assert column(out, "wo") == [0.5, 2.5, 6.5]
+    spec = compile_variable(
+        "ocean.wo.tavg-ol-hxy-sea.mon.glb",
+        horizontal="regular_xy",
+        kinds=CLAIMS,
+        levels={"olevel": "depth_coord"},
+    )
+    done = finish(out, spec, KINDS).dataset
+    assert done["lev"].values.tolist() == [5.0, 15.0, 30.0]
+    assert done["lev_bnds"].values.tolist() == [[0.0, 10.0], [10.0, 20.0], [20.0, 40.0]]
+    assert done["wo"].isel(time=0, lat=0, lon=0).values.tolist() == [6.5, 2.5, 0.5]
+
+
+def test_layer_mean_keeps_the_data_lazy():
+    ds = on_edges().chunk(time=1)
+    assert run("layer_mean(x)", ds)["out"].chunks is not None
+
+
+def test_layer_mean_goes_on_in_the_layers():
+    assert column(run("2 * layer_mean(x) + layer_mean(x)", on_edges())) == [1.5, 7.5, 19.5]
+
+
+def test_layer_mean_needs_the_edges_of_layers():
+    with pytest.raises(MipwrightError, match="has no levels"):
+        run("layer_mean(x)", canonical_data())
+    with pytest.raises(MipwrightError, match="in the layers already"):
+        run("layer_mean(x)", ocean())
+    pressure = on_edges()
+    pressure["level"].attrs["level_kind"] = "pressure"
+    with pytest.raises(MipwrightError, match="level_kind is 'pressure'"):
+        run("layer_mean(x)", pressure)
+    with pytest.raises(MipwrightError, match="one edge"):
+        run("layer_mean(x)", on_edges().isel(level=[0]))
+
+
+def test_edges_and_layers_are_not_combined():
+    """xarray would keep the depths both have: none, and the result would be empty."""
+    with pytest.raises(MipwrightError, match="one side is at the edges of the layers"):
+        run("x * layer_mean(x)", on_edges())
+
+
+def test_surface_layer_is_not_the_uppermost_edge():
+    with pytest.raises(MipwrightError, match="at the edges of the layers, not in them"):
+        run("surface_layer(x)", on_edges())
 
 
 # above_surface

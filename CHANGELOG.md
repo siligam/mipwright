@@ -20,6 +20,9 @@ What you may have to change:
 
 What is new:
 
+- [`layer_mean`](https://siligam.github.io/mipwright/reference/recipes/#layer_meanx) in a recipe brings values from the edges of
+  the ocean's layers into the layers. A reader marks such values with `level_at: edges`. For AWI-ESM3 this gives the vertical
+  velocity (`wo`).
 - All that CMIP7 decides, such as names, tables, vocabulary, attributes and paths, is in one place, the MIP profile, so that
   a later CMIP era doesn't touch the rest. The files stay the same. The run record says `"era": "cmip7"`, and a run file can
   say it too, with [`cmip.era`](https://siligam.github.io/mipwright/reference/run-file/#cmip).
