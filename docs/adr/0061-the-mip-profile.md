@@ -1,6 +1,6 @@
 # 61. What one MIP era decides is in its profile
 
-Status: proposed, 2026-12-28
+Status: accepted, 2026-12-28
 
 Context: mipwright writes CMIP7, and what is special to CMIP7 is spread over the core. The branded name is split in
 eight modules. The tables and the vocabulary are read in `spec/`, the attributes and the paths are made in `write.py`.
