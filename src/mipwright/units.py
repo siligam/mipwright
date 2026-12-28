@@ -361,6 +361,32 @@ def _bare(unit: Unit) -> bool:
     return not unit._units
 
 
+Fraction = Literal["mass", "mole", ""]
+
+_WORD = re.compile(r"[A-Za-z_]+")
+_FRACTIONS: dict[str, Fraction] = {"[mass]": "mass", "[substance]": "mole"}
+
+
+def fraction(units: str, standard_name: str | None = None) -> Fraction:
+    """Whether ``units`` as written, or else a CF ``standard_name``, say a mass fraction or a mole
+    fraction. Once parsed, both are plain numbers, and no conversion can tell them apart.
+
+    >>> [fraction(u) for u in ("kg*kg-1", "g/kg", "umol mol-1", "1", "m3 m-3")]
+    ['mass', 'mass', 'mole', '', '']
+    >>> fraction("1E-06", "mole_fraction_of_carbon_dioxide_in_air")
+    'mole'
+    """
+    words = _WORD.findall(_SCALE.sub("", units))
+    if len(words) == 2 and parse(units, layer="model").dimensionless:
+        kinds = {str(parse(w, layer="model").dimensionality) for w in words}
+        if len(kinds) == 1 and (found := _FRACTIONS.get(kinds.pop())):
+            return found
+    name = standard_name or ""
+    if name.startswith("mass_fraction_of_"):
+        return "mass"
+    return "mole" if name.startswith("mole_fraction_of_") else ""
+
+
 def scale_assumption(name: str, units: str, source: str | None = None) -> str:
     """Why ``name``'s values are only assumed to be on the scale its units give, or ``""``.
 

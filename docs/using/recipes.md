@@ -60,7 +60,7 @@ subtracted if they were summed over the same period.
 
 **`scale(x, factor=..., units=...)`** multiplies by a number that has units, such as carbon's
 molar mass in `fgco2` (12.011 g mol-1, to turn mol of carbon into grams). A plain number needs no
-operation: `x * 1000`.
+operation: `x * 1000`. [When you need a factor](#when-you-need-a-factor) says which of the two to take.
 
 **`time_mean(x)`** averages over each period of the output's frequency: a month for `mon`, a
 day for `day`, six hours from midnight for `6hr`. The period comes from the branded name, so the recipe doesn't
@@ -118,7 +118,7 @@ which is the usual convention, but check it for your model
 
 You never write units in a recipe. mipwright works them out from the inputs' units, through
 each operation, before reading any value. Then it checks that the result can become the units
-the CMIP7 table asks for.
+the CMIP7 table asks for. The one exception is a [factor that has units](#when-you-need-a-factor).
 
 <figure class="mw-figure">
 --8<-- "i7-recipe-units.svg"
@@ -136,6 +136,24 @@ per m² and day, and the finish stage converts that to the table's `kg m-2 s-1`.
 science wrong in a way the units can see is caught, as on the right of the picture. Getting it
 wrong in a way they can't see (a wrong sign, a factor of 2) is not. That is what the review lists
 are for ([What no file can tell](comparing.md#what-no-file-can-tell)).
+
+### When you need a factor
+
+mipwright converts between units of the same quantity. A factor in the recipe is for the rest:
+
+| What you have | What CMIP wants | In the recipe |
+|---|---|---|
+| `hPa`, `degC`, `mmol m-3`, a fraction | `Pa`, `K`, `mol m-3`, `%` | nothing: a factor would count twice |
+| mol of carbon, `mmol m-2 d-1` | mass of carbon, `kg m-2 s-1` | `scale(CO2f, factor=12.011, units="g mol-1")` |
+| metres of water, `m s-1` | mass of water, `kg m-2 s-1` | `scale(runoff, factor=1000, units="kg m-3")` |
+| geopotential, `m2 s-2` | height, `m` | `scale(z, factor=0.10197, units="s2 m-1")`, which is 1 / 9.80665 |
+| a mass fraction, `kg kg-1` | a mole fraction, `mol mol-1` | `co2 * 28.9644 / 44.0095`, the molar masses of air and CO2 |
+| values that are wrong by a known number | the right values | a plain number, `x * 1000` |
+
+If you forget a factor from the second to the fourth row, the units don't fit and the recipe is refused. In the fifth row
+they do fit, because both are plain numbers, so mipwright compares how the units are written and
+[refuses it too](refusals.md#a-mass-fraction-where-cmip-wants-moles). Units of `1` don't say which fraction they are. It
+can't tell whether a factor has the right value either.
 
 ## Which stream an input is read from
 

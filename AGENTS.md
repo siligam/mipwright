@@ -11,6 +11,7 @@ part of an earlier one (`time_mean`: 8, then 17), so where two differ, the later
 |------|------|-------|
 | Errors with the layer at fault; results of checks | `src/mipwright/errors.py`, `src/mipwright/findings.py` | their docstring examples |
 | Units: CF strings, conversions, where a variable's units come from | `src/mipwright/units.py` | `tests/test_units.py` |
+| A mass fraction is not taken for a mole fraction (ADR 0071) | `src/mipwright/stages.py`, `src/mipwright/units.py` | `tests/test_fractions.py` |
 | Canonical form (names by role, levels) | `src/mipwright/canonical.py` | `tests/test_canonical.py` |
 | Model description (YAML catalogue), readers, grid providers | `src/mipwright/model/` | `tests/test_model.py`, `tests/test_stream_reader.py`, `tests/test_stream_categories.py` |
 | Recipes (expressions, units, evaluation, built-in operations) | `src/mipwright/recipe/` | `tests/test_recipe.py`, `tests/test_evaluate.py`, `tests/test_timemean.py`, `tests/test_air.py` |

@@ -31,6 +31,10 @@ What you may have to change:
 - For AWI-ESM3, `areacella` on OpenIFS's native grid (g235) and the outputs of LPJ-GUESS had cells up to 0.000015 degrees
   off those of the other outputs on that grid. Now they are the same, and the areas differ by up to 0.003 % from before.
   Write these files again if you compare or join cells by their exact coordinates.
+- A recipe that hands a mass fraction (`kg kg-1`) to an output that CMIP wants as a mole fraction (`mol mol-1`), or the
+  other way round, is refused if it has no factor. Before, the values were written as they were, for CO2 1.5 times too
+  high. Multiply by the molar masses:
+  [When you need a factor](https://siligam.github.io/mipwright/using/recipes/#when-you-need-a-factor).
 
 What is new:
 

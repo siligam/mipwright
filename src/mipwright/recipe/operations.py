@@ -52,11 +52,13 @@
 [1.25]
 """
 
+import ast
+
 import xarray as xr
 
 from mipwright import canonical
 from mipwright.errors import MipwrightError
-from mipwright.recipe import Operation
+from mipwright.recipe import Operation, Recipe
 from mipwright.recipe.air import RELATIVE_HUMIDITY, SPECIFIC_HUMIDITY, WIND_SPEED
 from mipwright.recipe.timemean import Periods, extreme, mean
 from mipwright.units import Unit, conversion, parse, seconds, to_cf
@@ -313,3 +315,16 @@ BUILTIN = {
         SPECIFIC_HUMIDITY,
     )
 }
+
+
+def can_apply_factor(recipe: Recipe) -> bool:
+    """Whether ``recipe`` multiplies or divides anywhere: with ``*`` or ``/``, with ``scale``, or
+    maybe in an operation of a plugin, which can do anything.
+
+    >>> from mipwright.recipe import parse
+    >>> [can_apply_factor(parse(r, {"x"}, BUILTIN)) for r in ("time_mean(-x)", "x * 0.66")]
+    [False, True]
+    """
+    return any(isinstance(node, ast.Mult | ast.Div) for node in ast.walk(recipe.tree)) or any(
+        op == SCALE.name or op not in BUILTIN for op in recipe.operations
+    )

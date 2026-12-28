@@ -45,6 +45,13 @@ a_ice: '1' names no scale; read as a plain fraction
 
 A line in the model description (`units: "1"` or `units: "%"`) settles it for every output.
 
+## Two fractions that look the same
+
+`kg kg-1` and `mol mol-1` are both plain numbers once the units cancel, but for CO2 in air one is 1.5 times the other. So
+mipwright looks at how the units are written, and refuses one where CMIP asks for the other unless the recipe has a
+factor ([When you need a factor](../using/recipes.md#when-you-need-a-factor)). If a file says `1`, nothing shows which it
+is. Say it in the model description: `units: kg kg-1`.
+
 ## Checked before computing
 
 Only units are needed to know whether a recipe can work, so this is checked before any value is
@@ -52,4 +59,5 @@ read. An energy where a power is wanted stops there
 ([units refusals](../using/refusals.md#units)). What units can't see is a wrong sign or a missing
 term. For those, there are the [review lists](../plugin/recipes.md#what-the-files-cant-tell).
 
-More: [ADR 0006](../adr/0006-units.md), [ADR 0014](../adr/0014-dimensionless-scales.md).
+More: [ADR 0006](../adr/0006-units.md), [ADR 0014](../adr/0014-dimensionless-scales.md),
+[ADR 0071](../adr/0071-mass-and-mole-fractions.md).
