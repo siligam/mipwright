@@ -31,7 +31,7 @@ says why.</figcaption>
 | MIP profile | `mip.py`, `mips/` | core | all that CMIP7 decides: output names, tables, vocabulary, attributes and paths ([ADR 0061](adr/0061-the-mip-profile.md)) |
 | Axis kinds | `kinds/` | core or plugin | one kind of axis: finishing and checks |
 | Finishing | `finish.py` | core | the fixed sequence from a result to the output |
-| Edges | `runfile.py`, `stages.py`, `write.py`, `run.py`, `diagnose.py`, `status.py`, `watch.py`, `compare.py`, `crosscheck.py`, `explain.py`, `record.py`, `interactive.py`, `cli.py` | core | files, run files, run records |
+| Edges | `runfile.py`, `stages.py`, `write.py`, `run.py`, `diagnose.py`, `status.py`, `watch.py`, `measures.py`, `compare.py`, `crosscheck.py`, `explain.py`, `record.py`, `interactive.py`, `cli.py` | core | files, run files, run records |
 
 Next to the layers there are small modules with one job each:
 

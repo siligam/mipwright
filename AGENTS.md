@@ -44,6 +44,7 @@ part of an earlier one (`time_mean`: 8, then 17), so where two differ, the later
 | The run record of a file, found by its `tracking_id` | `src/mipwright/record.py` | `examples/awiesm3/tests/test_record.py` |
 | Writing: identity, global attributes, DRS paths, checked atomic write | `src/mipwright/write.py` | `tests/test_write.py` |
 | Mean, minimum and maximum of each output, seen while it is written (ADR 0035) | `src/mipwright/summary.py` | `tests/test_summary.py` |
+| Which cell areas and volumes the written files name and nobody wrote (ADR 0064) | `src/mipwright/measures.py` | `tests/test_measures.py` |
 | What the official CMIP7 checker says (`KNOWN` starts empty) | | `examples/awiesm3/tests/test_official_checker.py`, `examples/awiesm3/tests/test_official_checker_ocean.py` |
 | Which layer may import which | `tests/test_layers.py` | |
 | Core names no model (awi, xios, time_counter...) | | `tests/test_no_model_code.py` |

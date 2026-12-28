@@ -71,6 +71,7 @@ accepted, so an early one may describe something a later one extends.
 | [34](../adr/0034-a-history-of-runs.md) | Each run leaves a history, failures included |
 | [35](../adr/0035-the-values-are-shown.md) | The values are shown to a person |
 | [59](../adr/0059-values-where-there-should-be-none.md) | A warning when an output for land has values everywhere |
+| [64](../adr/0064-areas-that-are-missing.md) | A note when the file with the cells' area is missing |
 | [36](../adr/0036-status-reads-no-model-output.md) | The status of a run file is found without reading model output |
 | [37](../adr/0037-comparing-two-versions.md) | Two versions are compared file by file, without a tolerance |
 | [40](../adr/0040-a-long-run-as-several-files.md) | A long run is written as several files, cut between years |
