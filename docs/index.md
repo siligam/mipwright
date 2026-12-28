@@ -51,8 +51,8 @@ To see it work first, take the [quick start](quickstart.md): a few commands, no 
     Names and file formats can still change. The
     [changelog](https://github.com/siligam/mipwright/blob/main/CHANGELOG.md) says when they do.
 
-    The example model is AWI-ESM3 (OpenIFS through XIOS, FESOM2 with REcoM), and the core has
-    not a single line of code about it. On output written from its real model data, the
+    The example model is AWI-ESM3 (OpenIFS through XIOS, FESOM2 with REcoM, LPJ-GUESS), and
+    the core has not a single line of code about it. On output written from its real model data, the
     official CMIP7 checker has nothing to report, apart from two
     known findings on outputs for a latitude band ([ADR 0021](adr/0021-regions.md) explains
     them). [Status](status.md) says what works and what is missing.

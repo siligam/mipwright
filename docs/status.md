@@ -71,5 +71,5 @@ Most of the 1329 have never been tried with a real model.
 ## Next
 
 - The [open issues](https://github.com/siligam/mipwright/issues): the tables for aerosol and
-  atmospheric chemistry, and the atmosphere's model levels. They wait for a model that needs them.
+  atmospheric chemistry, and the edges of the atmosphere's model levels. They wait for a model that needs them.
 - For land: more outputs of LPJ-GUESS, the vegetation model in AWI-ESM3.
