@@ -20,6 +20,9 @@ What you may have to change:
 
 What is new:
 
+- One output can be written on several grids: the name of the grid follows the output's name in the recipes, as in
+  [`ocean.areacello.ti-u-hxy-u.fx.glb@triangles`](https://siligam.github.io/mipwright/reference/recipes/#one-output-on-several-grids).
+  Recipes without it stay as they are. The run record says which grid of the model description it was.
 - [`layer_mean`](https://siligam.github.io/mipwright/reference/recipes/#layer_meanx) in a recipe brings values from the edges of
   the ocean's layers into the layers. A reader marks such values with `level_at: edges`. For AWI-ESM3 this gives the vertical
   velocity (`wo`).

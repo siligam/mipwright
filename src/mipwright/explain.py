@@ -38,11 +38,13 @@ class StreamVariables:
 @dataclass(frozen=True)
 class ModelSide:
     """What a run file has for an output: its recipe, None if there is none yet, and all that the
-    model writes. ``fields`` are the fields of each grid, usable in recipes like variables."""
+    model writes. ``others`` are the recipes for the same output on other grids, by their names with
+    ``@``. ``fields`` are the fields of each grid, usable in recipes like variables."""
 
     run_file: str
     model: str
     recipe: str | None
+    others: dict[str, str]
     streams: tuple[StreamVariables, ...]
     fields: dict[str, tuple[str, ...]]
 
@@ -101,7 +103,7 @@ def explain(branded: str, runfile: RunFile | None = None) -> Explanation:
     """What CMIP asks for in ``branded``; with a run file, by the tables it names, and with its
     recipe and its model's variables. The output needs no recipe."""
     profile = mip.active()
-    name = profile.parse(branded)
+    name = mip.parse(branded)
     entry = profile.entry(name)
     description = entry["comment"] or None
     return Explanation(
@@ -125,6 +127,11 @@ def _model_side(branded: str, runfile: RunFile) -> ModelSide:
         run_file=str(runfile.path),
         model=model.name,
         recipe=runfile.recipes.get(branded),
+        others={
+            other: recipe
+            for other, recipe in sorted(runfile.recipes.items())
+            if other != branded and mip.split(other)[0] == mip.split(branded)[0]
+        },
         streams=_streams(model),
         fields={name: tuple(sorted(g.fields)) for name, g in sorted(model.grids.items())},
     )
@@ -152,7 +159,11 @@ def _streams(model: ModelDescription) -> tuple[StreamVariables, ...]:
 
 def _model_lines(side: ModelSide) -> list[str]:
     lines = ["", "Your recipe"]
-    lines += _entry("", side.recipe or "- (none yet)", 0)
+    if side.recipe or not side.others:
+        lines += _entry("", side.recipe or "- (none yet)", 0)
+    for name, recipe in side.others.items():
+        grid = mip.split(name)[1]
+        lines += _entry("", f"{recipe} ({f'@{grid}' if grid else 'without a grid in its name'})", 0)
     lines += ["", f"{side.model} has (every variable, not a suggestion)"]
     width = max((len(s.stream) for s in side.streams), default=0) + 2
     for s in side.streams:

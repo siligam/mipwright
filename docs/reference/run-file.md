@@ -32,7 +32,7 @@ Explained in [The run file](../using/run-file.md).
 | `identity` | yes | Who made the data, and in which run: [below](#identity). |
 | `input` | yes | What to read: [below](#input). |
 | `output` | yes | Where to write: [below](#output). |
-| `select` | no | A list of branded names, at least one. Default: every recipe in the recipes file. |
+| `select` | no | A list of outputs, at least one, by their names in the recipes file. Default: every recipe in the recipes file. |
 | `cmip` | no | Versions of the tables and the vocabulary: [below](#cmip). |
 
 Any other key is an error, here and in every section.

@@ -165,19 +165,19 @@ def compare(
     progress: Callable[[str], None] = lambda _: None,
 ) -> Comparison:
     """Every file of two versions, each given by its records folder; writes nothing. ``only``:
-    these branded names."""
+    these branded names, on every grid or with ``@`` and the name of one."""
     old, new = (Path(os.path.abspath(folder)) for folder in (old, new))
     if old == new:
         raise MipwrightError("edge", f"{old} is given twice; compare needs two versions")
     before, after = _records(old), _records(new)
-    names = {
-        stem: str((after.get(stem) or before.get(stem) or {}).get("branded", stem))
-        for stem in before.keys() | after.keys()
-    }
+    records = {stem: after.get(stem) or before.get(stem) or {} for stem in before | after}
+    asked = {stem: _names(stem, record) for stem, record in records.items()}
+    grids = Counter(name for name, full in set(asked.values()) if full != name)
     if only:
-        if unknown := sorted(set(only) - set(names.values())):
+        if unknown := sorted(set(only) - {n for both in asked.values() for n in both}):
             raise MipwrightError("edge", f"--only: in neither version: {', '.join(unknown)}")
-        names = {stem: branded for stem, branded in names.items() if branded in only}
+        asked = {stem: both for stem, both in asked.items() if set(both) & set(only)}
+    names = {stem: full if grids[name] > 1 else name for stem, (name, full) in asked.items()}
     outputs = []
     for stem, branded in sorted(names.items(), key=lambda item: (item[1], item[0])):
         time = found[1] if (found := _TIME_RANGE.search(stem)) else ""
@@ -192,6 +192,13 @@ def compare(
         except Exception as err:  # the other outputs can still be compared
             outputs.append(OutputComparison(branded, time, "failed", problems=_problems(err)))
     return Comparison(str(old), str(new), tuple(outputs))
+
+
+def _names(stem: str, record: Mapping[str, Any]) -> tuple[str, str]:
+    """The output's branded name, alone and with its grid. Records before version 0.7.0
+    don't say the grid."""
+    name = str(record.get("branded", stem))
+    return name, f"{name}@{record['grid']}" if "grid" in record else name
 
 
 def _problems(err: Exception) -> tuple[str, ...]:

@@ -147,6 +147,23 @@ def active() -> MipProfile:
     return _InUse.profile or use(DEFAULT)
 
 
+def split(output: str) -> tuple[str, str | None]:
+    """An output's branded name, and the name of its grid if ``@`` and one follow it (ADR 0063).
+
+    >>> split("ocean.areacello.ti-u-hxy-u.fx.glb@triangles")
+    ('ocean.areacello.ti-u-hxy-u.fx.glb', 'triangles')
+    >>> split("ocean.areacello.ti-u-hxy-u.fx.glb")
+    ('ocean.areacello.ti-u-hxy-u.fx.glb', None)
+    """
+    name, at, grid = output.partition("@")
+    return name, grid if at else None
+
+
+def parse(output: str) -> OutputName:
+    """An output's branded name taken apart by the era in use, with or without a grid behind it."""
+    return active().parse(split(output)[0])
+
+
 def compile_variable(
     output: str,
     *,
@@ -158,7 +175,7 @@ def compile_variable(
     on the output grid. ``kinds``: each kind's claim on table axes. ``levels``: the coordinate entry
     for each generic level on that grid (``{"olevel": "depth_coord"}``)."""
     profile = active()
-    name = profile.parse(output)
+    name = parse(output)
     return compile_entry(
         name, profile.entry(name), profile.tables, horizontal=horizontal, kinds=kinds, levels=levels
     )

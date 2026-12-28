@@ -59,6 +59,7 @@ accepted, so an early one may describe something a later one extends.
 | [3](../adr/0003-finishing-from-the-spec.md) | Finishing follows from the spec, and users don't list its steps |
 | [7](../adr/0007-kinds-claim-table-axes.md) | The spec is compiled from the CMIP7 tables, and kinds claim its axes |
 | [9](../adr/0009-support-variables-and-coordinates.md) | Bounds and corners travel with the data |
+| [63](../adr/0063-one-output-on-several-grids.md) | An output that exists on several grids has the grid's name behind its own |
 | [21](../adr/0021-regions.md) | A region is a cut, made last |
 | [23](../adr/0023-rules-taken-from-cmor.md) | Rules taken from CMOR |
 | [24](../adr/0024-choosing-table-and-vocabulary-versions.md) | A run file can choose the versions of the tables and the vocabulary |

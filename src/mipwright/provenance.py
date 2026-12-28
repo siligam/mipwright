@@ -259,7 +259,7 @@ def _as_shorter_run(then: Mapping[str, Any], now: Mapping[str, Any]) -> dict[str
 
 
 _PLANNED = (
-    *("mipwright", "cmip", "code", "model_facts", "model", "branded", "recipe"),
+    *("mipwright", "cmip", "code", "model_facts", "model", "branded", "grid", "recipe"),
     *("level_terms", "grid_path", "input_files"),
 )
 
@@ -298,7 +298,8 @@ def planned_record(
         "run_file": str(runfile.path),
         "model": model.name,
         "output": "",  # once it is written
-        "branded": need.branded,
+        "branded": mip.split(need.branded)[0],
+        "grid": need.grid.name,
         "recipe": need.recipe.text,
         **({"level_terms": terms} if terms else {}),
         "inputs": {
