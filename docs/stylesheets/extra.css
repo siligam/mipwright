@@ -84,6 +84,9 @@ svg.mw a:hover rect, svg.mw a:focus rect { stroke-width: 3; }
 .md-grid { max-width: 72rem; }
 [data-md-color-scheme="slate"] { --md-typeset-a-color: #7fcbd6; }
 
+/* A name in a table stays in one piece: `level_kind`, not `level_kin` and `d`. */
+.md-typeset td code { overflow-wrap: normal; word-break: normal; }
+
 /* No glossary tooltip in links, which may have a popup of their own, or in headings. */
 .md-typeset :is(a, h1, h2, h3, h4) abbr {
   border-bottom: 0;
