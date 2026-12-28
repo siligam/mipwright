@@ -222,7 +222,7 @@ def _spec(found: Plugins, branded: str, layout: str, ds: xr.Dataset) -> Variable
     (``olevel``) is. Here it is the only one that a kind can write, and the kind refuses levels of
     another sort. With several, it is left open, and the spec says so."""
     profile = mip.active()
-    asked = profile.entry(profile.parse(branded))
+    asked = profile.entry(mip.parse(branded))
     tables = profile.tables
     levels = {}
     for generic in asked.get("dimensions", ()):

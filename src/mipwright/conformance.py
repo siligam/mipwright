@@ -183,7 +183,7 @@ def definition_review(
             spec = compile_spec(found, needs(recipes, model, found, branded))
         except MipwrightError:
             continue
-        parsed = mip.active().parse(branded)
+        parsed = mip.parse(branded)
         realm, name = parsed.group, parsed.variable
         output = branded.removeprefix(f"{realm}.{name}.")
         words = f"{spec.long_name or name}: {spec.comment or '(CMIP has no description)'}"

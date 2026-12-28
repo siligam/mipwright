@@ -66,7 +66,7 @@ when each output is finished) and errors that stop the whole command go to stand
 | `long_name`, `standard_name`, `units`, `cell_methods`, `positive`, `dimensions` | the table's entry; `null` where the table says nothing |
 | `description` | the data request's description, or `null` |
 | `described_as` | without a description: the names under which the data request has one for the same variable, at another frequency or region |
-| `model` | `null` without a run file; else `run_file`, `model`, `recipe` (`null` if there is none yet), `streams` and `fields` |
+| `model` | `null` without a run file; else `run_file`, `model`, `recipe` (`null` if there is none yet), `others` (the recipes for the same output [on other grids](recipes.md#one-output-on-several-grids), by name), `streams` and `fields` |
 
 `streams` lists every stream of the model: `stream`, `grid`, `frequency`, `time_method`, `accumulated`,
 `time_step` and `variables`, each variable with the units the model description gives it, or `null`. `fields` has the fields
