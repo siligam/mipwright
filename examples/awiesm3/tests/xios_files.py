@@ -5,6 +5,7 @@ import awiesm3
 import numpy as np
 import pandas as pd
 import xarray as xr
+from awiesm3.fesom_triangles import middle
 
 from mipwright.model import ModelVariable
 from mipwright.recipe import Recipe
@@ -401,6 +402,7 @@ CORE3 = [
     6250.0,
 ]
 CORE3_NODES = 220509
+CORE3_TRIANGLES = 426403
 # Units in the CORE3 files that need no correction (headers read on Levante, 2026-12-27).
 FESOM_UNITS = {
     "hnode": "m",
@@ -417,6 +419,8 @@ FESOM_UNITS = {
     "fh": "W m-2",
     "fw": "m s-1",
     "runoff": "m s-1",
+    "tx_sur": "N m-2",
+    "ty_sur": "N m-2",
 }
 
 
@@ -452,6 +456,7 @@ def fesom(
     surface=False,
     days=None,
     edges=False,
+    hours=24,
 ):
     """One monthly FESOM XIOS file, undecoded: ``time`` + ``time_bounds``, nodes ``nod2`` with
     8 corners padded by repeating one, ``nz`` level mid-points (positive down) when ``levels``.
@@ -459,10 +464,11 @@ def fesom(
     the year (a_ice: 365 daily means); ``missing``: nodes written as the fill value;
     ``surface``: the uppermost layer only, on its own axis ``nz_sfc`` (the daily ``_sfc`` files);
     ``days``: daily files with only the first ``days`` days (full-size meshes);
-    ``edges``: values at the edges of the layers, on ``nz1`` (the vertical velocity)."""
+    ``edges``: values at the edges of the layers, on ``nz1`` (the vertical velocity);
+    ``hours``: with ``daily``, the length of a step."""
     if daily:
-        starts = pd.date_range(f"{year}-01-01", f"{year + 1}-01-01", freq="D")
-        starts = starts[: days + 1] if days else starts
+        starts = pd.date_range(f"{year}-01-01", f"{year + 1}-01-01", freq=f"{hours}h")
+        starts = starts[: days * 24 // hours + 1] if days else starts
         months = len(starts) - 1
     else:
         starts = pd.date_range(f"{year}-01-01", periods=months + 1, freq="MS")
@@ -573,16 +579,74 @@ def mesh_diag(directory, interfaces=INTERFACES, nodes=6, shift=0.0):
     return directory
 
 
-def write_fesom(directory, name, units, **kwargs):
+def triangle_mesh(count=20, per_ring=3):
+    """A mesh of ``count`` triangles: nodes on rings from north to south, each turned by half a
+    step, and the triangles between them. With three nodes in a ring, the first triangle has the
+    north pole in it and the last one the south pole. Node latitudes and longitudes, and the three
+    nodes of each triangle from 0, clockwise as FESOM has them."""
+    caps = per_ring == 3
+    strips = -(-(count - 2 * caps) // (2 * per_ring))
+    ring, place = np.divmod(np.arange((strips + 1) * per_ring), per_ring)
+    lat = 80.0 - 160.0 * ring / strips
+    lon = (place + ring % 2 / 2) * 360.0 / per_ring % 360.0 - 180.0
+    upper, k = np.divmod(np.arange(strips * per_ring), per_ring)
+    after = (k + 1) % per_ring
+    here, below = upper * per_ring, (upper + 1) * per_ring
+    odd = upper % 2 == 1
+    under = below + np.where(odd, after, k)  # between nodes k and k + 1 of the ring above
+    over = here + np.where(odd, k, after)  # between nodes k and k + 1 of the ring below
+    down = np.stack([here + k, here + after, under], axis=1)
+    up = np.stack([below + k, over, below + after], axis=1)
+    faces = np.stack([down, up], axis=1).reshape(-1, 3)
+    if caps:
+        last = strips * per_ring
+        faces = np.concatenate([[[2, 1, 0]], faces, [[last, last + 1, last + 2]]])
+    return lat, lon, faces[:count]
+
+
+def triangle_diag(directory, count=20, per_ring=3, shift=0.0):
+    """A mesh directory with what ``fesom.mesh.diag.nc`` says about the triangles of
+    ``triangle_mesh`` (moved north by ``shift`` degrees)."""
+    lat, lon, faces = triangle_mesh(count, per_ring)
+    directory.mkdir(exist_ok=True)
+    ds = xr.Dataset(
+        {
+            "face_nodes": (("n3", "elem"), faces.T.astype("int32") + 1, {"start_index": 1}),
+            "lat": ("nod2", lat + shift, {"units": "degrees_north"}),
+            "lon": ("nod2", lon, {"units": "degrees_east"}),
+        }
+    )
+    ds.to_netcdf(directory / "fesom.mesh.diag.nc")
+    return directory
+
+
+def on_triangles(ds, per_ring=3):
+    """A file made by ``fesom``, on triangles: ``elem`` with 3 corners. The first one's centre is
+    off the middle by 0.1 degrees, as FESOM's are near the pole."""
+    lat, lon, faces = triangle_mesh(ds.sizes["nod2"], per_ring)
+    centre_lat, centre_lon = middle(lat[faces], lon[faces])
+    centre_lat[0] -= 0.1
+    ds = ds.drop_vars(["bounds_lat", "bounds_lon"]).rename(nod2="elem")
+    for name, centre, corners in (("lat", centre_lat, lat), ("lon", centre_lon, lon)):
+        ds[name] = ds[name].copy(data=centre.astype("float32"))
+        ds[f"bounds_{name}"] = (("elem", "nvertex"), corners[faces].astype("float32"))
+    return ds
+
+
+def write_fesom(directory, name, units, *, per_ring=3, **kwargs):
     """A FESOM file where the model description puts it (``fesom/<VAR>.fesom.<year>.nc``), with
     the variable under its name in the files; ``name`` as ``variable`` takes it. Files of a daily
     stream are daily; those of ``fesom_day_sfc`` hold the uppermost layer on ``nz_sfc``. A
-    variable that is one number for a region has no nodes."""
+    variable that is one number for a region has no nodes, and one on the triangles has those of
+    ``triangle_mesh`` (``nodes``: how many, ``per_ring``: as there)."""
     v = variable(name)
     path = directory / v.files.format(year=kwargs.get("year", 1850))
     path.parent.mkdir(parents=True, exist_ok=True)
     surface = v.stream == "fesom_day_sfc"
-    kwargs.setdefault("daily", v.frequency == "day")
+    kwargs.setdefault("daily", v.frequency in ("day", "3hr"))
+    kwargs.setdefault("hours", 3 if v.frequency == "3hr" else 24)
+    if v.grid == "core3_triangles":
+        kwargs.setdefault("nodes", 20)
     kwargs.setdefault("surface", surface)
     kwargs.setdefault("edges", name in ON_EDGES)
     levels = v.level_kind is not None and not surface
@@ -590,5 +654,7 @@ def write_fesom(directory, name, units, **kwargs):
     if v.one_number_for:  # only time and its bounds (headers read on Levante, 2026-12-26)
         number = ds[v.in_file].isel(nod2=0, drop=True)
         ds = ds.drop_dims(["nod2"]).assign({v.in_file: number})
+    if v.grid == "core3_triangles":
+        ds = on_triangles(ds, per_ring)
     ds.to_netcdf(path, engine="netcdf4")
     return path

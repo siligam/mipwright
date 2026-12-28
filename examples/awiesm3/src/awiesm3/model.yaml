@@ -50,6 +50,12 @@ grids:
     levels: {olevel: depth_coord}
     fields: [cell_area, level_area, level_thickness, cell_thickness]  # from the mesh, for fixed fields
     description: FESOM2 CORE3 unstructured mesh (220509 nodes, 47 z-levels)
+  core3_triangles:  # the same mesh, for the fields FESOM has on its triangles. The run file says
+    provider: fesom_triangles  # where it is, as for core3.
+    layout: unstructured
+    label: g238
+    nominal_resolution: 100 km  # 82.5 km across, weighted by area: triangles far from land are large
+    description: FESOM2 CORE3 unstructured mesh, on its triangles (426403 triangles)
 streams:
   # OpenIFS monthly means remapped by XIOS, one file per variable and year.
   oifs_1m:
@@ -183,6 +189,15 @@ streams:
     grid: core3
     files: fesom/{variable}.fesom.{year}.nc
     frequency: day
+  # FESOM on its triangles. Those under an ice shelf are missing in the files.
+  fesom_tri_mon:  # monthly means
+    grid: core3_triangles
+    files: fesom/{variable}.fesom.{year}.nc
+    frequency: mon
+  fesom_tri_3h:  # 3-hourly means; the variable has the same name inside
+    grid: core3_triangles
+    files: fesom/{variable}_3h.fesom.{year}.nc
+    frequency: 3hr
   # LPJ-GUESS, one text file per variable in a folder for each few years ({period}: its first and
   # last day). The files don't say how a value was sampled.
   lpj_mon:  # monthly means
@@ -544,6 +559,12 @@ variables:
       found: m s-1 psu
       units: "1E-03 m s-1"
       reason: practical salinity, which CMIP writes in 1E-03; psu is not a CF unit
+  # Stress on the ocean, by the wind, the sea ice and the ice shelves together. FESOM turns it back
+  # from its rotated grid before it writes it.
+  tx_sur:  # eastward
+    streams: [fesom_tri_mon, fesom_tri_3h]
+  ty_sur:  # northward
+    streams: [fesom_tri_mon, fesom_tri_3h]
   a_ice:  # sea-ice area fraction
     streams: [fesom_ice_day]
     units: "1"  # the file's '1' is a plain fraction: values 0 to 1.0 in 1850 (AWI: expected_units '1')

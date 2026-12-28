@@ -18,6 +18,7 @@ from xios_files import (
     mesh_diag,
     model_levels,
     subdaily,
+    triangle_diag,
     write,
     write_fesom,
     write_native,
@@ -64,6 +65,7 @@ def test_reader_conforms_for_every_variable(tmp_path):
             write_native(tmp_path, name, year=year)
         write_native(tmp_path, "sfcWindmax", "m s-1", year=year)
         for name, variable in MODEL.readable().items():
+            source = name.partition("@")[0]
             if variable.reader == "lpj_guess":
                 if year == YEARS[0]:  # one file for five years
                     write_lpj(tmp_path, name, [3, 9, 30], lambda *_: 1.5)
@@ -71,9 +73,9 @@ def test_reader_conforms_for_every_variable(tmp_path):
                 write_fesom(tmp_path, name, "1", year=year, daily=True, missing=[2])
             elif name in MODEL_LEVELS:
                 write_native(tmp_path, name, MODEL_LEVELS[name], year=year, **model_levels(name, 2))
-            elif variable.grid == "core3":
+            elif variable.grid in ("core3", "core3_triangles"):
                 correction = variable.units_correction
-                units = correction.found if correction else FESOM_UNITS.get(name, "mol m-3")
+                units = correction.found if correction else FESOM_UNITS.get(source, "mol m-3")
                 write_fesom(tmp_path, name, units, year=year)
             elif variable.frequency in ("1hr", "3hr", "6hr"):
                 units = SUBDAILY_UNITS[variable.in_file]
@@ -84,6 +86,7 @@ def test_reader_conforms_for_every_variable(tmp_path):
     levels = write_vtable(tmp_path / "vtable_L2", [0.0, 2000.0, 0.0], [0.0, 0.5, 1.0])
     paths = {
         "core3": mesh,
+        "core3_triangles": triangle_diag(tmp_path / "triangles"),
         "lpj_guess": write_cells(tmp_path / "cells.nc"),
         "oifs_levels": levels,
     }

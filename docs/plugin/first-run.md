@@ -27,6 +27,7 @@ input:
   years: [1850, 1851]
   grids:
     core3: /path/to/fesom2/core3   # the FESOM mesh: the run's meshpath (namelist.config)
+    core3_triangles: /path/to/fesom2/core3   # the same mesh, for what FESOM has on its triangles
     lpj_guess: outdata/oifs/atmos_day_minmax_tasmax_1850-1850.nc   # any OpenIFS file on the native grid
     oifs_levels: /path/to/oifs-48r1/vtables/vtable_L91   # OpenIFS's table of model levels, in the run's input
 output:

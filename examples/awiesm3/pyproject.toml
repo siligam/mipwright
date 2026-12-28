@@ -11,6 +11,7 @@ awiesm3-lr = "awiesm3:model"
 
 [project.entry-points."mipwright.grids"]
 fesom_mesh = "awiesm3.fesom_mesh:FESOM_MESH"
+fesom_triangles = "awiesm3.fesom_triangles:FESOM_TRIANGLES"
 openifs_cells = "awiesm3.openifs_cells:OPENIFS_CELLS"
 openifs_levels = "awiesm3.openifs_levels:OPENIFS_LEVELS"
 

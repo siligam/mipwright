@@ -66,10 +66,14 @@ of the coordinate with the model's formula, such as `alternate_hybrid_sigma` for
 variables: alone for fixed fields such as `areacello`, or together with variables, for a mean weighted
 by `cell_area` for example.
 
-`core3` doesn't say where the mesh files are, because that differs by machine. The run file does, in
-`input.grids`.
+FESOM has some fields, such as the stress on the ocean, on the triangles between the nodes. Those are
+other cells with another label (`g238`), so they are a grid of their own, `core3_triangles`, though the
+mesh is the same.
 
-A third grid, `oifs_native`, holds the daily extremes on OpenIFS's own grid. The vegetation model uses
+Neither grid says where the mesh files are, because that differs by machine. The run file does, in
+`input.grids`, for each of them.
+
+Another grid, `oifs_native`, holds the daily extremes on OpenIFS's own grid. The vegetation model uses
 the same cells, but its files don't have all of them, so it has an entry of its own, `lpj_guess`, with
 another provider.
 
