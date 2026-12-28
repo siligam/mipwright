@@ -67,6 +67,10 @@ Checks run on the finished data, and again on the file after it is written. They
 coordinate and its bounds, never the data. `attrs_problems` and `bounds_problems` from
 `mipwright.kinds` do the usual part.
 
+You don't need a check for the data type. Finishing compares every coordinate and its bounds with the type in the
+table (`coordinates.type`), whichever kind made them. For numbers that is nearly always `double`, so write float64.
+`as_float64` turns a float32 0.45 into 0.45, not 0.44999998807907104.
+
 A check isn't there to repeat `finish`. Ask what a file would look like if `finish` were wrong.
 
 ## 4. Register it

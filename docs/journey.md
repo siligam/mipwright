@@ -190,10 +190,11 @@ Then the variable's attributes come from the spec, and every check runs:
 ```text
 variable.attrs       pass        time.attrs        pass
 variable.dimensions  pass        time.increasing   pass
-region               na          time.bounds       pass
-regular_xy.attrs     pass        time.frequency    pass
-regular_xy.values    pass        time.middle       pass
-regular_xy.bounds    pass        scalar.value      pass
+coordinates.type     pass        time.bounds       pass
+region               na          time.frequency    pass
+regular_xy.attrs     pass        time.middle       pass
+regular_xy.values    pass        scalar.value      pass
+regular_xy.bounds    pass
 ```
 
 A failing check stops the output and names the check.

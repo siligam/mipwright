@@ -17,7 +17,7 @@ The same for every variable, driven only by the spec and its axes' kinds:
 ``check`` runs step 7 alone, for a file read back after writing.
 """
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 
 import numpy as np
@@ -33,6 +33,7 @@ from mipwright.units import conversion
 DTYPE = "float32"
 _AXIS_ORDER = {"T": 0, "Z": 2, "Y": 3, "X": 4}
 _NAMES, _LAST = 1, 5
+_TABLE_TYPES = {"double": "float64", "real": "float32", "integer": "int32", "character": "text"}
 
 
 @dataclass(frozen=True)
@@ -127,7 +128,8 @@ def check(
     """Every check for ``spec`` on ``ds``: the variable's own, then each axis's kind's."""
     _require_kinds(spec, kinds)
     covered = region.GLOBAL if spec.one_number else spec.region  # no cells to check
-    results = [_variable(ds, spec), _dimensions(ds, spec, kinds), region.check(ds, covered)]
+    results = [_variable(ds, spec), _dimensions(ds, spec, kinds), _types(ds, spec)]
+    results.append(region.check(ds, covered))
     for axis in spec.axes:
         results += [c(ds, spec, axis) for c in kinds[axis.kind].checks()]
     return tuple(results)
@@ -223,3 +225,45 @@ def _dimensions(ds: xr.Dataset, spec: VariableSpec, kinds: Mapping[str, AxisKind
     if ranks != sorted(ranks):
         found.append(f"dimensions {dims} are not in the order T, names, Z, Y, X")
     return CheckResult.from_problems(name, found)
+
+
+def _types(ds: xr.Dataset, spec: VariableSpec) -> CheckResult:
+    """Coordinates, their bounds and formula terms are stored in the table's data type, whichever
+    kind made them (ADR 0067). One that isn't there is for its kind's own checks to report."""
+    found = []
+    for name, given in _typed(ds, spec):
+        if name not in ds.variables or name == spec.out_name:  # hur has an axis called hur
+            continue
+        want, have = _TABLE_TYPES.get(given or "double"), _stored_type(ds[name])
+        if want is None:
+            found.append(f"{name}: the table's type {given!r} is not one mipwright knows")
+        elif have != want:
+            why = f"{given!r} in the table" if given else "the table gives no type"
+            found.append(f"{name}: stored as {have}, expected {want} ({why})")
+    return CheckResult.from_problems("coordinates.type", found)
+
+
+def _typed(ds: xr.Dataset, spec: VariableSpec) -> Iterator[tuple[str, str | None]]:
+    """The names of the coordinates, bounds and terms, each with the type the table gives it.
+
+    A coordinate has the table's ``out_name`` (``lat``) or, on cells, its axis name
+    (``latitude``)."""
+    for axis in (part for a in spec.axes for part in (a.parts or (a,))):
+        given = axis.attrs.get("type")
+        for name in sorted({axis.out_name, axis.table_axis or axis.out_name}):
+            yield name, given
+            if name in ds.variables and name != spec.out_name:
+                var = ds[name]
+                for key in ("bounds", "climatology"):
+                    if bounds := var.attrs.get(key, var.encoding.get(key)):
+                        yield bounds, given
+        for term in axis.terms:
+            yield term.out_name, term.type
+            if term.bounds_name:
+                yield term.bounds_name, term.type
+
+
+def _stored_type(var: xr.DataArray) -> str:
+    """The type ``var`` has in the file: its encoding's, as for a time, or else its own."""
+    dtype = np.dtype(var.encoding.get("dtype") or var.dtype)
+    return "text" if dtype.kind == "S" else dtype.name

@@ -51,6 +51,7 @@ time:
   "checks": {
     "variable.attrs": "pass",
     "variable.dimensions": "pass",
+    "coordinates.type": "pass",
     "region": "na",
     "regular_xy.attrs": "pass",
     "regular_xy.values": "pass",

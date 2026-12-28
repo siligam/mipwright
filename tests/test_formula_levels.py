@@ -116,6 +116,18 @@ def test_the_order_of_the_model_s_levels_makes_no_difference(entry):
     xr.testing.assert_identical(finished(given, entry), finished(turned, entry))
 
 
+def test_the_types_of_the_levels_and_their_terms_are_checked():
+    entry = "alternate_hybrid_sigma"
+    done = finished(on_levels(entry), entry)
+    for name in ("lev", "ap_bnds"):
+        done[name] = done[name].astype("float32")
+    [types] = [r for r in check(done, spec(entry), KINDS) if r.name == "coordinates.type"]
+    assert types.messages == (
+        "lev: stored as float32, expected float64 (the table gives no type)",
+        "ap_bnds: stored as float32, expected float64 ('double' in the table)",
+    )
+
+
 def test_the_edges_are_in_the_direction_of_the_levels():
     done = finished(on_levels("alternate_hybrid_sigma"), "alternate_hybrid_sigma")
     np.testing.assert_allclose(done["lev_bnds"], [[1.0, 0.6], [0.6, 0.2], [0.2, 0.0]])

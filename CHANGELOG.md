@@ -21,6 +21,8 @@ What you may have to change:
 - Fluxes no longer have the attribute `positive` in the file. CF has it for vertical coordinates only, and CMOR doesn't
   write it for CMIP7 either. The values are the same, so you don't have to write files again for this. `explain` and
   `run` still show the direction.
+- Coordinates and their bounds are checked against the data type in CMIP's table, nearly always `double`. What mipwright
+  writes has it already. Only an axis kind of your own can fail this: let it write float64.
 
 What is new:
 
