@@ -204,6 +204,25 @@ ocnBgchem.intpp.tavg-u-hxy-sea.mon.glb: NPPn + NPPd
 ocnBgchem.intpbn.tavg-u-hxy-sea.mon.30S-90S: NNAn + NNAd
 ocnBgchem.dfe.tavg-ol-hxy-sea.mon.glb: DFe
 ocnBgchem.pp.tavg-ol-hxy-sea.mon.glb: NPPn3D + NPPd3D
+ocnBgchem.intppnano.tavg-u-hxy-sea.mon.glb: NPPn
+ocnBgchem.intppdiat.tavg-u-hxy-sea.mon.glb: NPPd
+ocnBgchem.phydiat.tavg-ol-hxy-sea.mon.glb: DiaC
+ocnBgchem.chldiat.tavg-ol-hxy-sea.mon.glb: DiaChl
+ocnBgchem.o2.tavg-ol-hxy-sea.mon.glb: O2
+ocnBgchem.ph.tavg-ol-hxy-sea.mon.glb: pH
+ocnBgchem.talk.tavg-ol-hxy-sea.mon.glb: Alk
+ocnBgchem.si.tavg-ol-hxy-sea.mon.glb: DSi
+ocnBgchem.dissoc.tavg-ol-hxy-sea.mon.glb: DOC
+ocnBgchem.detoc.tavg-ol-hxy-sea.mon.glb: DetC + idetz2c
+ocnBgchem.calc.tavg-ol-hxy-sea.mon.glb: PhyCalc + DetCalc + idetz2calc
+# Three groups of zooplankton (as AWI's rules): HetC is meso-, Zoo3C micro- and Zoo2C macrozooplankton,
+# which has no output of its own in CMIP7.
+ocnBgchem.zmeso.tavg-ol-hxy-sea.mon.glb: HetC
+ocnBgchem.zmicro.tavg-ol-hxy-sea.mon.glb: Zoo3C
+ocnBgchem.zmisc.tavg-ol-hxy-sea.mon.glb: Zoo2C
+ocnBgchem.zooc.tavg-ol-hxy-sea.mon.glb: HetC + Zoo2C + Zoo3C
+ocnBgchem.spco2.tavg-u-hxy-sea.mon.glb: pCO2s
+ocnBgchem.dpco2.tavg-u-hxy-sea.mon.glb: dpCO2s
 # Surface variants: FESOM's first layer as it is (as AWI's own: no interpolation).
 ocnBgchem.dfe.tavg-ols-hxy-sea.mon.glb: surface_layer(DFe)
 ocnBgchem.pp.tavg-ols-hxy-sea.mon.glb: surface_layer(NPPn3D + NPPd3D)
@@ -243,6 +262,12 @@ ocean.zos.tavg-u-hxy-sea.mon.glb: time_mean(ssh - global_mean(ssh, cell_area))
 # The same height squared, so that zossq less the square of zos is the variance.
 ocean.zossq.tavg-u-hxy-sea.mon.glb: >-
   time_mean((ssh - global_mean(ssh, cell_area)) * (ssh - global_mean(ssh, cell_area)))
+# Daily, as FESOM has them. tossq is left out: the square of a daily mean has no variance of the day.
+ocean.tos.tavg-u-hxy-sea.day.glb: sst
+ocean.sos.tavg-u-hxy-sea.day.glb: sss
+ocean.uos.tavg-u-hxy-sea.day.glb: unod_sfc
+ocean.vos.tavg-u-hxy-sea.day.glb: vnod_sfc
+ocean.mlotst.tavg-u-hxy-sea.day.glb: -MLD4
 ocean.tos.tavg-u-hxy-sea.mon.glb: time_mean(sst)
 ocean.sos.tavg-u-hxy-sea.mon.glb: time_mean(sss)
 # Squares of the daily means, then averaged: the square of the monthly mean would lose the variance.

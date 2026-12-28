@@ -487,31 +487,56 @@ variables:
         a 3D rate per volume written with the per-area units of the integrated NPPd (AWI's
         rules/recom.yaml; their published pp is NPPn3D + NPPd3D read as mmol m-3 d-1, checked 2026-12-20)
   DOC:  # dissolved organic carbon
-    streams: [fesom_day]
+    streams: [fesom_mon, fesom_day]
     level_kind: depth
     units_correction: *brackets_mmol_m3
   DetC:  # carbon in detritus
-    streams: [fesom_day]
+    streams: [fesom_mon, fesom_day]
     level_kind: depth
     units_correction: *brackets_mmol_m3
   idetz2c:  # carbon in the second detritus class
-    streams: [fesom_day]
+    streams: [fesom_mon, fesom_day]
     level_kind: depth
     units_correction: *brackets_mmol_m3
   HetC:  # carbon in heterotrophs (mesozooplankton, AWI's rules)
-    streams: [fesom_day]
+    streams: [fesom_mon, fesom_day]
     level_kind: depth
     units_correction: *brackets_mmol_m3
   Zoo2C:  # carbon in the second zooplankton
-    streams: [fesom_day]
+    streams: [fesom_mon, fesom_day]
     level_kind: depth
     units_correction: *brackets_mmol_m3
   Zoo3C:  # carbon in the third zooplankton (microzooplankton, AWI's rules)
-    streams: [fesom_day]
+    streams: [fesom_mon, fesom_day]
     level_kind: depth
     units_correction: *brackets_mmol_m3
+  Alk:  # total alkalinity
+    streams: [fesom_mon]
+    level_kind: depth
+    units_correction: *brackets_mmol_m3
+  DSi:  # dissolved silicate
+    streams: [fesom_mon]
+    level_kind: depth
+    units_correction: *brackets_mmol_m3
+  PhyCalc:  # calcite in small phytoplankton
+    streams: [fesom_mon]
+    level_kind: depth
+    units_correction: *brackets_mmol_m3
+  DetCalc:  # calcite in detritus
+    streams: [fesom_mon]
+    level_kind: depth
+    units_correction: *brackets_mmol_m3
+  idetz2calc:  # calcite in the second detritus class
+    streams: [fesom_mon]
+    level_kind: depth
+    units_correction: *brackets_mmol_m3
+  pCO2s:  # partial pressure of CO2 in the surface water
+    streams: [fesom_mon]
+  dpCO2s:  # the same, less that of the air
+    streams: [fesom_mon]
   O2:  # dissolved oxygen
-    streams: [fesom_day_sfc]
+    streams: [fesom_mon, fesom_day_sfc]
+    level_kind: depth
     units_correction: *brackets_mmol_m3
   CO3:  # carbonate ion
     streams: [fesom_day_sfc]
@@ -520,7 +545,8 @@ variables:
       units: mol m-3
       reason: REcoM writes units in brackets, which is not CF (already mol, as AWI's rules read it)
   pH:  # pH on the total scale (MOCSY)
-    streams: [fesom_day_sfc]
+    streams: [fesom_mon, fesom_day_sfc]
+    level_kind: depth
     units_correction:
       found: total_scale
       units: "1"
@@ -548,6 +574,10 @@ variables:
   vnod:  # northward
     streams: [fesom_mon]
     level_kind: depth
+  unod_sfc:  # the same in the uppermost layer, eastward
+    streams: [fesom_2d_day]
+  vnod_sfc:  # northward
+    streams: [fesom_2d_day]
   w_sea:  # vertical velocity, upward, at the edges between the layers. w is the atmosphere's
     streams: [fesom_mon, fesom_day]
     variable: w
