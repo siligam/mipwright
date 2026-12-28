@@ -105,7 +105,11 @@ def finish(result: xr.Dataset, spec: VariableSpec, kinds: Mapping[str, AxisKind]
 
 
 def variable_attrs(spec: VariableSpec) -> dict[str, str]:
-    """The output variable's attributes, all from the spec, in a fixed order."""
+    """The output variable's attributes, all from the spec, in a fixed order.
+
+    ``positive`` is not one of them: in CMIP's table it says which sign the values need, and CF
+    has the attribute for vertical coordinates only (ADR 0066).
+    """
     attrs = {
         "standard_name": spec.standard_name,
         "long_name": spec.long_name,
@@ -113,7 +117,6 @@ def variable_attrs(spec: VariableSpec) -> dict[str, str]:
         "units": spec.units,
         "cell_methods": spec.cell_methods,
         "cell_measures": spec.cell_measures,
-        "positive": spec.positive,
     }
     return {k: v for k, v in attrs.items() if v}
 

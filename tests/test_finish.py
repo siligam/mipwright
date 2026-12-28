@@ -117,6 +117,12 @@ def test_rsut_from_a_rate_passes_and_from_an_accumulation_fails():
         finish(result(units="J m-2"), spec(RSUT), KINDS)
 
 
+def test_the_direction_of_a_flux_is_not_written():
+    s = spec(RSUT)
+    assert s.positive == "up"
+    assert "positive" not in finish(result(units="W m-2"), s, KINDS).dataset["rsut"].attrs
+
+
 def test_input_is_not_changed():
     """Lesson: steps that changed their input in place hid bugs; finishing must not."""
     data = result(levels=LEVELS_HPA)

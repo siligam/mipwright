@@ -38,7 +38,7 @@ The lines to look at are:
 |---|---|
 | `units` | what kind of quantity: an amount, a mass, a rate |
 | `cell methods` | a mean, a maximum or a snapshot |
-| `positive` | for a flux, which direction counts as positive |
+| `positive` | for a flux, which direction counts as positive; it is for the recipe and isn't written into the file |
 | `description` | what belongs in it; mipwright writes this into the output's `comment` |
 
 Read the description closely. Often it nearly is the recipe.
