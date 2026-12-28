@@ -12,6 +12,9 @@
   holds maxima or minima already (ADR 0039). Otherwise like ``time_mean``.
 - ``surface_layer(x)``: the model's uppermost ocean layer of depth-level data, as it is: no
   interpolation to a depth, no integral (ADR 0018). The level dimension goes. Units unchanged.
+- ``layer_mean(x)``: values at the edges of the ocean's layers (``level_at: edges``) to one in each
+  layer, the mean of its upper and lower edge; missing if one of them is (ADR 0062). The levels
+  become the mid-points, with the edges as bounds. Units unchanged.
 - ``above_surface(x, surface_pressure)``: pressure-level data where there is air; missing where
   the level's pressure is higher than the surface pressure, so below the ground (ADR 0025).
   Units unchanged.
@@ -33,6 +36,10 @@
 >>> dfe = xr.DataArray([[0.4, 0.6]], dims=("cell", "level"), coords={"level": level})
 >>> surface_layer(dfe).values.tolist()
 [0.4]
+>>> level = xr.DataArray([0.0, 10.0, 30.0], dims="level", attrs=depth | {"level_at": "edges"})
+>>> w = xr.DataArray([[0.0, 2.0, 1.0]], dims=("cell", "level"), coords={"level": level})
+>>> layer_mean(w).values.tolist(), layer_mean(w)["level"].values.tolist()
+([[1.0, 1.5]], [5.0, 20.0])
 >>> pressure = {"units": "hPa", "positive": "down", "level_kind": "pressure"}
 >>> level = xr.DataArray([925.0, 500.0], dims="level", attrs=pressure)
 >>> ta = xr.DataArray([[280.0, 250.0]], dims=("cell", "level"), coords={"level": level})
@@ -117,11 +124,53 @@ def surface_layer(x: xr.DataArray) -> xr.DataArray:
             "recipe",
             f"surface_layer({x.name}): needs depth levels; the input's level_kind is {kind!r}",
         )
+    if canonical.on_edges(x):
+        raise MipwrightError(
+            "recipe",
+            f"surface_layer({x.name}): the input is at the edges of the layers, not in them; "
+            "layer_mean gives a value for each layer",
+        )
     depth = level.values if level.attrs.get("positive") == "down" else -level.values
     return x.isel({canonical.LEVEL: int(depth.argmin())}, drop=True)
 
 
 def _surface_layer_units(x: Unit) -> Unit:
+    return x
+
+
+def layer_mean(x: xr.DataArray) -> xr.DataArray:
+    """``x`` in each layer: the mean of its values at the layer's two edges, missing where either
+    is. ``evaluate`` adds the layers' bounds, which are the edges."""
+    what = f"layer_mean({x.name or 'expression'})"
+    if canonical.LEVEL not in x.dims:
+        raise MipwrightError("recipe", f"{what}: the input has no levels")
+    if not canonical.on_edges(x):
+        raise MipwrightError(
+            "recipe",
+            f"{what}: the input is in the layers already, not at their edges (the reader says "
+            f"{canonical.LEVEL_AT}: {canonical.EDGES} for those)",
+        )
+    level = x[canonical.LEVEL]
+    kind = level.attrs.get("level_kind")
+    if kind != "depth":
+        raise MipwrightError(
+            "recipe", f"{what}: needs depth levels; the input's level_kind is {kind!r}"
+        )
+    if level.size < 2:
+        raise MipwrightError("recipe", f"{what}: one edge doesn't make a layer")
+    edges = level.values.astype("float64")
+    attrs = {k: v for k, v in level.attrs.items() if k != canonical.LEVEL_AT}
+    middle = xr.Variable(canonical.LEVEL, (edges[:-1] + edges[1:]) / 2, attrs)
+    # without the coordinate: xarray would line the two up by their depths, which all differ
+    values = x.drop_vars(canonical.LEVEL)
+    first = values.isel({canonical.LEVEL: slice(None, -1)})
+    second = values.isel({canonical.LEVEL: slice(1, None)})
+    out = (first + second) / 2
+    out.attrs = dict(x.attrs)
+    return out.assign_coords({canonical.LEVEL: middle}).rename(x.name)
+
+
+def _layer_mean_units(x: Unit) -> Unit:
     return x
 
 
@@ -226,6 +275,13 @@ SURFACE_LAYER = Operation(
     "the uppermost ocean layer of depth-level data, as it is",
 )
 
+LAYER_MEAN = Operation(
+    "layer_mean",
+    layer_mean,
+    _layer_mean_units,
+    "values at the edges of the ocean's layers to one in each layer, the mean of its two edges",
+)
+
 ABOVE_SURFACE = Operation(
     "above_surface",
     above_surface,
@@ -249,6 +305,7 @@ BUILTIN = {
         TIME_MAX,
         TIME_MIN,
         SURFACE_LAYER,
+        LAYER_MEAN,
         ABOVE_SURFACE,
         GLOBAL_MEAN,
         WIND_SPEED,

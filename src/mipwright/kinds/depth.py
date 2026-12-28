@@ -5,7 +5,8 @@ Finishing takes the canonical ``level`` (``level_kind: depth``), converts it to 
 units, writes it positive down and increasing, and keeps every level the data has: the table
 requests no values. Bounds come from the canonical ``level_bounds`` (a grid provider or reader
 gives them, e.g. from FESOM's layer interfaces). They are never made up, because mid-points
-alone don't fix where a layer ends.
+alone don't fix where a layer ends. Values at the edges of the layers (``level_at: edges``) are
+refused: the recipe brings them into the layers (``layer_mean``).
 """
 
 from collections.abc import Mapping, Sequence
@@ -46,6 +47,12 @@ class Depth:
         if kind != "depth":
             raise MipwrightError(
                 "finish", f"{spec.name}: needs depth levels; the data's level_kind is {kind!r}"
+            )
+        if canonical.on_edges(ds):
+            raise MipwrightError(
+                "finish",
+                f"{spec.name}: the data is at the edges of the layers, and CMIP asks for a value "
+                "in each layer; use layer_mean in the recipe",
             )
         convert = conversion(
             level.attrs["units"], axis.units or "m", layer="finish", what=f"{spec.name} level"

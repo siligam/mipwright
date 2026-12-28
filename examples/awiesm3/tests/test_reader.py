@@ -317,6 +317,28 @@ def test_a_mesh_with_other_levels_is_refused(tmp_path):
         READER.read([path], [DIC], geometry)
 
 
+W = ModelVariable(name="w", grid="core3", files="w.fesom.{year}.nc", level_kind="depth")
+
+
+def test_the_edges_of_the_layers(tmp_path):
+    """The files have the edges as float32, the mesh in full; it gives them no bounds."""
+    mesh = mesh_diag(tmp_path / "core3", interfaces=[-0.0, 5.1, 10.3, 20.7, 31.0])
+    geometry = FESOM_MESH.geometry(core3(mesh), None)
+    path = tmp_path / "w.fesom.1850.nc"
+    fesom("w", "m s-1", edges=True, interfaces=[-0.0, 5.1, 10.3, 20.7, 31.0]).to_netcdf(path)
+    ds = READER.read([path], [W], geometry)
+    assert ds["level"].values.tolist() == [0.0, 5.1, 10.3, 20.7, 31.0]
+    assert ds["level"].attrs["level_at"] == "edges" and "level_bounds" not in ds
+
+
+def test_the_edges_of_another_mesh_are_refused(tmp_path):
+    mesh = mesh_diag(tmp_path / "other", interfaces=[0.0, 10.0, 20.0, 40.0, 60.0])
+    path = tmp_path / "w.fesom.1850.nc"
+    fesom("w", "m s-1", edges=True).to_netcdf(path)
+    with pytest.raises(MipwrightError, match="not the mesh's 4 mid-points or their 5 edges"):
+        READER.read([path], [W], FESOM_MESH.geometry(core3(mesh), None))
+
+
 def surface_file(name, depth=2.5):
     """A daily ``_sfc`` file: one layer ``nz_sfc`` (the uppermost mid-point), as on Levante."""
     ds = fesom(name, levels=False, daily=True, surface=True)

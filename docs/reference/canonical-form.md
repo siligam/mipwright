@@ -38,13 +38,14 @@ The names in `category` are CMIP's, such as `pastures` for the axis `landuse`, n
 matter: an output gets the order of its table. Where the table lists no names (`modelvegtype`, `soilpools`), the output
 has the names and the order that the reader gives.
 
-`level` has three attributes:
+`level` has three attributes, and a fourth for values between the layers:
 
 | Attribute | Value |
 |---|---|
 | `units` | like `Pa` or `m` |
 | `positive` | `up` or `down` |
 | `level_kind` | `pressure`, `depth`, `height` or `model` |
+| `level_at` | `edges` if the values are at the edges of the layers, not in them. There is one more than there are layers, and no `level_bounds`. Left out otherwise. |
 
 ### Levels with a formula
 

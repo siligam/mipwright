@@ -412,11 +412,15 @@ FESOM_UNITS = {
     "salt": "1e-3",
     "unod": "m s-1",
     "vnod": "m s-1",
+    "w_sea": "m s-1",
     "sf6": "mol m-3",
     "fh": "W m-2",
     "fw": "m s-1",
     "runoff": "m s-1",
 }
+
+
+ON_EDGES = ("w_sea",)  # on nz1, the edges between the layers (header read on Levante, 2026-12-28)
 
 
 def nodes_on_sphere(n):
@@ -447,13 +451,15 @@ def fesom(
     missing=(),
     surface=False,
     days=None,
+    edges=False,
 ):
     """One monthly FESOM XIOS file, undecoded: ``time`` + ``time_bounds``, nodes ``nod2`` with
     8 corners padded by repeating one, ``nz`` level mid-points (positive down) when ``levels``.
     The real files: 220509 nodes (CORE3), 47 levels, 12 months. ``daily``: one step per day of
     the year (a_ice: 365 daily means); ``missing``: nodes written as the fill value;
     ``surface``: the uppermost layer only, on its own axis ``nz_sfc`` (the daily ``_sfc`` files);
-    ``days``: daily files with only the first ``days`` days (full-size meshes)."""
+    ``days``: daily files with only the first ``days`` days (full-size meshes);
+    ``edges``: values at the edges of the layers, on ``nz1`` (the vertical velocity)."""
     if daily:
         starts = pd.date_range(f"{year}-01-01", f"{year + 1}-01-01", freq="D")
         starts = starts[: days + 1] if days else starts
@@ -461,8 +467,8 @@ def fesom(
     else:
         starts = pd.date_range(f"{year}-01-01", periods=months + 1, freq="MS")
     origin = pd.Timestamp("1850-01-01")
-    edges = np.array([(t - origin).total_seconds() for t in starts])
-    bounds = np.stack([edges[:-1], edges[1:]], axis=1)
+    seconds = np.array([(t - origin).total_seconds() for t in starts])
+    bounds = np.stack([seconds[:-1], seconds[1:]], axis=1)
     lat, lon, corners_lat, corners_lon = nodes_on_sphere(nodes)
     pad = lambda c: np.concatenate([c, np.repeat(c[:, -1:], 2, axis=1)], axis=1)  # noqa: E731
     coords = {
@@ -481,7 +487,14 @@ def fesom(
         ),
     }
     dims, shape = ("time", "nod2"), (months, nodes)
-    if levels:
+    if levels and edges:
+        coords["nz1"] = (
+            "nz1",
+            np.abs(interfaces).astype("float32"),
+            {"standard_name": "depth", "units": "m", "axis": "Z", "positive": "down"},
+        )
+        dims, shape = ("time", "nod2", "nz1"), (months, nodes, len(interfaces))
+    elif levels:
         mid = (np.abs(interfaces[:-1]) + np.array(interfaces[1:])) / 2
         coords["nz"] = (
             "nz",
@@ -571,6 +584,7 @@ def write_fesom(directory, name, units, **kwargs):
     surface = v.stream == "fesom_day_sfc"
     kwargs.setdefault("daily", v.frequency == "day")
     kwargs.setdefault("surface", surface)
+    kwargs.setdefault("edges", name in ON_EDGES)
     levels = v.level_kind is not None and not surface
     ds = fesom(v.in_file, units, levels=levels, **kwargs)
     if v.one_number_for:  # only time and its bounds (headers read on Levante, 2026-12-26)

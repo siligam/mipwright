@@ -39,7 +39,7 @@ when there is one:
 [recipe] 'NPPn + NNPd': 1 problem
   - no input 'NNPd'; did you mean 'NPPd'?
 [recipe] 'max(`2t`)': 1 problem
-  - no operation 'max'; operations: above_surface, deaccumulate, global_mean, relative_humidity, scale, specific_humidity, surface_layer, time_max, time_mean, time_min, wind_speed
+  - no operation 'max'; operations: above_surface, deaccumulate, global_mean, layer_mean, relative_humidity, scale, specific_humidity, surface_layer, time_max, time_mean, time_min, wind_speed
 [recipe] 'NPPn ** 2': 1 problem
   - not allowed in a recipe: 'NPPn ** 2'
 ```
@@ -75,6 +75,12 @@ The mean of daily maxima is another output (`tmaxavg`), and its recipe is `time_
 **`surface_layer(x)`** takes the uppermost layer of data on depth levels, as it is: no
 interpolation to a depth, no integral. It is for the ocean's surface outputs (branding `ols`),
 when the model writes only full-depth fields.
+
+**`layer_mean(x)`** is for values that a model has at the edges between the ocean's layers, such as the
+vertical velocity. CMIP7 wants them in the layers, like the temperature, and the mean of a layer's two
+edges gives that: `layer_mean(w)`. For the vertical velocity this is exact, because it is linear from
+one edge to the next. For other variables it can be an approximation
+([ADR 0062](../adr/0062-the-edges-of-the-layers.md)).
 
 **`above_surface(x, surface_pressure)`** leaves out what is below the ground. On pressure levels,
 CMIP7 asks for values where there is air, but many models fill the levels inside mountains with
