@@ -9,8 +9,8 @@
 
 from importlib.resources import files
 
-import yaml
-
+from mipwright import yamltext
+from mipwright.errors import MipwrightError
 from mipwright.model import ModelDescription
 
 _HERE = files(__name__)
@@ -22,5 +22,9 @@ def model() -> ModelDescription:
 
 
 def recipes() -> dict[str, str]:
-    """Recipes by CMIP7 branded name."""
-    return yaml.safe_load(_HERE.joinpath("recipes.yaml").read_text(encoding="utf-8"))
+    """Recipes by CMIP7 branded name; a name that is there twice is refused, as in a run."""
+    text = _HERE.joinpath("recipes.yaml").read_text(encoding="utf-8")
+    recipes, repeated = yamltext.parse(text)
+    if repeated:
+        raise MipwrightError("recipe", "recipes.yaml: names that are there twice", tuple(repeated))
+    return recipes

@@ -15,7 +15,9 @@ it with, or write a new `output.version`.
 What you may have to change:
 
 - A name that is twice in the recipes, the run file or the model description is refused now, with its lines. Before, the
-  last one was used and nothing said so. Delete the one you don't want.
+  last one was used and nothing said so. Delete the one you don't want. If your model package has a `recipes()` for its
+  tests, it can refuse them too: [the plugin guide](https://siligam.github.io/mipwright/plugin/package/#the-two-functions)
+  shows how.
 
 ## 0.7.0 (2026-12-28)
 

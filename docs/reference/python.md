@@ -121,6 +121,12 @@ From `mipwright.model`:
 | `by_file_name(variables)` | the variables by their name in the files; refuses two that have the same |
 | `year_files(variable, directory, year)` | the files mipwright looks for by itself, for a `files` method that adds to them |
 
+From `mipwright.yamltext`:
+
+| Name | What it is for |
+|---|---|
+| `parse(text)` | the data in a YAML text, and a problem for each name that is there twice, with its lines |
+
 From `mipwright.units`:
 
 | Name | What it is for |
