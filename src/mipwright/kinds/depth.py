@@ -18,7 +18,15 @@ import xarray as xr
 from mipwright import canonical
 from mipwright.errors import MipwrightError
 from mipwright.findings import CheckResult
-from mipwright.kinds import BNDS, Check, attrs_problems, bounded_attrs, bounds_name, bounds_problems
+from mipwright.kinds import (
+    BNDS,
+    Check,
+    as_float64,
+    attrs_problems,
+    bounded_attrs,
+    bounds_name,
+    bounds_problems,
+)
 from mipwright.spec import AxisSpec, VariableSpec
 from mipwright.units import conversion
 
@@ -58,7 +66,11 @@ class Depth:
             level.attrs["units"], axis.units or "m", layer="finish", what=f"{spec.name} level"
         )
         sign = -1.0 if level.attrs.get("positive") == "up" else 1.0
-        depth = sign * np.asarray(convert.apply(level).values, dtype="float64")
+
+        def converted(depths: xr.DataArray) -> np.ndarray:
+            return sign * convert.apply(depths.copy(data=as_float64(depths.values))).values
+
+        depth = converted(level)
         out = ds.assign_coords({canonical.LEVEL: depth}).sortby(canonical.LEVEL)
         has_bounds = canonical.LEVEL_BOUNDS in out
         if axis.bounds and not has_bounds:
@@ -70,8 +82,7 @@ class Depth:
         values = np.asarray(out[canonical.LEVEL].values)
         out = out.drop_vars(canonical.LEVEL).rename({canonical.LEVEL: axis.out_name})
         if has_bounds:
-            raw = out[canonical.LEVEL_BOUNDS]
-            edges = np.sort(sign * np.asarray(convert.apply(raw).values, dtype="float64"), axis=1)
+            edges = np.sort(converted(out[canonical.LEVEL_BOUNDS]), axis=1)
             out = out.drop_vars(canonical.LEVEL_BOUNDS)
             if axis.bounds:
                 out = out.assign({bounds_name(axis): ((axis.out_name, BNDS), edges)})

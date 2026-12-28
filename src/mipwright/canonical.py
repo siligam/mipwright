@@ -80,6 +80,18 @@ Clock = tuple[int, int, int, int, int, int]
 """Year, month, day, hour, minute, second."""
 
 
+def as_float64(values: np.ndarray) -> np.ndarray:
+    """float64 values; float32 ones by their shortest decimal, which is what was meant
+    (XIOS writes coordinates as float32: 0.45, not 0.44999998807907104).
+
+    >>> as_float64(np.array([0.45], dtype="float32")).tolist()
+    [0.45]
+    """
+    if values.dtype == np.float32:
+        return values.astype(str).astype("float64")
+    return values.astype("float64")
+
+
 def timestamp(t: Any) -> Any:
     """A time value with ``year``: cftime as it is, numpy datetimes as pandas timestamps."""
     return t if hasattr(t, "year") else pd.Timestamp(t)

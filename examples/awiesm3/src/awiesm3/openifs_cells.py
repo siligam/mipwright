@@ -66,7 +66,7 @@ def native_areas(coords: xr.Dataset) -> np.ndarray:
 
 def regular_areas(lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
     """The areas (lat, lon) of the cells around these centres, over the whole globe."""
-    rows, columns = (np.sort(x.astype(str).astype("float64")) for x in (lat, lon))  # float32: 0.45
+    rows, columns = (np.sort(canonical.as_float64(x)) for x in (lat, lon))
     between = (rows[1:] + rows[:-1]) / 2
     cuts = np.concatenate([[-90.0], between, [90.0]])
     around = np.concatenate([columns, columns[:1] + 360.0])
@@ -127,7 +127,7 @@ def native_cells(raw: xr.Dataset, grid: Grid) -> tuple[xr.Dataset, xr.Variable |
         coords={
             ours: (
                 DIMS.get(ours, (canonical.CELL, canonical.VERTEX)),
-                raw[theirs].values.astype("float64"),
+                canonical.as_float64(raw[theirs].values),
             )
             for ours, theirs in NAMES.items()
         }

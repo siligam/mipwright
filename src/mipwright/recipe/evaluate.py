@@ -120,7 +120,7 @@ def evaluate(
             coords={canonical.TIME: value[canonical.TIME]},
         )
     if canonical.on_edges(data) and canonical.LEVEL in value.dims and not canonical.on_edges(value):
-        edges = data[canonical.LEVEL].values.astype("float64")
+        edges = canonical.as_float64(data[canonical.LEVEL].values)
         support[canonical.LEVEL_BOUNDS] = xr.DataArray(
             np.stack([edges[:-1], edges[1:]], axis=1),
             dims=(canonical.LEVEL, canonical.BOUND),

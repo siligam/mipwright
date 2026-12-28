@@ -679,6 +679,20 @@ def test_depth_positive_up_in_cm_is_turned_down_in_m_with_the_data():
     assert failures(done, s) == {}
 
 
+@pytest.mark.parametrize(("units", "scale"), [("m", 1), ("cm", 100)])
+def test_float32_depths_are_read_as_their_decimals(units, scale):
+    """Before the units are converted: a product of float32 numbers has other decimals."""
+    s = ocean_spec()
+    ds = ocean_data(units=units)
+    level = np.array([0.45, 1.35, 2.7]) * scale
+    edges = np.array([[0.0, 0.9], [0.9, 1.8], [1.8, 3.6]]) * scale
+    ds = ds.assign_coords(level=ds["level"].copy(data=level.astype("float32")))
+    ds["level_bounds"] = (("level", "bound"), edges.astype("float32"))
+    done = finish(ds, s)
+    np.testing.assert_allclose(done["lev"], [0.45, 1.35, 2.7], rtol=1e-15)
+    np.testing.assert_allclose(done["lev_bnds"], [[0.0, 0.9], [0.9, 1.8], [1.8, 3.6]], rtol=1e-15)
+
+
 def test_depth_bounds_are_never_made_up():
     with pytest.raises(MipwrightError, match="grid provider"):
         finish(ocean_data(bounds=False), ocean_spec())

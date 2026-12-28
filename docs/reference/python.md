@@ -140,6 +140,7 @@ From `mipwright.canonical`:
 | Name | What it is for |
 |---|---|
 | `require(ds, source)` | returns `ds` if it is canonical, otherwise raises every problem |
+| `as_float64(values)` | an array in float64, a float32 one by its decimals: 0.45, not 0.44999998807907104. For coordinates that you calculate with |
 | `problems(ds)` | the same problems as a list |
 | `TIME`, `LAT`, `LON`, `CELL`, `LEVEL`, `CATEGORY`, `BOUND`, `VERTEX` | the names of the [dimensions](canonical-form.md#dimensions) |
 | `TIME_BOUNDS`, `LEVEL_BOUNDS`, `VERTICES` | the names of the [bounds](canonical-form.md#coordinates-and-bounds). `VERTICES` has two, for latitude and longitude. |

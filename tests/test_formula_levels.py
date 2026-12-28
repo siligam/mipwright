@@ -116,6 +116,19 @@ def test_the_order_of_the_model_s_levels_makes_no_difference(entry):
     xr.testing.assert_identical(finished(given, entry), finished(turned, entry))
 
 
+def test_float32_levels_and_terms_are_read_as_their_decimals():
+    """The surface pressure is a field like the variable: it keeps its type."""
+    entry = "alternate_hybrid_sigma"
+    given = on_levels(entry)
+    single = given.copy()
+    for name in levels_of(entry):
+        single[name] = given[name].variable.astype("float32")
+    want, done = finished(given, entry), finished(single, entry)
+    for name in ("lev", "lev_bnds", "ap", "ap_bnds", "b", "b_bnds"):
+        np.testing.assert_allclose(done[name], want[name], rtol=1e-15, err_msg=name)
+    assert done["ps"].dtype == "float32"
+
+
 def test_the_types_of_the_levels_and_their_terms_are_checked():
     entry = "alternate_hybrid_sigma"
     done = finished(on_levels(entry), entry)

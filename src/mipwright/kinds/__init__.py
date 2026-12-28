@@ -24,6 +24,7 @@ from typing import Any, Protocol, runtime_checkable
 import numpy as np
 import xarray as xr
 
+from mipwright.canonical import as_float64 as as_float64  # for kinds, with the helpers below
 from mipwright.errors import MipwrightError
 from mipwright.findings import CheckResult
 from mipwright.spec import AxisSpec, VariableSpec
@@ -145,18 +146,6 @@ def bounds_problems(ds: xr.Dataset, name: str, bounds: str, attribute: str = "bo
     if np.any(np.abs(edges[1:, 0] - edges[:-1, 1]) > 0.01 * width):
         found.append(f"{bounds}: cells don't touch (upper bound != next lower bound)")
     return found
-
-
-def as_float64(values: np.ndarray) -> np.ndarray:
-    """float64 values; float32 ones by their shortest decimal, which is what was meant
-    (XIOS writes coordinates as float32: 0.45, not 0.44999998807907104).
-
-    >>> as_float64(np.array([0.45], dtype="float32")).tolist()
-    [0.45]
-    """
-    if values.dtype == np.float32:
-        return values.astype(str).astype("float64")
-    return values.astype("float64")
 
 
 def wrapped(lon: np.ndarray) -> np.ndarray:
