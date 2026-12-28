@@ -14,7 +14,7 @@ identity:
   license_id: CC-BY-4.0
 input:
   directory: outdata
-  years: [1850, 1851]
+  years: [1979, 1980]
 output:
   root: cmorized
 ```
@@ -69,7 +69,7 @@ The parent's experiment and activity come from the vocabulary.
 | Key | Required | Value |
 |---|---|---|
 | `directory` | yes | The run's output directory. The model description's file patterns start here. |
-| `years` | yes | `[first, last]`, both included. |
+| `years` | yes | `[first, last]`, both included. If the vocabulary has a start or an end for the experiment, the years can't go beyond it: 1850 to 2021 for `esm-hist`. |
 | `months` | no | `[first, last]`, each 1 to 12: the run starts at month `first` of the first year and ends with month `last` of the last year. Default `[1, 12]`. |
 | `grids` | if an output needs one | Grid names and where their files are, like `{core3: /path/to/mesh}`: for a grid built from files of its own. Relative to the run file. It comes before the grid's `path` in the model description. |
 

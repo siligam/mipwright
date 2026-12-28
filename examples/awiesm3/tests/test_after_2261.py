@@ -4,7 +4,7 @@ get the same type of date, or their times can't be put in one order."""
 import numpy as np
 import pytest
 import xarray as xr
-from test_run import TAS, TASMAX, runfile
+from test_run import IDENTITY, TAS, TASMAX, runfile
 from test_subdaily import SNAPSHOTS
 from xios_files import DATES, mesh_diag, subdaily, write, write_fesom, write_native
 
@@ -12,11 +12,12 @@ from mipwright.run import run
 from mipwright.runfile import RunFile
 
 ZOS = "ocean.zos.tavg-u-hxy-sea.mon.glb"
+CONTROL = {**IDENTITY, "experiment_id": "esm-piControl"}  # may have any years
 
 
 def written(base, select, years, **more) -> xr.Dataset:
     given = {"directory": "outdata", "years": years, **more}
-    [outcome] = run(RunFile.load(runfile(base, select=[select], input=given)))
+    [outcome] = run(RunFile.load(runfile(base, select=[select], input=given, identity=CONTROL)))
     assert outcome.error is None and outcome.path is not None
     with xr.open_dataset(outcome.path, decode_times=DATES) as ds:
         return ds.load()

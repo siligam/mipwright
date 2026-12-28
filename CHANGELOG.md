@@ -31,6 +31,8 @@ What you may have to change:
 - For AWI-ESM3, `areacella` on OpenIFS's native grid (g235) and the outputs of LPJ-GUESS had cells up to 0.000015 degrees
   off those of the other outputs on that grid. Now they are the same, and the areas differ by up to 0.003 % from before.
   Write these files again if you compare or join cells by their exact coordinates.
+- A run file whose years go beyond the experiment is refused: `esm-hist` goes from 1850 to 2021. Experiments without a
+  start and an end in the vocabulary, such as `piControl`, can have any years.
 
 What is new:
 

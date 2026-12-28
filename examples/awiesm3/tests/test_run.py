@@ -342,6 +342,37 @@ def test_a_run_file_wants_numbers_and_a_real_date(tmp_path):
     )
 
 
+@pytest.mark.parametrize(
+    ("activity", "experiment", "years", "goes"),
+    [
+        ("CMIP", "esm-hist", [1849, 1851], "from 1850 to 2021"),
+        ("CMIP", "esm-hist", [2021, 2022], "from 1850 to 2021"),
+        ("CMIP", "esm-hist", [2500, 2500], "from 1850 to 2021"),
+        ("CMIP", "esm-hist", [1850, 2021], None),
+        (
+            "FireMIP",
+            "esm-hist-nofireaer",
+            [1700, 2022],
+            "to 2021",
+        ),  # the vocabulary sets only its end
+        ("FireMIP", "esm-hist-nofireaer", [1700, 2021], None),
+        ("CMIP", "esm-piControl", [1, 3000], None),
+    ],
+)
+def test_the_years_are_those_of_the_experiment(tmp_path, activity, experiment, years, goes):
+    given = {"directory": "outdata", "years": years}
+    identity = {**IDENTITY, "activity_id": activity, "experiment_id": experiment}
+    path = runfile(tmp_path, input=given, identity=identity)
+    if goes is None:
+        assert RunFile.load(path).years == tuple(years)
+        return
+    with pytest.raises(MipwrightError) as err:
+        RunFile.load(path)
+    assert err.value.problems == (
+        f"input.years: {years}, but {experiment} goes {goes} in the vocabulary",
+    )
+
+
 def test_version_defaults_to_today(tmp_path):
 
     path = runfile(tmp_path, output={"root": "cmorized"})
