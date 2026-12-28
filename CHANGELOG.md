@@ -39,6 +39,10 @@ What you may have to change:
 What is new:
 
 - For AWI-ESM3, the vertical velocity of the ocean (`wo`) also as daily means.
+- For AWI-ESM3, 17 more monthly outputs of the ocean's biogeochemistry: oxygen, pH, alkalinity, silicon, dissolved and
+  detrital organic carbon, calcite, diatoms, zooplankton in all and in three groups, the production of diatoms and of small
+  phytoplankton, and the partial pressure of CO2 in the surface water and its difference to the air.
+- For AWI-ESM3, 5 daily outputs of the ocean's surface: temperature, salinity, both velocities and the mixed layer depth.
 - `mipwright run` [warns](https://siligam.github.io/mipwright/using/running/#look-at-the-values) if a time step has no
   value, or an infinite one, and says which is the first.
 - `diagnose` and `run` warn if the years go beyond the experiment: `esm-hist` goes from 1850 to 2021. The files are

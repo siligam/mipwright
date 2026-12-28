@@ -33,7 +33,9 @@ def test_an_output_without_a_recipe_shows_the_models_side(tmp_path):
     assert side is not None and side.recipe is None
     streams = {s.stream: s for s in side.streams}
     assert list(streams) == sorted(streams)
-    assert streams["fesom_2d_day"].variables == dict.fromkeys(("MLD4", "ssh", "sss", "sst"))
+    assert streams["fesom_2d_day"].variables == dict.fromkeys(
+        ("MLD4", "ssh", "sss", "sst", "unod_sfc", "vnod_sfc")
+    )
     assert streams["oifs_1m_accumulated"].accumulated == "1h"
     assert "cell_area" in side.fields["core3"]
 

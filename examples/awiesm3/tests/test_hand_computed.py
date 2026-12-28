@@ -45,6 +45,19 @@ CASES = [
     ("ocnBgchem.dfe.tavg-ol-hxy-sea.mon.glb", {"DFe": 0.5}, 5e-7),  # umol, whatever the file says
     ("ocnBgchem.chl.tavg-ol-hxy-sea.mon.glb", {"PhyChl": 0.3, "DiaChl": 0.2}, 5e-7),  # mg to kg
     ("ocnBgchem.zooc.tavg-ol-hxy-sea.day.glb", {"HetC": 1, "Zoo2C": 2, "Zoo3C": 4}, 0.007),
+    (
+        "ocnBgchem.calc.tavg-ol-hxy-sea.mon.glb",
+        {"PhyCalc": 1, "DetCalc": 2, "idetz2calc": 4},
+        0.007,
+    ),
+    ("ocnBgchem.detoc.tavg-ol-hxy-sea.mon.glb", {"DetC": 1, "idetz2c": 2}, 0.003),
+    ("ocnBgchem.talk.tavg-ol-hxy-sea.mon.glb", {"Alk": 2350}, 2.35),
+    ("ocnBgchem.chldiat.tavg-ol-hxy-sea.mon.glb", {"DiaChl": 0.2}, 2e-7),  # mg to kg
+    ("ocnBgchem.ph.tavg-ol-hxy-sea.mon.glb", {"pH": 8.1}, 8.1),
+    # 400 millionths of 101325 Pa; more in the air than in the water is negative
+    ("ocnBgchem.spco2.tavg-u-hxy-sea.mon.glb", {"pCO2s": 400}, 40.53),
+    ("ocnBgchem.dpco2.tavg-u-hxy-sea.mon.glb", {"dpCO2s": -20}, -2.0265),
+    ("ocean.mlotst.tavg-u-hxy-sea.day.glb", {"MLD4": -50}, 50.0),
     ("ocnBgchem.co3.tavg-ols-hxy-sea.day.glb", {"CO3": 0.2}, 0.2),  # already mol
     ("ocean.volcello.ti-ol-hxy-sea.fx.glb", {"level_area": 2e8, "level_thickness": 5}, 1e9),
     ("ocean.masscello.ti-ol-hxy-sea.fx.glb", {"cell_thickness": 10}, 10300.0),
