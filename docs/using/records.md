@@ -7,7 +7,7 @@ time:
 
 ```json
 {
-  "mipwright": "0.6.0",
+  "mipwright": "0.7.0",
   "cmip": {
     "era": "cmip7",
     "tables": "DR-1.2.2.6-v1.0.1",
@@ -16,8 +16,8 @@ time:
     "tested": true
   },
   "code": {
-    "awiesm3": {"version": "0.6.0", "source": "sha256:3b2a6f824c9bbd02"},
-    "mipwright": {"version": "0.6.0", "source": "sha256:79df53ba41bd6a48"}
+    "awiesm3": {"version": "0.7.0", "source": "sha256:12d7fced1bbb6188"},
+    "mipwright": {"version": "0.7.0", "source": "sha256:c1b323ec1cbea7db"}
   },
   "model_facts": "sha256:4ca5d274304bd622",
   "run_file": ".../run.yaml",
@@ -113,7 +113,7 @@ has its `tracking_id`, and `mipwright record` finds the record with the same one
 $ mipwright record from_a_colleague.nc --records cmorized/records
 record: cmorized/records/v20261220/tas_tavg-h2m-hxy-u_mon_glb_g271_AWI-ESM3-5-2-cc-LR_esm-hist_r1i1p1f1_185001-185112.json
 {
-  "mipwright": "0.6.0",
+  "mipwright": "0.7.0",
   ...
 }
 ```
@@ -135,7 +135,7 @@ file per run, named after its start:
 
 ```json
 {
-  "mipwright": "0.6.0",
+  "mipwright": "0.7.0",
   "code": {...},
   "cmip": {...},
   "run_file": ".../run.yaml",
