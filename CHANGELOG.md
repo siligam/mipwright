@@ -29,6 +29,8 @@ What is new:
 - [`layer_mean`](https://siligam.github.io/mipwright/reference/recipes/#layer_meanx) in a recipe brings values from the edges of
   the ocean's layers into the layers. A reader marks such values with `level_at: edges`. For AWI-ESM3 this gives the vertical
   velocity (`wo`).
+- For AWI-ESM3, the area of the cells on every grid that has outputs: `areacella` on OpenIFS's native and regular grids,
+  and `areacello` on the triangles of FESOM's mesh too. The regular one needs `oifs_regular_cells` in `input.grids`.
 - For AWI-ESM3, the stress on the ocean (`tauuo`, `tauvo`), monthly and every 3 hours, on the triangles of FESOM's mesh.
 - All that CMIP7 decides, such as names, tables, vocabulary, attributes and paths, is in one place, the MIP profile, so that
   a later CMIP era doesn't touch the rest. The files stay the same. The run record says `"era": "cmip7"`, and a run file can

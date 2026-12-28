@@ -40,7 +40,15 @@ grids:
     layout: unstructured
     label: g235
     nominal_resolution: 100 km
+    fields: [native_cell_area]
     description: OpenIFS TCO95 native reduced Gaussian grid (40320 cells)
+  oifs_regular_cells:  # the cells of oifs_remapped, for their areas. The run file says which file on
+    provider: openifs_cells  # that grid to take them from.
+    layout: regular
+    label: g271
+    nominal_resolution: 100 km
+    fields: [regular_cell_area]
+    description: OpenIFS TCO95 interpolated by XIOS to 400 longitude x 192 latitude points
   core3:  # FESOM2 output (REcoM): nodes with corners in the files, level bounds from the mesh.
     # Where the mesh is differs by machine: the run file says it (input.grids).
     provider: fesom_mesh
@@ -55,6 +63,7 @@ grids:
     layout: unstructured
     label: g238
     nominal_resolution: 100 km  # 82.5 km across, weighted by area: triangles far from land are large
+    fields: [triangle_area]
     description: FESOM2 CORE3 unstructured mesh, on its triangles (426403 triangles)
 streams:
   # OpenIFS monthly means remapped by XIOS, one file per variable and year.

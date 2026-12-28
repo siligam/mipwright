@@ -239,7 +239,8 @@ def test_status_evidence_adds_up():
     recipes = yaml.safe_load(AWIESM3_RECIPES.read_text(encoding="utf-8"))
     assert written == len(recipes)
     kinds = {name: kind.claims for name, kind in Plugins.installed().kinds.items()}
-    assert [b for b in recipes if b not in tables._descriptions() or missing(b, kinds)] == []
+    names = {b.split("@")[0] for b in recipes}  # an output on another grid is the same variable
+    assert [b for b in names if b not in tables._descriptions() or missing(b, kinds)] == []
     levels = status.split("## How far each output has been tried")[1].split("## What it has")[0]
     counted = [int(n) for n in re.findall(r"^\| (\d+)", levels, flags=re.MULTILINE)]
     described = int(re.findall(r"For (\d+) of them", status)[0])

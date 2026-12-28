@@ -7,6 +7,8 @@ gives the corners from there, and the middle of the triangle on the sphere as it
 
 FESOM lists the corners clockwise. CF asks for them anticlockwise, seen from above, so they are
 turned.
+
+Its one field, ``triangle_area``, is the file's ``elem_area``, the area that FESOM calculates with.
 """
 
 from pathlib import Path
@@ -81,13 +83,21 @@ def triangles(diag: xr.Dataset, where: str) -> xr.Dataset:
     )
 
 
+def areas(diag: xr.Dataset, where: str) -> xr.Dataset:
+    """Canonical ``triangle_area``. The file gives no units; it is in m2, as ``nod_area``."""
+    if "elem_area" not in diag:
+        raise MipwrightError("model", f"{where}: no elem_area")
+    area = diag["elem_area"].values.astype("float64")
+    return xr.Dataset({"triangle_area": (canonical.CELL, area, {"units": "m2"})})
+
+
 class FesomTriangles:
     """Registered as ``fesom_triangles`` under ``mipwright.grids``."""
 
     name = "fesom_triangles"
 
     def geometry(self, grid: Grid, sample: xr.Dataset | None) -> Geometry:
-        """The centres and corners of the mesh's triangles."""
+        """The centres and corners of the mesh's triangles, and their areas if declared."""
         if not grid.path:
             raise MipwrightError(
                 "edge",
@@ -98,7 +108,11 @@ class FesomTriangles:
         if not path.is_file():
             raise MipwrightError("model", f"grid {grid.name!r}: no {DIAG} in {grid.path}")
         with xr.open_dataset(path, decode_times=False) as diag:
-            return Geometry(layout=grid.layout, coords=triangles(diag, str(path)))
+            coords = triangles(diag, str(path))
+            given = areas(diag, str(path)) if grid.fields else xr.Dataset()
+        return Geometry(
+            layout=grid.layout, coords=coords, fields=given.assign_coords(coords.coords)
+        )
 
 
 FESOM_TRIANGLES = FesomTriangles()

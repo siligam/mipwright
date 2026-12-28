@@ -84,6 +84,10 @@ of them. Look at two things in a mesh of your own: CF wants a cell's corners ant
 above, and FESOM lists them clockwise; and the middle of a cell across the date line or near a pole
 isn't the mean of its corners' longitudes.
 
+Every file names the variable with the area of its cells, so write one for each grid that has outputs. Take the
+areas that the model calculates with, if it has them. OpenIFS's are not in its output, and `openifs_cells`
+calculates them from the edges of the cells.
+
 Files can lack even more. LPJ-GUESS writes a row of text for each point with land, and nothing
 about the other cells or the corners. The `openifs_cells` provider takes both from a file of the
 atmosphere, which has the same cells. The reader puts each row into its cell and refuses a point

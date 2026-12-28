@@ -1,12 +1,12 @@
-"""The official CMIP7 checker on the outputs for land, of LPJ-GUESS and of OpenIFS, with
-as many cells as the real grid."""
+"""The official CMIP7 checker on the outputs for land, of LPJ-GUESS and of OpenIFS, and on the area
+of the atmosphere's cells, with as many cells as the real grids."""
 
 import awiesm3
 import pytest
 from lpj_files import write_cells, write_lpj
 from test_official_checker import G235, KNOWN, findings
 from test_run import runfile
-from xios_files import MODEL, MONTHLY_NATIVE, write_native, write_soil_types
+from xios_files import MODEL, MONTHLY_NATIVE, write, write_native, write_soil_types
 
 from mipwright.mips.cmip7 import vocab
 from mipwright.run import run
@@ -14,6 +14,7 @@ from mipwright.runfile import RunFile
 
 FULL_SIZE = True  # the grid has as many cells as its label says (conftest.py)
 LAND = [b for b in sorted(awiesm3.recipes()) if b.startswith(("land.", "landIce."))]
+AREAS = [b for b in sorted(awiesm3.recipes()) if b.startswith("atmos.areacella.")]
 
 
 @pytest.fixture(scope="module")
@@ -30,12 +31,17 @@ def written(tmp_path_factory):
     given = {
         "directory": "outdata",
         "years": [1850, 1850],
-        "grids": {"lpj_guess": str(write_cells(base / "cells.nc", **G235))},
+        "grids": {
+            "lpj_guess": str(write_cells(base / "cells.nc", **G235)),
+            "oifs_regular_cells": str(write(base / "regular", "2t", "K", grid=(192, 400))),
+        },
     }
-    return {o.branded: o for o in run(RunFile.load(runfile(base, select=LAND, input=given)))}
+    return {
+        o.branded: o for o in run(RunFile.load(runfile(base, select=[*LAND, *AREAS], input=given)))
+    }
 
 
-@pytest.mark.parametrize("branded", LAND)
+@pytest.mark.parametrize("branded", [*LAND, *AREAS])
 def test_the_checker_finds_nothing(written, branded):
     assert written[branded].error is None
     found = findings(written[branded].path, branded.split(".")[1])

@@ -34,13 +34,13 @@ from mipwright.stages import Plugins
 
 MODEL = awiesm3.model()
 SUBDAILY = [k for k in awiesm3.recipes() if k.split(".")[3] in ("1hr", "3hr", "6hr")]
-MESH = MODEL.grids["core3"].fields
+FIELDS = {f for grid in MODEL.grids.values() for f in grid.fields}
 OPERATIONS = Plugins.installed().operations
 
 
 def from_hours(branded: str, text: str) -> bool:
     """Whether the recipe reads a file with steps of 1, 3 or 6 hours."""
-    names = [n for n in parse(text, MODEL.inputs(), OPERATIONS).inputs if n not in MESH]
+    names = [n for n in parse(text, MODEL.inputs(), OPERATIONS).inputs if n not in FIELDS]
     steps = {MODEL.resolve(n, branded.split(".")[3]).frequency for n in names}
     return bool(steps & {"1hr", "3hr", "6hr"})
 
