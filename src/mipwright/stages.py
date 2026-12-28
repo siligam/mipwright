@@ -38,10 +38,19 @@ from mipwright.model import (
 )
 from mipwright.recipe import Operation, Recipe, non_linear_uses, parse
 from mipwright.recipe.evaluate import derive_units, evaluate, time_periods
+from mipwright.recipe.operations import can_apply_factor
 from mipwright.recipe.timemean import Periods
 from mipwright.runfile import RunFile
 from mipwright.spec import VariableSpec
-from mipwright.units import Conversion, Unit, conversion, scale_assumption, seconds, to_cf
+from mipwright.units import (
+    Conversion,
+    Unit,
+    conversion,
+    fraction,
+    scale_assumption,
+    seconds,
+    to_cf,
+)
 from mipwright.write import split, time_range
 
 
@@ -1070,7 +1079,26 @@ def check_units(
         if (note := scale_assumption(n, data[n].attrs["units"], data[n].attrs.get("units_source")))
     ]
     convert = conversion(to_cf(units), spec.units, layer="recipe", what=spec.out_name)
+    _same_fraction(need.recipe, {n: data[n].attrs["units"] for n in inputs}, spec)
     return units, convert, assumed
+
+
+def _same_fraction(recipe: Recipe, units: Mapping[str, str], spec: VariableSpec) -> None:
+    """Refuse a mass fraction where CMIP asks for a mole fraction, or the other way round, if the
+    recipe has no factor that could be the molar masses (ADR 0071)."""
+    wanted = fraction(spec.units, spec.standard_name)
+    other = {n: u for n, u in units.items() if fraction(u) not in ("", wanted)}
+    if not wanted or not other or can_apply_factor(recipe):
+        return
+    ratio = "air / gas" if wanted == "mole" else "gas / air"
+    raise MipwrightError(
+        "recipe",
+        f"{spec.out_name}: CMIP asks for a {wanted} fraction ({spec.units})",
+        tuple(
+            f"{n} is a {fraction(u)} fraction ({u}): multiply by the molar masses, {ratio}"
+            for n, u in other.items()
+        ),
+    )
 
 
 @dataclass(frozen=True)

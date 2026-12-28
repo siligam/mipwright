@@ -502,6 +502,16 @@ The recipe's units must convert to the table's. This runs before any value is co
 Here `deaccumulate` is missing. If the inputs' units are wrong instead, the read stage's notes
 show where they came from.
 
+### A mass fraction where CMIP wants moles
+
+```text
+[recipe] co2: CMIP asks for a mole fraction (mol mol-1)
+  - co2 is a mass fraction (kg*kg-1): multiply by the molar masses, air / gas
+```
+
+Both are plain numbers, so no conversion can see the difference. Put the molar masses into the recipe, for CO2
+`co2 * 28.9644 / 44.0095` ([ADR 0071](../adr/0071-mass-and-mole-fractions.md)).
+
 ## finish
 
 The result is evaluated, every axis is finished by its kind, and every check runs. By now the
