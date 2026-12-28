@@ -314,6 +314,19 @@ One of the two is wrong. Find out which calendar the model ran with. If it's the
 files, correct `calendar` in the model description. If the files name it wrongly, the reader has
 to set the right one.
 
+### Files of different years that don't agree
+
+```text
+  read     failed
+    [model] 2t: its files don't agree
+    units: K in atm_remapped_1m_2t_1850-1850.nc; degC in atm_remapped_1m_2t_1851-1851.nc
+```
+
+The files of one variable are joined over the years, so they must have the same units, time method, cells and
+levels. mipwright doesn't convert or reorder a part of them: find out what changed in the model run between these
+years. If only the attribute is wrong, correct it in a copy of the file
+([ADR 0068](../adr/0068-files-that-are-joined-agree.md)).
+
 ### Coordinates in radians
 
 ```text

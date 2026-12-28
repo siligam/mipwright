@@ -339,7 +339,7 @@ def resolve(
         and parse(declared, layer="model", what=name).dimensionless
     ):
         return Resolved(declared, "refined", f"file says {found!r}, which names no scale")
-    if declared is not None and not _same(parse(declared, layer="model", what=name), parsed):
+    if declared is not None and not same(parse(declared, layer="model", what=name), parsed):
         raise MipwrightError(
             "model",
             f"{name}: file says {found!r}, model description says {declared!r}; "
@@ -348,7 +348,7 @@ def resolve(
     return Resolved(found, "file")
 
 
-def _same(a: Unit, b: Unit) -> bool:
+def same(a: Unit, b: Unit) -> bool:
     """The same units however spelled: ``W m-2`` and ``J m-2 s-1``, ``g kg-1`` and ``1E-03``."""
     if a.dimensionality != b.dimensionality or _mixes_zeros(a, b):
         return False

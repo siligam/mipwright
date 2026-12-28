@@ -53,6 +53,10 @@ The rows that aren't plain renames are the interesting ones:
 - **Never change the opened dataset.** Copy before you set attributes or encodings.
 - **Drop the model's attributes and on-disk encodings.** Keep only the time calendar.
   mipwright writes the attributes CMIP wants, from the CMIP7 tables.
+- **Compare the files before you join them.** `xr.concat` can take units, cells and corners from the first
+  file without looking at the others, and mipwright only sees the result. `same_in_every_file`
+  from `mipwright.model` refuses files that differ, and lists how
+  ([ADR 0068](../adr/0068-files-that-are-joined-agree.md)).
 - **Units through `mipwright.units.resolve`.** Pass it the file's units and the description's
   `units` and `units_correction`. It applies the rules from [step 2](model.md) and says where
   the result came from.

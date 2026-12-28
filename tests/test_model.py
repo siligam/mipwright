@@ -1,11 +1,13 @@
 import pickle
 from dataclasses import replace
+from pathlib import Path
 from typing import Any, cast
 
 import pytest
+import xarray as xr
 
 from mipwright.errors import MipwrightError
-from mipwright.model import Fill, ModelDescription
+from mipwright.model import Fill, ModelDescription, same_in_every_file
 
 FESOM: dict[str, Any] = {
     "name": "awiesm3-recom",
@@ -372,3 +374,34 @@ def test_units_nobody_can_read_are_the_descriptions_problem():
     unit, corrected = problems({**FESOM, "variables": {"chl": chl}})
     assert unit.startswith("variables.chl.units: units 'no_such_unit'")
     assert corrected.startswith("variables.chl.units_correction.units: units '[mg/m3]' are not CF")
+
+
+# files of several years
+
+
+def piece(units="W m-2", method="mean", lat=(0.0, 1.0)):
+    attrs = {"units": units} | ({"time_method": method} if method else {})
+    return xr.Dataset({"rsds": ("cell", [1.0, 2.0], attrs)}, coords={"lat": ("cell", list(lat))})
+
+
+def years(*pieces):
+    return [(Path(f"{1850 + i}.nc"), ds) for i, ds in enumerate(pieces)]
+
+
+def test_files_that_agree_can_spell_their_units_differently():
+    same_in_every_file("rsds", years(piece(), piece("J m-2 s-1"), piece("W/m2")))
+
+
+def test_every_difference_between_the_files_is_listed():
+    found = years(piece(), piece("kW m-2", None, (1.0, 0.0)), piece("kW m-2"))
+    with pytest.raises(MipwrightError) as err:
+        same_in_every_file("rsds", found)
+    assert err.value.problems == (
+        "units: W m-2 in 1850.nc; kW m-2 in 1851.nc and 1 more",
+        "time_method: mean in 1850.nc and 1 more; none in 1851.nc",
+        "lat: other values in 1851.nc than in 1850.nc",
+    )
+
+
+def test_a_missing_centre_in_every_file_is_no_difference():
+    same_in_every_file("rsds", years(*[piece(lat=(0.0, float("nan")))] * 2))

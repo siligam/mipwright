@@ -533,9 +533,81 @@ def test_years_on_different_grids_are_named(tmp_path):
     for year, grid in ((1850, (4, 8)), (1851, (6, 8))):
         paths.append(tmp_path / f"2t_{year}.nc")
         xios("2t", "K", year=year, grid=grid).to_netcdf(paths[-1])
-    with pytest.raises(MipwrightError, match="2t: its files don't fit together") as err:
+    with pytest.raises(MipwrightError, match="2t: its files don't agree") as err:
         READER.read(paths, [variable("2t")], None)
-    assert [p.split(":")[0] for p in err.value.problems] == ["2t_1850.nc", "2t_1851.nc"]
+    assert err.value.problems == ("lat: 4 in 2t_1850.nc; 6 in 2t_1851.nc",)
+
+
+def attribute(name, value):
+    return lambda ds: ds.assign(tasmin=ds["tasmin"].assign_attrs({name: value}))
+
+
+LATER_YEAR = {
+    "units": (attribute("units", "degC"), "units: K in {0}; degC in {1}"),
+    "time method": (
+        attribute("online_operation", "average"),
+        "time_method: minimum in {0}; mean in {1}",
+    ),
+    "no time bounds": (
+        lambda ds: ds.drop_vars("time_counter_bounds"),
+        "time_bounds: there in {0}; missing in {1}",
+    ),
+    "no corners": (
+        lambda ds: ds.drop_vars("bounds_lat"),
+        "lat_vertices: there in {0}; missing in {1}",
+    ),
+    "other corners": (
+        lambda ds: ds.assign(bounds_lat=ds["bounds_lat"] + 1),
+        "lat_vertices: other values in {1} than in {0}",
+    ),
+}
+
+
+def native_years(tmp_path, change):
+    """Two years on the native grid, the second one changed."""
+    paths = [write_native(tmp_path, "tasmin", year=y) for y in (1850, 1851)]
+    with xr.open_dataset(paths[1], decode_times=False) as ds:
+        changed = change(ds.load())
+    paths[1].unlink()
+    changed.to_netcdf(paths[1])
+    return paths
+
+
+@pytest.mark.parametrize("case", sorted(LATER_YEAR))
+def test_a_later_year_that_differs_is_refused(tmp_path, case):
+    change, said = LATER_YEAR[case]
+    paths = native_years(tmp_path, change)
+    with pytest.raises(MipwrightError, match="tasmin: its files don't agree") as err:
+        READER.read(paths, [MODEL.readable()["tasmin"]], None)
+    assert err.value.problems == (said.format(*(p.name for p in paths)),)
+
+
+def test_a_later_year_with_its_cells_in_another_order_is_refused(tmp_path):
+    paths = native_years(tmp_path, lambda ds: ds.isel(cell=slice(None, None, -1)))
+    with pytest.raises(MipwrightError, match="its files don't agree") as err:
+        READER.read(paths, [MODEL.readable()["tasmin"]], None)
+    assert {p.split(":")[0] for p in err.value.problems} >= {"lat", "lon"}
+
+
+def test_every_fesom_file_is_compared_not_only_the_first(tmp_path):
+    """The mesh is compared with the joined files, which have the first one's cells."""
+    geometry = FESOM_MESH.geometry(core3(mesh_diag(tmp_path / "core3")), None)
+    paths = [tmp_path / f"CO2f.fesom.{year}.nc" for year in (1850, 1851)]
+    raw = fesom("CO2f", levels=False)
+    raw.to_netcdf(paths[0])
+    raw.isel(nod2=slice(None, None, -1)).to_netcdf(paths[1])
+    with pytest.raises(MipwrightError, match="CO2f: its files don't agree") as err:
+        READER.read(paths, [CO2F], geometry)
+    assert {p.split(":")[0] for p in err.value.problems} == {"lat", "lon"}
+
+
+def test_corners_that_the_mesh_replaces_may_differ(tmp_path):
+    geometry = FESOM_MESH.geometry(core3(mesh_diag(tmp_path / "core3")), None)
+    paths = [tmp_path / f"CO2f.fesom.{year}.nc" for year in (1850, 1851)]
+    fesom("CO2f", levels=False).to_netcdf(paths[0])
+    later = fesom("CO2f", levels=False, year=1851)
+    later.assign(bounds_lat=later["bounds_lat"] + 1).to_netcdf(paths[1])
+    assert READER.read(paths, [CO2F], geometry).sizes["time"] == 24
 
 
 def test_a_damaged_file_is_named(tmp_path):

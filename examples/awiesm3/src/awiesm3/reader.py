@@ -65,7 +65,13 @@ import xarray as xr
 from awiesm3.fesom_triangles import middle, on_sphere
 from mipwright import canonical
 from mipwright.errors import MipwrightError
-from mipwright.model import Geometry, ModelVariable, by_file_name, year_files
+from mipwright.model import (
+    Geometry,
+    ModelVariable,
+    by_file_name,
+    same_in_every_file,
+    year_files,
+)
 from mipwright.units import resolve
 
 TIME = "time_counter"
@@ -350,9 +356,13 @@ def opened(path: Path) -> xr.Dataset:
         raise MipwrightError("model", f"can't read {path}: {err}") from err
 
 
-def joined_in_time(name: str, found: Sequence[tuple[Path, xr.Dataset]]) -> xr.Dataset:
-    """One variable's pieces from its files, in time order. A field without time (XIOS ``once``)
-    is the same in every file: the first is taken."""
+def joined_in_time(
+    name: str, found: Sequence[tuple[Path, xr.Dataset]], *, corners: bool = True
+) -> xr.Dataset:
+    """One variable's pieces from its files, in time order, once they agree
+    (``same_in_every_file``; ``corners=False`` if the mesh's replace the files'). A field without
+    time (XIOS ``once``) is the same in every file: the first is taken."""
+    same_in_every_file(name, found, corners=corners)
     timed = [canonical.TIME in ds[name].dims for _, ds in found]
     if not any(timed):
         return found[0][1]
@@ -407,7 +417,11 @@ class XiosReader:
         empty = sorted(name for name, found in pieces.items() if not found)
         if empty:
             raise MipwrightError("model", f"no file has {', '.join(empty)}")
-        joined = [joined_in_time(name, found) for name, found in sorted(pieces.items())]
+        from_mesh = geometry is not None and canonical.VERTICES[0] in geometry.coords
+        joined = [
+            joined_in_time(name, found, corners=not from_mesh)
+            for name, found in sorted(pieces.items())
+        ]
         attrs = {name: dict(ds[name].attrs) for ds in joined for name in ds.variables}
         try:
             merged = xr.merge(joined, join="exact", compat="no_conflicts", combine_attrs="drop")
@@ -427,7 +441,7 @@ class XiosReader:
             put = with_model_levels if on_model_levels else with_level_bounds
             merged = put(merged, geometry.coords)
         on_cells = any(v.one_number_for is None for v in variables)
-        if on_cells and geometry is not None and canonical.VERTICES[0] in geometry.coords:
+        if on_cells and geometry is not None and from_mesh:
             merged = with_cells(merged, geometry.coords)
         return canonical.require(merged, "the xios reader")
 

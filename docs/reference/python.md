@@ -120,6 +120,7 @@ From `mipwright.model`:
 | `Grid`, `ModelVariable` | what a grid provider and a reader are given. Their attributes are the keys of the [model description](model-description.md). |
 | `by_file_name(variables)` | the variables by their name in the files; refuses two that have the same |
 | `year_files(variable, directory, year)` | the files mipwright looks for by itself, for a `files` method that adds to them |
+| `same_in_every_file(name, found)` | refuses the files of one variable if they can't be joined over time: other units, time method, cells or levels in one of them. `corners=False` leaves out the corners. |
 
 From `mipwright.yamltext`:
 
