@@ -68,7 +68,7 @@ accepted, so an early one may describe something a later one extends.
 | [67](../adr/0067-the-types-of-coordinates.md) | Coordinates are checked against the data type in CMIP's table |
 | [68](../adr/0068-files-that-are-joined-agree.md) | Files that are joined over time must agree |
 | [69](../adr/0069-an-output-has-values.md) | An output without a value fails, and a time step without one gets a warning |
-| [70](../adr/0070-the-years-of-the-experiment.md) | A run has only years that its experiment has |
+| [70](../adr/0070-unusual-but-right-gets-a-warning.md) | What is unusual but can be right gets a warning, such as years beyond the experiment |
 | [61](../adr/0061-the-mip-profile.md) | What one MIP era decides, such as names and paths, is in its profile |
 | [28](../adr/0028-bounds-of-a-layer.md) | A value that stands for a layer is written with its bounds |
 | [29](../adr/0029-outputs-side-by-side.md) | Outputs run side by side, a process each |

@@ -359,18 +359,33 @@ def test_a_run_file_wants_numbers_and_a_real_date(tmp_path):
         ("CMIP", "esm-piControl", [1, 3000], None),
     ],
 )
-def test_the_years_are_those_of_the_experiment(tmp_path, activity, experiment, years, goes):
+def test_years_beyond_the_experiment_get_a_warning(tmp_path, activity, experiment, years, goes):
     given = {"directory": "outdata", "years": years}
     identity = {**IDENTITY, "activity_id": activity, "experiment_id": experiment}
-    path = runfile(tmp_path, input=given, identity=identity)
+    warnings = RunFile.load(runfile(tmp_path, input=given, identity=identity)).warnings
     if goes is None:
-        assert RunFile.load(path).years == tuple(years)
-        return
-    with pytest.raises(MipwrightError) as err:
-        RunFile.load(path)
-    assert err.value.problems == (
-        f"input.years: {years}, but {experiment} goes {goes} in the vocabulary",
-    )
+        assert warnings == ()
+    else:
+        [warning] = warnings
+        assert f"input.years: {years}, but {experiment} goes {goes} in the vocabulary." in warning
+
+
+def test_a_run_beyond_its_experiment_is_written_and_says_so(tmp_path, capsys):
+    outdata(tmp_path, years=(2021, 2022))
+    path = runfile(tmp_path, select=[TAS], input={"directory": "outdata", "years": [2021, 2022]})
+    [warning] = RunFile.load(path).warnings
+    assert main(["diagnose", str(path)]) == 0
+    assert f"\nwarning: {warning}\n" in capsys.readouterr().out
+    assert main(["run", str(path)]) == 0
+    assert capsys.readouterr().out.endswith(f"\nwarning: {warning}\n")
+    [file] = (tmp_path / "cmorized" / "records").rglob("tas*_202101-202212.json")
+    record = json.loads(file.read_text())
+    assert record["run_file_warnings"] == [warning]
+    # a file from before the warning stays: it would be written in the same way
+    del record["run_file_warnings"]
+    file.write_text(json.dumps(record))
+    [kept] = run(RunFile.load(path), missing=True)
+    assert kept.error is None and kept.kept
 
 
 def test_version_defaults_to_today(tmp_path):

@@ -140,6 +140,17 @@ A file holding more than the span is fine. `diagnose` says how much it cuts away
     note: cut to the run: 21 of 24 time steps, 1850-01-16 12:00:00 to 1851-09-16 00:00:00
 ```
 
+Many experiments have a start and an end in the CMIP7 vocabulary. If your years go beyond them, the files are written
+all the same, and `diagnose` and `run` say so:
+
+```text
+warning: input.years: [2015, 2024], but esm-hist goes from 1850 to 2021 in the vocabulary. That can be right, such as for a run that went on for longer; else look at the identity
+```
+
+If the run went on for longer, all is well, but think of it before you publish the files: the
+[run record](records.md) has the warning too. If not, the identity may come from another run file, or these years belong
+to a scenario such as `esm-scen7-m` ([ADR 0070](../adr/0070-unusual-but-right-gets-a-warning.md)).
+
 ## Mistakes in the run file
 
 A run file is checked as a whole when it is loaded, and every problem is listed at once:

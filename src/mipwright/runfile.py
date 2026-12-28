@@ -97,13 +97,12 @@ class RunFile:
             and years[0] <= years[1]
         ):
             problems.append(f"input.years: {years!r}, expected [first, last]")
-            years = None
         months = inp.get("months", [1, 12])
         if not (
             isinstance(months, list)
             and len(months) == 2
             and all(_whole(m) and 1 <= m <= 12 for m in months)
-            and not (years and years[0] == years[1] and months[0] > months[1])
+            and not (isinstance(years, list) and years[:1] == years[1:] and months[0] > months[1])
         ):
             problems.append(f"input.months: {months!r}, expected [first, last] in 1-12")
         grids = inp.get("grids", {})
@@ -142,8 +141,6 @@ class RunFile:
                 identity = Identity.from_mapping(data.get("identity") or {})
             except MipwrightError as err:
                 problems += err.problems or (err.message,)
-        if identity and years:
-            problems += _outside(years, identity.experiment_id)
         if problems or identity is None or not isinstance(years, list):
             raise MipwrightError("edge", f"{path}: problems in the run file", tuple(problems))
         today = today or datetime.now(UTC)
@@ -159,6 +156,22 @@ class RunFile:
             select=select,
             months=(months[0], months[1]),
             grid_paths={name: here / where for name, where in sorted(grids.items())},
+        )
+
+    @property
+    def warnings(self) -> tuple[str, ...]:
+        """What is unusual about the run, but can be right: years that the vocabulary doesn't have
+        for the experiment (ADR 0070)."""
+        experiment = self.identity.experiment_id
+        first, last = mip.active().vocabulary.years(experiment)
+        if (first is None or first <= self.years[0]) and (last is None or self.years[1] <= last):
+            return ()
+        ends = (("from", first), ("to", last))
+        goes = " ".join(f"{word} {year}" for word, year in ends if year is not None)
+        return (
+            f"input.years: {list(self.years)}, but {experiment} goes {goes} in the vocabulary. "
+            "That can be right, such as for a run that went on for longer; else look at the "
+            "identity",
         )
 
 
@@ -178,16 +191,6 @@ def _section(
         if k not in known
     ]
     return section
-
-
-def _outside(years: Sequence[int], experiment: str) -> list[str]:
-    """What is wrong if the run has years that its experiment doesn't have (ADR 0070)."""
-    first, last = mip.active().vocabulary.years(experiment)
-    if (first is None or first <= years[0]) and (last is None or years[1] <= last):
-        return []
-    known = [f"{word} {year}" for word, year in (("from", first), ("to", last)) if year is not None]
-    goes = f"{experiment} goes {' '.join(known)} in the vocabulary"
-    return [f"input.years: {list(years)}, but {goes}"]
 
 
 def _whole(value: Any) -> bool:

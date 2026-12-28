@@ -69,7 +69,7 @@ The parent's experiment and activity come from the vocabulary.
 | Key | Required | Value |
 |---|---|---|
 | `directory` | yes | The run's output directory. The model description's file patterns start here. |
-| `years` | yes | `[first, last]`, both included. If the vocabulary has a start or an end for the experiment, the years can't go beyond it: 1850 to 2021 for `esm-hist`. |
+| `years` | yes | `[first, last]`, both included. Years beyond those of the experiment, 1850 to 2021 for `esm-hist`, get a [warning](../using/run-file.md#the-span). |
 | `months` | no | `[first, last]`, each 1 to 12: the run starts at month `first` of the first year and ends with month `last` of the last year. Default `[1, 12]`. |
 | `grids` | if an output needs one | Grid names and where their files are, like `{core3: /path/to/mesh}`: for a grid built from files of its own. Relative to the run file. It comes before the grid's `path` in the model description. |
 

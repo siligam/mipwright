@@ -75,6 +75,7 @@ What each part answers:
 |---|---|
 | `mipwright`, `started`, `written` | which version of mipwright, when it began with this output, and when the file was there |
 | `run_file`, `model`, `branded`, `grid`, `output` | which run file and model, which output, on which grid of the model description, and the path the file was written to |
+| `run_file_warnings` | only when there is something to say: what is unusual about the run, such as [years beyond the experiment](run-file.md#the-span) |
 | `tracking_id` | which file: the same ID is in the file's global attributes, and no other file has it. A file that was copied or renamed still has it, and [`mipwright record`](#the-record-of-a-file) finds its record |
 | `output_files` | only for an output of [several files](running.md#a-long-run-becomes-several-files): the names of all of them, as they were in the run that wrote this file |
 | `cmip` | which MIP era, CMOR tables, vocabulary and universe the file was written by, and whether that is the tested combination |

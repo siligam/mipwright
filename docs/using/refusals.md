@@ -134,16 +134,6 @@ Names are checked against the CMIP7 vocabularies:
   - identity.institution_id: 'AWl' is not a CMIP7 institution
 ```
 
-So are the years, for an experiment that has a start or an end there:
-
-```text
-  - input.years: [2015, 2024], but esm-hist goes from 1850 to 2021 in the vocabulary
-```
-
-Often the experiment is the wrong one: what a model runs after 2021 belongs to a scenario, such as `esm-scen7-m`. If
-the run simply went on for longer, end the years where the experiment ends
-([ADR 0070](../adr/0070-the-years-of-the-experiment.md)).
-
 The `identity` stage of each output then builds its path and global attributes and checks those
 too. See [The run file](run-file.md).
 

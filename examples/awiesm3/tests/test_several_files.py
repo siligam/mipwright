@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 import xarray as xr
 from killed_worker import FAILS, LIMIT, plan_small_files, write_small_file
-from test_run import IDENTITY, TA, TAS, TASMAX, outdata, runfile
+from test_run import TA, TAS, TASMAX, outdata, runfile
 
 from mipwright import provenance
 from mipwright import run as run_module
@@ -23,7 +23,6 @@ from mipwright.runfile import RunFile
 from mipwright.status import status
 
 YEARS = (1849, 1850, 1851, 1852)
-CONTROL = {**IDENTITY, "experiment_id": "esm-piControl"}  # may have any years
 
 
 @pytest.fixture
@@ -41,7 +40,7 @@ def two_years(monkeypatch):
 
 def load(tmp_path, select=(TAS,), years=(1849, 1852)):
     inp = {"directory": "outdata", "years": list(years)}
-    return RunFile.load(runfile(tmp_path, select=list(select), input=inp, identity=CONTROL))
+    return RunFile.load(runfile(tmp_path, select=list(select), input=inp))
 
 
 def times(outcome):
@@ -270,7 +269,7 @@ def test_status_of_separate_runs_with_years_or_months_left_out(tmp_path, two_yea
     [now] = status(load(tmp_path)).outputs
     assert now.state == "out of date" and "over another time than this run" in now.why[0]
     half = {"directory": "outdata", "years": [1850, 1850], "months": [1, 6]}
-    run(RunFile.load(runfile(tmp_path, select=[TAS], input=half, identity=CONTROL)))
+    run(RunFile.load(runfile(tmp_path, select=[TAS], input=half)))
     run(load(tmp_path, years=(1851, 1851)))
     [now] = status(load(tmp_path)).outputs
     assert now.state == "out of date" and len(now.files) == 4

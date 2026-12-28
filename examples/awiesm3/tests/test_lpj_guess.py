@@ -9,7 +9,7 @@ from awiesm3 import lpj_guess
 from awiesm3.lpj_guess import READER
 from awiesm3.openifs_cells import OPENIFS_CELLS
 from lpj_files import LAYERS, points, write_cells, write_lpj
-from test_run import IDENTITY, runfile
+from test_run import runfile
 from xios_files import MODEL, variable
 
 from mipwright.errors import MipwrightError
@@ -177,9 +177,7 @@ def test_a_run_writes_years_after_2261(tmp_path):
         "years": [2259, 2262],
         "grids": {"lpj_guess": str(write_cells(tmp_path / "cells.nc"))},
     }
-    control = {**IDENTITY, "experiment_id": "esm-piControl"}  # may have any years
-    path = runfile(tmp_path, select=[CVEG], input=given, identity=control)
-    [outcome] = run(RunFile.load(path))
+    [outcome] = run(RunFile.load(runfile(tmp_path, select=[CVEG], input=given)))
     assert outcome.error is None and outcome.path is not None
     assert outcome.path.name.endswith("_225901-226212.nc")
     with xr.open_dataset(

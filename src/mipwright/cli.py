@@ -242,6 +242,8 @@ def run(
     print(report(outcomes))
     for note in missing_measures(chosen, outcomes):
         print(f"\nnote: {note}")
+    for warning in chosen.warnings:
+        print(f"\nwarning: {warning}")
     return 0 if all(o.error is None for o in outcomes) else 1
 
 
