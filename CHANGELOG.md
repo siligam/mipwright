@@ -28,12 +28,18 @@ What you may have to change:
   reader of your own, `same_in_every_file` from `mipwright.model` does the same for it.
 - An output without a single value fails now. Before, `run` said `ok`. `run --missing` doesn't keep such a file from an
   earlier run either: find out why it is empty, and remove it.
+- For AWI-ESM3, `areacella` on OpenIFS's native grid (g235) and the outputs of LPJ-GUESS had cells up to 0.000015 degrees
+  off those of the other outputs on that grid. Now they are the same, and the areas differ by up to 0.003 % from before.
+  Write these files again if you compare or join cells by their exact coordinates.
 
 What is new:
 
 - For AWI-ESM3, the vertical velocity of the ocean (`wo`) also as daily means.
 - `mipwright run` [warns](https://siligam.github.io/mipwright/using/running/#look-at-the-values) if a time step has no
   value, or an infinite one, and says which is the first.
+- Depths and model levels in float32 are read by their decimals, as latitudes and longitudes are: 0.45, not
+  0.44999998807907104. If you have a reader or a grid provider of your own, `as_float64` from `mipwright.canonical` does
+  this.
 
 ## 0.7.0 (2026-12-28)
 

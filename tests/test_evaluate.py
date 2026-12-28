@@ -273,6 +273,14 @@ def test_layer_mean_whichever_way_the_edges_are_stored():
     assert done["wo"].isel(time=0, lat=0, lon=0).values.tolist() == [6.5, 2.5, 0.5]
 
 
+def test_layer_mean_reads_float32_edges_as_their_decimals():
+    ds = on_edges(edges=(0.0, 0.1, 0.3, 0.7))
+    ds = ds.assign_coords(level=ds["level"].astype("float32", keep_attrs=True))
+    out = run("layer_mean(x)", ds)
+    assert out["level_bounds"].values.tolist() == [[0.0, 0.1], [0.1, 0.3], [0.3, 0.7]]
+    np.testing.assert_allclose(out["level"], [0.05, 0.2, 0.5], rtol=1e-15)
+
+
 def test_layer_mean_keeps_the_data_lazy():
     ds = on_edges().chunk(time=1)
     assert run("layer_mean(x)", ds)["out"].chunks is not None

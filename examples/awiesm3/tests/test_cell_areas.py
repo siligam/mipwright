@@ -6,7 +6,7 @@ import awiesm3
 import numpy as np
 import pytest
 import xarray as xr
-from awiesm3.openifs_cells import OPENIFS_CELLS, RADIUS
+from awiesm3.openifs_cells import NAMES, OPENIFS_CELLS, RADIUS
 from lpj_files import write_cells
 from test_run import runfile
 from xios_files import CELL_AREA, mesh_diag, triangle_diag, write
@@ -65,6 +65,18 @@ def test_the_native_cells_cover_the_globe(areas):
     assert area.sum() == pytest.approx(SPHERE, rel=1e-6)
     # 4 rows of 45 degrees: the outer ones are from 45 N to the pole
     assert area[-1] == pytest.approx(SPHERE / 8 * (1 - np.sin(np.pi / 4)) / 2, rel=1e-6)
+
+
+def test_the_native_cells_have_the_centres_and_corners_of_the_data(tmp_path):
+    """The other outputs on these cells read them from their own files, by their decimals. With 7
+    rows of 11 cells, they are no round numbers."""
+    path = write_cells(tmp_path / "cells.nc", rows=7, per_row=11)
+    given = geometry("lpj_guess", path).coords
+    with xr.open_dataset(path, decode_times=False) as ds:
+        for ours, theirs in NAMES.items():
+            assert ds[theirs].dtype == "float32"
+            want = [float(str(x)) for x in ds[theirs].values.ravel()]
+            assert given[ours].values.ravel().tolist() == want, ours
 
 
 def test_the_regular_areas_are_those_of_the_written_bounds(areas):

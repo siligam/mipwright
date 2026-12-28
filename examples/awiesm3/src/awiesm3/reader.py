@@ -141,7 +141,9 @@ def to_canonical(raw: xr.Dataset, variable: ModelVariable) -> xr.Dataset:
                 "model", f"{name}: has levels; the model description gives no level_kind"
             )
         level = ds[canonical.LEVEL]
-        ds = ds.assign_coords({canonical.LEVEL: level.copy(data=level.values.astype("float64"))})
+        ds = ds.assign_coords(
+            {canonical.LEVEL: level.copy(data=canonical.as_float64(level.values))}
+        )
         ds[canonical.LEVEL].attrs = {
             "units": level.attrs.get("units", ""),
             "positive": POSITIVE.get(variable.level_kind, level.attrs.get("positive", "")),

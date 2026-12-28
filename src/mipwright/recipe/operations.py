@@ -158,7 +158,7 @@ def layer_mean(x: xr.DataArray) -> xr.DataArray:
         )
     if level.size < 2:
         raise MipwrightError("recipe", f"{what}: one edge doesn't make a layer")
-    edges = level.values.astype("float64")
+    edges = canonical.as_float64(level.values)
     attrs = {k: v for k, v in level.attrs.items() if k != canonical.LEVEL_AT}
     middle = xr.Variable(canonical.LEVEL, (edges[:-1] + edges[1:]) / 2, attrs)
     # without the coordinate: xarray would line the two up by their depths, which all differ

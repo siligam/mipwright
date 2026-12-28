@@ -20,7 +20,15 @@ import xarray as xr
 from mipwright import canonical
 from mipwright.errors import MipwrightError
 from mipwright.findings import CheckResult
-from mipwright.kinds import BNDS, Check, attrs_problems, bounded_attrs, bounds_name, bounds_problems
+from mipwright.kinds import (
+    BNDS,
+    Check,
+    as_float64,
+    attrs_problems,
+    bounded_attrs,
+    bounds_name,
+    bounds_problems,
+)
 from mipwright.spec import AxisSpec, TermSpec, VariableSpec
 from mipwright.units import conversion
 
@@ -77,13 +85,17 @@ class FormulaLevels:
         if values.size > 1 and (values[1] < values[0]) != falling:
             ds = ds.isel({canonical.LEVEL: slice(None, None, -1)})
         level = ds[canonical.LEVEL]
+        fields_of = {canonical.LEVEL_TERM + t.name for t in axis.terms if t.is_field}
 
         def converted(name: str, units: str, to: str | None, what: str) -> xr.DataArray:
             convert = conversion(units, to or "1", layer="finish", what=f"{spec.name} {what}")
-            return convert.apply(ds[name])
+            given = ds[name]
+            if name not in fields_of:  # numbers of the levels, not a field such as ps
+                given = given.copy(data=as_float64(given.values))
+            return convert.apply(given)
 
         def edges(name: str, units: str, to: str | None, what: str) -> np.ndarray:
-            pairs = np.asarray(converted(name, units, to, what).values, dtype="float64")
+            pairs = converted(name, units, to, what).values
             nominal = np.asarray(ds[canonical.LEVEL_BOUNDS].values, dtype="float64")
             # the first edge of each level is the one towards the level before
             turned = nominal[:, 0] < nominal[:, 1] if falling else nominal[:, 0] > nominal[:, 1]
@@ -103,9 +115,7 @@ class FormulaLevels:
                 fields[term.out_name] = xr.Variable(value.dims, value.data, term_attrs(term))
                 continue
             dims = (dim,) if term.on_levels else ()
-            new[term.out_name] = xr.Variable(
-                dims, np.asarray(value.values, dtype="float64"), term_attrs(term)
-            )
+            new[term.out_name] = xr.Variable(dims, value.values, term_attrs(term))
             if axis.bounds and term.bounds_name:
                 pairs = edges(canonical.LEVEL_TERM_BOUNDS + term.name, its, term.units, term.name)
                 new[term.bounds_name] = xr.Variable((dim, BNDS), pairs, edge_attrs(term))
@@ -113,7 +123,7 @@ class FormulaLevels:
         used = [n for n in canonical.support(ds) if n.startswith("level_")]
         out = ds.drop_vars([*used, canonical.LEVEL]).rename({canonical.LEVEL: dim})
         out = out.assign(fields | new)
-        coordinate = xr.Variable(dim, np.asarray(nominal, dtype="float64"), level_attrs(axis))
+        coordinate = xr.Variable(dim, nominal, level_attrs(axis))
         return out.assign_coords({dim: coordinate})
 
     def checks(self) -> Sequence[Check]:
