@@ -208,11 +208,13 @@ def write(
     now: datetime | None = None,
     tracking_id: str | None = None,
     watch: Callable[[xr.DataArray], xr.DataArray] | None = None,
+    refuse: Callable[[], list[str]] | None = None,
 ) -> Path:
     """Write finished ``ds`` under ``root``; returns the file's path. Checked after writing.
     ``tracking_id``: the file's ID, for a caller that keeps it (default: a new one).
     ``watch`` gets the variable as it goes into the file and gives it back unchanged
-    (``mipwright.summary``)."""
+    (``mipwright.summary``). ``refuse`` is asked once all values are in the file: what it says is
+    a problem like those of the checks, and the file doesn't get its name."""
     target = Path(root) / mip.active().path(
         spec, identity, grid, time_range=time_range(ds, spec.frequency), version=version
     )
@@ -250,7 +252,7 @@ def write(
     placed = False
     try:
         _to_netcdf(out, spec.out_name, temporary)
-        problems = file_problems(temporary, spec, kinds)
+        problems = file_problems(temporary, spec, kinds) + (refuse() if refuse else [])
         if problems:
             raise MipwrightError(
                 "edge", f"{target.name}: the written file fails its checks", tuple(problems)

@@ -7,7 +7,8 @@ Each value counts by the size of its cell, from the bounds the file has anyway: 
 levels with bounds the thickness. Time steps count the same, and so do levels without bounds.
 
 It also sees whether anything is missing. An output for land only, with a value in every cell of the
-globe, has something else over the sea, usually 0 (ADR 0059).
+globe, has something else over the sea, usually 0 (ADR 0059). A file without any value is refused,
+and time steps without one, or with infinite ones, are counted (ADR 0069).
 
 >>> ds = xr.Dataset(
 ...     {
@@ -18,8 +19,8 @@ globe, has something else over the sea, usually 0 (ADR 0059).
 ... )
 >>> seen = Watch(ds, "x")
 >>> _ = seen(ds["x"])
->>> seen.summary()  # each band is half of the hemisphere
-Summary(mean=3.0, minimum=1.0, maximum=5.0, weights=('area',), unmasked=None)
+>>> seen.summary().as_dict()  # each band is half of the hemisphere
+{'mean': 3.0, 'minimum': 1.0, 'maximum': 5.0, 'weights': ['area']}
 """
 
 import math
@@ -48,10 +49,36 @@ WHOLE = 0.99  # of the sphere. OpenIFS's native cells cover 0.9999 of it, FESOM'
 
 
 @dataclass(frozen=True)
+class Steps:
+    """``count`` of the ``of`` time steps of a file, and when the ``first`` of them is. A field
+    without time is one step, and ``first`` is None.
+
+    >>> Steps(2, 12, "1990-03-16 12:00").as_dict()
+    {'count': 2, 'of': 12, 'first': '1990-03-16 12:00'}
+    """
+
+    count: int
+    of: int
+    first: str | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"count": self.count, "of": self.of, "first": self.first}
+
+    @classmethod
+    def from_record(cls, given: object) -> Steps | None:
+        """What ``as_dict`` gave; None without it."""
+        if not isinstance(given, Mapping):
+            return None
+        first = given["first"]
+        return cls(int(given["count"]), int(given["of"]), None if first is None else str(first))
+
+
+@dataclass(frozen=True)
 class Summary:
     """``weights`` says what the mean is weighted by (``area``, ``thickness``); empty: every value
     counts the same. ``unmasked``: the part of the globe the output is for, such as ``land``, if
-    there is a value everywhere else too; None if all is well.
+    there is a value everywhere else too; None if all is well. ``empty``: the time steps without
+    a value; ``infinite``: those with an infinite one; None if there are none.
 
     >>> Summary(1.0, 0.0, 2.0, ("area",)).as_dict()
     {'mean': 1.0, 'minimum': 0.0, 'maximum': 2.0, 'weights': ['area']}
@@ -62,6 +89,8 @@ class Summary:
     maximum: float
     weights: tuple[str, ...] = ()
     unmasked: str | None = None
+    empty: Steps | None = None
+    infinite: Steps | None = None
 
     def as_dict(self) -> dict[str, Any]:
         """For the run record. JSON has no infinite numbers, so they are text there."""
@@ -70,14 +99,17 @@ class Summary:
             **{k: v if math.isfinite(v) else str(v) for k, v in numbers.items()},
             "weights": list(self.weights),
             **({"unmasked": self.unmasked} if self.unmasked else {}),
+            **({"empty_steps": self.empty.as_dict()} if self.empty else {}),
+            **({"infinite_steps": self.infinite.as_dict()} if self.infinite else {}),
         }
 
     @classmethod
     def from_record(cls, given: object) -> Summary | None:
         """What ``as_dict`` gave; None for a record without it (an older one).
 
-        >>> Summary.from_record({"mean": 1, "minimum": 0, "maximum": 2, "weights": []})
-        Summary(mean=1.0, minimum=0.0, maximum=2.0, weights=(), unmasked=None)
+        >>> old = {"mean": 1, "minimum": 0, "maximum": 2, "weights": []}
+        >>> Summary.from_record(old) == Summary(1.0, 0.0, 2.0)
+        True
         >>> Summary.from_record(None) is None
         True
         """
@@ -86,7 +118,13 @@ class Summary:
         try:
             numbers = (float(given[k]) for k in ("mean", "minimum", "maximum"))
             weights = tuple(map(str, given["weights"]))
-            return cls(*numbers, weights=weights, unmasked=given.get("unmasked"))
+            return cls(
+                *numbers,
+                weights=weights,
+                unmasked=given.get("unmasked"),
+                empty=Steps.from_record(given.get("empty_steps")),
+                infinite=Steps.from_record(given.get("infinite_steps")),
+            )
         except KeyError, TypeError, ValueError:
             return None
 
@@ -101,7 +139,12 @@ class Watch:
         part = only_where(ds[name].attrs.get("cell_methods", ""))
         self._part = part if part and _whole_globe(ds, ds[name]) else None
         self._missing: set[tuple[int, ...]] = set()  # the chunks with a missing value
-        # by the chunk's place, so one computed twice counts once
+        dim = ds[name].dims[0] if ds[name].dims else None
+        # CMIP has time first. Without it, the whole field is one step
+        self._time = ds[dim] if dim in ds.coords and _is_time(ds[dim]) else None
+        # by the chunk's place, so one computed twice counts once. The flags: for each of its
+        # steps, whether it has a value and whether it has an infinite one
+        self._flags: dict[tuple[int, ...], np.ndarray] = {}
         self._parts: dict[tuple[int, ...], list[tuple[float, float, float, float]]] = {}
 
     def __call__(self, var: xr.DataArray) -> xr.DataArray:
@@ -117,10 +160,38 @@ class Watch:
         # one step at a time: a chunk can have gigabytes, and float64 copies of it twice as many
         steps = zip(values, size, strict=True) if values.ndim > 1 else [(values, size)]
         at = tuple(start for start, _ in place)
-        self._parts[at] = [part for step in steps if (part := _part(*step)) is not None]
+        found = [_part(*step) for step in steps]
+        self._parts[at] = [part for part in found if part is not None]
+        if values.ndim == 1 and self._time is not None:  # one number for each step
+            self._flags[at] = np.stack([~np.isnan(values), np.isinf(values)])
+        else:
+            infinite = [p is not None and (math.isinf(p[2]) or math.isinf(p[3])) for p in found]
+            self._flags[at] = np.array([[p is not None for p in found], infinite])
         if self._part and np.isnan(values).any():
             self._missing.add(at)
         return values
+
+    def problems(self) -> list[str]:
+        """Why the file must not stay, for ``write``: there is no value in it."""
+        return [] if any(self._parts.values()) else ["values: every value is missing"]
+
+    def _steps(self) -> tuple[Steps | None, Steps | None]:
+        """The time steps without a value, and those with an infinite one. A step can be in
+        several chunks: it has no value only if none of them has one."""
+        seen = np.zeros((2, 1 if self._time is None else self._time.size), dtype=bool)
+        for at, flags in self._flags.items():
+            if self._time is None:
+                seen[:, 0] |= flags.any(axis=1)
+            else:
+                seen[:, at[0] : at[0] + flags.shape[1]] |= flags
+        there, infinite = seen
+        return self._count(~there), self._count(infinite)
+
+    def _count(self, which: np.ndarray) -> Steps | None:
+        if not which.any():
+            return None
+        first = None if self._time is None else _date(self._time[int(which.argmax())])
+        return Steps(int(which.sum()), which.size, first)
 
     def summary(self) -> Summary | None:
         """What was seen; None if every value was missing."""
@@ -130,7 +201,19 @@ class Watch:
         with np.errstate(invalid="ignore"):
             mean = float(np.sum([p[0] for p in parts]) / total)
         low, high = min(p[2] for p in parts), max(p[3] for p in parts)
-        return Summary(mean, low, high, self._by, None if self._missing else self._part)
+        unmasked = None if self._missing else self._part
+        return Summary(mean, low, high, self._by, unmasked, *self._steps())
+
+
+def _is_time(coord: xr.DataArray) -> bool:
+    return coord.attrs.get("standard_name") == "time" or coord.attrs.get("axis") == "T"
+
+
+def _date(time: xr.DataArray) -> str:
+    """One time, to the minute. A file's times can be dates or still numbers."""
+    if " since " in str(time.attrs.get("units", "")):
+        time = xr.decode_cf(time.to_dataset(name="t", promote_attrs=False))["t"]
+    return time.dt.strftime("%Y-%m-%d %H:%M").item()
 
 
 def only_where(cell_methods: str) -> str | None:

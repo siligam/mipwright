@@ -46,7 +46,7 @@ from mipwright.stages import (
     read_inputs,
     start_assumption,
 )
-from mipwright.summary import Summary, Watch
+from mipwright.summary import Steps, Summary, Watch
 from mipwright.units import to_cf
 from mipwright.workers import (
     CHUNKS_IN_MEMORY,
@@ -560,6 +560,7 @@ def _write_one(runfile: RunFile, found: Plugins, ready: Prepared, target: Path) 
         version=runfile.version,
         tracking_id=tracking_id,
         watch=watch,
+        refuse=watch.problems,
     )
     record["output"] = str(written)
     record["tracking_id"] = tracking_id
@@ -601,7 +602,7 @@ def report(outcomes: Sequence[Outcome]) -> str:
     ]
     lines += _values_table(outcomes)
     for o in outcomes:
-        if warnings := (*o.warnings, *_unmasked(o)):
+        if warnings := (*o.warnings, *_unmasked(o), *_odd_steps(o)):
             lines += ["", f"{o.branded}:", *(f"warning: {w}" for w in warnings)]
         if o.error is not None:
             lines += ["", f"{o.branded}:", str(o.error)]
@@ -620,6 +621,46 @@ def _unmasked(o: Outcome) -> list[str]:
         "globe has one. If the model writes 0 elsewhere, set those cells to missing"
         for part in parts
     ]
+
+
+def _odd_steps(o: Outcome) -> list[str]:
+    """Time steps without a value, or with infinite ones (ADR 0069)."""
+    seen = [f.summary for f in o.files if f.summary]
+    empty = _said_of_steps([s.empty for s in seen if s.empty], len(o.files), "no value")
+    infinite = _said_of_steps(
+        [s.infinite for s in seen if s.infinite], len(o.files), "infinite values"
+    )
+    return [
+        *(
+            f"{said}. That can be right, such as for sea ice in a month without any; else look "
+            "at the model's output"
+            for said in empty
+        ),
+        *(f"{said}. Look at the model's output and the recipe" for said in infinite),
+    ]
+
+
+def _said_of_steps(found: Sequence[Steps], files: int, what: str) -> list[str]:
+    """One line for all files of an output, or none.
+
+    >>> _said_of_steps([Steps(2, 12, "1990-03-16 12:00")], 1, "no value")
+    ['2 of 12 time steps have no value, the first is 1990-03-16 12:00']
+    >>> _said_of_steps([Steps(1, 12, "1990-03-16 12:00")], 5, "infinite values")
+    ['1 time step in 1 of 5 files has infinite values, the first is 1990-03-16 12:00']
+    >>> _said_of_steps([Steps(1, 1)], 1, "infinite values")
+    ['the field has infinite values']
+    """
+    if not found:
+        return []
+    first = found[0].first
+    if first is None:
+        return [f"the field has {what}"]
+    count = sum(steps.count for steps in found)
+    if files == 1:
+        steps = f"{count} of {found[0].of} time steps"
+    else:
+        steps = f"{count} time step{'s' if count > 1 else ''} in {len(found)} of {files} files"
+    return [f"{steps} {'have' if count > 1 else 'has'} {what}, the first is {first}"]
 
 
 def _verdict(o: Outcome) -> str:
