@@ -29,6 +29,24 @@ branding) can also be for `nh`, `sh`, `ata` or `grl`, if the model wrote that nu
 ([`one_number_for`](model-description.md#variables)). Outputs can be `1hr`,
 `3hr`, `6hr`, `day`, `mon`, `yr` or `fx` (fixed).
 
+### One output on several grids
+
+Some outputs exist once for each grid, such as the area of the cells. Then the name of the grid in the
+[model description](model-description.md#grids) follows the branded name, after an `@`:
+
+```yaml title="recipes.yaml"
+ocean.areacello.ti-u-hxy-u.fx.glb: cell_area
+ocean.areacello.ti-u-hxy-u.fx.glb@triangles: triangle_area
+```
+
+The name after `@` doesn't choose the grid, because the inputs do. It says which one it is, and mipwright refuses the
+recipe if the inputs are on another. One of the recipes can stay without it. Two recipes for grids with the same
+`label` are refused, as they would write the same file.
+
+Everything that takes an output's name takes the whole of it: `select`, `--only`, `status`. The `@` isn't in the
+written files or their names, where the grid label tells them apart
+([ADR 0063](../adr/0063-one-output-on-several-grids.md)).
+
 ## The language
 
 | Piece | Written | Rule |

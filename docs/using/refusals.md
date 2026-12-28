@@ -77,6 +77,19 @@ Take the variable for the right region. If the message says `a field; no operati
 the model has to write that number itself: `global_mean` is only for the globe
 ([ADR 0052](../adr/0052-numbers-the-model-has-made.md)).
 
+### An output's name that says another grid
+
+The name after the `@` of an [output on several grids](../reference/recipes.md#one-output-on-several-grids) has to be the
+grid that the recipe's inputs are on:
+
+```text
+  recipe   failed
+    [recipe] ocean.areacello.ti-u-hxy-u.fx.glb@nodes: its inputs are on grid 'faces', but its name says 'nodes'
+```
+
+Correct the name or the recipe. If two recipes would write the same file, because their grids have the same label, the
+message is `another recipe would write the same file`, and it names the other one.
+
 ### Inputs that need two readers
 
 A stream can have a reader of its own, but one output is read by one reader:

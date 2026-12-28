@@ -303,7 +303,7 @@ def _columns(rows: Mapping[tuple[str, ...], Mapping[str, int]], states: Sequence
 def _group(branded: str) -> tuple[str, str]:
     """The realm and the frequency in a branded name, which may be one CMIP doesn't have."""
     try:
-        name = mip.active().parse(branded)
+        name = mip.parse(branded)
     except MipwrightError:
         return branded.split(".")[0], "?"
     return name.group, name.frequency

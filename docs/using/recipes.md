@@ -17,6 +17,10 @@ attributes or file name. Those come from the CMIP7 tables, through the branded n
 the same: `ocnBgchem.intpbn.tavg-u-hxy-sea.mon.30S-90S` is cut to south of 30°S because its name
 ends in `30S-90S`, while its recipe, `NNAn + NNAd`, is the same as it would be for the globe.
 
+An output can exist on several of the model's grids, as the area of the cells does. Then the name of the grid
+follows its branded name: `ocean.areacello.ti-u-hxy-u.fx.glb@triangles`
+([Recipes](../reference/recipes.md#one-output-on-several-grids)).
+
 This page is about the language. If you have an output and wonder what its recipe could be, start with
 [From an output to its recipe](new-recipe.md).
 

@@ -160,16 +160,49 @@ def needs(
     recipes: Mapping[str, str], model: ModelDescription, found: Plugins, branded: str
 ) -> Needs:
     """Stage recipe: parse the output's recipe, choose the stream each variable is read from
-    (by the output's frequency, the fourth part of its branded name; ADR 0020), find its grid
-    and the plugins it needs. The same for the fields in the formula of its levels (ADR 0056)."""
+    (by the output's frequency, the fourth part of its branded name; ADR 0020), find its grid, which
+    has to be the one its name says if it says one (ADR 0063), and the plugins it needs. The same
+    for the fields in the formula of its levels (ADR 0056)."""
     need = _own_needs(recipes, model, found, branded)
+    _check_grid_name(recipes, model, found, need)
     return replace(need, terms=_term_needs(need, model, found))
+
+
+def _check_grid_name(
+    recipes: Mapping[str, str], model: ModelDescription, found: Plugins, need: Needs
+) -> None:
+    """The grid named behind the output's ``@`` is the one its inputs are on, and no other recipe
+    writes the same output on a grid of the same label: the two files would have one name."""
+    name, said = mip.split(need.branded)
+    grid = need.grid
+    if said is not None and said != grid.name:
+        raise MipwrightError(
+            "recipe",
+            f"{need.branded}: its inputs are on grid {grid.name!r}, but its name says {said!r}",
+        )
+    same = []
+    for other in sorted(recipes):
+        if other == need.branded or mip.split(other)[0] != name:
+            continue
+        try:
+            on = _own_needs(recipes, model, found, other).grid
+        except MipwrightError:  # its own needs say what is wrong with it
+            continue
+        if on.label == grid.label or mip.parse(name).one_number:
+            same.append(f"{other}: on grid {on.name}, label {on.label}")
+    if same:
+        raise MipwrightError(
+            "recipe",
+            f"{need.branded}: on grid {grid.name}, label {grid.label}, and another recipe would "
+            "write the same file",
+            tuple(same),
+        )
 
 
 def _frequency(branded: str) -> str | None:
     """The output's frequency; None for a name the spec stage will refuse."""
     try:
-        return mip.active().parse(branded).frequency
+        return mip.parse(branded).frequency
     except MipwrightError:
         return None
 
@@ -282,7 +315,7 @@ def _check_region(branded: str, variables: Sequence[ModelVariable], fields: Sequ
     number for a region other than the globe needs such inputs, because no operation makes it from
     a field yet (ADR 0052)."""
     try:
-        name = mip.active().parse(branded)
+        name = mip.parse(branded)
     except MipwrightError:  # the spec stage says what is wrong with it
         return
     wanted = name.region

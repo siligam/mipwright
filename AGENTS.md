@@ -18,6 +18,7 @@ part of an earlier one (`time_mean`: 8, then 17), so where two differ, the later
 | Finishing: the fixed sequence and the variable checks | `src/mipwright/finish.py` | `tests/test_finish.py` |
 | Time methods: how an input was sampled, against the output's `cell_methods` (ADR 0015) | `src/mipwright/timemethod.py` | `tests/test_timemethod.py` |
 | Masks: a land mask from a variable of the model, applied after reading (ADR 0060) | `src/mipwright/stages.py`, `src/mipwright/model/` | `tests/test_masks.py`, `examples/awiesm3/tests/test_land_mask.py` |
+| One output on several grids: the grid's name after `@` (ADR 0063) | `src/mipwright/mip.py`, `src/mipwright/stages.py` | `tests/test_output_grids.py` |
 | Regions: the cut to a latitude band (ADR 0021) | `src/mipwright/region.py` | `tests/test_region.py` |
 | Axis kinds (claims, finishing and checks per kind; built-ins registered in pyproject) | `src/mipwright/kinds/` | `tests/test_kinds.py`, `tests/test_formula_levels.py` |
 | Plugins (entry point groups) | `src/mipwright/plugins.py` | `tests/test_plugins.py` |

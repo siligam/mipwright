@@ -63,7 +63,7 @@ levels, `vtable_L91`. Without it, outputs on such a grid are refused.
 **`output`** says where to write. `root` is the top directory. `version` is the version
 directory of the CMIP7 layout (`v20261221`), and defaults to today's date.
 
-**`select`** (optional) lists the outputs to write, by branded name. Without it, every recipe in
+**`select`** (optional) lists the outputs to write, by the names they have in the recipes file. Without it, every recipe in
 the recipes file is selected. `--only` on the command line overrides it for one call.
 
 **`cmip`** (optional) names the versions of the CMOR tables and of the CMIP7 vocabulary:
