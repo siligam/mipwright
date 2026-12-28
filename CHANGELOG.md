@@ -10,13 +10,15 @@ After any update, `mipwright status` and `mipwright run --missing` call the file
 out of date, because another version made them. Finish a set of outputs with the version you started
 it with, or write a new `output.version`.
 
-## Unreleased
+## 0.7.0 (2026-12-28)
 
 What you may have to change:
 
-- For AWI-ESM3: `ocean.tauuo` and `ocean.tauvo` are new, and need the mesh a second time in the run file, as
-  `core3_triangles` in [`input.grids`](https://siligam.github.io/mipwright/reference/run-file/#input). Without it only
-  these outputs are refused.
+- For AWI-ESM3: some new outputs need a line in the run file, in
+  [`input.grids`](https://siligam.github.io/mipwright/reference/run-file/#input). Without it only these outputs are refused.
+    - `core3_triangles`, the FESOM mesh a second time: `ocean.tauuo`, `ocean.tauvo` and the area of the triangles.
+    - `oifs_regular_cells`, any OpenIFS file on the regular grid: `atmos.areacella` on that grid.
+    - `lpj_guess`, any OpenIFS file on the native grid, which the outputs of LPJ-GUESS need already: `atmos.areacella`.
 - If your code imports `mipwright.spec.tables`, `mipwright.spec.vocab`, or `Identity` from `mipwright.write`: they are in
   `mipwright.mips.cmip7` and `mipwright.mip` now. They were never on the
   [Python page](https://siligam.github.io/mipwright/reference/python/), so most plugins have nothing to do.
@@ -34,7 +36,7 @@ What is new:
 - Where CMIP7 leaves the cells to the model, as for the velocity of sea ice, a file has no `cell_measures` now. Before, it
   had the placeholder `--MODEL`.
 - For AWI-ESM3, the area of the cells on every grid that has outputs: `areacella` on OpenIFS's native and regular grids,
-  and `areacello` on the triangles of FESOM's mesh too. The regular one needs `oifs_regular_cells` in `input.grids`.
+  and `areacello` on the triangles of FESOM's mesh too.
 - For AWI-ESM3, the stress on the ocean (`tauuo`, `tauvo`), monthly and every 3 hours, on the triangles of FESOM's mesh.
 - All that CMIP7 decides, such as names, tables, vocabulary, attributes and paths, is in one place, the MIP profile, so that
   a later CMIP era doesn't touch the rest. The files stay the same. The run record says `"era": "cmip7"`, and a run file can
