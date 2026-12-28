@@ -1086,21 +1086,24 @@ def test_monthly_ocean_from_daily_values(tmp_path):
             np.testing.assert_allclose(ds[name].values[1], want, rtol=1e-6, err_msg=name)
 
 
-def test_vertical_velocity_from_the_edges_of_the_layers(tmp_path):
+@pytest.mark.parametrize(("frequency", "steps"), [("mon", 12), ("day", 365)])
+def test_vertical_velocity_from_the_edges_of_the_layers(tmp_path, frequency, steps):
     """One column per node: 0, 1, 4, 9, 16 from the surface down. Node 1 ends at the third edge, so
     it has two layers."""
     mesh = mesh_diag(tmp_path / "core3")
-    value = np.tile(np.arange(5.0) ** 2, (12, 6, 1))
+    value = np.tile(np.arange(5.0) ** 2, (steps, 6, 1))
     value[:, 1, 3:] = np.nan
-    write_fesom(tmp_path / "outdata", "w_sea", FESOM_UNITS["w_sea"], value=value)
-    wo = "ocean.wo.tavg-ol-hxy-sea.mon.glb"
+    name = f"w_sea@fesom_{frequency}"
+    write_fesom(tmp_path / "outdata", name, FESOM_UNITS["w_sea"], value=value)
+    wo = f"ocean.wo.tavg-ol-hxy-sea.{frequency}.glb"
     one_year = {"directory": "outdata", "years": [1850, 1850], "grids": {"core3": str(mesh)}}
     (outcome,) = run(RunFile.load(runfile(tmp_path, input=one_year, select=[wo])))
     assert outcome.error is None
     with xr.open_dataset(outcome.path) as ds:
         column = ds["wo"].transpose("time", "i", "lev").values
         np.testing.assert_allclose(column[0, 0], [0.5, 2.5, 6.5, 12.5])
-        np.testing.assert_allclose(column[11, 1], [0.5, 2.5, np.nan, np.nan])
+        np.testing.assert_allclose(column[-1, 1], [0.5, 2.5, np.nan, np.nan])
+        assert len(column) == steps
         assert ds["lev"].values.tolist() == [2.5, 7.5, 15.0, 25.0]
         assert ds["lev_bnds"].values.tolist() == [[0, 5], [5, 10], [10, 20], [20, 30]]
 

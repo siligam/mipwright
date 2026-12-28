@@ -19,6 +19,10 @@ What you may have to change:
   tests, it can refuse them too: [the plugin guide](https://siligam.github.io/mipwright/plugin/package/#the-two-functions)
   shows how.
 
+What is new:
+
+- For AWI-ESM3, the vertical velocity of the ocean (`wo`) also as daily means.
+
 ## 0.7.0 (2026-12-28)
 
 What you may have to change:

@@ -649,7 +649,7 @@ def write_fesom(directory, name, units, *, per_ring=3, **kwargs):
     if v.grid == "core3_triangles":
         kwargs.setdefault("nodes", 20)
     kwargs.setdefault("surface", surface)
-    kwargs.setdefault("edges", name in ON_EDGES)
+    kwargs.setdefault("edges", name.partition("@")[0] in ON_EDGES)
     levels = v.level_kind is not None and not surface
     ds = fesom(v.in_file, units, levels=levels, **kwargs)
     if v.one_number_for:  # only time and its bounds (headers read on Levante, 2026-12-26)

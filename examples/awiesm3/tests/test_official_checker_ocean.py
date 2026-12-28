@@ -46,10 +46,11 @@ def checked_recom(tmp_path_factory) -> dict[str, dict[str, list[str]]]:
     base = tmp_path_factory.mktemp("checker-recom")
     model = awiesm3.model()
     for name, variable in sorted(model.readable().items()):
+        source = name.partition("@")[0]
         daily_levels = variable.stream == "fesom_day" and variable.level_kind is not None
         correction = variable.units_correction
-        if variable.grid == "core3" and (correction or name in FESOM_UNITS) and not daily_levels:
-            units = correction.found if correction else FESOM_UNITS[name]
+        if variable.grid == "core3" and (correction or source in FESOM_UNITS) and not daily_levels:
+            units = correction.found if correction else FESOM_UNITS[source]
             write_fesom(
                 base / "outdata",
                 name,
