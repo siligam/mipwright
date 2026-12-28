@@ -156,7 +156,6 @@ Attributes:
     units:          W m-2
     cell_methods:   area: time: mean
     cell_measures:  area: areacella
-    positive:       up
 ```
 
 Each step gives a normal `xarray.Dataset`, so you can select, calculate and plot as always. Values are computed when you

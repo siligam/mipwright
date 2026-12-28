@@ -18,6 +18,9 @@ What you may have to change:
   last one was used and nothing said so. Delete the one you don't want. If your model package has a `recipes()` for its
   tests, it can refuse them too: [the plugin guide](https://siligam.github.io/mipwright/plugin/package/#the-two-functions)
   shows how.
+- Fluxes no longer have the attribute `positive` in the file. CF has it for vertical coordinates only, and CMOR doesn't
+  write it for CMIP7 either. The values are the same, so you don't have to write files again for this. `explain` and
+  `run` still show the direction.
 
 What is new:
 
