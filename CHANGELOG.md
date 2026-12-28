@@ -23,6 +23,9 @@ What you may have to change:
   `run` still show the direction.
 - Coordinates and their bounds are checked against the data type in CMIP's table, nearly always `double`. What mipwright
   writes has it already. Only an axis kind of your own can fail this: let it write float64.
+- For AWI-ESM3, files of different years that don't agree are refused: other units, time method, cells, corners or
+  levels in one of them. Before, those of the first file were used for all years and nothing said so. If you have a
+  reader of your own, `same_in_every_file` from `mipwright.model` does the same for it.
 
 What is new:
 

@@ -47,7 +47,7 @@ import yaml
 
 from mipwright import canonical, region, timemethod, yamltext
 from mipwright.errors import MipwrightError
-from mipwright.units import Correction, parse, seconds
+from mipwright.units import Correction, parse, same, seconds
 
 LAYOUTS = ("regular", "unstructured")
 FREQUENCIES = ("1hr", "3hr", "6hr", "day", "mon", "yr")
@@ -729,6 +729,87 @@ def year_files(variable: ModelVariable, directory: Path, year: int) -> list[Path
             f"{variable.name}: files {variable.files!r} has {{{err.args[0] if err.args else ''}}}"
             "; only {year} is filled in, unless the reader finds its own files (FileFinder)",
         ) from err
+
+
+def same_in_every_file(
+    name: str, found: Sequence[tuple[Path, xr.Dataset]], *, corners: bool = True
+) -> None:
+    """Refuse the pieces of one variable, a canonical dataset from each file, if they can't be
+    joined over time: xarray takes attributes, cells and corners from the first piece and doesn't
+    look at the others. All must have
+
+    - the same units (however spelled) and the same ``time_method``;
+    - time bounds, or none of them;
+    - the same cells and levels, number for number, and the same corners. ``corners=False``
+      leaves the corners out, for a reader that puts those of a mesh in their place.
+
+    The values aren't read. Every difference is listed, with the files.
+
+    >>> def file(name, units):
+    ...     return Path(name), xr.Dataset({"2t": ("time", [280.0], {"units": units})})
+    >>> same_in_every_file("2t", [file("1850.nc", "K"), file("1851.nc", "kelvin")])
+    >>> same_in_every_file("2t", [file("1850.nc", "K"), file("1851.nc", "degC")])
+    Traceback (most recent call last):
+    ...
+    mipwright.errors.MipwrightError: [model] 2t: its files don't agree
+      - units: K in 1850.nc; degC in 1851.nc
+    """
+    paths = [path for path, _ in found]
+    pieces = [ds for _, ds in found]
+
+    def differ(what: str, said: Sequence[str]) -> list[str]:
+        groups: dict[str, list[Path]] = {}
+        for path, text in zip(paths, said, strict=True):
+            groups.setdefault(text, []).append(path)
+        if len(groups) < 2:
+            return []
+        return [f"{what}: " + "; ".join(f"{t} in {_files(p)}" for t, p in groups.items())]
+
+    problems = differ("units", _one_spelling(name, [ds[name].attrs.get("units") for ds in pieces]))
+    methods = [ds[name].attrs.get(timemethod.ATTR) or "none" for ds in pieces]
+    problems += differ(timemethod.ATTR, methods)
+    coordinates = [canonical.LAT, canonical.LON, canonical.LEVEL]
+    for n in (canonical.TIME_BOUNDS, *coordinates, *(canonical.VERTICES if corners else ())):
+        there = [n in ds.variables for ds in pieces]
+        if not all(there):
+            problems += differ(n, ["there" if t else "missing" for t in there])
+        elif n == canonical.TIME_BOUNDS:
+            continue  # each file has its own times
+        elif sizes := differ(n, [" x ".join(map(str, ds[n].shape)) for ds in pieces]):
+            problems += sizes
+        else:
+            first = pieces[0][n].variable
+            others = [
+                path
+                for path, ds in zip(paths[1:], pieces[1:], strict=True)
+                if not first.equals(ds[n].variable)
+            ]
+            if others:
+                problems.append(f"{n}: other values in {_files(others)} than in {paths[0].name}")
+    if problems:
+        raise MipwrightError("model", f"{name}: its files don't agree", tuple(problems))
+
+
+def _one_spelling(name: str, units: Sequence[str | None]) -> list[str]:
+    """Each of ``units`` as the first one that means the same is spelled."""
+    seen: dict[str, Any] = {}
+    out = []
+    for text in units:
+        if text is None:
+            out.append("none")
+            continue
+        if text not in seen:
+            unit = parse(text, layer="model", what=name)
+            text = next((t for t, u in seen.items() if same(u, unit)), text)
+            seen.setdefault(text, unit)
+        out.append(text)
+    return out
+
+
+def _files(paths: Sequence[Path]) -> str:
+    """The first file's name, and how many more there are."""
+    more = len(paths) - 1
+    return paths[0].name + (f" and {more} more" if more else "")
 
 
 def _correction(data: Any, where: str, problems: list[str]) -> Correction | None:
