@@ -43,9 +43,19 @@ the mean as a number to look at, not for a budget. If the output has no cell are
 says so.
 
 The numbers are in the [record](records.md) too, as `values`. An output where every value is missing
-has no line in the table, and `null` in its record.
+[fails](refusals.md#a-file-without-any-value).
 
-One mistake `run` can see by itself. Some outputs are for a part of the globe only: `cell_methods` says
+`run` also warns if single time steps have no value, or an infinite one:
+
+```text
+atmos.tas.tavg-h2m-hxy-u.mon.glb:
+warning: 1 of 12 time steps has no value, the first is 1850-02-15 00:00. That can be right, such as for sea ice in a month without any; else look at the model's output
+```
+
+An infinite value is nearly always a mistake: a division by zero in the recipe or the model, or a number too large for
+the file.
+
+There is one more mistake `run` can see by itself. Some outputs are for a part of the globe only: `cell_methods` says
 `area: mean where land`. If the grid covers the whole globe and no value is missing, there is something else over the
 sea, usually 0:
 

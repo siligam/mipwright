@@ -450,6 +450,58 @@ def test_an_output_for_land_with_values_everywhere_gets_a_warning(tmp_path):
     assert again.kept and said in report([again])
 
 
+def damaged(tmp_path, change):
+    """Two outputs, the input of the first changed by ``change``."""
+    outdata(tmp_path)
+    for file in (tmp_path / "outdata").rglob("*2t*1850*.nc"):
+        with xr.open_dataset(file, decode_times=False) as ds:
+            ds = ds.load()
+        change(ds["2t"])
+        ds.to_netcdf(file)
+    path = runfile(
+        tmp_path, select=[TAS, RSUT], input={"directory": "outdata", "years": [1850, 1850]}
+    )
+    return RunFile.load(path)
+
+
+@pytest.mark.parametrize("jobs", [1, 2])
+def test_an_output_without_a_value_fails_and_leaves_nothing(tmp_path, jobs):
+    def nothing(var):
+        var[:] = np.nan
+
+    tas, rsut = run(damaged(tmp_path, nothing), jobs=jobs)
+    assert tas.error is not None and "every value is missing" in str(tas.error)
+    assert rsut.error is None
+    files = [p for p in (tmp_path / "cmorized").rglob("*") if p.is_file() and "tas_" in p.name]
+    assert files == []  # no output, no temporary file, no record
+
+
+def test_a_step_without_a_value_gets_a_warning(tmp_path):
+    def one_empty(var):
+        var[1] = np.nan
+
+    rf = damaged(tmp_path, one_empty)
+    [first, _] = run(rf)
+    assert first.error is None and first.summary is not None and first.summary.empty is not None
+    said = f"{TAS}:\nwarning: 1 of 12 time steps has no value, the first is 1850-02-"
+    assert said in report([first])
+    [again, _] = run(rf, missing=True)  # from its record
+    assert again.kept and said in report([again])
+
+
+def test_an_old_file_without_a_value_is_not_kept(tmp_path):
+    outdata(tmp_path)
+    rf = RunFile.load(runfile(tmp_path, select=[TAS]))
+    [first] = run(rf)
+    assert first.path is not None
+    file = tmp_path / "cmorized" / "records" / "v20261220" / f"{first.path.stem}.json"
+    file.write_text(json.dumps({**json.loads(file.read_text()), "values": None}))
+    [now] = status(rf).outputs
+    assert now.state == "out of date" and "every value in the file is missing" in " ".join(now.why)
+    [again] = run(rf, missing=True)
+    assert "every value in the file is missing" in str(again.error)
+
+
 def test_a_file_from_before_the_numbers_is_kept(tmp_path):
     outdata(tmp_path)
     rf = RunFile.load(runfile(tmp_path, select=[TAS]))

@@ -26,10 +26,14 @@ What you may have to change:
 - For AWI-ESM3, files of different years that don't agree are refused: other units, time method, cells, corners or
   levels in one of them. Before, those of the first file were used for all years and nothing said so. If you have a
   reader of your own, `same_in_every_file` from `mipwright.model` does the same for it.
+- An output without a single value fails now. Before, `run` said `ok`. `run --missing` doesn't keep such a file from an
+  earlier run either: find out why it is empty, and remove it.
 
 What is new:
 
 - For AWI-ESM3, the vertical velocity of the ocean (`wo`) also as daily means.
+- `mipwright run` [warns](https://siligam.github.io/mipwright/using/running/#look-at-the-values) if a time step has no
+  value, or an infinite one, and says which is the first.
 
 ## 0.7.0 (2026-12-28)
 

@@ -204,6 +204,8 @@ def keep(
         problems = changed_since(then, record)
         if "input_files" not in old:
             problems.append("input_files: not in the old record")
+        if "values" in old and old["values"] is None:  # before ADR 0069 such a file was written
+            problems.append("values: every value in the file is missing")
     except (OSError, ValueError, KeyError, TypeError) as err:
         raise MipwrightError(
             "edge",

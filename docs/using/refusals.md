@@ -608,3 +608,14 @@ A written file that fails its checks on disk is removed, and the error lists eve
 
 The model's values are read while the output is written, and netCDF gives the same error for a
 full disk and for a damaged input file. Look at the free space and your quota first.
+
+### A file without any value
+
+```text
+[edge] tas_tavg-h2m-hxy-u_mon_glb_g271_AWI-ESM3-5-2-cc-LR_esm-hist_r1i1p1f1_185001-185112.nc: the written file fails its checks
+  - values: every value is missing
+```
+
+Look at the input first: does the model's file have values for these years? If it does, the recipe or a mask removes all of
+them. In an output of several files each of them needs a value. `diagnose` reads no values, so it can't find this
+([ADR 0069](../adr/0069-an-output-has-values.md)).

@@ -8,11 +8,13 @@ import dask
 import numpy as np
 import pytest
 import xarray as xr
-from helpers import LEVELS_HPA
+from helpers import LEVELS_HPA, canonical_data
 from test_write import GRID, KINDS, finished, ident
 
+from mipwright.errors import MipwrightError
+from mipwright.finish import finish
 from mipwright.kinds.unstructured_xy import mesh
-from mipwright.summary import Summary, Watch, polygon_area, weights
+from mipwright.summary import Steps, Summary, Watch, polygon_area, weights
 from mipwright.write import write
 
 RSUT = "atmos.rsut.tavg-u-hxy-u.mon.glb"
@@ -94,7 +96,85 @@ def test_a_step_with_nothing_and_a_file_with_nothing():
     values = np.full((2, 4, 2), np.nan)
     assert seen(bands(values)) is None
     values[1] = 3
-    assert_summary(seen(bands(values)), 3.0, 3.0, 3.0, ("area",))
+    found = seen(bands(values))
+    assert_summary(found, 3.0, 3.0, 3.0, ("area",))
+
+
+def dated(values):
+    """``bands`` with a day for each step, as dates."""
+    ds = bands(values)
+    days = np.arange(ds.sizes["time"]) * np.timedelta64(1, "D") + np.datetime64("1990-03-16T12:00")
+    return ds.assign_coords(time=("time", days.astype("datetime64[s]"), {"standard_name": "time"}))
+
+
+CHUNKS = [None, {"time": 1}, {"time": 2, "lat": 2}, {"lon": 1}]
+
+
+def in_chunks(ds, chunks):
+    return ds if chunks is None else ds.chunk(chunks)
+
+
+@pytest.mark.parametrize("chunks", CHUNKS)
+def test_time_steps_without_a_value_are_counted(chunks):
+    values = np.ones((5, 4, 2))
+    values[1] = values[3] = np.nan
+    values[2, :2] = np.nan  # some chunks have nothing in this step, but others do
+    found = seen(in_chunks(dated(values), chunks))
+    assert (found.empty, found.infinite) == (Steps(2, 5, "1990-03-17 12:00"), None)
+    assert Summary.from_record(json.loads(json.dumps(found.as_dict()))) == found
+
+
+@pytest.mark.parametrize("chunks", CHUNKS)
+@pytest.mark.parametrize("sign", [1, -1])
+def test_time_steps_with_infinite_values_are_counted(chunks, sign):
+    values = np.ones((5, 4, 2))
+    values[2, 3, 1] = sign * np.inf
+    values[4] = sign * np.inf  # nothing else in this one
+    found = seen(in_chunks(dated(values), chunks))
+    assert (found.empty, found.infinite) == (None, Steps(2, 5, "1990-03-18 12:00"))
+
+
+@pytest.mark.parametrize("chunks", [None, {"time": 2}])
+def test_one_number_for_each_step(chunks):
+    """As for the area of the sea ice of a hemisphere."""
+    ds = dated(np.ones((5, 4, 2))).isel(lat=0, lon=0, drop=True)
+    ds["x"][:] = [1.0, np.nan, 2.0, np.inf, np.nan]
+    found = seen(in_chunks(ds, chunks))
+    assert found.empty == Steps(2, 5, "1990-03-17 12:00")
+    assert found.infinite == Steps(1, 5, "1990-03-19 12:00")
+
+
+def test_the_first_step_has_a_date_when_times_are_numbers():
+    values = np.ones((3, 4, 2))
+    values[1] = np.nan
+    ds = bands(values)
+    units = {"standard_name": "time", "units": "days since 1850-01-01", "calendar": "noleap"}
+    ds = ds.assign_coords(time=("time", [0.5, 59.5, 60.5], units))  # no February 29th
+    assert seen(ds).empty == Steps(1, 3, "1850-03-01 12:00")
+
+
+def test_levels_of_a_field_without_time_are_no_time_steps():
+    """Under the deepest cell a level of the ocean's volumes can have no value."""
+    ds = bands(np.ones((3, 4, 2))).rename(time="lev")
+    ds["x"][2] = np.nan
+    ds = ds.assign_coords(lev=("lev", [5.0, 25.0, 60.0], {"axis": "Z"}))
+    assert (seen(ds).empty, seen(ds).infinite) == (None, None)
+    ds["x"][0, 0, 0] = np.inf
+    assert seen(ds).infinite == Steps(1, 1)
+
+
+@pytest.mark.parametrize("chunks", CHUNKS)
+def test_no_value_at_all_is_a_problem(chunks):
+    ds = in_chunks(dated(np.full((3, 4, 2), np.nan)), chunks)
+    watch = Watch(ds, "x")
+    watch(ds["x"]).compute()
+    assert watch.problems() == ["values: every value is missing"]
+    ds["x"] = in_chunks(dated(np.where(np.arange(24).reshape(3, 4, 2) == 23, 1, np.nan)), chunks)[
+        "x"
+    ]
+    watch = Watch(ds, "x")
+    watch(ds["x"]).compute()  # one value in the whole file is enough
+    assert watch.problems() == []
 
 
 def test_infinite_values_are_shown_and_the_record_stays_json():
@@ -235,3 +315,38 @@ def test_the_input_is_computed_once(tmp_path):
         write(ds, spec, ident(), GRID, KINDS, root=tmp_path, version="v20261223", watch=watch)
     assert len(calls) == 3
     assert watch.summary() is not None
+
+
+@pytest.mark.parametrize("lazy", [False, True])
+def test_a_file_without_a_value_is_not_written(tmp_path, lazy):
+    spec, ds = finished(RSUT)
+    ds[spec.out_name] = ds[spec.out_name].where(False)
+    ds = ds.chunk({"time": 5}) if lazy else ds
+    watch = Watch(ds, spec.out_name)
+    with pytest.raises(MipwrightError, match="every value is missing"):
+        write(
+            ds,
+            spec,
+            ident(),
+            GRID,
+            KINDS,
+            root=tmp_path,
+            version="v20261223",
+            watch=watch,
+            refuse=watch.problems,
+        )
+    assert [p for p in tmp_path.rglob("*") if p.is_file()] == []
+
+
+def test_a_number_too_large_for_the_file_is_infinite(tmp_path):
+    """1e300 fits in the model's float64, not in the file's float32."""
+    spec = finished(RSUT)[0]
+    data = canonical_data(months=12)
+    data["x"] = data["x"].astype("float64")
+    data["x"].attrs = {"units": "W m-2"}
+    data["x"][2, 0, 0] = 1e300
+    with np.errstate(over="ignore"):
+        ds = finish(data, spec, KINDS).dataset
+        found = seen(ds, spec.out_name)
+    assert found.infinite is not None and (found.infinite.count, found.infinite.of) == (1, 12)
+    assert found.infinite.first is not None and "-03-" in found.infinite.first

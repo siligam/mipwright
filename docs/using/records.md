@@ -90,7 +90,7 @@ What each part answers:
 | `extreme_from_means` | only for a maximum or minimum made from means: why that is right for each input. For `pr`, whose maximum is that of hourly means, also a note if the file has maxima and doesn't say of what ([Time methods](../concepts/time-methods.md#why-so-strict)) |
 | `averaging_order` | only when there is something to say: an operation that is not linear got averages ([below](#averages-in-the-wrong-order)) |
 | `checks` | every check on the written file: `pass`, or `na` where it doesn't apply (no region to cut for `glb`) |
-| `values` | the output's mean, minimum and maximum in `output_units`, and what the mean is weighted by ([more](running.md#look-at-the-values)). `unmasked`, such as `land`, is there only if the output is for land but no value is missing |
+| `values` | the output's mean, minimum and maximum in `output_units`, and what the mean is weighted by ([more](running.md#look-at-the-values)). `unmasked`, such as `land`, is there only if the output is for land but no value is missing. `empty_steps` and `infinite_steps` are there only if a time step has no value or an infinite one: how many, `of` how many, and the date of the first |
 
 A run whose [run file](run-file.md#tables-and-vocabulary-versions) names other tables or another
 vocabulary than the tested ones is marked `tested: false`:
