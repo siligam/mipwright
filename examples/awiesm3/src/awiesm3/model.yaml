@@ -884,6 +884,43 @@ variables:
   nProduct:  # harvested wood; one value a year, the same in its twelve months
     streams: [lpj_mon]
     units: kg m-2
+  # Nitrogen fluxes, in kg of nitrogen. The model's table fNloss isn't used: it also has harvest, land use change,
+  # sowing and the decay of products. The recipe adds up gases and leaching.
+  fNdep:  # deposition, dry and wet
+    streams: [lpj_mon]
+    units: kg m-2 s-1
+  fBNF:  # fixation by living things, from the evapotranspiration of the last five years
+    streams: [lpj_mon]
+    units: kg m-2 s-1
+  fNfert:  # mineral fertiliser and manure
+    streams: [lpj_mon]
+    units: kg m-2 s-1
+  fNnetmin:  # mineralisation less immobilisation, in soil and litter; negative where more is immobilised
+    streams: [lpj_mon]
+    units: kg m-2 s-1
+  # Wood and dead plants of a year reach the litter spread over the next one, and trees that shed their leaves
+  # do so in January, in the south in July. So its seasons are partly the model's bookkeeping.
+  fNVegLitter:
+    streams: [lpj_mon]
+    units: kg m-2 s-1
+  fNleach:  # mineral and organic nitrogen; the model has no rivers, and its table fNLandToOcean is the same
+    streams: [lpj_mon]
+    units: kg m-2 s-1
+  fNgas:  # from soil and fires
+    streams: [lpj_mon]
+    units: kg m-2 s-1
+  fNgasFire:
+    streams: [lpj_mon]
+    units: kg m-2 s-1
+  fNgasNonFire:  # from the soil: NH3, NO, N2O and N2
+    streams: [lpj_mon]
+    units: kg m-2 s-1
+  fN2O:  # from soil and fires
+    streams: [lpj_mon]
+    units: kg m-2 s-1
+  fNOx:  # NO from the soil, NOx from fires
+    streams: [lpj_mon]
+    units: kg m-2 s-1
   rh:
     streams: [lpj_mon]
     units: kg m-2 s-1
