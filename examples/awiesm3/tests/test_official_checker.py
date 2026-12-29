@@ -3,7 +3,7 @@
 mipwright's own checks say a file is right; this asks the checker CMIP7 data is published with.
 The inputs are XIOS-like files on the real grid sizes (192 x 400, g271; 40320 native cells,
 g235), so the grid checks see what they would on real output. The ocean's outputs are in
-``test_official_checker_ocean.py``. Every mandatory finding and
+files of their own (``ocean_checker.py``). Every mandatory finding and
 warning must be in ``KNOWN`` with the reason it isn't fixed; an entry no file triggers any more
 must go. Informational findings are not tracked.
 """
