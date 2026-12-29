@@ -10,7 +10,7 @@ After any update, `mipwright status` and `mipwright run --missing` call the file
 out of date, because another version made them. Finish a set of outputs with the version you started
 it with, or write a new `output.version`.
 
-## Unreleased
+## 0.8.0 (2026-12-29)
 
 What you may have to change:
 
@@ -62,6 +62,8 @@ What is new:
   [A mask that changes in time](https://siligam.github.io/mipwright/plugin/model/#a-mask-that-changes-in-time).
 - `weighted_time_mean` takes a field that is missing outside such a mask, if its weight is 0 there. The mask is made from each
   day's snow, also for a monthly output. For AWI-ESM3 it makes the monthly temperature of the snow on land (`tsn`), weighted by its mass.
+  Both `tsn` and the daily `ts` over land are made from OpenIFS's temperature of the snow layer. Whether that is the right
+  field for both is an open question to the model's developers, so these two recipes may change.
 - For AWI-ESM3, 27 more outputs of the sea ice. Daily: thickness, velocity, temperature at the surface, the snow on it, and
   the fraction on the atmosphere's grid. Monthly: this fraction, the thickness, velocity and temperature, all three weighted
   by the ice of each day, the depth of the snow where there is some, the volume and the mass of the ice, the mass of the snow, and what changes them: freezing and
