@@ -298,6 +298,33 @@ ocean.tauvo.tavg-u-hxy-sea.3hr.glb: ty_sur
 # Sea ice from FESOM: a fraction (a_ice) to percent.
 seaIce.siconc.tavg-u-hxy-u.day.glb: a_ice
 seaIce.siconc.tavg-u-hxy-u.mon.glb: time_mean(a_ice)
+seaIce.siconca.tavg-u-hxy-u.day.glb: ci  # the same on the atmosphere's grid
+seaIce.siconca.tavg-u-hxy-u.mon.glb: ci
+# Per area of the ice, daily: missing where there is none. Their monthly means would have to be weighted by
+# the ice of each day, which no operation does yet, so they are left out.
+seaIce.sithick.tavg-u-hxy-si.day.glb: h_ice
+seaIce.siu.tavg-u-hxy-si.day.glb: uice
+seaIce.siv.tavg-u-hxy-si.day.glb: vice
+seaIce.ts.tavg-u-hxy-si.day.glb: ist
+seaIce.snd.tavg-u-hxy-sn.day.glb: h_snow
+# Per area of the cell, so a day without ice counts as 0. FESOM's ice has 910 kg m-3 and its snow 290.
+seaIce.sieqthick.tavg-u-hxy-si.mon.glb: time_mean(m_ice)
+seaIce.simass.tavg-u-hxy-si.mon.glb: scale(time_mean(m_ice), factor=910, units="kg m-3")
+seaIce.snw.tavg-u-hxy-si.mon.glb: scale(time_mean(m_snow), factor=290, units="kg m-3")
+# What changes the ice and the snow on it. sbl, snm and evspsbl are left out: CMIP's text wants a loss
+# below zero, its standard names above.
+seaIce.sidconcth.tavg-u-hxy-sea.mon.glb: sidc_th
+seaIce.sidconcdyn.tavg-u-hxy-sea.mon.glb: sidc_dyn + sidc_cut
+seaIce.sidmassth.tavg-u-hxy-si.mon.glb: sidm_th
+seaIce.sidmassdyn.tavg-u-hxy-si.mon.glb: sidm_dyn + sidm_cut
+seaIce.sidmassgrowthbot.tavg-u-hxy-si.mon.glb: sidm_gbot
+seaIce.sidmassgrowthwat.tavg-u-hxy-si.mon.glb: sidm_gwat
+seaIce.sidmassgrowthsi.tavg-u-hxy-si.mon.glb: sidm_si
+seaIce.sidmassmeltbot.tavg-u-hxy-si.mon.glb: sidm_mbot
+seaIce.sidmassmelttop.tavg-u-hxy-si.mon.glb: sidm_mtop
+seaIce.sisndmassdyn.tavg-u-hxy-si.mon.glb: sisn_dyn + sisn_cut
+seaIce.sisndmasssi.tavg-u-hxy-si.mon.glb: sisn_si
+seaIce.prsn.tavg-u-hxy-si.mon.glb: sisn_snf
 # One number for the ocean or a hemisphere, as FESOM calculates it (ADR 0052).
 ocean.thetao.tavg-u-hm-sea.mon.glb: thetaoga
 ocean.so.tavg-u-hm-sea.mon.glb: soga

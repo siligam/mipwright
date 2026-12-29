@@ -71,6 +71,10 @@ CASES = [
     ("ocean.so.tavg-ol-hxy-sea.mon.glb", {"salt": 35}, 35.0),
     ("ocean.thetao.tavg-ol-hxy-sea.mon.glb", {"temp": 4}, 4.0),  # degC, not K
     ("seaIce.siconc.tavg-u-hxy-u.day.glb", {"a_ice": 0.25}, 25.0),
+    ("seaIce.siconca.tavg-u-hxy-u.mon.glb", {"ci": 0.25}, 25.0),
+    ("seaIce.sidconcdyn.tavg-u-hxy-sea.mon.glb", {"sidc_dyn": 3e-7, "sidc_cut": -1e-7}, 2e-7),
+    ("seaIce.sidmassdyn.tavg-u-hxy-si.mon.glb", {"sidm_dyn": 3e-5, "sidm_cut": -1e-5}, 2e-5),
+    ("seaIce.sisndmassdyn.tavg-u-hxy-si.mon.glb", {"sisn_dyn": 3e-6, "sisn_cut": -1e-6}, 2e-6),
     ("land.cVeg.tavg-u-hxy-lnd.mon.glb", {"cVeg": 12.5}, 12.5),  # already kg
     ("land.gpp.tavg-u-hxy-lnd.mon.glb", {"gpp": 3e-8}, 3e-8),  # already kg a second
 ]

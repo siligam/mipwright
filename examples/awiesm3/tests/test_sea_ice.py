@@ -1,0 +1,106 @@
+"""Sea ice from FESOM, whose daily files have values only where there is ice, and the fraction from
+OpenIFS: what is missing, and what a day without ice counts."""
+
+import numpy as np
+import pytest
+import xarray as xr
+from test_run import runfile
+from xios_files import (
+    FESOM_UNITS,
+    MONTHLY_REMAPPED,
+    fesom,
+    mesh_diag,
+    variable,
+    write,
+    write_fesom,
+)
+
+from mipwright.run import run
+from mipwright.runfile import RunFile
+
+THICK = "seaIce.sithick.tavg-u-hxy-si.day.glb"
+SNOW_DEPTH = "seaIce.snd.tavg-u-hxy-sn.day.glb"
+VOLUME = "seaIce.sieqthick.tavg-u-hxy-si.mon.glb"
+MASS = "seaIce.simass.tavg-u-hxy-si.mon.glb"
+SNOW_MASS = "seaIce.snw.tavg-u-hxy-si.mon.glb"
+MELT = "seaIce.sidmassth.tavg-u-hxy-si.mon.glb"
+SNOWFALL = "seaIce.prsn.tavg-u-hxy-si.mon.glb"
+# Of six nodes: ice all January, for the first ten days, never, and as the first for the rest
+ICE = np.ones((31, 6), bool)
+ICE[10:, 1] = ICE[:, 2] = False
+
+
+def write_daily(base, name, value, there=ICE):
+    ds = fesom(variable(name).in_file, FESOM_UNITS[name], levels=False, daily=True, days=31)
+    x = np.where(there, np.asarray(value, "float32"), np.nan)
+    ds[variable(name).in_file][:] = x
+    path = base / "outdata" / variable(name).files.format(year=1850)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    ds.to_netcdf(path, engine="netcdf4")
+
+
+def january(base, select):
+    mesh_diag(base / "core3")
+    given = {
+        "directory": "outdata",
+        "years": [1850, 1850],
+        "months": [1, 1],
+        "grids": {"core3": "core3"},
+    }
+    outcomes = run(RunFile.load(runfile(base, select=select, input=given)))
+    assert {o.branded: (o.error, o.warnings) for o in outcomes} == dict.fromkeys(select, (None, ()))
+    values = {}
+    for o in outcomes:
+        with xr.open_dataset(o.path) as ds:
+            values[o.branded] = ds[o.branded.split(".")[1]].values
+    return values
+
+
+def test_the_ice_is_missing_on_days_without_it(tmp_path):
+    write_daily(tmp_path, "h_ice", 1.5)
+    x = january(tmp_path, [THICK])[THICK]
+    assert (np.isfinite(x) == ICE).all() and x[ICE] == pytest.approx(1.5)
+
+
+def test_the_depth_of_the_snow_is_missing_on_bare_ice_too(tmp_path):
+    snow = np.full((31, 6), 0.2)
+    snow[5:, 3] = 0.0
+    write_daily(tmp_path, "h_snow", snow)
+    write_daily(tmp_path, "m_snow", snow * 0.5)
+    x = january(tmp_path, [SNOW_DEPTH])[SNOW_DEPTH]
+    there = ICE & (snow > 0)
+    assert (np.isfinite(x) == there).all() and x[there] == pytest.approx(0.2)
+
+
+def test_per_area_of_the_cell_a_day_without_ice_counts_as_0(tmp_path):
+    write_daily(tmp_path, "m_ice", 3.1)
+    write_daily(tmp_path, "m_snow", 0.31)
+    x = january(tmp_path, [VOLUME, MASS, SNOW_MASS])
+    share = np.array([1, 10 / 31, 0, 1, 1, 1])
+    assert x[VOLUME][0] == pytest.approx(3.1 * share)
+    assert x[MASS][0] == pytest.approx(3.1 * 910 * share)
+    assert x[SNOW_MASS][0] == pytest.approx(0.31 * 290 * share)
+
+
+def test_a_change_of_the_ice_is_0_without_ice_and_that_of_the_snow_missing(tmp_path):
+    """CMIP names a mask for the snow's, siconc, and none for the ice's."""
+    write_fesom(tmp_path / "outdata", "m_ice_month", "m", months=1, missing=[2])
+    for name in ("sidm_th", "sisn_snf"):
+        write_fesom(tmp_path / "outdata", name, "kg m-2 s-1", months=1, value=0.0)
+    x = january(tmp_path, [MELT, SNOWFALL])
+    assert (x[MELT][0] == 0).all()
+    assert np.isnan(x[SNOWFALL][0]).tolist() == [False, False, True, False, False, False]
+
+
+@pytest.mark.parametrize("frequency", ["mon", "day"])
+def test_the_fraction_on_the_atmospheres_grid_is_0_without_ice(tmp_path, frequency):
+    branded = f"seaIce.siconca.tavg-u-hxy-u.{frequency}.glb"
+    stream = {"mon": "oifs_1m", "day": "oifs_1d"}[frequency]
+    options = {"hours": 24, "month": 1} if frequency == "day" else {}
+    write(tmp_path / "outdata", f"ci@{stream}", MONTHLY_REMAPPED["ci"], value=0.25, **options)
+    given = {"directory": "outdata", "years": [1850, 1850], "months": [1, 1]}
+    [outcome] = run(RunFile.load(runfile(tmp_path, select=[branded], input=given)))
+    assert outcome.error is None and outcome.path is not None
+    with xr.open_dataset(outcome.path) as ds:
+        assert ds["siconca"].units == "%" and ds["siconca"].values == pytest.approx(25.0)
+        assert ds.sizes["time"] == (31 if frequency == "day" else 1)

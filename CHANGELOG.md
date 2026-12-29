@@ -54,6 +54,9 @@ What is new:
   for example. See
   [A mask that changes in time](https://siligam.github.io/mipwright/plugin/model/#a-mask-that-changes-in-time). For AWI-ESM3
   it makes the daily temperature of the snow (`ts` over land) and the monthly sublimation of snow and ice (`sbl`).
+- For AWI-ESM3, 22 more outputs of the sea ice. Daily: thickness, velocity, temperature at the surface, the snow on it, and
+  the fraction on the atmosphere's grid. Monthly: this fraction, the volume and the mass of the ice, the mass of the snow, and
+  what changes them: freezing and melting, each in all and by where it happens, and movement.
 - `mipwright run` [warns](https://siligam.github.io/mipwright/using/running/#look-at-the-values) if a time step has no
   value, or an infinite one, and says which is the first.
 - `diagnose` and `run` warn if the years go beyond the experiment: `esm-hist` goes from 1850 to 2021. The files are
