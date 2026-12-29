@@ -416,6 +416,29 @@ def test_litter_is_written_without_the_coarse_woody_debris(tmp_path):
             )
 
 
+def test_nitrogen_in_plants_and_on_land_is_the_sum_of_its_parts(tmp_path):
+    plants = {"nLeaf": 1.0, "nRoot": 2.0, "nStem": 4.0, "nOther": 8.0}
+    others = {"nLitter": 16.0, "nSoil": 32.0, "nMineral": 64.0, "nProduct": 128.0}
+    wood = {"nLitterCwd": 10.0, "nLitterSurf": 13.0}
+    for name, amount in (plants | others | wood).items():
+        value = lambda y, m, c, amount=amount: amount * m  # noqa: E731
+        write_lpj(tmp_path / "outdata", name, LAND, value)
+    given = {
+        "directory": "outdata",
+        "years": [1851, 1851],
+        "grids": {"lpj_guess": str(write_cells(tmp_path / "cells.nc"))},
+    }
+    want = {"nVeg": 15.0, "nLand": 255.0, "nLitter": 6.0, "nLitterSurf": 3.0}
+    names = [f"land.{n}.tavg-u-hxy-lnd.mon.glb" for n in want]
+    outcomes = {
+        o.branded: o for o in run(RunFile.load(runfile(tmp_path, select=names, input=given)))
+    }
+    for branded, (name, each) in zip(names, want.items(), strict=True):
+        assert outcomes[branded].error is None
+        with xr.open_dataset(outcomes[branded].path) as ds:
+            np.testing.assert_allclose(ds[name].values[:, 9], each * np.arange(1, 13), rtol=1e-6)
+
+
 def test_a_run_writes_land_use_in_cmip_s_order(tmp_path):
     def value(year, month, cell, name):
         return 0.0 if name == "urb" else month * 1e-8 + LANDUSE[name] * 1e-9
