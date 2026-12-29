@@ -21,6 +21,7 @@ from mipwright.runfile import RunFile
 THICK = "seaIce.sithick.tavg-u-hxy-si.day.glb"
 THICK_MONTH = "seaIce.sithick.tavg-u-hxy-si.mon.glb"
 SNOW_DEPTH = "seaIce.snd.tavg-u-hxy-sn.day.glb"
+SNOW_DEPTH_MONTH = "seaIce.snd.tavg-u-hxy-sn.mon.glb"
 VOLUME = "seaIce.sieqthick.tavg-u-hxy-si.mon.glb"
 MASS = "seaIce.simass.tavg-u-hxy-si.mon.glb"
 SNOW_MASS = "seaIce.snw.tavg-u-hxy-si.mon.glb"
@@ -121,6 +122,21 @@ def test_the_monthly_velocity_and_temperature_are_weighted_by_the_ice(tmp_path, 
     assert x[1] == pytest.approx(252.0)  # the plain mean of the ten days is 255
     assert x[0] == pytest.approx((250 * 0.8 * 5 + 260 * 0.2 * 26) / (0.8 * 5 + 0.2 * 26))
     assert np.isnan(x).tolist() == [False, False, True, False, False, False]
+
+
+def test_the_monthly_depth_of_the_snow_is_its_volume_by_its_area(tmp_path):
+    """Node 1 has ten days with ice: five with 0.4 m of snow on 0.8 of the cell, five with 0.1 m on
+    0.2. Node 3 has bare ice after five days, node 4 all month."""
+    first = np.arange(31)[:, None] < 5
+    fraction = np.broadcast_to(np.where(first, 0.8, 0.2), (31, 6))
+    depth = np.broadcast_to(np.where(first, 0.4, 0.1), (31, 6)).copy()
+    depth[5:, 3] = depth[:, 4] = 0.0
+    write_daily(tmp_path, "a_ice", fraction)
+    write_daily(tmp_path, "m_snow", fraction * depth)
+    x = january(tmp_path, [SNOW_DEPTH_MONTH])[SNOW_DEPTH_MONTH][0]
+    assert x[1] == pytest.approx((0.4 * 0.8 + 0.1 * 0.2) / (0.8 + 0.2))
+    assert x[3] == pytest.approx(0.4)  # with the days of bare ice it would be 0.17
+    assert np.isnan(x).tolist() == [False, False, True, False, True, False]
 
 
 @pytest.mark.parametrize("frequency", ["mon", "day"])

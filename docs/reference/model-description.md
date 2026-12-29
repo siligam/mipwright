@@ -93,12 +93,13 @@ The key is the name recipes use.
 | `variable` | no | Its name in the files. Default: the key. |
 | `units` | no | Its units, when a file has none, or the scale when a file says only `1`. If a file has other units, that is an error. |
 | `units_correction` | no | Its units when the file is wrong: [below](#units_correction). |
-| `mask` | no | Where its values are valid: the name of one of its grid's [`masks`](#masks), like `land`. The run sets all other cells to missing. |
+| `mask` | no | Where its values are valid: the name of one of its grid's [`masks`](#masks), like `land`. The run sets all other cells to missing, or to `outside`. |
+| `outside` | no | Its value outside a `mask` that `changes`: [below](#outside). Default: missing. |
 | `missing_means` | no | What a missing value stands for: [below](#missing_means). |
 | `level_kind` | if it has levels | `pressure`, `depth`, `height` or `model`. |
 | `one_number_for` | if it has no cells | The region the model took a mean or sum over: `glb`, `nh`, `sh`, `30S-90S`, `ata` or `grl`. Only an output for the same region can use it ([ADR 0052](../adr/0052-numbers-the-model-has-made.md)). |
 
-Two variables in one stream can't have the same name in the files.
+Two variables in one stream can't have the same name in the files, unless one of them has `outside`. A recipe can't use both.
 
 ### `units_correction`
 
@@ -114,3 +115,12 @@ Two variables in one stream can't have the same name in the files.
 |---|---|---|
 | `value` | yes | The number to fill in. |
 | `reason` | yes | How you know. It goes into the run record. |
+
+### `outside`
+
+| Key | Required | Value |
+|---|---|---|
+| `value` | yes | The number for the cells outside the mask, at each time step. |
+| `reason` | yes | How you know. It goes into the run record. |
+
+A cell inside the mask without a value stays missing ([ADR 0075](../adr/0075-a-value-outside-a-mask.md)).

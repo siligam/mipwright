@@ -48,7 +48,7 @@ ocnBgchem.intpp
 ```
 
 There is one block for each variable. Outputs with the same description and the same recipe share an entry, so
-AWI-ESM3's 337 outputs make 168 blocks. To give the list to someone who knows the model but not mipwright, write
+AWI-ESM3's 338 outputs make 168 blocks. To give the list to someone who knows the model but not mipwright, write
 it to a file:
 
 ```python

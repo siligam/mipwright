@@ -22,7 +22,8 @@ names and quirks stop at the reader. The form, by role:
   sampled in time says it in ``time_method`` (``mipwright.timemethod``); a point (instantaneous)
   variable has no ``time_bounds``. One whose missing values the model description filled in
   says with what and why in ``missing_means`` and ``missing_note``. One that the run has set to
-  missing outside a mask says which in ``mask``.
+  missing outside a mask says which in ``mask``; if it has a value there instead, ``outside`` and
+  ``outside_note`` say which and why.
 
 ``problems(ds)`` lists everything that doesn't fit, all at once. It reads attributes, dimensions,
 dtypes and coordinates only, never a data variable's values, so it is cheap on lazy data.

@@ -313,6 +313,8 @@ seaIce.sithick.tavg-u-hxy-si.mon.glb: time_mean(m_ice) / time_mean(a_ice)
 seaIce.siu.tavg-u-hxy-si.mon.glb: weighted_time_mean(uice, a_ice)
 seaIce.siv.tavg-u-hxy-si.mon.glb: weighted_time_mean(vice, a_ice)
 seaIce.ts.tavg-u-hxy-si.mon.glb: weighted_time_mean(ist, a_ice)
+# "where snow": the volume of the snow by its area, as the data request says. Bare ice doesn't count (ADR 0075).
+seaIce.snd.tavg-u-hxy-sn.mon.glb: time_mean(m_snow) / time_mean(a_snow)
 # Per area of the cell, so a day without ice counts as 0. FESOM's ice has 910 kg m-3 and its snow 290.
 seaIce.sieqthick.tavg-u-hxy-si.mon.glb: time_mean(m_ice)
 seaIce.simass.tavg-u-hxy-si.mon.glb: scale(time_mean(m_ice), factor=910, units="kg m-3")

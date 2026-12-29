@@ -513,6 +513,17 @@ cover from start to end, and list the first ones:
   - the input doesn't cover each mon from start to end (gap or partial mon): 1850-03: steps from 1850-03-01 00:00:00 to 1850-03-02 00:00:00
 ```
 
+### A time mean with a mask that changes
+
+A day outside the mask is missing, and one missing day makes the whole month missing:
+
+```text
+[recipe] seaIce.snd.tavg-u-hxy-sn.mon.glb: time_mean with an input whose mask changes in time (h_snow: snow_on_ice): one step outside makes the whole period missing. If its value there is known, say so in the model description (outside); or read a stream at the output's frequency
+```
+
+An area or an amount is 0 where there is none, and [`outside`](../plugin/model.md#a-mask-that-changes-in-time) says so. A
+thickness or a temperature has no value there: don't give it one.
+
 ### A weight that changes nothing
 
 `weighted_time_mean` needs several input steps in each period. With monthly input for a monthly output the weight

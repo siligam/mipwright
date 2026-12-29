@@ -181,6 +181,69 @@ def test_a_mask_that_changes_goes_with_no_operation_over_several_steps(tmp_path,
         read(tmp_path, recipe=f"{operation}(runoff)", masks=CHANGING, runoff=FROM_SNOW)
 
 
+ZERO = {"value": 0, "reason": "no snow has no area"}
+
+
+def test_a_variable_can_have_a_value_outside_a_mask_that_changes(tmp_path):
+    runoff = {**FROM_SNOW, "outside": ZERO}
+    x = read(tmp_path, Reader(soil=SNOW), masks=CHANGING, runoff=runoff)["runoff"]
+    assert isinstance(x.data, dask.array.Array) and x.dtype == "float32"
+    flow = np.where(LAND, SOIL, 0.0) * np.arange(3.0).reshape(3, 1, 1)
+    assert (x.values == np.where(SNOW > 0, flow, 0)).all()
+    assert x.attrs["mask"] == "snow: soil > 0, at each time step"
+    assert (x.attrs["outside"], x.attrs["outside_note"]) == (0.0, "no snow has no area")
+
+
+def test_a_missing_value_inside_stays_missing(tmp_path):
+    class Gap(Reader):
+        def read(self, files, variables, geometry):
+            data = super().read(files, variables, geometry)
+            if "runoff" in data:
+                data["runoff"] = data["runoff"].where(data["runoff"] != 2)
+            return data
+
+    runoff = {**FROM_SNOW, "outside": ZERO}
+    x = read(tmp_path, Gap(soil=np.stack([SOIL] * 3)), masks=CHANGING, runoff=runoff)["runoff"]
+    assert np.argwhere(np.isnan(x.values)).tolist() == [[1, 0, 1], [2, 1, 0]]
+
+
+@pytest.mark.parametrize("operation", ["time_mean", "time_max", "time_min"])
+def test_with_a_value_outside_it_goes_with_operations_over_a_period(tmp_path, operation):
+    runoff = {**FROM_SNOW, "outside": ZERO}
+    x = read(tmp_path, Reader(soil=SNOW), f"{operation}(runoff)", CHANGING, runoff=runoff)
+    assert np.isfinite(x["runoff"].values).all()
+
+
+def test_one_input_without_a_value_outside_is_enough_to_refuse_it(tmp_path):
+    area = {**FROM_SNOW, "outside": ZERO, "variable": "heat"}
+    recipe = "time_mean(runoff) / time_mean(area)"
+    with pytest.raises(MipwrightError, match=r"in time \(runoff: snow\): one step outside"):
+        read(tmp_path, recipe=recipe, masks=CHANGING, runoff=FROM_SNOW, area=area)
+
+
+def test_the_step_before_goes_with_no_mask_that_changes(tmp_path):
+    runoff = {**FROM_SNOW, "outside": ZERO}
+    with pytest.raises(MipwrightError, match=r"time_change with .*\(runoff: snow\): not possible"):
+        read(tmp_path, recipe="time_change(runoff)", masks=CHANGING, runoff=runoff)
+
+
+def test_the_same_field_with_and_without_a_value_outside():
+    area = {**FROM_SNOW, "outside": ZERO, "variable": "heat"}
+    model = ModelDescription.from_mapping(describe(CHANGING, runoff=FROM_SNOW, area=area))
+    assert model.variables["area"].in_file == model.variables["heat"].in_file == "heat"
+
+
+def test_another_value_outside_makes_an_output_out_of_date():
+    found = replace(Plugins.installed(), readers={"toy": Reader()})
+
+    def facts(value: float) -> str:
+        runoff = {**FROM_SNOW, "outside": {**ZERO, "value": value}}
+        model = ModelDescription.from_mapping(describe(CHANGING, runoff=runoff))
+        return model_facts(model, needs({OUT: "runoff"}, model, found, OUT))
+
+    assert facts(0) != facts(1)
+
+
 def test_the_workbench_refuses_data_that_nobody_masked(monkeypatch):
     model = ModelDescription.from_mapping(describe())
     found = replace(Plugins.installed(), readers={"toy": Reader()})
@@ -262,6 +325,21 @@ def test_a_mask_that_can_not_be_right_is_refused(tmp_path, reader, message):
             CHANGING,
             {"soil": {"streams": ["s"], "mask": "snow"}, "runoff": {"streams": ["s"]}},
             "grids.g.masks.snow.variable: 'soil' has a mask itself that changes, snow",
+        ),
+        (
+            None,
+            {"runoff": {"streams": ["s"], "mask": "land", "outside": ZERO}},
+            "variables.runoff.outside: only for a mask that changes, and land doesn't",
+        ),
+        (
+            None,
+            {"runoff": {"streams": ["s"], "outside": ZERO}},
+            "variables.runoff.outside: outside of what? It needs a mask",
+        ),
+        (
+            CHANGING,
+            {"runoff": {**FROM_SNOW, "outside": {"value": 0, "reason": " "}}},
+            "variables.runoff.outside.reason: expected a non-empty string",
         ),
         (
             {"land": {"variable": "soil", "above": 0, "changes": "daily"}},
