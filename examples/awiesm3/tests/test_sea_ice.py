@@ -104,6 +104,25 @@ def test_the_monthly_thickness_is_weighted_by_the_ice_of_each_day(tmp_path):
     assert np.isnan(x).tolist() == [False, False, True, False, False, False]
 
 
+@pytest.mark.parametrize(
+    ("branded", "name"),
+    [
+        ("seaIce.siu.tavg-u-hxy-si.mon.glb", "uice"),
+        ("seaIce.siv.tavg-u-hxy-si.mon.glb", "vice"),
+        ("seaIce.ts.tavg-u-hxy-si.mon.glb", "ist"),
+    ],
+)
+def test_the_monthly_velocity_and_temperature_are_weighted_by_the_ice(tmp_path, branded, name):
+    """Node 1 has ten days with ice, five on 0.8 of the cell and five on 0.2, and no value after."""
+    first = np.arange(31)[:, None] < 5
+    write_daily(tmp_path, "a_ice", np.where(first, 0.8, 0.2))
+    write_daily(tmp_path, name, np.where(first, 250.0, 260.0))
+    x = january(tmp_path, [branded])[branded][0]
+    assert x[1] == pytest.approx(252.0)  # the plain mean of the ten days is 255
+    assert x[0] == pytest.approx((250 * 0.8 * 5 + 260 * 0.2 * 26) / (0.8 * 5 + 0.2 * 26))
+    assert np.isnan(x).tolist() == [False, False, True, False, False, False]
+
+
 @pytest.mark.parametrize("frequency", ["mon", "day"])
 def test_the_fraction_on_the_atmospheres_grid_is_0_without_ice(tmp_path, frequency):
     branded = f"seaIce.siconca.tavg-u-hxy-u.{frequency}.glb"
