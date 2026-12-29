@@ -74,6 +74,7 @@ accepted, so an early one may describe something a later one extends.
 | [73](../adr/0073-a-mask-that-changes-in-time.md) | A mask may change in time, such as where there is snow |
 | [74](../adr/0074-a-weighted-time-mean.md) | A time mean weighted by something that comes and goes, such as sea ice |
 | [75](../adr/0075-a-value-outside-a-mask.md) | A variable can have a value outside a mask that changes, such as the area of the snow |
+| [76](../adr/0076-a-masked-field-with-its-weight.md) | A field can be missing outside a mask that changes, if its weight in the time mean is 0 there |
 | [61](../adr/0061-the-mip-profile.md) | What one MIP era decides, such as names and paths, is in its profile |
 | [28](../adr/0028-bounds-of-a-layer.md) | A value that stands for a layer is written with its bounds |
 | [29](../adr/0029-outputs-side-by-side.md) | Outputs run side by side, a process each |

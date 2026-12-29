@@ -221,6 +221,63 @@ def test_one_input_without_a_value_outside_is_enough_to_refuse_it(tmp_path):
         read(tmp_path, recipe=recipe, masks=CHANGING, runoff=FROM_SNOW, area=area)
 
 
+WEIGHT = {**FROM_SNOW, "outside": ZERO, "variable": "heat"}
+
+
+def planned(recipe, **variables):
+    masks = {**CHANGING, "other": {**CHANGING["snow"], "above": 1}}
+    given = {"runoff": FROM_SNOW, "weight": WEIGHT, **variables}
+    model = ModelDescription.from_mapping(describe(masks, **given))
+    found = replace(Plugins.installed(), readers={"toy": Reader()})
+    return needs({OUT: recipe}, model, found, OUT)
+
+
+@pytest.mark.parametrize(
+    "field", ["runoff", "scale(runoff, factor=2, units='1')", "runoff + runoff"]
+)
+def test_a_field_can_be_missing_where_its_weight_is_0(field):
+    planned(f"weighted_time_mean({field}, weight)")
+
+
+@pytest.mark.parametrize(
+    ("recipe", "weight"),
+    [
+        ("weighted_time_mean(runoff, heat)", WEIGHT),  # no mask: a weight on days without snow
+        ("weighted_time_mean(runoff, weight)", {**WEIGHT, "outside": {**ZERO, "value": 1}}),
+        ("weighted_time_mean(runoff, weight)", {**WEIGHT, "mask": "other"}),
+        ("weighted_time_mean(runoff, weight * 2)", WEIGHT),  # not a variable
+        ("weighted_time_mean(weight, runoff)", WEIGHT),  # the weight is what is missing
+        ("weighted_time_mean(runoff, weight) + time_mean(runoff)", WEIGHT),
+        ("time_mean(runoff * weight)", WEIGHT),
+    ],
+)
+def test_a_step_outside_that_may_count_is_refused(recipe, weight):
+    with pytest.raises(MipwrightError, match=r"input whose mask changes in time \(runoff: snow\)"):
+        planned(recipe, weight=weight)
+
+
+def test_the_refusal_says_what_the_weight_has_to_be():
+    with pytest.raises(MipwrightError, match="a variable with the same mask and the value 0"):
+        planned("weighted_time_mean(runoff, heat)")
+
+
+@pytest.mark.parametrize(("changes", "stream"), [(True, "days"), (False, "s")])
+def test_a_mask_that_changes_is_read_at_the_frequency_of_its_input(changes, stream):
+    """For a monthly output from days. A mask that stays the same goes by the output."""
+    said = describe({"snow": {**CHANGING["snow"], "changes": changes}})
+    said["streams"]["days"] = {**said["streams"]["s"], "frequency": "day"}
+    said["variables"]["soil"] = {"streams": ["s", "days"]}
+    said["variables"]["runoff"] = {"streams": ["days"], "mask": "snow"}
+    said["variables"]["weight"] = {**said["variables"]["runoff"], "variable": "heat"}
+    if changes:
+        said["variables"]["weight"]["outside"] = ZERO
+    model = ModelDescription.from_mapping(said)
+    found = replace(Plugins.installed(), readers={"toy": Reader()})
+    need = needs({OUT: "weighted_time_mean(runoff, weight)"}, model, found, OUT)
+    why = "the input's frequency" if changes else "the output's frequency"
+    assert dict(need.masks["snow"].streams) == {"soil": f"{stream} ({why})"}
+
+
 def test_the_step_before_goes_with_no_mask_that_changes(tmp_path):
     runoff = {**FROM_SNOW, "outside": ZERO}
     with pytest.raises(MipwrightError, match=r"time_change with .*\(runoff: snow\): not possible"):

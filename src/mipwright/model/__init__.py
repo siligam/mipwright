@@ -370,11 +370,14 @@ class ModelDescription:
         fields = (f for g in self.grids.values() for f in g.fields)
         return sorted({*self.variables, *named, *fields})
 
-    def choose_stream(self, name: str, frequency: str | None) -> tuple[str, str]:
+    def choose_stream(
+        self, name: str, frequency: str | None, whose: str = "the output"
+    ) -> tuple[str, str]:
         """The stream that serves recipe input ``name`` for an output at ``frequency``, and
         why (ADR 0020): the one named (``NPPn@fesom_day``), the variable's only stream, or the
         one at the output's frequency. The run never picks a finer stream to average: with
-        none at the output's frequency, the recipe names one (in ``time_mean``).
+        none at the output's frequency, the recipe names one (in ``time_mean``). ``whose`` frequency
+        it is goes into the reason: a mask that changes has that of its input (ADR 0076).
 
         >>> m = ModelDescription.from_mapping({
         ...     "name": "m", "calendar": "standard", "reader": "r",
@@ -408,12 +411,12 @@ class ModelDescription:
             return streams[0], "its only stream"
         at = [s for s in streams if self.streams[s].frequency == frequency]
         if len(at) == 1:
-            return at[0], "the output's frequency"
+            return at[0], f"{whose}'s frequency"
         listed = ", ".join(f"{s} ({self.streams[s].frequency})" for s in streams)
         why = (
-            f"{len(at)} at the output's frequency {frequency}"
+            f"{len(at)} at {whose}'s frequency {frequency}"
             if at
-            else f"none at the output's frequency {frequency}"
+            else f"none at {whose}'s frequency {frequency}"
         )
         raise MipwrightError(
             "recipe",

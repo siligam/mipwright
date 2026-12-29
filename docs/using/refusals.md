@@ -368,7 +368,7 @@ A [mask that changes](../plugin/model.md#a-mask-that-changes-in-time) needs a va
   - other time steps; the first is 1850-01-16T12:00:00, where the data has 1850-01-01T12:00:00
 ```
 
-The mask's variable is read at the output's frequency, if the model writes it so. Look at its streams, and whether both files
+The mask's variable is read at the frequency of the data, if the model writes it so. Look at its streams, and whether both files
 cover the same time.
 
 ### The run file doesn't say where a grid's files are
@@ -523,6 +523,14 @@ A day outside the mask is missing, and one missing day makes the whole month mis
 
 An area or an amount is 0 where there is none, and [`outside`](../plugin/model.md#a-mask-that-changes-in-time) says so. A
 thickness or a temperature has no value there: don't give it one.
+
+`weighted_time_mean` takes such a field if the days outside have no weight. If they may have one, it says so:
+
+```text
+[recipe] landIce.tsn.tavg-u-hxy-lnd.mon.glb: weighted_time_mean with an input whose mask changes in time (tsns: snow): a step outside may have a weight, which makes the whole period missing. The weight has to be a variable with the same mask and the value 0 outside, said in the model description (outside)
+```
+
+[A field and its weight](../plugin/model.md#a-mask-that-changes-in-time) shows how to describe the weight.
 
 ### A weight that changes nothing
 

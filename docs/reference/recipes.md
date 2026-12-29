@@ -152,7 +152,9 @@ with little. It is for outputs that CMIP7 wants as `area: time: mean where sea_i
 | refuses | a period with a single step, where a weight changes nothing; and what `time_mean` refuses |
 
 If the model's files have no value for the weight where there is none of it, say so in the model description with
-[`missing_means: 0`](model-description.md). Explained in [ADR 0074](../adr/0074-a-weighted-time-mean.md).
+[`missing_means: 0`](model-description.md). If `x` has a
+[mask that changes](../plugin/model.md#a-mask-that-changes-in-time), the weight needs the same one, with 0 outside. Explained in
+[ADR 0074](../adr/0074-a-weighted-time-mean.md) and [ADR 0076](../adr/0076-a-masked-field-with-its-weight.md).
 
 ### `time_max(x)`
 
