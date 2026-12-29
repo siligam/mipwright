@@ -109,6 +109,9 @@ in the canonical `category`.
 Others have a column for each layer of the soil, `Depth0.1 Depth0.2 ...`, named by the depth where it ends. For a variable
 with `level_kind: depth`, the reader makes the canonical `level` and `level_bounds` from these names.
 
+And some have a row for each day. The stream says `frequency: day`, so the reader expects the day of the year in the
+fourth column, and refuses a file in which a point lacks a day. Five years are 890 MB of text, so it is read in pieces.
+
 The provider also gives the grid's `fields` (`cell_area`, `level_thickness`, ...) for recipes:
 alone for fixed fields, or together with variables.
 

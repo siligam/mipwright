@@ -348,8 +348,12 @@ land.cVeg.tavg-u-hxy-lnd.mon.glb: cVeg
 land.gpp.tavg-u-hxy-lnd.mon.glb: gpp
 land.cSoil.tavg-u-hxy-lnd.mon.glb: cSoil
 land.cSoilPools.tavg-u-hxy-lnd.mon.glb: cSoilPools  # fast, medium, slow
+land.cLitter.tavg-u-hxy-lnd.mon.glb: cLitter - cLitterCwd  # litter is without coarse woody debris in CMIP
+land.cLitterSurf.tavg-u-hxy-lnd.mon.glb: cLitterSurf - cLitterCwd
 land.cLitterSubSurf.tavg-u-hxy-lnd.mon.glb: cLitterSubSurf
 land.cLitterCwd.tavg-u-hxy-lnd.mon.glb: cLitterCwd
+land.lai.tavg-u-hxy-lnd.mon.glb: time_mean(lai)
+land.lai.tavg-u-hxy-lnd.day.glb: lai
 land.cProduct.tavg-u-hxy-lnd.mon.glb: cProduct
 land.cLand.tavg-u-hxy-lnd.mon.glb: cLand
 land.rh.tavg-u-hxy-lnd.mon.glb: rh

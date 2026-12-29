@@ -10,6 +10,15 @@ After any update, `mipwright status` and `mipwright run --missing` call the file
 out of date, because another version made them. Finish a set of outputs with the version you started
 it with, or write a new `output.version`.
 
+## Unreleased
+
+What is new:
+
+- For AWI-ESM3, 4 more outputs of LPJ-GUESS: the leaf area (`lai`), daily and monthly, and the monthly carbon in litter, in
+  all (`cLitter`) and above the ground (`cLitterSurf`). Both are without coarse woody debris, which has its own output,
+  `cLitterCwd`. The monthly leaf area is the mean of the daily one, as in AWI's files.
+- AWI-ESM3's reader for LPJ-GUESS also reads tables with a value for each day.
+
 ## 0.8.0 (2026-12-29)
 
 What you may have to change:
