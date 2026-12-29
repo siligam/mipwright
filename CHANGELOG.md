@@ -42,6 +42,14 @@ What is new:
   `intpoc`. REcoM has no phosphorus and no iron in particles, so `po4`, `exppob`, `expfeob` and a part of `frfe` are made from nitrogen
   with the model's fixed ratios. `froc`, `fric` and `frn` are all that reaches the floor, without what the sediment gives back later.
   Notes in these files say so.
+- A new operation, `at_depth(x, depth=100)`, takes the value at a depth in metres. Between two levels it is linear in depth. For an
+  output at a depth, a recipe with another one is refused.
+- A model description can say that a variable's value at the sea floor isn't one:
+  [`missing_at_floor`](https://siligam.github.io/mipwright/reference/model-description/#missing_at_floor). The run sets it to missing.
+- For AWI-ESM3, 14 more outputs of the ocean's biogeochemistry, with both of these. Monthly: the carbon and the calcite that sink
+  (`expc`, `expcalc`) in each layer, at 100 m and at 1000 m, and nitrogen and silica (`epn`, `epsi`) at 100 m. Daily at 20.2 bar, which is
+  at a depth of 200 m: `chl`, `co3`, `co3satarag`, `o2`, `ph` and `phyc`. REcoM writes 0 for what sinks at the sea floor, so `expc` and
+  `expcalc` are missing in the deepest layer. Notes in the files say so.
 - A model description can have [notes](https://siligam.github.io/mipwright/plugin/model/#a-note-for-users-of-the-file) for its
   outputs. A note is added to the file's `comment`, after CMIP's description, and its reason goes into the run record. The first one
   explains the signs of `snm` and `sbl` over sea ice.

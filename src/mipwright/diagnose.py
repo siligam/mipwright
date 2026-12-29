@@ -423,6 +423,8 @@ def _read_notes(data: xr.Dataset, need: Needs, years: tuple[int, int]) -> list[s
             if fill is not None
             else ""
         )
+        if "missing_at_floor" in var.attrs:
+            filled += f"; missing at the sea floor ({var.attrs['missing_at_floor']})"
         mask = f"; mask {var.attrs['mask']}" if "mask" in var.attrs else ""
         if "outside" in var.attrs:
             mask += f", {var.attrs['outside']:g} outside ({var.attrs['outside_note']})"

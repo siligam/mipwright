@@ -225,8 +225,8 @@ def test_every_problem_at_once():
         "variables.no3: expected a mapping",
         "variables.chl.streams: missing",
         "variables.chl.stream: unknown key"
-        " (known: level_kind, mask, missing_means, one_number_for, outside, streams,"
-        " units, units_correction, variable)",
+        " (known: level_kind, mask, missing_at_floor, missing_means, one_number_for, outside,"
+        " streams, units, units_correction, variable)",
     ]
 
 
@@ -314,6 +314,27 @@ def test_missing_means_needs_a_number_and_a_reason():
     assert problems({**FESOM, "variables": {"a_ice": bad}}) == (
         "variables.a_ice.missing_means.value: expected a number, got 'zero'",
         "variables.a_ice.missing_means.reason: expected a non-empty string",
+    )
+
+
+def test_missing_at_floor_needs_a_reason_and_depth_levels():
+    floor = {"streams": ["mon"], "missing_at_floor": {"reason": "the model writes 0\n there"}}
+    good = {**floor, "level_kind": "depth"}
+    model = ModelDescription.from_mapping({**FESOM, "variables": {"expC": good}})
+    assert model.resolve("expC", "mon").missing_at_floor == "the model writes 0 there"
+    assert problems({**FESOM, "variables": {"expC": floor}}) == (
+        "variables.expC.missing_at_floor: needs level_kind: depth",
+    )
+    for wrong, said in (
+        ("yes", "missing_at_floor: expected a mapping with reason"),
+        ({}, "missing_at_floor.reason: missing"),
+        ({"reason": " "}, "missing_at_floor.reason: expected a non-empty string"),
+    ):
+        bad = {**good, "missing_at_floor": wrong}
+        assert problems({**FESOM, "variables": {"expC": bad}}) == (f"variables.expC.{said}",)
+    both = {**good, "missing_means": {"value": 0, "reason": "none"}}
+    assert problems({**FESOM, "variables": {"expC": both}}) == (
+        "variables.expC.missing_at_floor: missing_means would fill the floor in again",
     )
 
 

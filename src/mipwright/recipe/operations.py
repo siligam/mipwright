@@ -20,6 +20,9 @@
 - ``layer_mean(x)``: values at the edges of the ocean's layers (``level_at: edges``) to one in each
   layer, the mean of its upper and lower edge; missing if one of them is (ADR 0062). The levels
   become the mid-points, with the edges as bounds. Units unchanged.
+- ``at_depth(x, depth=100)``: the value at a depth in metres, linear in depth between the level
+  above and the one below, in the layers or at their edges (ADR 0078). Missing if a level it needs
+  is, refused outside the levels. The level dimension goes. Units unchanged.
 - ``above_surface(x, surface_pressure)``: pressure-level data where there is air; missing where
   the level's pressure is higher than the surface pressure, so below the ground (ADR 0025).
   Units unchanged.
@@ -36,7 +39,7 @@
 'J m-2 s-1'
 >>> seconds("6h"), seconds("1d"), seconds("900s")
 (21600.0, 86400.0, 900.0)
->>> depth = {"positive": "down", "level_kind": "depth"}
+>>> depth = {"units": "m", "positive": "down", "level_kind": "depth"}
 >>> level = xr.DataArray([5.0, 15.0], dims="level", attrs=depth)
 >>> dfe = xr.DataArray([[0.4, 0.6]], dims=("cell", "level"), coords={"level": level})
 >>> surface_layer(dfe).values.tolist()
@@ -45,6 +48,8 @@
 >>> w = xr.DataArray([[0.0, 2.0, 1.0]], dims=("cell", "level"), coords={"level": level})
 >>> layer_mean(w).values.tolist(), layer_mean(w)["level"].values.tolist()
 ([[1.0, 1.5]], [5.0, 20.0])
+>>> at_depth(w, depth=10).values.tolist(), at_depth(w, depth=25).values.tolist()
+([2.0], [1.25])
 >>> pressure = {"units": "hPa", "positive": "down", "level_kind": "pressure"}
 >>> level = xr.DataArray([925.0, 500.0], dims="level", attrs=pressure)
 >>> ta = xr.DataArray([[280.0, 250.0]], dims=("cell", "level"), coords={"level": level})
@@ -59,6 +64,7 @@
 
 import ast
 
+import numpy as np
 import xarray as xr
 
 from mipwright import canonical
@@ -214,6 +220,70 @@ def _layer_mean_units(x: Unit) -> Unit:
     return x
 
 
+def at_depth(x: xr.DataArray, *, depth: float) -> xr.DataArray:
+    """``x`` at ``depth`` metres, without the level dimension, from values in the layers or at their
+    edges. A level at that depth is taken as it is. Otherwise the value is linear in depth between
+    the level above and the one below, and missing where either is. Nothing is made up outside the
+    levels (ADR 0078)."""
+    what = f"at_depth({x.name or 'expression'}, depth={depth:g})"
+    level = x.coords.get(canonical.LEVEL)
+    if level is None or canonical.LEVEL not in x.dims:
+        raise MipwrightError("recipe", f"{what}: the input has no levels")
+    kind = level.attrs.get("level_kind")
+    if kind != "depth":
+        raise MipwrightError(
+            "recipe", f"{what}: needs depth levels; the input's level_kind is {kind!r}"
+        )
+    to_metres = conversion(str(level.attrs["units"]), "m", layer="recipe", what=f"{what}: level")
+    down = 1.0 if level.attrs.get("positive") == "down" else -1.0
+    depths = down * to_metres.apply(level.copy(data=canonical.as_float64(level.values))).values
+    if not depths.min() <= depth <= depths.max():
+        raise MipwrightError(
+            "recipe",
+            f"{what}: the input's levels go from {depths.min():g} to {depths.max():g} m, and "
+            "nothing is made up outside them",
+        )
+
+    def on(index: int) -> xr.DataArray:
+        return x.isel({canonical.LEVEL: index}, drop=True)
+
+    above = int(np.where(depths <= depth, depths, -np.inf).argmax())
+    if depths[above] == depth:
+        return on(above)
+    below = int(np.where(depths > depth, depths, np.inf).argmin())
+    share = float((depth - depths[above]) / (depths[below] - depths[above]))
+    out = on(above) * (1 - share) + on(below) * share
+    out.attrs = dict(x.attrs)
+    return out.rename(x.name)
+
+
+def _at_depth_units(x: Unit, *, depth: object) -> Unit:
+    if isinstance(depth, str):
+        raise MipwrightError("recipe", f"depth is a number of metres, not {depth!r}")
+    return x
+
+
+def depths_taken(recipe: Recipe) -> tuple[float, ...]:
+    """The depths in metres that ``recipe`` takes values at with ``at_depth``, each once.
+
+    >>> from mipwright.recipe import parse
+    >>> depths_taken(parse("at_depth(a, depth=100) + at_depth(b, depth=100)", {"a", "b"}, BUILTIN))
+    (100.0,)
+    """
+    found = {
+        float(k.value.value)
+        for node in ast.walk(recipe.tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == AT_DEPTH.name
+        for k in node.keywords
+        if k.arg == "depth"
+        and isinstance(k.value, ast.Constant)
+        and isinstance(k.value.value, int | float)
+    }
+    return tuple(sorted(found))
+
+
 def above_surface(x: xr.DataArray, surface_pressure: xr.DataArray) -> xr.DataArray:
     """``x`` where its level is at or above the surface, missing below it and where the surface
     pressure itself is missing. Compares cell by cell and step by step: both need the same
@@ -339,6 +409,13 @@ LAYER_MEAN = Operation(
     "values at the edges of the ocean's layers to one in each layer, the mean of its two edges",
 )
 
+AT_DEPTH = Operation(
+    "at_depth",
+    at_depth,
+    _at_depth_units,
+    "the value at a depth in metres, linear between the levels above and below",
+)
+
 ABOVE_SURFACE = Operation(
     "above_surface",
     above_surface,
@@ -365,6 +442,7 @@ BUILTIN = {
         TIME_CHANGE,
         SURFACE_LAYER,
         LAYER_MEAN,
+        AT_DEPTH,
         ABOVE_SURFACE,
         GLOBAL_MEAN,
         WIND_SPEED,

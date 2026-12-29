@@ -448,7 +448,7 @@ FESOM_UNITS = {
 
 
 # On nz1, the edges between the layers (headers read on Levante, 2026-12-28 and 2026-12-29)
-ON_EDGES = ("w_sea", "N2")
+ON_EDGES = ("w_sea", "N2", "expC", "expCalc", "expN", "expSi")
 
 
 def nodes_on_sphere(n):
@@ -478,6 +478,7 @@ def fesom(
     daily=False,
     missing=(),
     surface=False,
+    around_200=False,
     days=None,
     edges=False,
     hours=24,
@@ -487,6 +488,7 @@ def fesom(
     The real files: 220509 nodes (CORE3), 47 levels, 12 months. ``daily``: one step per day of
     the year (a_ice: 365 daily means); ``missing``: nodes written as the fill value;
     ``surface``: the uppermost layer only, on its own axis ``nz_sfc`` (the daily ``_sfc`` files);
+    ``around_200``: the two mid-points around 200 m only, on ``nz_200`` (the daily ``_200`` files);
     ``days``: daily files with only the first ``days`` days (full-size meshes);
     ``edges``: values at the edges of the layers, on ``nz1`` (the vertical velocity);
     ``hours``: with ``daily``, the length of a step."""
@@ -532,6 +534,11 @@ def fesom(
             {"standard_name": "depth", "units": "m", "axis": "Z", "positive": "down"},
         )
         dims, shape = ("time", "nod2", "nz"), (months, nodes, len(mid))
+        if around_200:
+            below = min(int(np.searchsorted(mid, 200.0)), len(mid) - 1)  # shallow: the last
+            _, _, attrs = coords.pop("nz")
+            coords["nz_200"] = ("nz_200", mid[below - 1 : below + 1].astype("float32"), attrs)
+            dims, shape = ("time", "nod2", "nz_200"), (months, nodes, 2)
     elif surface:
         top = (abs(interfaces[0]) + interfaces[1]) / 2
         coords["nz_sfc"] = (
@@ -661,9 +668,10 @@ def on_triangles(ds, per_ring=3):
 def write_fesom(directory, name, units, *, per_ring=3, **kwargs):
     """A FESOM file where the model description puts it (``fesom/<VAR>.fesom.<year>.nc``), with
     the variable under its name in the files; ``name`` as ``variable`` takes it. Files of a daily
-    stream are daily; those of ``fesom_day_sfc`` hold the uppermost layer on ``nz_sfc``. A
-    variable that is one number for a region has no nodes, and one on the triangles has those of
-    ``triangle_mesh`` (``nodes``: how many, ``per_ring``: as there)."""
+    stream are daily; those of ``fesom_day_sfc`` hold the uppermost layer on ``nz_sfc``, those of
+    ``fesom_day_200`` the two around 200 m on ``nz_200``. A variable that is one number for a region
+    has no nodes, and one on the triangles has those of ``triangle_mesh`` (``nodes``: how many,
+    ``per_ring``: as there)."""
     v = variable(name)
     path = directory / v.files.format(year=kwargs.get("year", 1850))
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -673,6 +681,7 @@ def write_fesom(directory, name, units, *, per_ring=3, **kwargs):
     if v.grid == "core3_triangles":
         kwargs.setdefault("nodes", 20)
     kwargs.setdefault("surface", surface)
+    kwargs.setdefault("around_200", v.stream == "fesom_day_200")
     kwargs.setdefault("edges", name.partition("@")[0] in ON_EDGES)
     levels = v.level_kind is not None and not surface
     ds = fesom(v.in_file, units, levels=levels, **kwargs)

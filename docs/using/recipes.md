@@ -43,7 +43,7 @@ when there is one:
 [recipe] 'NPPn + NNPd': 1 problem
   - no input 'NNPd'; did you mean 'NPPd'?
 [recipe] 'max(`2t`)': 1 problem
-  - no operation 'max'; operations: above_surface, deaccumulate, global_mean, layer_mean, relative_humidity, scale, specific_humidity, surface_layer, time_change, time_max, time_mean, time_min, weighted_time_mean, wind_speed
+  - no operation 'max'; operations: above_surface, at_depth, deaccumulate, global_mean, layer_mean, relative_humidity, scale, specific_humidity, surface_layer, time_change, time_max, time_mean, time_min, weighted_time_mean, wind_speed
 [recipe] 'NPPn ** 2': 1 problem
   - not allowed in a recipe: 'NPPn ** 2'
 ```
@@ -96,6 +96,12 @@ vertical velocity. CMIP7 wants them in the layers, like the temperature, and the
 edges gives that: `layer_mean(w)`. For the vertical velocity this is exact, because it is linear from
 one edge to the next. For other variables it can be an approximation
 ([ADR 0062](../adr/0062-the-edges-of-the-layers.md)).
+
+**`at_depth(x, depth=100)`** is for outputs at one depth, in metres. If the model has a level there, it takes that. Otherwise the
+value is on a straight line between the level above and the one below. Where one of these is missing, because the sea is
+shallower, the result is missing too. `at_depth(expC, depth=100)` is the carbon that sinks through 100 m. For an output at 100 m,
+any other `depth` is refused. Six daily outputs are at a pressure of 20.2 bar (`op20bar`), which is at a depth of 200 m, so their
+recipes say `depth=200` ([ADR 0078](../adr/0078-a-value-at-a-depth.md)).
 
 **`above_surface(x, surface_pressure)`** leaves out what is below the ground. On pressure levels,
 CMIP7 asks for values where there is air, but many models fill the levels inside mountains with

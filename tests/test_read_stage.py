@@ -13,7 +13,7 @@ from helpers import canonical_data
 from mipwright.errors import MipwrightError
 from mipwright.mips.cmip7 import vocab
 from mipwright.model import Geometry, ModelDescription
-from mipwright.stages import Needs, Plugins, _with_fields, needs, read_inputs
+from mipwright.stages import Needs, Plugins, _with_fields, compile_spec, needs, read_inputs
 
 
 class WithGaps:
@@ -65,6 +65,76 @@ def test_without_it_missing_values_stay_missing():
     x = read(model())
     assert np.isnan(x.values[:, 0, 0]).all()
     assert "missing_means" not in x.attrs
+
+
+class AtEdges:
+    """A reader of values at four edges, 1 to 4 downwards. The first column ends at the third edge,
+    where the value is 0, and the second has none."""
+
+    name = "gaps"
+
+    def __init__(self, positive="down", edges=True):
+        self.positive, self.edges = positive, edges
+
+    def read(self, files, variables, geometry):
+        depths = [0.0, 10.0, 20.0, 40.0]
+        ds = canonical_data(levels=depths if self.positive == "down" else [-d for d in depths])
+        ds["level"].attrs = {"units": "m", "positive": self.positive, "level_kind": "depth"}
+        if self.edges:
+            ds["level"].attrs["level_at"] = "edges"
+        x = np.ones(ds["x"].shape) * np.arange(1.0, 5.0)[:, None, None]
+        x[:, 2, 0, 0], x[:, 3, 0, 0] = 0.0, np.nan
+        x[:, :, 0, 1] = np.nan
+        ds["x"] = (ds["x"].dims, x, {"units": "mol m-2 s-1"})
+        return ds.chunk(time=1)
+
+
+FLOOR = {"level_kind": "depth", "missing_at_floor": {"reason": "the model writes 0 there"}}
+
+
+def at_edges(reader, **variable):
+    found = replace(Plugins.installed(), readers={"gaps": reader})
+    need = needs({"out": "x"}, model(**variable), found, "out")
+    return read_inputs(model(**variable), found, need, {"x": []})["x"]
+
+
+@pytest.mark.parametrize("positive", ["down", "up"])
+def test_the_deepest_value_of_each_column_is_missing_where_the_description_says_so(positive):
+    x = at_edges(AtEdges(positive), **FLOOR)
+    assert isinstance(x.data, dask.array.Array) and x.dims == ("time", "level", "lat", "lon")
+    np.testing.assert_array_equal(x.values[0, :, 0, 0], [1, 2, np.nan, np.nan])
+    assert np.isnan(x.values[0, :, 0, 1]).all()
+    np.testing.assert_array_equal(x.values[-1, :, 1, 1], [1, 2, 3, np.nan])  # not by its value
+    assert x.attrs["missing_at_floor"] == "the model writes 0 there"
+    assert x.attrs["units"] == "mol m-2 s-1"
+
+
+def test_missing_at_floor_is_for_the_edges_of_layers():
+    with pytest.raises(MipwrightError, match="the files have them in the layers"):
+        at_edges(AtEdges(edges=False), **FLOOR)
+    with pytest.raises(MipwrightError, match="the files have no levels"):
+        at_edges(WithGaps(), **FLOOR)
+
+
+def planned(branded, recipe):
+    found = replace(Plugins.installed(), readers={"gaps": AtEdges()})
+    return compile_spec(found, needs({branded: recipe}, model(**FLOOR), found, branded))
+
+
+def test_the_depth_of_the_recipe_is_that_of_the_output():
+    """Known from the names alone, so nothing is read."""
+    at_100 = "ocnBgchem.expc.tavg-d100m-hxy-sea.mon.glb"
+    assert planned(at_100, "at_depth(x, depth=100)").axis("scalar").value == 100
+    with pytest.raises(MipwrightError) as err:
+        planned(at_100, "at_depth(x, depth=1000)")
+    assert str(err.value) == (
+        f"[recipe] {at_100}: the output is at 100 m, and the recipe takes the value at 1000 m"
+    )
+
+
+def test_an_output_at_a_pressure_has_no_depth_to_compare():
+    at_pressure = "ocnBgchem.o2.tavg-op20bar-hxy-sea.day.glb"
+    assert planned(at_pressure, "at_depth(x, depth=200)").axis("scalar").units == "bar"
 
 
 def test_a_calendar_that_is_not_the_descriptions_is_refused():

@@ -58,8 +58,12 @@ CASES = [
     ("ocnBgchem.spco2.tavg-u-hxy-sea.mon.glb", {"pCO2s": 400}, 40.53),
     ("ocnBgchem.dpco2.tavg-u-hxy-sea.mon.glb", {"dpCO2s": -20}, -2.0265),
     ("ocean.mlotst.tavg-u-hxy-sea.day.glb", {"MLD4": -50}, 50.0),
-    ("ocnBgchem.co3.tavg-ols-hxy-sea.day.glb", {"CO3": 0.2}, 0.2),  # already mol
-    ("ocnBgchem.co3satarag.tavg-ols-hxy-sea.day.glb", {"CO3satA": 0.07}, 0.07),  # already mol
+    ("ocnBgchem.co3.tavg-ols-hxy-sea.day.glb", {"CO3@fesom_day_sfc": 0.2}, 0.2),  # mol
+    (
+        "ocnBgchem.co3satarag.tavg-ols-hxy-sea.day.glb",
+        {"CO3satA@fesom_day_sfc": 0.07},
+        0.07,
+    ),  # mol
     ("ocnBgchem.dpo2.tavg-u-hxy-sea.mon.glb", {"dpO2s": -700}, -700.0),  # already Pa
     ("ocnBgchem.no3.tavg-ol-hxy-sea.mon.glb", {"DIN": 32}, 0.032),
     ("ocnBgchem.po4.tavg-ol-hxy-sea.mon.glb", {"DIN": 32}, 0.002),  # 1 P for 16 N
@@ -102,6 +106,7 @@ CASES = [
 
 def units(name):
     """The units the reader gives ``name`` its values in."""
+    name = name.partition("@")[0]
     declared = VARIABLES.get(name, {})
     return declared.get("units_correction", {}).get("units") or declared.get("units") or UNITS[name]
 
@@ -118,5 +123,56 @@ def test_a_recipe_gives_the_number_worked_out_by_hand(branded, inputs, want):
         branded, horizontal="unstructured_xy", kinds=CLAIMS, levels={"olevel": "depth_coord"}
     )
     out = evaluate(parse(RECIPES[branded], set(inputs), OPS), data, OPS, "out")["out"]
+    got = conversion(out.attrs["units"], spec.units, layer="finish").apply(out)
+    assert got.values.tolist() == pytest.approx([want], rel=1e-12)
+
+
+# At a depth: the depths of the inputs, their values there, and the result
+DEPTHS = [
+    # 3e-3 mmol at 90 m and 1e-3 at 110 m are 2e-6 mol at 100 m
+    ("ocnBgchem.expc.tavg-d100m-hxy-sea.mon.glb", [90, 110], {"expC": [3e-3, 1e-3]}, 2e-6),
+    ("ocnBgchem.expcalc.tavg-d100m-hxy-sea.mon.glb", [90, 110], {"expCalc": [3e-3, 1e-3]}, 2e-6),
+    ("ocnBgchem.epn.tavg-d100m-hxy-sea.mon.glb", [90, 110], {"expN": [3e-3, 1e-3]}, 2e-6),
+    ("ocnBgchem.epsi.tavg-d100m-hxy-sea.mon.glb", [90, 110], {"expSi": [3e-3, 1e-3]}, 2e-6),
+    # a quarter of the way from 975 to 1075 m
+    ("ocnBgchem.expc.tavg-d1000m-hxy-sea.mon.glb", [975, 1075], {"expC": [4e-3, 0]}, 3e-6),
+    ("ocnBgchem.expcalc.tavg-d1000m-hxy-sea.mon.glb", [975, 1075], {"expCalc": [4e-3, 0]}, 3e-6),
+    # 25 of the 35 m from 175 to 210 m
+    ("ocnBgchem.o2.tavg-op20bar-hxy-sea.day.glb", [175, 210], {"O2": [100, 170]}, 0.15),
+    ("ocnBgchem.ph.tavg-op20bar-hxy-sea.day.glb", [175, 210], {"pH": [8.1, 7.4]}, 7.6),
+    ("ocnBgchem.co3.tavg-op20bar-hxy-sea.day.glb", [175, 210], {"CO3": [0.1, 0.17]}, 0.15),
+    ("ocnBgchem.co3satarag.tavg-op20bar-hxy-sea.day.glb", [175, 210], {"CO3satA": [0, 0.7]}, 0.5),
+    (
+        "ocnBgchem.chl.tavg-op20bar-hxy-sea.day.glb",
+        [175, 210],
+        {"PhyChl": [0, 0.7], "DiaChl": [0.7, 0]},
+        7e-7,
+    ),
+    (
+        "ocnBgchem.phyc.tavg-op20bar-hxy-sea.day.glb",
+        [175, 210],
+        {"PhyC": [0, 7], "DiaC": [7, 14]},
+        0.017,
+    ),
+]
+
+
+@pytest.mark.parametrize(("branded", "depths", "inputs", "want"), DEPTHS, ids=lambda x: str(x)[:45])
+def test_a_value_at_a_depth_worked_out_by_hand(branded, depths, inputs, want):
+    attrs = {"units": "m", "positive": "down", "level_kind": "depth"}
+    data = xr.Dataset(
+        coords={
+            "lat": ("cell", [0.0]),
+            "lon": ("cell", [0.0]),
+            "level": ("level", np.array(depths, "float64"), attrs),
+        }
+    )
+    stream = "@fesom_day_200" if ".day." in branded else ""
+    for name, values in inputs.items():
+        x = np.array([values], "float64")
+        data[name + stream] = (("cell", "level"), x, {"units": units(name)})
+    spec = compile_variable(branded, horizontal="unstructured_xy", kinds=CLAIMS)
+    recipe = parse(RECIPES[branded], {n + stream for n in inputs}, OPS)
+    out = evaluate(recipe, data, OPS, "out")["out"]
     got = conversion(out.attrs["units"], spec.units, layer="finish").apply(out)
     assert got.values.tolist() == pytest.approx([want], rel=1e-12)

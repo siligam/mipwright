@@ -230,6 +230,10 @@ streams:
     grid: core3
     files: fesom/{variable}_sfc.fesom.{year}.nc
     frequency: day
+  fesom_day_200:  # REcoM daily means of the two layers around 200 m (nz_200: 175 and 210 m)
+    grid: core3
+    files: fesom/{variable}_200.fesom.{year}.nc
+    frequency: day
   fesom_ice_day:  # FESOM sea ice, daily means (XIOS average, interval_write 1 d)
     grid: core3
     files: fesom/{variable}.fesom.{year}.nc
@@ -533,22 +537,22 @@ variables:
       units: mmol m-3
       reason: REcoM writes units in brackets, which is not CF
   PhyC:  # carbon in small phytoplankton
-    streams: [fesom_mon, fesom_day_sfc]
+    streams: [fesom_mon, fesom_day_sfc, fesom_day_200]
     level_kind: depth
     units_correction: *brackets_mmol_m3
   DiaC:  # carbon in diatoms
-    streams: [fesom_mon, fesom_day_sfc]
+    streams: [fesom_mon, fesom_day_sfc, fesom_day_200]
     level_kind: depth
     units_correction: *brackets_mmol_m3
   PhyChl:  # chlorophyll in small phytoplankton
-    streams: [fesom_mon, fesom_day_sfc]
+    streams: [fesom_mon, fesom_day_sfc, fesom_day_200]
     level_kind: depth
     units_correction: &brackets_mg_m3
       found: "[mg/m3]"
       units: mg m-3
       reason: REcoM writes units in brackets, which is not CF
   DiaChl:  # chlorophyll in diatoms
-    streams: [fesom_mon, fesom_day_sfc]
+    streams: [fesom_mon, fesom_day_sfc, fesom_day_200]
     level_kind: depth
     units_correction: *brackets_mg_m3
   DFe:  # dissolved iron
@@ -650,13 +654,13 @@ variables:
     units_correction: *carbon_mmol_m2_s
   bflxN:  # organic nitrogen
     streams: [fesom_mon]
-    units_correction:
+    units_correction: &nitrogen_mmol_m2_s
       found: mmolN/m2/s
       units: mmol m-2 s-1
       reason: REcoM writes the element into the unit (mmolN is mmol of nitrogen); CF units can't name it
   bflxSi:  # silica
     streams: [fesom_mon]
-    units_correction:
+    units_correction: &silicon_mmol_m2_s
       found: mmolSi/m2/s
       units: mmol m-2 s-1
       reason: REcoM writes the element into the unit (mmolSi is mmol of silicon); CF units can't name it
@@ -685,8 +689,33 @@ variables:
     streams: [fesom_mon]
   dpO2s:  # partial pressure of oxygen in the surface water, less that of the air; missing in cavities
     streams: [fesom_mon]
+  # What sinks through the edges between the layers
+  expC:  # organic carbon
+    streams: [fesom_mon]
+    level_kind: depth
+    units_correction: *carbon_mmol_m2_s
+    missing_at_floor:
+      reason: REcoM writes 0 there; what reaches the floor is in bflxC (recom_sinking.F90)
+  expCalc:  # calcite
+    streams: [fesom_mon]
+    level_kind: depth
+    units_correction: *carbon_mmol_m2_s
+    missing_at_floor:
+      reason: REcoM writes 0 there; what reaches the floor is in bflxCalc (recom_sinking.F90)
+  expN:  # organic nitrogen
+    streams: [fesom_mon]
+    level_kind: depth
+    units_correction: *nitrogen_mmol_m2_s
+    missing_at_floor:
+      reason: REcoM writes 0 there; what reaches the floor is in bflxN (recom_sinking.F90)
+  expSi:  # silica
+    streams: [fesom_mon]
+    level_kind: depth
+    units_correction: *silicon_mmol_m2_s
+    missing_at_floor:
+      reason: REcoM writes 0 there; what reaches the floor is in bflxSi (recom_sinking.F90)
   O2:  # dissolved oxygen
-    streams: [fesom_mon, fesom_day_sfc]
+    streams: [fesom_mon, fesom_day_sfc, fesom_day_200]
     level_kind: depth
     units_correction: *brackets_mmol_m3
   O2sat:  # oxygen in water that is saturated, under moist air of 1 atm
@@ -700,16 +729,18 @@ variables:
     streams: [fesom_day]
     units_correction: *oxygen_mmol_m3
   CO3:  # carbonate ion
-    streams: [fesom_day_sfc]
+    streams: [fesom_day_sfc, fesom_day_200]
+    level_kind: depth
     units_correction: &brackets_mol_m3
       found: "[mol/m3]"
       units: mol m-3
       reason: REcoM writes units in brackets, which is not CF (already mol, as AWI's rules read it)
   CO3satA:  # carbonate ion in water in equilibrium with aragonite
-    streams: [fesom_day_sfc]
+    streams: [fesom_day_sfc, fesom_day_200]
+    level_kind: depth
     units_correction: *brackets_mol_m3
   pH:  # pH on the total scale (MOCSY)
-    streams: [fesom_mon, fesom_day_sfc]
+    streams: [fesom_mon, fesom_day_sfc, fesom_day_200]
     level_kind: depth
     units_correction:
       found: total_scale
@@ -1066,6 +1097,77 @@ variables:
     units: kg m-2 s-1
 # What users of an output should know and CMIP's description doesn't say. It goes into the file's comment (ADR 0077).
 notes:
+  ocnBgchem.chl.tavg-op20bar-hxy-sea.day.glb:
+    text: >-
+      At a depth of 200 m, interpolated between 175 and 210 m.
+    reason: >-
+      The pressure of 20.2 bar is that of the water at 200 m, to about 1 m. The model writes these two layers
+  ocnBgchem.co3.tavg-op20bar-hxy-sea.day.glb:
+    text: >-
+      At a depth of 200 m, interpolated between 175 and 210 m.
+    reason: >-
+      The pressure of 20.2 bar is that of the water at 200 m, to about 1 m. The model writes these two layers
+  ocnBgchem.co3satarag.tavg-op20bar-hxy-sea.day.glb:
+    text: >-
+      At a depth of 200 m, interpolated between 175 and 210 m.
+    reason: >-
+      The pressure of 20.2 bar is that of the water at 200 m, to about 1 m. The model writes these two layers
+  ocnBgchem.epn.tavg-d100m-hxy-sea.mon.glb:
+    text: >-
+      Per area of open water at this depth. Missing where the value would need the flux at the sea floor, which
+      the model does not write there.
+    reason: >-
+      REcoM writes 0 at the sea floor's edge (recom_sinking.F90), and the run sets that to missing
+      (missing_at_floor)
+  ocnBgchem.epsi.tavg-d100m-hxy-sea.mon.glb:
+    text: >-
+      Per area of open water at this depth. Missing where the value would need the flux at the sea floor, which
+      the model does not write there.
+    reason: >-
+      REcoM writes 0 at the sea floor's edge (recom_sinking.F90), and the run sets that to missing
+      (missing_at_floor)
+  ocnBgchem.expc.tavg-d1000m-hxy-sea.mon.glb:
+    text: >-
+      Per area of open water at this depth. Missing where the value would need the flux at the sea floor, which
+      the model does not write there. Interpolated between 910 and 1040 m.
+    reason: >-
+      REcoM writes 0 at the sea floor's edge (recom_sinking.F90), and the run sets that to missing
+      (missing_at_floor). The depths are the mesh's
+  ocnBgchem.expc.tavg-d100m-hxy-sea.mon.glb:
+    text: >-
+      Per area of open water at this depth. Missing where the value would need the flux at the sea floor, which
+      the model does not write there.
+    reason: >-
+      REcoM writes 0 at the sea floor's edge (recom_sinking.F90), and the run sets that to missing
+      (missing_at_floor)
+  ocnBgchem.expc.tavg-ol-hxy-sea.mon.glb:
+    text: >-
+      The mean of the fluxes at the upper and lower edge of each layer. Missing in the deepest layer, because
+      the model does not write the flux at the sea floor there. What reaches the floor is in expcob.
+    reason: >-
+      REcoM writes 0 at the sea floor's edge (recom_sinking.F90), and the run sets that to missing
+      (missing_at_floor)
+  ocnBgchem.expcalc.tavg-d1000m-hxy-sea.mon.glb:
+    text: >-
+      Per area of open water at this depth. Missing where the value would need the flux at the sea floor, which
+      the model does not write there. Interpolated between 910 and 1040 m.
+    reason: >-
+      REcoM writes 0 at the sea floor's edge (recom_sinking.F90), and the run sets that to missing
+      (missing_at_floor). The depths are the mesh's
+  ocnBgchem.expcalc.tavg-d100m-hxy-sea.mon.glb:
+    text: >-
+      Per area of open water at this depth. Missing where the value would need the flux at the sea floor, which
+      the model does not write there.
+    reason: >-
+      REcoM writes 0 at the sea floor's edge (recom_sinking.F90), and the run sets that to missing
+      (missing_at_floor)
+  ocnBgchem.expcalc.tavg-ol-hxy-sea.mon.glb:
+    text: >-
+      The mean of the fluxes at the upper and lower edge of each layer. Missing in the deepest layer, because
+      the model does not write the flux at the sea floor there. What reaches the floor is in expcalcob.
+    reason: >-
+      REcoM writes 0 at the sea floor's edge (recom_sinking.F90), and the run sets that to missing
+      (missing_at_floor)
   ocnBgchem.expfeob.tavg-u-hxy-sea.mon.glb:
     text: >-
       Only the iron in organic matter: 0.033 umol for each mmol of nitrogen, the model's fixed ratio. Iron
@@ -1109,6 +1211,21 @@ notes:
     reason: >-
       The standard name is about sedimentation, which CF describes as the sinking of particles to the floor. No
       burial: recom_sms.F90
+  ocnBgchem.o2.tavg-op20bar-hxy-sea.day.glb:
+    text: >-
+      At a depth of 200 m, interpolated between 175 and 210 m.
+    reason: >-
+      The pressure of 20.2 bar is that of the water at 200 m, to about 1 m. The model writes these two layers
+  ocnBgchem.ph.tavg-op20bar-hxy-sea.day.glb:
+    text: >-
+      At a depth of 200 m, interpolated between 175 and 210 m.
+    reason: >-
+      The pressure of 20.2 bar is that of the water at 200 m, to about 1 m. The model writes these two layers
+  ocnBgchem.phyc.tavg-op20bar-hxy-sea.day.glb:
+    text: >-
+      At a depth of 200 m, interpolated between 175 and 210 m.
+    reason: >-
+      The pressure of 20.2 bar is that of the water at 200 m, to about 1 m. The model writes these two layers
   ocnBgchem.po4.tavg-ol-hxy-sea.mon.glb:
     text: >-
       REcoM has no phosphorus. This is dissolved inorganic nitrogen divided by 16, as the model's own carbonate

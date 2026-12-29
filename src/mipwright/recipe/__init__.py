@@ -166,13 +166,15 @@ def _walk(
 
 def _call(name: str, op: Any, args: int, keywords: list[str | None]) -> list[str]:
     """What is wrong with a call by the operation's own signature: too few or too many inputs, a
-    keyword it doesn't have.
+    keyword it doesn't have or one that is missing.
 
     >>> from mipwright.recipe.operations import BUILTIN
     >>> _call("time_mean", BUILTIN["time_mean"], 2, [])
     ['time_mean: takes 1 input, got 2']
     >>> _call("deaccumulate", BUILTIN["deaccumulate"], 1, ["perod"])
     ["deaccumulate: no 'perod'; did you mean 'period'?"]
+    >>> _call("at_depth", BUILTIN["at_depth"], 1, [])
+    ['at_depth: needs depth=...']
     """
     if not isinstance(op, Operation):
         return []
@@ -191,6 +193,11 @@ def _call(name: str, op: Any, args: int, keywords: list[str | None]) -> list[str
             known = [p.name for p in named if p.default is not p.empty]
             hint = _hint(key, known, "options") if known else "it has no options"
             problems.append(f"{name}: no {key!r}; {hint}")
+    problems += [
+        f"{name}: needs {p.name}=..."
+        for p in named
+        if p.kind is p.KEYWORD_ONLY and p.default is p.empty and p.name not in keywords
+    ]
     # an option is given by its name, so it is not counted as an input
     needed = [p for p in positional if p.default is p.empty and p.name not in keywords]
     most = [p for p in positional if not isinstance(p.default, str | int | float | None)]

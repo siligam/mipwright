@@ -98,6 +98,7 @@ The key is the name recipes use.
 | `mask` | no | Where its values are valid: the name of one of its grid's [`masks`](#masks), like `land`. The run sets all other cells to missing, or to `outside`. |
 | `outside` | no | Its value outside a `mask` that `changes`: [below](#outside). Default: missing. |
 | `missing_means` | no | What a missing value stands for: [below](#missing_means). |
+| `missing_at_floor` | no | Why its value at the sea floor isn't one: [below](#missing_at_floor). |
 | `level_kind` | if it has levels | `pressure`, `depth`, `height` or `model`. |
 | `one_number_for` | if it has no cells | The region the model took a mean or sum over: `glb`, `nh`, `sh`, `30S-90S`, `ata` or `grl`. Only an output for the same region can use it ([ADR 0052](../adr/0052-numbers-the-model-has-made.md)). |
 
@@ -117,6 +118,17 @@ Two variables in one stream can't have the same name in the files, unless one of
 |---|---|---|
 | `value` | yes | The number to fill in. |
 | `reason` | yes | How you know. It goes into the run record. |
+
+### `missing_at_floor`
+
+| Key | Required | Value |
+|---|---|---|
+| `reason` | yes | What the model writes there, and how you know. It goes into the run record. |
+
+For a variable at the edges of the ocean's layers, with `level_kind: depth`. The run sets the deepest value of each column to missing:
+the last one that isn't missing, whatever its number is. So everything below the sea floor has to be missing in the files already; check
+that before you use it. It can't be combined with `missing_means`
+([ADR 0079](../adr/0079-no-value-at-the-sea-floor.md)).
 
 ### `outside`
 
