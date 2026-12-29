@@ -307,9 +307,12 @@ seaIce.siv.tavg-u-hxy-si.day.glb: vice
 seaIce.ts.tavg-u-hxy-si.day.glb: ist
 seaIce.snd.tavg-u-hxy-sn.day.glb: h_snow
 # The monthly mean ("area: time: mean where sea_ice") is weighted by the ice of each day, so that the mean
-# thickness times the mean fraction is the mean volume (CF ticket 152). Missing if no day has ice (0/0).
-# Velocity and temperature would need the same, but have no values to multiply on days without ice.
+# thickness times the mean fraction is the mean volume. Missing if no day has ice (0/0). The data request's
+# processing note asks for this weighting (ADR 0074).
 seaIce.sithick.tavg-u-hxy-si.mon.glb: time_mean(m_ice) / time_mean(a_ice)
+seaIce.siu.tavg-u-hxy-si.mon.glb: weighted_time_mean(uice, a_ice)
+seaIce.siv.tavg-u-hxy-si.mon.glb: weighted_time_mean(vice, a_ice)
+seaIce.ts.tavg-u-hxy-si.mon.glb: weighted_time_mean(ist, a_ice)
 # Per area of the cell, so a day without ice counts as 0. FESOM's ice has 910 kg m-3 and its snow 290.
 seaIce.sieqthick.tavg-u-hxy-si.mon.glb: time_mean(m_ice)
 seaIce.simass.tavg-u-hxy-si.mon.glb: scale(time_mean(m_ice), factor=910, units="kg m-3")
