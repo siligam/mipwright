@@ -225,8 +225,8 @@ def test_every_problem_at_once():
         "variables.no3: expected a mapping",
         "variables.chl.streams: missing",
         "variables.chl.stream: unknown key"
-        " (known: level_kind, mask, missing_means, one_number_for, streams, units,"
-        " units_correction, variable)",
+        " (known: level_kind, mask, missing_means, one_number_for, outside, streams,"
+        " units, units_correction, variable)",
     ]
 
 

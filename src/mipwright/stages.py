@@ -278,19 +278,27 @@ def _own_needs(
 
 
 def _check_changing_masks(need: Needs, found: Plugins) -> None:
-    """A mask that changes goes with no operation that takes several time steps together: one step
-    outside it would make the result of all of them missing."""
-    changing = [n for n in need.masks if need.grid.masks[n].changes]
-    several = [
-        op
-        for op in need.recipe.operations
-        if found.operations[op].resamples_time or found.operations[op].step_before
-    ]
-    if changing and several:
+    """An input whose mask changes goes with an operation over a period only if it has a value
+    outside the mask (``outside``, ADR 0075): a missing step would make the whole period missing.
+    It doesn't go with one that takes the step before."""
+    changing = [v for v in need.variables if v.mask and need.grid.masks[v.mask].changes]
+    missing = [v for v in changing if v.outside is None]
+    for op in need.recipe.operations:
+        before = found.operations[op].step_before
+        if before and changing:
+            bad, hint = changing, "not possible yet"
+        elif found.operations[op].resamples_time and missing:
+            bad = missing
+            hint = (
+                "one step outside makes the whole period missing. If its value there is known, say "
+                "so in the model description (outside); or read a stream at the output's frequency"
+            )
+        else:
+            continue
+        names = ", ".join(f"{v.name}: {v.mask}" for v in bad)
         raise MipwrightError(
             "recipe",
-            f"{need.branded}: {several[0]} with an input whose mask changes in time "
-            f"({', '.join(changing)}): not possible yet; read a stream at the output's frequency",
+            f"{need.branded}: {op} with an input whose mask changes in time ({names}): {hint}",
         )
 
 
@@ -436,7 +444,7 @@ def read_inputs(
     the grid's cells or be one number (``check_layout``), have the categories that the description
     names (``check_categories``), and the grid must have as many cells as
     its label is registered with (``check_cells``). Last, a variable with a ``mask`` is set to
-    missing outside it (``masked``)."""
+    missing outside it, or to its value there (``masked``)."""
     geometry = found.grids[need.grid.provider].geometry(need.grid, None)
     absent = [f for f in need.fields if f not in geometry.fields]
     if absent:
@@ -480,7 +488,8 @@ def masked(
     """``data`` with each variable that has a ``mask`` missing outside it, lazily; the variable says
     by which rule (ADR 0060). A mask that stays the same is worked out here. It has to be so at all
     time steps, on the data's cells, and with some of them inside and some outside. One that
-    ``changes`` has a value for each time step of the data, and stays lazy (ADR 0073)."""
+    ``changes`` has a value for each time step of the data, and stays lazy (ADR 0073). There a
+    variable can have a value outside, and says so (``outside``, ``outside_note``; ADR 0075)."""
     for name, part in need.masks.items():
         rule = need.grid.masks[name]
         with _about(f"mask {name}"):
@@ -510,7 +519,11 @@ def masked(
         for v in need.variables:
             if v.mask == name:
                 attrs = {**data[v.name].attrs, "mask": said}
-                data[v.name] = data[v.name].where(where).assign_attrs(attrs)
+                value = np.nan
+                if v.outside is not None:
+                    value = v.outside.value
+                    attrs |= {"outside": value, "outside_note": v.outside.reason}
+                data[v.name] = data[v.name].where(where, value).assign_attrs(attrs)
     return data
 
 

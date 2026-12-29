@@ -254,7 +254,24 @@ variables:
 - Look at small values before you choose the limit. A model may keep tiny rests of snow where there is none to speak of, and
   0 as the limit would let the filler through. The limit is in the units of the mask's variable, here `kg m-2`.
 - `snw` has a mask itself, so `snow` is snow on land.
-- It doesn't go with `time_mean`, `weighted_time_mean`, `time_max`, `time_min` or `time_change` yet.
+- It doesn't go with `time_change` yet. With `time_mean`, `weighted_time_mean`, `time_max` and `time_min` it goes only if the
+  variable has a value outside, because one missing day makes the whole month missing.
+
+**A value outside.** Without snow the temperature of the snow is missing, but its area is known: it is 0. Then say so, with
+the reason:
+
+```yaml title="model.yaml"
+  a_snow:  # area of the snow on the sea ice
+    streams: [fesom_ice_day]
+    variable: a_ice
+    mask: snow_on_ice  # {variable: m_snow, above: 0, changes: true}
+    outside:
+      value: 0
+      reason: FESOM spreads the snow over all the ice of a cell, so its area is that of the ice, and 0 where there is no snow
+```
+
+The monthly thickness of the snow is then its volume by its area, `time_mean(m_snow) / time_mean(a_snow)`, and days with bare
+ice don't count ([ADR 0075](../adr/0075-a-value-outside-a-mask.md)).
 
 Every key: [`masks`](../reference/model-description.md#masks).
 

@@ -57,9 +57,12 @@ What is new:
   for example. See
   [A mask that changes in time](https://siligam.github.io/mipwright/plugin/model/#a-mask-that-changes-in-time). For AWI-ESM3
   it makes the daily temperature of the snow (`ts` over land) and the monthly sublimation of snow and ice (`sbl`).
-- For AWI-ESM3, 26 more outputs of the sea ice. Daily: thickness, velocity, temperature at the surface, the snow on it, and
+- A variable in the model description can have a value outside such a mask, with `outside`: the area of the snow is 0 where
+  there is none. It can then go into a `time_mean`. See
+  [A mask that changes in time](https://siligam.github.io/mipwright/plugin/model/#a-mask-that-changes-in-time).
+- For AWI-ESM3, 27 more outputs of the sea ice. Daily: thickness, velocity, temperature at the surface, the snow on it, and
   the fraction on the atmosphere's grid. Monthly: this fraction, the thickness, velocity and temperature, all three weighted
-  by the ice of each day, the volume and the mass of the ice, the mass of the snow, and what changes them: freezing and
+  by the ice of each day, the depth of the snow where there is some, the volume and the mass of the ice, the mass of the snow, and what changes them: freezing and
   melting, each in all and by where it happens, and movement.
 - In a recipe, 0 divided by 0 is missing, now without numpy's warning. Any other number divided by 0 is infinite as before.
 - `mipwright run` [warns](https://siligam.github.io/mipwright/using/running/#look-at-the-values) if a time step has no

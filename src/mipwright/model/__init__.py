@@ -70,6 +70,7 @@ VARIABLE_FACTS = (
     "units_correction",
     "mask",
     "missing_means",
+    "outside",
     "level_kind",
     "one_number_for",
 )
@@ -141,7 +142,8 @@ class Grid:
 @dataclass(frozen=True)
 class Fill:
     """A reviewed fact: where the file has no value (its fill), the value is ``value``, because
-    ``reason`` (FESOM writes sea ice only where there is ice: missing is ice-free, 0)."""
+    ``reason`` (FESOM writes sea ice only where there is ice: missing is ice-free, 0). Or the same
+    outside a mask that changes: the area of the snow is 0 where there is no snow (ADR 0075)."""
 
     value: float
     reason: str
@@ -184,6 +186,7 @@ class Quantity:
     units_correction: Correction | None = None
     mask: str | None = None
     missing_means: Fill | None = None
+    outside: Fill | None = None
     level_kind: str | None = None
     one_number_for: str | None = None
 
@@ -245,6 +248,8 @@ class ModelVariable:
     ``sum``), for files that don't say (``mipwright.timemethod``, ADR 0015).
     ``missing_means``: what a missing value (the file's fill) stands for, with its reason
     (``Fill``); the run fills it in after reading, for this variable only (ADR 0016).
+    ``outside``: its value outside a ``mask`` that changes, with its reason; without it, those cells
+    are missing (ADR 0075).
     ``one_number_for``: the CMIP7 region (``glb``, ``nh``) this is the model's own mean or sum over:
     one number per time step, without cells (ADR 0052).
     ``reader``: the name of the reader of its files, the stream's or else the model's (ADR 0053).
@@ -274,6 +279,7 @@ class ModelVariable:
     categories: Mapping[str, str] = field(default_factory=dict)
     level_terms: Mapping[str, str] = field(default_factory=dict)
     time_step: str | None = None
+    outside: Fill | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "categories", _Names(self.categories))
@@ -452,6 +458,7 @@ class ModelDescription:
             categories=stream.categories,
             level_terms=stream.level_terms,
             time_step=stream.time_step,
+            outside=q.outside,
         )
 
     @classmethod
@@ -588,6 +595,10 @@ class ModelDescription:
                 got["missing_means"] = _fill(
                     got["missing_means"], f"{where}missing_means", problems
                 )
+            if "outside" in got:
+                got["outside"] = _fill(got["outside"], f"{where}outside", problems)
+                if "mask" not in got:
+                    problems.append(f"{where}outside: outside of what? It needs a mask")
             if "variable" in got and not (isinstance(got["variable"], str) and got["variable"]):
                 problems.append(f"{where}variable: expected a non-empty string")
             names = got.get("streams")
@@ -611,6 +622,8 @@ class ModelDescription:
         problems += _mask_problems(grids, streams, variables)
         in_stream: dict[tuple[str, str], list[str]] = {}
         for q in variables.values():
+            if q.outside is not None:  # something made from the field, not the field again
+                continue
             for sname in q.streams:
                 in_stream.setdefault((sname, q.in_file), []).append(q.name)
         problems += [
@@ -918,6 +931,11 @@ def _mask_problems(
                 known = ", ".join(sorted(grids[g].masks)) or "none"
                 problems.append(
                     f"variables.{v.name}.mask: grid {g!r} has no mask {v.mask!r} (masks: {known})"
+                )
+            elif g in grids and v.outside is not None and not grids[g].masks[v.mask].changes:
+                problems.append(
+                    f"variables.{v.name}.outside: only for a mask that changes, "
+                    f"and {v.mask} doesn't"
                 )
     return problems
 

@@ -706,6 +706,14 @@ variables:
     missing_means:
       value: 0
       reason: FESOM writes it only where there is ice, as a_ice, so a missing value is a cell without ice
+  a_snow:  # area of the snow on the ice, as a fraction of the whole cell. FESOM doesn't write it
+    streams: [fesom_ice_day]
+    variable: a_ice
+    units: "1"
+    mask: snow_on_ice
+    outside:
+      value: 0
+      reason: FESOM spreads the snow over all the ice of a cell (h_snow = m_snow / a_ice), so its area is that of the ice, and 0 where there is no snow
   # What changes the ice and the snow on it, per area of the whole cell; positive is more of it. 0 where
   # there is no ice, missing under the ice shelves. "cut" is what FESOM corrects after the ice has moved,
   # such as a fraction above 1. With it, dynamics and thermodynamics add up to the change of a_ice,

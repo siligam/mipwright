@@ -77,7 +77,7 @@ Values that aren't valid are missing.
 
 After reading, the run adds `missing_means` and `missing_note` where the model description says
 what a missing value stands for, and `mask` where it has set the cells outside a
-[mask](model-description.md#masks) to missing. A reader doesn't set those.
+[mask](model-description.md#masks) to missing. `outside` and `outside_note` are there if they got a value instead. A reader doesn't set those.
 
 ## What isn't checked here
 

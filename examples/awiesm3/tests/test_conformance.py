@@ -69,7 +69,7 @@ def test_reader_conforms_for_every_variable(tmp_path):
             if variable.reader == "lpj_guess":
                 if year == YEARS[0]:  # one file for five years
                     write_lpj(tmp_path, name, [3, 9, 30], lambda *_: 1.5)
-            elif name == "a_ice":  # as written: daily, a bare 1, ice-free nodes missing
+            elif variable.in_file == "a_ice":  # as written: daily, a bare 1, ice-free nodes missing
                 write_fesom(tmp_path, name, "1", year=year, daily=True, missing=[2])
             elif name in MODEL_LEVELS:
                 write_native(tmp_path, name, MODEL_LEVELS[name], year=year, **model_levels(name, 2))

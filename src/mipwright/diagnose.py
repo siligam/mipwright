@@ -420,6 +420,8 @@ def _read_notes(data: xr.Dataset, need: Needs, years: tuple[int, int]) -> list[s
             else ""
         )
         mask = f"; mask {var.attrs['mask']}" if "mask" in var.attrs else ""
+        if "outside" in var.attrs:
+            mask += f", {var.attrs['outside']:g} outside ({var.attrs['outside_note']})"
         number = f"; the model's number for {covers[name]}" if covers.get(name) else ""
         notes.append(f"{name}: {sizes}; units {units}{filled}{mask}{number}")
     if canonical.TIME in data.dims:
