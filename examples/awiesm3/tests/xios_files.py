@@ -425,6 +425,7 @@ FESOM_UNITS = {
     "vnod_sfc": "m s-1",
     "pCO2s": "uatm",
     "dpCO2s": "uatm",
+    "dpO2s": "Pa",
     "w_sea": "m s-1",
     "N2": "s-2",
     "sf6": "mol m-3",
