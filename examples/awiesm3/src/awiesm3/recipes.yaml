@@ -225,6 +225,9 @@ ocnBgchem.spco2.tavg-u-hxy-sea.mon.glb: pCO2s
 ocnBgchem.dpco2.tavg-u-hxy-sea.mon.glb: dpCO2s
 # Surface variants: FESOM's first layer as it is (as AWI's own: no interpolation).
 ocnBgchem.dfe.tavg-ols-hxy-sea.mon.glb: surface_layer(DFe)
+# Iron into the ocean: dust, and what the sediment gives back. That is 0.005 of its nitrogen a day (decayRateBenN) with
+# 0.15 umol of iron for each mmol (Fe2N_benthos in namelist.recom). Rivers and erosion are switched off in this run.
+ocnBgchem.fsfe.tavg-u-hxy-sea.mon.glb: aFe + scale(benN, factor=8.680555555555556e-12, units="s-1")
 ocnBgchem.pp.tavg-ols-hxy-sea.mon.glb: surface_layer(NPPn3D + NPPd3D)
 # Daily REcoM (as AWI's rules): the same names, read from FESOM's daily streams (the output's
 # frequency chooses); the surface ones from its own surface files, no layer to pick.
@@ -282,6 +285,7 @@ ocean.vo.tavg-ol-hxy-sea.mon.glb: vnod
 # FESOM has the vertical velocity at the edges of the layers. Between them it is linear (ADR 0062).
 ocean.wo.tavg-ol-hxy-sea.mon.glb: layer_mean(w_sea)
 ocean.wo.tavg-ol-hxy-sea.day.glb: layer_mean(w_sea)
+ocean.obvfsq.tavg-ol-hxy-sea.mon.glb: layer_mean(N2)
 ocean.sf6.tavg-ol-hxy-sea.mon.glb: sf6
 ocean.volcello.tavg-ol-hxy-sea.mon.glb: level_area * hnode
 # Fluxes into the ocean. Each factor is the density FESOM divided by (model.yaml).
@@ -319,8 +323,22 @@ seaIce.snd.tavg-u-hxy-sn.mon.glb: time_mean(m_snow) / time_mean(a_snow)
 seaIce.sieqthick.tavg-u-hxy-si.mon.glb: time_mean(m_ice)
 seaIce.simass.tavg-u-hxy-si.mon.glb: scale(time_mean(m_ice), factor=910, units="kg m-3")
 seaIce.snw.tavg-u-hxy-si.mon.glb: scale(time_mean(m_snow), factor=290, units="kg m-3")
+# 4 g of salt in a kg of ice (Sice in FESOM's namelist.ice).
+seaIce.sisaltmass.tavg-u-hxy-si.mon.glb: scale(time_mean(m_ice), factor=3.64, units="kg m-3")
+# The energy it takes to melt the snow, 290 kg m-3 * 3.34e5 J kg-1, below 0. FESOM's snow stores no other heat. The last
+# factor is 1, and missing where there is no ice (0/0); rsds below has one too.
+seaIce.sisnhc.tavg-u-hxy-si.day.glb: scale(-m_snow, factor=9.686e7, units="J m-3") * (a_ice / a_ice)
+seaIce.sisnhc.tavg-u-hxy-si.mon.glb: >-
+  scale(-time_mean(m_snow), factor=9.686e7, units="J m-3") * (time_mean(a_ice) / time_mean(a_ice))
+# Weighted by the ice again. Freeboard of ice that floats: h_ice * (1 - 910/1025) - h_snow * 290/1025, with the
+# density of the water in FESOM's ice model.
+seaIce.sifb.tavg-u-hxy-si.mon.glb: >-
+  (scale(time_mean(m_ice), factor=0.11219512195121951, units="1")
+  - scale(time_mean(m_snow), factor=0.28292682926829266, units="1")) / time_mean(a_ice)
+# On the atmosphere's grid and with its ice, as CMIP's mask is siconca. ci is 0 on land.
+seaIce.rsds.tavg-u-hxy-si.day.glb: deaccumulate(ssrd) * (ci / ci)
+seaIce.rsds.tavg-u-hxy-si.mon.glb: "weighted_time_mean(deaccumulate(ssrd), `ci@oifs_1d`)"
 # What changes the ice and the snow on it, per area of the whole cell, so nothing here is weighted by the ice.
-# sbl and evspsbl are left out: it is open which sign CMIP wants.
 seaIce.sidconcth.tavg-u-hxy-sea.mon.glb: sidc_th
 seaIce.sidconcdyn.tavg-u-hxy-sea.mon.glb: sidc_dyn + sidc_cut
 seaIce.sidmassth.tavg-u-hxy-si.mon.glb: sidm_th
@@ -336,6 +354,7 @@ seaIce.prsn.tavg-u-hxy-si.mon.glb: sisn_snf
 # Melting is below zero, unlike snm on land: here it is a change of the snow's mass, and what makes the mass less is
 # negative (Notz et al. 2016, doi:10.5194/gmd-9-3427-2016, appendix E).
 seaIce.snm.tavg-u-hxy-si.mon.glb: sisn_mlt
+seaIce.sbl.tavg-u-hxy-si.mon.glb: sisn_sbl
 # One number for the ocean or a hemisphere, as FESOM calculates it (ADR 0052).
 ocean.thetao.tavg-u-hm-sea.mon.glb: thetaoga
 ocean.so.tavg-u-hm-sea.mon.glb: soga

@@ -70,7 +70,11 @@ CASES = [
     ("ocean.vsf.tavg-u-hxy-sea.mon.glb", {"virtsalt": 1.4e-6}, 1.442e-6),
     ("ocean.so.tavg-ol-hxy-sea.mon.glb", {"salt": 35}, 35.0),
     ("ocean.thetao.tavg-ol-hxy-sea.mon.glb", {"temp": 4}, 4.0),  # degC, not K
+    # 1e-6 umol of dust, and 40 mmol of nitrogen in the sediment: 0.2 mmol a day, 0.03 umol of iron
+    ("ocnBgchem.fsfe.tavg-u-hxy-sea.mon.glb", {"aFe": 1e-6, "benN": 40}, 1e-12 + 0.03e-6 / 86400),
     ("seaIce.siconc.tavg-u-hxy-u.day.glb", {"a_ice": 0.25}, 25.0),
+    # 0.1 m of snow: 29 kg, 3.34e5 J to melt each
+    ("seaIce.sisnhc.tavg-u-hxy-si.day.glb", {"m_snow": 0.1, "a_ice": 0.5}, -9.686e6),
     ("seaIce.siconca.tavg-u-hxy-u.mon.glb", {"ci": 0.25}, 25.0),
     ("seaIce.sidconcdyn.tavg-u-hxy-sea.mon.glb", {"sidc_dyn": 3e-7, "sidc_cut": -1e-7}, 2e-7),
     ("seaIce.sidmassdyn.tavg-u-hxy-si.mon.glb", {"sidm_dyn": 3e-5, "sidm_cut": -1e-5}, 2e-5),

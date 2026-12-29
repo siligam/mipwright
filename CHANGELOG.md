@@ -29,9 +29,15 @@ What is new:
   Leached nitrogen is mineral and organic; the model doesn't write them apart.
 - For AWI-ESM3, the monthly melting of the snow on sea ice (`snm`). Melting is below zero, as CMIP7's description says
   ("always negative or zero"): over sea ice `snm` is a change of the snow's mass. On land, `snm` is positive.
+- For AWI-ESM3, 7 more outputs of the sea ice: the heat it takes to melt the snow on it (`sisnhc`) and the sunlight on it
+  (`rsds`), daily and monthly, and monthly its freeboard (`sifb`), the salt in it (`sisaltmass`) and the sublimation of the snow
+  (`sbl`), which is below zero, as the melting is. `sisnhc` is per area of the whole cell, as CMIP describes it. `rsds` is on the
+  atmosphere's grid.
+- For AWI-ESM3, the monthly iron that comes into the ocean from dust and from the sediment (`fsfe`), and the square of the
+  buoyancy frequency (`obvfsq`). FESOM has the frequency at the edges of the layers; the output is the mean of the two edges.
 - A model description can have [notes](https://siligam.github.io/mipwright/plugin/model/#a-note-for-users-of-the-file) for its
   outputs. A note is added to the file's `comment`, after CMIP's description, and its reason goes into the run record. The first one
-  explains the sign of `snm` over sea ice.
+  explains the signs of `snm` and `sbl` over sea ice.
 - AWI-ESM3's reader for LPJ-GUESS also reads tables with a value for each day.
 
 ## 0.8.0 (2026-12-29)

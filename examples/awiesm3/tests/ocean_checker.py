@@ -38,7 +38,8 @@ def outputs(realm: str) -> list[str]:
         k
         for k in awiesm3.recipes()
         if k.startswith(f"{realm}.")
-        and ".siconca." not in k  # on the atmosphere's grid
+        and ".siconca." not in k  # this and rsds are on the atmosphere's grid
+        and ".rsds." not in k
         and not ("-ol-" in k and ".day." in k)
         and ".3hr." not in k
         and "-hm-" not in k  # one number: test_one_number.py
