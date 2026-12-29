@@ -359,6 +359,18 @@ If the model wrote one number for a region, give the variable its region in the 
 field, the reader has lost its cells. When no input has cells, the message is `the data read is without a horizontal
 dimension`.
 
+### A mask with other time steps
+
+A [mask that changes](../plugin/model.md#a-mask-that-changes-in-time) needs a value for each time step of the data:
+
+```text
+[model] atmos.ts.tavg-u-hxy-lnd.day.glb: mask snow doesn't fit the data
+  - other time steps; the first is 1850-01-16T12:00:00, where the data has 1850-01-01T12:00:00
+```
+
+The mask's variable is read at the output's frequency, if the model writes it so. Look at its streams, and whether both files
+cover the same time.
+
 ### The run file doesn't say where a grid's files are
 
 ```text

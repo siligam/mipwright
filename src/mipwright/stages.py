@@ -153,8 +153,13 @@ class Needs:
 
     @property
     def parts(self) -> tuple[Needs, ...]:
-        """All that is read: ``written``, then what the masks are made from."""
-        return (*self.written, *(m for p in self.written for m in p.masks.values()))
+        """All that is read: ``written``, then what the masks are made from, and their masks."""
+        return (*self.written, *(m for p in self.written for m in p.made_from))
+
+    @property
+    def made_from(self) -> tuple[Needs, ...]:
+        """What the masks are made from, each followed by what its own mask is made from."""
+        return tuple(n for m in self.masks.values() for n in (m, *m.made_from))
 
     @property
     def readers(self) -> tuple[str, ...]:
@@ -253,6 +258,7 @@ def _own_needs(
         masks=_mask_needs(branded, model, found, variables, grid),
         step_before=any(found.operations[op].step_before for op in recipe.operations),
     )
+    _check_changing_masks(need, found)
     if len(need.readers) > 1:
         raise MipwrightError(
             "model",
@@ -271,6 +277,23 @@ def _own_needs(
     return need
 
 
+def _check_changing_masks(need: Needs, found: Plugins) -> None:
+    """A mask that changes goes with no operation that takes several time steps together: one step
+    outside it would make the result of all of them missing."""
+    changing = [n for n in need.masks if need.grid.masks[n].changes]
+    several = [
+        op
+        for op in need.recipe.operations
+        if found.operations[op].resamples_time or found.operations[op].step_before
+    ]
+    if changing and several:
+        raise MipwrightError(
+            "recipe",
+            f"{need.branded}: {several[0]} with an input whose mask changes in time "
+            f"({', '.join(changing)}): not possible yet; read a stream at the output's frequency",
+        )
+
+
 def _mask_needs(
     branded: str,
     model: ModelDescription,
@@ -279,7 +302,8 @@ def _mask_needs(
     grid: Grid,
 ) -> dict[str, Needs]:
     """What the masks of the inputs are made from: a variable each, read through the same stage as
-    the output's own (ADR 0060). It has no mask itself, so this ends here."""
+    the output's own (ADR 0060). That of a mask that changes may have a mask itself, which doesn't,
+    so this ends (ADR 0073)."""
     made = {}
     for name in sorted({v.mask for v in variables if v.mask is not None}):
         with _about(f"mask {name}"):
@@ -454,33 +478,58 @@ def masked(
     data: xr.Dataset,
 ) -> xr.Dataset:
     """``data`` with each variable that has a ``mask`` missing outside it, lazily; the variable says
-    by which rule (ADR 0060). The mask itself is worked out here. It has to be the same at all time
-    steps, on the data's cells, and with some of them inside and some outside."""
+    by which rule (ADR 0060). A mask that stays the same is worked out here. It has to be so at all
+    time steps, on the data's cells, and with some of them inside and some outside. One that
+    ``changes`` has a value for each time step of the data, and stays lazy (ADR 0073)."""
     for name, part in need.masks.items():
         rule = need.grid.masks[name]
         with _about(f"mask {name}"):
-            inside = _same_at_all_times(
-                rule.inside(read_inputs(model, found, part, by_variable)[rule.variable]), rule.rule
-            )
+            source = read_inputs(model, found, part, by_variable)
+            inside = rule.inside(source[rule.variable])
+            if not rule.changes:
+                inside = _same_at_all_times(inside, rule.rule)
         problems = [
             f"{d}: a mask can only have the horizontal dimensions of its grid"
             for d in map(str, inside.dims)
-            if d not in canonical.HORIZONTAL
+            if d not in canonical.HORIZONTAL and not (rule.changes and d == canonical.TIME)
         ] or _elsewhere(inside, data)
-        count = int(inside.sum())
-        if count in (0, inside.size):
-            problems.append(f"{rule.rule} in {'all' if count else 'none'} of {inside.size} cells")
+        if rule.changes:
+            problems = problems or _other_steps(source, data)
+            said = f"{name}: {rule.rule}, at each time step"
+        else:
+            count = int(inside.sum())
+            if count in (0, inside.size):
+                which = "all" if count else "none"
+                problems.append(f"{rule.rule} in {which} of {inside.size} cells")
+            said = f"{name}: {rule.rule}, {count} of {inside.size} cells"
         if problems:
             raise MipwrightError(
                 "model", f"{need.branded}: mask {name} doesn't fit the data", tuple(problems)
             )
-        where = xr.DataArray(inside.values, dims=inside.dims)  # by position, not by coordinate
-        said = f"{name}: {rule.rule}, {count} of {inside.size} cells"
+        where = xr.DataArray(inside.data, dims=inside.dims)  # by position, not by coordinate
         for v in need.variables:
             if v.mask == name:
                 attrs = {**data[v.name].attrs, "mask": said}
                 data[v.name] = data[v.name].where(where).assign_attrs(attrs)
     return data
+
+
+def _other_steps(source: xr.Dataset, data: xr.Dataset) -> list[str]:
+    """How the time steps of a mask that changes differ from those of the data: their stamps, and
+    their bounds."""
+    if canonical.TIME not in source.dims:
+        return ["it has no time steps, so it can't change"]
+    for name in (canonical.TIME, canonical.TIME_BOUNDS):
+        if (name in source) != (name in data):
+            has, not_ = ("mask", "data") if name in source else ("data", "mask")
+            return [f"the {has} has {name}, the {not_} hasn't: means against snapshots?"]
+        if name in source and (off := source[name].values != data[name].values).any():
+            first = int(np.argwhere(off)[0][0])
+            its, own = (
+                canonical.timestamp(d[canonical.TIME].values[first]) for d in (source, data)
+            )
+            return [f"other time steps; the first is {its}, where the data has {own}"]
+    return []
 
 
 def _same_at_all_times(inside: xr.DataArray, rule: str) -> xr.DataArray:
@@ -491,7 +540,9 @@ def _same_at_all_times(inside: xr.DataArray, rule: str) -> xr.DataArray:
     changed = int((inside != first).any(canonical.TIME).sum())
     if changed:
         raise MipwrightError(
-            "model", f"{rule} changes in time in {changed} cells; a mask has to stay the same"
+            "model",
+            f"{rule} changes in time in {changed} cells; a mask has to stay the same, unless the "
+            "model description says that it changes",
         )
     return first
 
