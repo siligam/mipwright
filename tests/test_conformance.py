@@ -22,7 +22,7 @@ from mipwright.conformance import (
     time_review,
 )
 from mipwright.errors import MipwrightError
-from mipwright.model import Geometry, ModelDescription, ModelVariable
+from mipwright.model import Geometry, ModelDescription, ModelVariable, Note
 from mipwright.stages import Plugins
 
 MODEL = ModelDescription.from_mapping(
@@ -240,6 +240,16 @@ def test_check_model_wants_a_grid_provider_with_its_own_name():
         )
 
 
+def test_a_note_for_an_output_without_a_recipe_is_found():
+    tas = "atmos.tas.tavg-h2m-hxy-u.mon.glb"
+    note = Note("x", "y")
+    model = replace(MODEL, notes={tas: note, tas.replace("glb", "gbl"): note})
+    lines = failures(check_model(model, {tas: "t"}))
+    assert [n for n in lines if n.startswith("notes")] == [
+        "notes: atmos.tas.tavg-h2m-hxy-u.mon.gbl: no recipe for it"
+    ]
+
+
 # definition_review: every recipe beside CMIP's description
 
 
@@ -283,6 +293,16 @@ def test_an_output_cmip_does_not_describe_stays_on_the_list(monkeypatch):
     monkeypatch.setattr("mipwright.mips.cmip7.tables.description", lambda compound: None)
     (tas,) = definitions({"atmos.tas.tavg-h2m-hxy-u.mon.glb": "t"})
     assert "Near-Surface Air Temperature: (CMIP has no description)" in tas
+
+
+def test_the_note_is_between_the_description_and_the_recipe():
+    """An output with a note doesn't share an entry with one that has none."""
+    glb, south = (f"atmos.tas.tavg-h2m-hxy-u.mon.{region}" for region in ("glb", "30S-90S"))
+    found = replace(Plugins.installed(), readers={"toy": Toy(monthly)})
+    model = replace(MODEL, notes={glb: Note("Over ice too.", "y")})
+    (tas,) = definition_review(model, {glb: "t", south: "t"}, found=found)
+    assert "    note    Over ice too.\n    recipe  t" in tas
+    assert tas.count("    CMIP") == 2 and tas.count("    note") == 1
 
 
 def test_a_recipe_that_does_not_compile_is_left_to_check_model():

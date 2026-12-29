@@ -83,6 +83,7 @@ can still pass. Things worth a look in every new setup:
 | stage | note | look for |
 |---|---|---|
 | recipe | `NPPn: stream fesom_mon (the output's frequency)` | the stream you expected |
+| spec | `note in the file's comment: ...` | what the model description [tells users of the file](../plugin/model.md#a-note-for-users-of-the-file): is it still true? |
 | files | `2t: 2 file(s)` | one file per year, or however the model splits them |
 | read | `units mmol m-3 (corrected: ...)` | units the model description had to fix, and why |
 | read | `missing means 0 (...)` | missing values filled in, and the reason |

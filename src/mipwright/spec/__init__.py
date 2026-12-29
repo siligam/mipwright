@@ -116,7 +116,8 @@ class VariableSpec:
 
     ``name`` is the output's name as its MIP era writes it; ``mask`` is where the values are
     valid (``sea`` for "area: mean where sea"), or None. ``missing_value`` is the table's
-    fill value. ``comment`` is the data request's description of the output. ``region`` is the
+    fill value. ``comment`` is the data request's description of the output, and ``note`` what the
+    model's people add to it (ADR 0077). ``region`` is the
     branded name's last part (``glb``, ``30S-90S``; ``mipwright.region``). ``realm`` is every
     realm the variable belongs to, its table's first (``atmos land``), as the ``realm``
     global attribute lists them.
@@ -140,6 +141,7 @@ class VariableSpec:
     realm: str | None = None
     extreme_of_means: str | None = None
     one_number: bool = False
+    note: str | None = None
 
     @property
     def dimension_axes(self) -> tuple[AxisSpec, ...]:

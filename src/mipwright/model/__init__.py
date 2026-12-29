@@ -150,6 +150,16 @@ class Fill:
 
 
 @dataclass(frozen=True)
+class Note:
+    """What users of an output should know and CMIP's description doesn't say. ``text`` goes into
+    the file, after the description; ``reason``, how one knows it, into the run record
+    (ADR 0077)."""
+
+    text: str
+    reason: str
+
+
+@dataclass(frozen=True)
 class Stream:
     """A set of files the model writes (an XIOS ``file_def``, an ICON ``output_nml``): on
     ``grid``, named by ``files`` (``{variable}`` is a variable's name in the files, ``{year}``
@@ -344,7 +354,8 @@ def by_file_name(variables: Sequence[ModelVariable]) -> dict[str, ModelVariable]
 class ModelDescription:
     """A model as mipwright sees it: its calendar, its reader's name (for every stream that names
     none of its own), its grids, the streams of files it writes and the variables in them.
-    ``from_yaml`` loads one from a plugin's file."""
+    ``notes`` are for single outputs, by their names in the recipes. ``from_yaml`` loads one from a
+    plugin's file."""
 
     name: str
     calendar: str
@@ -352,6 +363,7 @@ class ModelDescription:
     grids: Mapping[str, Grid] = field(default_factory=lambda: MappingProxyType({}))
     streams: Mapping[str, Stream] = field(default_factory=lambda: MappingProxyType({}))
     variables: Mapping[str, Quantity] = field(default_factory=lambda: MappingProxyType({}))
+    notes: Mapping[str, Note] = field(default_factory=lambda: MappingProxyType({}))
 
     @property
     def readers(self) -> tuple[str, ...]:
@@ -484,9 +496,8 @@ class ModelDescription:
     @classmethod
     def _build(cls, data: Mapping[str, Any], problems: list[str]) -> ModelDescription:
         """Build from plain data; ``problems`` are those already found in its file."""
-        top = _fields(
-            data, "", ("name", "calendar", "reader"), ("grids", "streams", "variables"), problems
-        )
+        sections = ("grids", "streams", "variables", "notes")
+        top = _fields(data, "", ("name", "calendar", "reader"), sections, problems)
         _text(top, "", ("name", "calendar", "reader"), problems)
         grids_declared = _section(data, "grids", problems)
         grids: dict[str, Grid] = {}
@@ -648,6 +659,10 @@ class ModelDescription:
             for f, gs in sorted(owners.items())
             if f in variables
         ]
+        notes = {}
+        for output, said in sorted(_section(data, "notes", problems).items()):
+            if (note := _note(said, f"notes.{output}", problems)) is not None:
+                notes[output] = note
         name = top.get("name", "?")
         if problems:
             n = len(problems)
@@ -661,6 +676,7 @@ class ModelDescription:
             grids=MappingProxyType(grids),
             streams=MappingProxyType(streams),
             variables=MappingProxyType(variables),
+            notes=MappingProxyType(notes),
         )
 
 
@@ -867,6 +883,16 @@ def _fill(data: Any, where: str, problems: list[str]) -> Fill | None:
     if not ok or not isinstance(value, int | float) or not isinstance(reason, str):
         return None
     return Fill(float(value), reason)
+
+
+def _note(data: Mapping[str, Any], where: str, problems: list[str]) -> Note | None:
+    """A note for an output, its text on one line, however the YAML file breaks it."""
+    got = _fields(data, f"{where}.", ("text", "reason"), (), problems)
+    bad = [k for k, v in got.items() if not isinstance(v, str) or not v.strip()]
+    problems += [f"{where}.{k}: expected a non-empty string" for k in bad]
+    if len(got) < 2 or bad:
+        return None
+    return Note(" ".join(got["text"].split()), " ".join(got["reason"].split()))
 
 
 def _masks(data: Any, where: str, problems: list[str]) -> Mapping[str, Mask]:

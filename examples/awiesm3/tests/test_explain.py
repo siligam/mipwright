@@ -40,6 +40,16 @@ def test_an_output_without_a_recipe_shows_the_models_side(tmp_path):
     assert "cell_area" in side.fields["core3"]
 
 
+def test_the_note_that_goes_into_the_file_is_shown_with_its_reason(tmp_path):
+    snm = "seaIce.snm.tavg-u-hxy-si.mon.glb"
+    run = RunFile.load(runfile(tmp_path))
+    lines = str(explain(snm, run)).splitlines()
+    at = lines.index("Note in the file, after the description")
+    assert lines[at + 1].startswith("  Melting is negative here")
+    assert any(line.startswith("  reason  ") for line in lines[at:])
+    assert "Note in the file" not in str(explain(ZOS, run))
+
+
 def test_every_output_gets_the_same_list(tmp_path):
     """No variable is picked out or moved up: that would be a suggestion."""
     run = RunFile.load(runfile(tmp_path))

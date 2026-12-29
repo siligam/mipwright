@@ -1,6 +1,8 @@
 """Sea ice from FESOM, whose daily files have values only where there is ice, and the fraction from
 OpenIFS: what is missing, and what a day without ice counts."""
 
+import json
+
 import numpy as np
 import pytest
 import xarray as xr
@@ -15,6 +17,7 @@ from xios_files import (
     write_fesom,
 )
 
+from mipwright.explain import explain
 from mipwright.run import run
 from mipwright.runfile import RunFile
 
@@ -102,6 +105,20 @@ def test_the_melting_of_the_snow_is_below_0_and_missing_without_ice(tmp_path):
     x = january(tmp_path, [SNOW_MELT])[SNOW_MELT][0]
     assert np.isnan(x).tolist() == [False, False, True, False, False, False]
     assert x[~np.isnan(x)] == pytest.approx(-2e-5)
+
+
+def test_the_file_and_its_record_explain_the_sign_of_the_melting(tmp_path):
+    write_fesom(tmp_path / "outdata", "m_ice_month", "m", months=1)
+    write_fesom(tmp_path / "outdata", "sisn_mlt", "kg m-2 s-1", months=1, value=-2e-5)
+    january(tmp_path, [SNOW_MELT])
+    [file] = (tmp_path / "cmorized").rglob("snm_*.nc")
+    with xr.open_dataset(file) as ds:
+        cmip, note = ds["snm"].comment.split(" Note: ")
+    assert cmip == explain(SNOW_MELT).description and "lways negative or zero" in cmip
+    assert note.startswith("Melting is negative here")
+    [record] = (tmp_path / "cmorized" / "records").glob("v*/*.json")
+    said = json.loads(record.read_text())["note"]
+    assert said["text"] == note and "Notz et al. (2016)" in said["reason"]
 
 
 def test_the_monthly_thickness_is_weighted_by_the_ice_of_each_day(tmp_path):

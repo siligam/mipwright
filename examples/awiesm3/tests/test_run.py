@@ -33,6 +33,7 @@ from mipwright import run as run_module
 from mipwright.cli import main
 from mipwright.diagnose import diagnose
 from mipwright.errors import MipwrightError
+from mipwright.model import Note
 from mipwright.provenance import model_facts
 from mipwright.recipe import timemean
 from mipwright.run import OutputDone, report, run
@@ -735,6 +736,18 @@ def test_missing_refuses_a_file_when_the_model_description_changed(tmp_path):
     changed = replace(model, grids={**model.grids, "oifs_remapped": grid})
     problems = again(replace(found, models={**found.models, "awiesm3-lr": changed}))
     assert [p.split(":")[0] for p in problems] == ["model_facts", "nominal_resolution"]
+
+
+def test_missing_refuses_a_file_without_the_note_there_is_now(tmp_path):
+    again = written_once(tmp_path)
+    found = Plugins.installed()
+    model = model_description(found.models["awiesm3-lr"], "awiesm3-lr")
+    changed = replace(model, notes={**model.notes, TAS: Note("Cold.", "seen")})
+    noted = replace(found, models={**found.models, "awiesm3-lr": changed})
+    assert again(noted) == (
+        "note.reason: not in the old record",
+        "note.text: not in the old record",
+    )
 
 
 def test_missing_refuses_a_file_with_another_identity(tmp_path):

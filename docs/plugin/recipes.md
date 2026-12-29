@@ -61,6 +61,8 @@ blocks = definition_review(awiesm3.model(), awiesm3.recipes())
 Path("definitions.txt").write_text("\n\n".join(blocks) + "\n")
 ```
 
+If the model description has a [note](model.md#a-note-for-users-of-the-file) for an output, it is there too, between the two.
+
 The question for them is whether each recipe means what CMIP says, word by word. mipwright can't answer it, and
 doesn't record that somebody did. A recipe that doesn't compile is not on the list: `check_model` reports it.
 For one output, [`mipwright explain`](../using/new-recipe.md#4-check-it) shows the same and more.
