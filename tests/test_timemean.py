@@ -16,7 +16,14 @@ from mipwright.kinds import AxisKind
 from mipwright.mip import compile_variable
 from mipwright.recipe import Operation, parse
 from mipwright.recipe.evaluate import evaluate
-from mipwright.recipe.timemean import _equal_steps, _mean_per_period, extreme, mean, periods
+from mipwright.recipe.timemean import (
+    _equal_steps,
+    _mean_per_period,
+    extreme,
+    mean,
+    periods,
+    weighted_mean,
+)
 
 OPS = {n: cast(Operation, op) for n, op in plugins.load("mipwright.operations").items()}
 KINDS = {n: cast(AxisKind, k) for n, k in plugins.load("mipwright.kinds").items()}
@@ -334,3 +341,115 @@ def test_extremes_refuse_what_a_mean_refuses_in_their_own_name():
     data["x"].attrs["accumulated"] = "1h"
     with pytest.raises(MipwrightError, match=r"time_max\(x\): .*deaccumulate it first"):
         extreme(data["x"], periods(data["time_bounds"], "mon", "x", "time_max"), "max")
+
+
+def ice(days=59):
+    """Daily speed ``u`` and ice fraction ``a``; no speed where there is no ice, as in FESOM."""
+    data = daily(days)
+    rng = np.random.default_rng(3)
+    a = rng.uniform(0.1, 1, data["x"].shape)
+    a[5:20, 0] = 0  # half of January without ice in the first cell
+    a[:31, 1] = 0  # all of January in the second
+    u = np.where(a > 0, rng.normal(size=a.shape), np.nan)
+    data["u"] = data["x"].copy(data=u.astype("float32")).assign_attrs(units="m s-1")
+    data["a"] = data["x"].copy(data=a.astype("float32")).assign_attrs(units="1")
+    return data
+
+
+def test_a_weighted_mean_counts_each_day_by_its_ice():
+    data = ice().chunk({"time": 10})
+    result = run("weighted_time_mean(u, a)", data)
+    out = result["out"]
+    assert isinstance(out.data, dask.array.Array)
+    assert out.attrs == {"units": "m s-1"}
+    u, a = data["u"].values.astype("float64"), data["a"].values.astype("float64")
+    for month, days in enumerate((slice(0, 31), slice(31, 59))):
+        for cell in range(4):
+            there = a[days, cell] > 0
+            if there.any():
+                want = np.average(u[days, cell][there], weights=a[days, cell][there])
+                np.testing.assert_allclose(out.values[month, cell], want, rtol=1e-6)
+    assert np.isnan(out.values).tolist() == [[False, True, False, False], [False] * 4]
+    assert np.isnan(run("time_mean(u)", data)["out"].values[0, 0])  # why it is needed
+    same = run("time_mean(a)", data)
+    xr.testing.assert_identical(result["time_bounds"], same["time_bounds"])
+
+
+def test_a_weighted_mean_is_the_quotient_of_two_means_where_nothing_is_missing():
+    data = ice()
+    data["u"] = data["u"].fillna(0)
+    ours = run("weighted_time_mean(u, a)", data)["out"]
+    np.testing.assert_allclose(ours, run("time_mean(u * a) / time_mean(a)", data)["out"], rtol=1e-5)
+
+
+def test_a_weighted_mean_ignores_what_x_is_where_the_weight_is_0():
+    data = ice()
+    want = run("weighted_time_mean(u, a)", data)["out"].values
+    for filler in (1e30, np.inf):
+        data["u"] = data["u"].where(data["a"] > 0, filler)
+        np.testing.assert_array_equal(run("weighted_time_mean(u, a)", data)["out"].values, want)
+
+
+@pytest.mark.parametrize(("name", "value"), [("u", np.nan), ("a", np.nan), ("a", -0.1)])
+def test_a_weighted_mean_is_missing_where_a_step_that_counts_is_not_known(name, value):
+    data = ice()
+    values = data[name].values.copy()
+    values[2, 3] = value
+    data[name] = data[name].copy(data=values)
+    out = run("weighted_time_mean(u, a)", data)["out"].values
+    assert np.isnan(out[:, 3]).tolist() == [True, False] and not np.isnan(out[:, 2]).any()
+
+
+def test_a_weighted_mean_counts_the_length_of_the_steps_too():
+    data = daily(days=31).isel(time=slice(0, 2))
+    edges = np.array(["1850-01-01", "1850-01-02", "1850-02-01"], "datetime64[ns]")
+    data["time_bounds"] = (("time", "bound"), np.stack([edges[:-1], edges[1:]], axis=1))
+    data["a"] = data["x"] * 0 + np.array([[3.0], [1.0]])
+    data["x"] = data["x"] * 0 + np.array([[4.0], [8.0]])
+    out = run("weighted_time_mean(x, a)", data)["out"].values
+    np.testing.assert_allclose(out, (4 * 3 * 1 + 8 * 1 * 30) / (3 * 1 + 1 * 30), rtol=1e-6)
+
+
+def test_a_weighted_mean_is_the_same_whichever_way_it_is_computed():
+    """Hours to a day are reshaped, days to a month are sliced."""
+    data = hourly(hours=72)
+    a = np.random.default_rng(4).uniform(size=data["x"].shape)
+    a[30:40, 1] = 0
+    data["a"] = data["x"].copy(data=a)
+    data["x"] = data["x"].where(data["a"] > 0)
+    out = run("weighted_time_mean(x, a)", data.chunk({"time": 10}), frequency="day")["out"].values
+    x = np.nan_to_num(data["x"].values)
+    want = (x * a).reshape(3, 24, -1).sum(1) / a.reshape(3, 24, -1).sum(1)
+    np.testing.assert_allclose(out, want, rtol=1e-6)
+
+
+def test_a_weight_can_have_fewer_dimensions_but_not_more():
+    data = ice()
+    data["layers"] = xr.concat([data["u"], data["u"] * 2], "layer").transpose("time", ...)
+    data["layers"].attrs = {"units": "m s-1"}
+    found = periods(data["time_bounds"], "mon", "u")
+    out = weighted_mean(data["layers"], data["a"], found)
+    assert out.dims == data["layers"].dims
+    np.testing.assert_allclose(out.isel(layer=1), 2 * out.isel(layer=0))
+    with pytest.raises(MipwrightError, match="dimension the field doesn't: layer"):
+        weighted_mean(data["u"], data["layers"], found)
+
+
+def test_what_a_weighted_mean_refuses():
+    data = ice()
+    with pytest.raises(MipwrightError, match="a day with a single input step"):
+        run("weighted_time_mean(u, a)", data, frequency="day")
+    with pytest.raises(
+        MipwrightError, match=r"weighted_time_mean\(a, u\): .*doesn't cover each mon"
+    ):
+        run("weighted_time_mean(u, a)", data.drop_isel(time=40))
+    with pytest.raises(MipwrightError, match="takes 2 inputs, got 1"):
+        run("weighted_time_mean(u)", data)
+    with pytest.raises(MipwrightError, match="keyword values must be numbers or text"):
+        run("weighted_time_mean(u, weight=a)", data)
+    data["cell_area"] = (("cell",), np.ones(4), {"units": "m2"})
+    with pytest.raises(MipwrightError, match="the weight has no time axis"):
+        run("weighted_time_mean(u, cell_area)", data)
+    data["a"].attrs["accumulated"] = "1h"
+    with pytest.raises(MipwrightError, match="deaccumulate it first"):
+        run("weighted_time_mean(u, a)", data)

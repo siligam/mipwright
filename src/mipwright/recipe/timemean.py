@@ -1,4 +1,4 @@
-"""Means, maxima and minima over time, to the output's frequency (ADR 0017, ADR 0039).
+"""Means, maxima and minima over time, to the output's frequency (ADRs 0017, 0039, 0074).
 
 Two parts, so correctness is settled before any data is computed:
 
@@ -11,6 +11,8 @@ Two parts, so correctness is settled before any data is computed:
   missing means something known were filled in by the read stage (ADR 0016).
 - ``extreme(x, found, "max")`` takes the highest value of each period the same way, ``"min"`` the
   lowest. The steps' lengths don't matter to it.
+- ``weighted_mean(x, weight, found)`` counts each step by its length times ``weight``. Where the
+  weight is 0 the step doesn't count, whether ``x`` has a value there or not.
 
 Output bounds are [period start, next period start), in the model's calendar; the time stamp
 is in the middle. Weights are the steps' lengths, so steps of different lengths average right.
@@ -122,6 +124,42 @@ def mean(x: xr.DataArray, found: Periods) -> xr.DataArray:
     _check(x, "time_mean")
     k = _equal_steps(found)
     return _on_periods(_mean_reshaped(x, found, k) if k else _mean_per_period(x, found), x, found)
+
+
+def weighted_mean(x: xr.DataArray, weight: xr.DataArray, found: Periods) -> xr.DataArray:
+    """The mean of ``x`` over each period, each step weighted by ``weight`` and its length; lazy.
+
+    A step of weight 0 doesn't count, so ``x`` can be missing there. A period without any weight is
+    missing. So is one where ``x`` is missing in a step that counts, or where a weight is missing or
+    below zero. Refuses periods of one step: the weight would cancel out and change nothing."""
+    operation = "weighted_time_mean"
+    where = f"{operation}({x.name or 'expression'}, {weight.name or 'expression'})"
+    for part, role in ((x, "field"), (weight, "weight")):
+        if canonical.TIME not in part.dims:
+            raise MipwrightError("recipe", f"{where}: the {role} has no time axis")
+        _check(part, operation)
+    if extra := [str(d) for d in weight.dims if d not in x.dims]:
+        raise MipwrightError(
+            "recipe", f"{where}: the weight has a dimension the field doesn't: {', '.join(extra)}"
+        )
+    if canonical.LEVEL in weight.dims and canonical.on_edges(x) != canonical.on_edges(weight):
+        raise MipwrightError(
+            "recipe", f"{where}: one is at the edges of the layers, the other in them"
+        )
+    if any(steps.stop - steps.start == 1 for steps in found.steps):
+        raise MipwrightError(
+            "recipe",
+            f"{where}: a {found.frequency} with a single input step, where a weight changes "
+            "nothing; read a finer stream",
+        )
+    size = weight.astype("float64")
+    size = size.where(~(size < 0))
+    # a missing weight is not 0, so it stays and makes the period missing
+    total = mean(x.where(size != 0, 0.0) * size, found)
+    covered = mean(size, found)
+    out = total / covered.where(covered != 0)
+    out.attrs = dict(x.attrs)
+    return out.rename(x.name)
 
 
 def extreme(x: xr.DataArray, found: Periods, which: Literal["max", "min"]) -> xr.DataArray:

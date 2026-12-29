@@ -72,6 +72,7 @@ accepted, so an early one may describe something a later one extends.
 | [71](../adr/0071-mass-and-mole-fractions.md) | A mass fraction is not taken for a mole fraction |
 | [72](../adr/0072-the-change-since-the-step-before.md) | The change since the step before |
 | [73](../adr/0073-a-mask-that-changes-in-time.md) | A mask may change in time, such as where there is snow |
+| [74](../adr/0074-a-weighted-time-mean.md) | A time mean weighted by something that comes and goes, such as sea ice |
 | [61](../adr/0061-the-mip-profile.md) | What one MIP era decides, such as names and paths, is in its profile |
 | [28](../adr/0028-bounds-of-a-layer.md) | A value that stands for a layer is written with its bounds |
 | [29](../adr/0029-outputs-side-by-side.md) | Outputs run side by side, a process each |

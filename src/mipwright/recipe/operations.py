@@ -8,6 +8,8 @@
 - ``time_mean(x)``: the mean over each period of the output's frequency (a month for ``mon``),
   weighted by step length, with new time bounds (``recipe.timemean``, ADR 0017). The period is
   the output's, not written in the recipe. Units unchanged.
+- ``weighted_time_mean(x, weight)``: like ``time_mean``, with each step also weighted by
+  ``weight``, such as the ice of each day. Steps of weight 0 don't count (ADR 0074).
 - ``time_max(x)``, ``time_min(x)``: the highest or lowest value in each period, from input that
   holds maxima or minima already (ADR 0039). Otherwise like ``time_mean``.
 - ``time_change(x)``: each time step less the one before it (ADR 0072). The first step has none
@@ -63,7 +65,7 @@ from mipwright import canonical
 from mipwright.errors import MipwrightError
 from mipwright.recipe import Operation, Recipe
 from mipwright.recipe.air import RELATIVE_HUMIDITY, SPECIFIC_HUMIDITY, WIND_SPEED
-from mipwright.recipe.timemean import Periods, extreme, mean
+from mipwright.recipe.timemean import Periods, extreme, mean, weighted_mean
 from mipwright.units import Unit, conversion, is_offset_temperature, parse, seconds, to_cf
 
 
@@ -101,6 +103,16 @@ def _scale_units(x: Unit, factor: float = 1.0, units: str = "1") -> Unit:
 def time_mean(x: xr.DataArray, periods: Periods) -> xr.DataArray:
     """``x`` averaged over each of ``periods`` (evaluate passes them)."""
     return mean(x, periods)
+
+
+def weighted_time_mean(x: xr.DataArray, weight: xr.DataArray, periods: Periods) -> xr.DataArray:
+    """``x`` averaged over each of ``periods``, each step weighted by ``weight`` as well as its
+    length (evaluate passes the periods)."""
+    return weighted_mean(x, weight, periods)
+
+
+def _weighted_time_mean_units(x: Unit, weight: Unit) -> Unit:
+    return x
 
 
 def time_max(x: xr.DataArray, periods: Periods) -> xr.DataArray:
@@ -278,6 +290,14 @@ TIME_MEAN = Operation(
     resamples_time=True,
 )
 
+WEIGHTED_TIME_MEAN = Operation(
+    "weighted_time_mean",
+    weighted_time_mean,
+    _weighted_time_mean_units,
+    "mean over each period of the output's frequency, weighted by a second field",
+    resamples_time=True,
+)
+
 TIME_MAX = Operation(
     "time_max",
     time_max,
@@ -338,6 +358,7 @@ BUILTIN = {
         DEACCUMULATE,
         SCALE,
         TIME_MEAN,
+        WEIGHTED_TIME_MEAN,
         TIME_MAX,
         TIME_MIN,
         TIME_CHANGE,

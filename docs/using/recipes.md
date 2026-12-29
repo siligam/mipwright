@@ -43,7 +43,7 @@ when there is one:
 [recipe] 'NPPn + NNPd': 1 problem
   - no input 'NNPd'; did you mean 'NPPd'?
 [recipe] 'max(`2t`)': 1 problem
-  - no operation 'max'; operations: above_surface, deaccumulate, global_mean, layer_mean, relative_humidity, scale, specific_humidity, surface_layer, time_change, time_max, time_mean, time_min, wind_speed
+  - no operation 'max'; operations: above_surface, deaccumulate, global_mean, layer_mean, relative_humidity, scale, specific_humidity, surface_layer, time_change, time_max, time_mean, time_min, weighted_time_mean, wind_speed
 [recipe] 'NPPn ** 2': 1 problem
   - not allowed in a recipe: 'NPPn ** 2'
 ```
@@ -68,6 +68,11 @@ say it. It is only for outputs that are means ([Time methods](../concepts/time-m
 why). Steps are weighted by their length. A gap or a partial month is refused, not averaged
 over. Every input must be inside the `time_mean`: `time_mean(NPPn) + NPPd` would add a monthly
 axis to a daily one, so it is refused.
+
+**`weighted_time_mean(x, weight)`** is the mean of something that isn't always there, such as the speed of the ice.
+`weighted_time_mean(uice, a_ice)` counts each day by its ice, and a day without ice not at all. `time_mean(uice)`
+would be missing in every month that has one day without ice. CMIP7 asks for this mean where the cell methods say
+`area: time: mean where sea_ice` ([ADR 0074](../adr/0074-a-weighted-time-mean.md)).
 
 **`time_max(x)`** and **`time_min(x)`** take the highest or lowest value of each period instead. They need
 input that holds maxima or minima already: the strongest gust of a month comes from the strongest gust of

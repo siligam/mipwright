@@ -24,7 +24,7 @@ A close match is suggested, otherwise all names are listed:
 
 ```text
 [recipe] 'max(`2t`)': 1 problem
-  - no operation 'max'; operations: above_surface, deaccumulate, global_mean, layer_mean, relative_humidity, scale, specific_humidity, surface_layer, time_change, time_max, time_mean, time_min, wind_speed
+  - no operation 'max'; operations: above_surface, deaccumulate, global_mean, layer_mean, relative_humidity, scale, specific_humidity, surface_layer, time_change, time_max, time_mean, time_min, weighted_time_mean, wind_speed
 [recipe] 'NPPn ** 2': 1 problem
   - not allowed in a recipe: 'NPPn ** 2'
 ```
@@ -512,6 +512,17 @@ cover from start to end, and list the first ones:
 [recipe] time_mean(a_ice): the input doesn't cover each mon
   - the input doesn't cover each mon from start to end (gap or partial mon): 1850-03: steps from 1850-03-01 00:00:00 to 1850-03-02 00:00:00
 ```
+
+### A weight that changes nothing
+
+`weighted_time_mean` needs several input steps in each period. With monthly input for a monthly output the weight
+would cancel out, and the result would be the plain mean:
+
+```text
+[recipe] weighted_time_mean(uice, a_ice): a mon with a single input step, where a weight changes nothing; read a finer stream
+```
+
+If the model has a finer stream too, name it: `` weighted_time_mean(`uice@fesom_day`, `a_ice@fesom_day`) ``.
 
 ### A change over a gap
 

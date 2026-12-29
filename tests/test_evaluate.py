@@ -48,6 +48,7 @@ def test_the_builtins_are_registered():
         "time_max",
         "time_mean",
         "time_min",
+        "weighted_time_mean",
         "wind_speed",
     ]
 

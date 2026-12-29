@@ -136,6 +136,24 @@ Every input of the recipe must be inside `time_mean`, and never inside two.
 For the monthly mean of daily maxima or minima (`tmaxavg`, `tminavg`), `x` holds daily maxima or minima.
 Steps of any other length are refused.
 
+### `weighted_time_mean(x, weight)`
+
+The mean over each period, where each step counts by its length times `weight`: a day with much ice counts more than one
+with little. It is for outputs that CMIP7 wants as `area: time: mean where sea_ice`, and the like.
+
+| Part | Meaning |
+|---|---|
+| `x` | a field with time bounds, at a finer frequency |
+| `weight` | a field at the same time steps, 0 or more, such as the fraction of ice; it has no dimension that `x` doesn't have. Its units don't matter |
+| to | as for `time_mean` |
+| units of the result | those of `x` |
+| weight 0 | the step doesn't count, whether `x` has a value there or not |
+| missing | a period where the weight is 0 at every step; where `x` is missing at a step that counts; where a weight is missing or below 0 |
+| refuses | a period with a single step, where a weight changes nothing; and what `time_mean` refuses |
+
+If the model's files have no value for the weight where there is none of it, say so in the model description with
+[`missing_means: 0`](model-description.md). Explained in [ADR 0074](../adr/0074-a-weighted-time-mean.md).
+
 ### `time_max(x)`
 
 The highest value in each period of the output's frequency.
@@ -161,7 +179,7 @@ the day, and not the change from midnight to midnight.
 | `x` | a field of means with time bounds, at the output's frequency |
 | units of the result | those of `x` |
 | first step | less the last one before the run, from the file of the year before. Without that file it is missing, and `run` warns |
-| refuses | instantaneous data; a gap between two steps; accumulated data that isn't deaccumulated first; a temperature in `degC`; a recipe that has `time_mean`, `time_max` or `time_min` as well |
+| refuses | instantaneous data; a gap between two steps; accumulated data that isn't deaccumulated first; a temperature in `degC`; a recipe that has `time_mean`, `weighted_time_mean`, `time_max` or `time_min` as well |
 
 Explained in [ADR 0072](../adr/0072-the-change-since-the-step-before.md).
 
