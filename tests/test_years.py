@@ -14,7 +14,12 @@ from mipwright.runfile import RunFile
 from mipwright.stages import Needs, check_years, cut_to_run, find_files, start_assumption
 
 monthly = SimpleNamespace(frequency="mon")
-NEED = cast(Needs, SimpleNamespace(branded="atmos.x.tavg-u-hxy-u.mon.glb", variables=(monthly,)))
+NEED = cast(
+    Needs,
+    SimpleNamespace(
+        branded="atmos.x.tavg-u-hxy-u.mon.glb", variables=(monthly,), step_before=False
+    ),
+)
 
 
 def run_over(years, months=(1, 12)):
@@ -81,7 +86,9 @@ def test_nothing_inside_the_run_is_an_error():
 SIX_HOURLY = cast(
     Needs,
     SimpleNamespace(
-        branded="atmos.x.tpt-u-hxy-u.6hr.glb", variables=(SimpleNamespace(frequency="6hr"),)
+        branded="atmos.x.tpt-u-hxy-u.6hr.glb",
+        variables=(SimpleNamespace(frequency="6hr"),),
+        step_before=False,
     ),
 )
 
@@ -131,7 +138,9 @@ def test_snapshots_at_the_end_of_each_step_cover_the_run(frequency):
     step = {"1hr": "1h", "3hr": "3h", "6hr": "6h", "day": "1D", "mon": "MS"}[frequency]
     times = xr.date_range("1850-01-01", "1851-01-01", freq=step)[1:]
     data = xr.Dataset({"x": ("time", np.zeros(len(times)))}, coords={"time": times})
-    need = SimpleNamespace(branded="x", variables=(SimpleNamespace(frequency=frequency),))
+    need = SimpleNamespace(
+        branded="x", variables=(SimpleNamespace(frequency=frequency),), step_before=False
+    )
     cut = check_years(run_over((1850, 1850)), cast(Needs, need), data)
     assert cut.sizes["time"] == len(times) - 1
 
@@ -156,7 +165,9 @@ def test_a_file_two_years_need_is_read_once(tmp_path):
             return [directory / f"{y}.nc" for y in (year - 1, year)]
 
     found = SimpleNamespace(readers={"both": Reader()})
-    need = SimpleNamespace(branded="x", variables=(SimpleNamespace(name="x"),), readers=("both",))
+    need = SimpleNamespace(
+        branded="x", variables=(SimpleNamespace(name="x"),), readers=("both",), step_before=False
+    )
     need.parts = (need,)
     runs = SimpleNamespace(years=(1850, 1851), input_directory=tmp_path)
     files = find_files(cast(Any, runs), cast(Any, found), cast(Any, need))
@@ -216,7 +227,7 @@ def test_monthly_snapshots_at_the_end_of_the_month_and_means():
 
 def test_a_yearly_snapshot_missing_at_the_start_is_said_in_the_360_day_calendar():
     yearly = SimpleNamespace(frequency="yr")
-    need = cast(Needs, SimpleNamespace(branded="b", variables=(yearly,)))
+    need = cast(Needs, SimpleNamespace(branded="b", variables=(yearly,), step_before=False))
     times = xr.date_range("1851-01-01", periods=2, freq="360D", calendar="360_day", use_cftime=True)
     data = xr.Dataset({"x": ("time", np.zeros(2), {"units": "K"})}, coords={"time": times})
     data["time"].encoding["calendar"] = "360_day"

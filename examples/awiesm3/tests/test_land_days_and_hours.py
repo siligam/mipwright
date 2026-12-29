@@ -44,9 +44,13 @@ INPUTS = {
     "mrsol10@oifs_3h_mrsol10_pt": 26.0,
     "rsds_land": 180.0,
 }
+CHANGES = [f"land.{name}.tavg-u-hxy-lnd.day.glb" for name in ("dcw", "dslw", "dsn")]
+"""Always 0 here, where every day has the same number. ``test_change_since_the_day_before.py`` has
+others."""
 STEPS = {"mon": 1, "day": 31, "3hr": 248}
 WANT = {
     "atmos.evspsbl.tavg-u-hxy-lnd.day.glb": 1e-5,
+    **dict.fromkeys(CHANGES, 0.0),
     "land.mrro.tavg-u-hxy-lnd.day.glb": 5e-5,
     "land.mrro.tavg-u-hxy-lnd.3hr.glb": 5e-5,
     "land.mrros.tavg-u-hxy-lnd.day.glb": 4e-5,
@@ -87,7 +91,7 @@ def written(tmp_path_factory):
     write_soil_types(base / "outdata", SEA, **G235)
     outcomes = run(RunFile.load(runfile(base, select=list(WANT), input=JANUARY)))
     assert {o.branded: o.error for o in outcomes} == dict.fromkeys(WANT)
-    assert not any(o.warnings for o in outcomes)
+    assert {o.branded for o in outcomes if o.warnings} == set(CHANGES)  # no December before
     return {o.branded: o.path for o in outcomes if o.path is not None}
 
 
@@ -109,7 +113,9 @@ def test_the_number_on_land_and_none_over_the_sea(written, branded):
         assert ("time_bnds" in ds) != point
         values = x.values
     assert np.isnan(values[:, SEA]).all()
-    np.testing.assert_allclose(values[:, SEA.stop :], WANT[branded], rtol=1e-4)
+    first = 1 if branded in CHANGES else 0
+    assert np.isnan(values[:first]).all()
+    np.testing.assert_allclose(values[first:, SEA.stop :], WANT[branded], rtol=1e-4)
 
 
 @pytest.mark.parametrize("branded", sorted(WANT))

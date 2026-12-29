@@ -10,6 +10,9 @@
   the output's, not written in the recipe. Units unchanged.
 - ``time_max(x)``, ``time_min(x)``: the highest or lowest value in each period, from input that
   holds maxima or minima already (ADR 0039). Otherwise like ``time_mean``.
+- ``time_change(x)``: each time step less the one before it (ADR 0072). The first step has none
+  before it and is missing; a run reads one step more, so that it isn't its own first. Units
+  unchanged.
 - ``surface_layer(x)``: the model's uppermost ocean layer of depth-level data, as it is: no
   interpolation to a depth, no integral (ADR 0018). The level dimension goes. Units unchanged.
 - ``layer_mean(x)``: values at the edges of the ocean's layers (``level_at: edges``) to one in each
@@ -61,7 +64,7 @@ from mipwright.errors import MipwrightError
 from mipwright.recipe import Operation, Recipe
 from mipwright.recipe.air import RELATIVE_HUMIDITY, SPECIFIC_HUMIDITY, WIND_SPEED
 from mipwright.recipe.timemean import Periods, extreme, mean
-from mipwright.units import Unit, conversion, parse, seconds, to_cf
+from mipwright.units import Unit, conversion, is_offset_temperature, parse, seconds, to_cf
 
 
 def deaccumulate(x: xr.DataArray, period: str | None = None) -> xr.DataArray:
@@ -111,6 +114,29 @@ def time_min(x: xr.DataArray, periods: Periods) -> xr.DataArray:
 
 
 def _over_time_units(x: Unit) -> Unit:
+    return x
+
+
+def time_change(x: xr.DataArray) -> xr.DataArray:
+    """``x`` less ``x`` one time step earlier; the first step is missing. That the steps follow each
+    other without a gap is looked at before (``evaluate.steps_follow``)."""
+    what = f"time_change({x.name or 'expression'})"
+    if period := x.attrs.get(canonical.ACCUMULATED):
+        raise MipwrightError("recipe", f"{what}: accumulated over {period}; deaccumulate it first")
+    if canonical.TIME not in x.dims:
+        raise MipwrightError("recipe", f"{what}: the input has no time steps")
+    out = x - x.shift({canonical.TIME: 1})
+    out.attrs = dict(x.attrs)
+    return out
+
+
+def _time_change_units(x: Unit) -> Unit:
+    if is_offset_temperature(x):
+        raise MipwrightError(
+            "recipe",
+            f"the change of a temperature in {to_cf(x)!r} would not be one on that scale; it takes "
+            "it in K",
+        )
     return x
 
 
@@ -270,6 +296,14 @@ TIME_MIN = Operation(
     time_method="minimum",
 )
 
+TIME_CHANGE = Operation(
+    "time_change",
+    time_change,
+    _time_change_units,
+    "each time step less the one before it",
+    step_before=True,
+)
+
 SURFACE_LAYER = Operation(
     "surface_layer",
     surface_layer,
@@ -306,6 +340,7 @@ BUILTIN = {
         TIME_MEAN,
         TIME_MAX,
         TIME_MIN,
+        TIME_CHANGE,
         SURFACE_LAYER,
         LAYER_MEAN,
         ABOVE_SURFACE,

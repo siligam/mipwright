@@ -46,6 +46,10 @@ What is new:
 - For AWI-ESM3, 17 more outputs of the land and its snow, from OpenIFS. Daily: evaporation, runoff, soil moisture, all the
   water on land, the mass of snow and its melting. Every 3 hours: runoff, soil moisture and the net radiation at the
   surface. Monthly: soil moisture in the uppermost 10 cm, melting snow and sunlight on the land.
+- `time_change(x)` in a recipe: each time step less the one before it. The first step of a run is compared with the last
+  one of the year before, if its file is there. See
+  [Recipes](https://siligam.github.io/mipwright/reference/recipes/#time_changex). For AWI-ESM3 it makes the daily change
+  of the water in the soil, in the snow and on leaves.
 - `mipwright run` [warns](https://siligam.github.io/mipwright/using/running/#look-at-the-values) if a time step has no
   value, or an infinite one, and says which is the first.
 - `diagnose` and `run` warn if the years go beyond the experiment: `esm-hist` goes from 1850 to 2021. The files are

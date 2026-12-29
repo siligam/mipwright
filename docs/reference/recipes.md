@@ -91,7 +91,7 @@ If none of these gives exactly one stream, the recipe is refused.
 
 ## Operations
 
-These eleven come with mipwright. A plugin can register more, and
+These thirteen come with mipwright. A plugin can register more, and
 `mipwright plugins` lists all of them.
 
 ### `deaccumulate(x, period=None)`
@@ -150,6 +150,20 @@ The highest value in each period of the output's frequency.
 ### `time_min(x)`
 
 The lowest value in each period. Everything is as for `time_max`, with minima in place of maxima.
+
+### `time_change(x)`
+
+Each time step less the one before it. For daily means it is the change over 24 hours, averaged over
+the day, and not the change from midnight to midnight.
+
+| Part | Meaning |
+|---|---|
+| `x` | a field of means with time bounds, at the output's frequency |
+| units of the result | those of `x` |
+| first step | less the last one before the run, from the file of the year before. Without that file it is missing, and `run` warns |
+| refuses | instantaneous data; a gap between two steps; accumulated data that isn't deaccumulated first; a temperature in `degC`; a recipe that has `time_mean`, `time_max` or `time_min` as well |
+
+Explained in [ADR 0072](../adr/0072-the-change-since-the-step-before.md).
 
 ### `surface_layer(x)`
 

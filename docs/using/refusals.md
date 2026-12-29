@@ -24,7 +24,7 @@ A close match is suggested, otherwise all names are listed:
 
 ```text
 [recipe] 'max(`2t`)': 1 problem
-  - no operation 'max'; operations: above_surface, deaccumulate, global_mean, layer_mean, relative_humidity, scale, specific_humidity, surface_layer, time_max, time_mean, time_min, wind_speed
+  - no operation 'max'; operations: above_surface, deaccumulate, global_mean, layer_mean, relative_humidity, scale, specific_humidity, surface_layer, time_change, time_max, time_mean, time_min, wind_speed
 [recipe] 'NPPn ** 2': 1 problem
   - not allowed in a recipe: 'NPPn ** 2'
 ```
@@ -393,6 +393,17 @@ say so ([`assumed_start`](records.md#assumptions-in-the-open)):
     ends 1850-02-01, more than one step (3 h) before 1851-01-01
 ```
 
+### No time step before the run
+
+`time_change` takes each step less the one before it. For the first step of the run that one is in the
+file of the year before. If the file isn't there, the output is written, but its first step has no value:
+
+```text
+warning: time_change: no time step before 1850-01-01, so the first one has no value; not there: outdata/oifs/atmos_day_snw_1849-1849.nc
+```
+
+In a simulation's first year that is right. In a later one, the file is missing: add it, and write the output again.
+
 ## time
 
 How each input was sampled in time must fit what the output asks for
@@ -488,6 +499,15 @@ cover from start to end, and list the first ones:
 ```text
 [recipe] time_mean(a_ice): the input doesn't cover each mon
   - the input doesn't cover each mon from start to end (gap or partial mon): 1850-03: steps from 1850-03-01 00:00:00 to 1850-03-02 00:00:00
+```
+
+### A change over a gap
+
+`time_change` refuses time steps that don't follow each other, since the step before would be another one:
+
+```text
+[recipe] time_change(snw): the time steps don't follow each other, so the one before is another one
+  - 1850-03-01 00:00:00 to 1850-03-02 00:00:00
 ```
 
 ## units

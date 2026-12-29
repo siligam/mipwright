@@ -37,7 +37,7 @@ from mipwright.model import (
     file_finder,
 )
 from mipwright.recipe import Operation, Recipe, non_linear_uses, parse
-from mipwright.recipe.evaluate import derive_units, evaluate, time_periods
+from mipwright.recipe.evaluate import derive_units, evaluate, steps_follow, time_periods
 from mipwright.recipe.operations import can_apply_factor
 from mipwright.recipe.timemean import Periods
 from mipwright.runfile import RunFile
@@ -132,7 +132,8 @@ class Needs:
     reads, and the one grid they are on. ``streams`` says, for each variable, which stream it is
     read from and why (ADR 0020). ``terms``: what each field in the formula of its levels needs, by
     the term's name (ADR 0056). ``masks``: what each mask of its inputs is made from needs, by the
-    mask's name (ADR 0060)."""
+    mask's name (ADR 0060). ``step_before``: the recipe takes each time step together with the one
+    before it (``time_change``), so one from before the run is read as well (ADR 0072)."""
 
     branded: str
     recipe: Recipe
@@ -142,6 +143,7 @@ class Needs:
     streams: Mapping[str, str] = field(default_factory=dict)
     terms: Mapping[str, Needs] = field(default_factory=dict)
     masks: Mapping[str, Needs] = field(default_factory=dict)
+    step_before: bool = False
 
     @property
     def written(self) -> tuple[Needs, ...]:
@@ -249,6 +251,7 @@ def _own_needs(
         grid,
         {n: f"{s} ({why})" for n, (s, why) in chosen.items()},
         masks=_mask_needs(branded, model, found, variables, grid),
+        step_before=any(found.operations[op].step_before for op in recipe.operations),
     )
     if len(need.readers) > 1:
         raise MipwrightError(
@@ -305,6 +308,8 @@ def _term_needs(need: Needs, model: ModelDescription, found: Plugins) -> dict[st
             made[name] = _own_needs({need.branded: text}, model, found, need.branded)
             if any(v.level_terms for v in made[name].variables):
                 raise MipwrightError("model", f"{text}: is on levels with a formula itself")
+            if made[name].step_before:
+                raise MipwrightError("model", f"{text}: a level term can't take the step before")
     return made
 
 
@@ -352,7 +357,8 @@ def find_files(
     years: tuple[int, int] | None = None,
 ) -> dict[str, list[Path]]:
     """Stage files: each model variable's files for the run's years, or for ``years`` of them;
-    all must exist. The variables of the levels' terms and of the masks too."""
+    all must exist. The variables of the levels' terms and of the masks too. For a recipe that takes
+    the step before (``time_change``), also those of the year before, if every input has them."""
     first, last = years or runfile.years
     by_variable = {}
     for part in need.parts:
@@ -368,6 +374,9 @@ def find_files(
                 )
                 for v in part.variables
             }
+    before = files_before(runfile, found, need, first)
+    if all(f.is_file() for f in _distinct(before)):
+        by_variable |= {n: list(dict.fromkeys(before[n] + by_variable[n])) for n in before}
     missing = [f for f in _distinct(by_variable) if not f.is_file()]
     if missing:
         raise MipwrightError(
@@ -376,6 +385,21 @@ def find_files(
             tuple(str(f) for f in missing),
         )
     return by_variable
+
+
+def files_before(
+    runfile: RunFile, found: Plugins, need: Needs, first: int
+) -> dict[str, list[Path]]:
+    """The files of the year before ``first`` for a recipe that takes the step before, whether they
+    are there or not; empty for any other recipe."""
+    if not need.step_before:
+        return {}
+    return {
+        v.name: list(
+            file_finder(found.readers[str(v.reader)])(v, runfile.input_directory, first - 1)
+        )
+        for v in need.variables
+    }
 
 
 def read_inputs(
@@ -609,7 +633,26 @@ def check_years(runfile: RunFile, need: Needs, data: xr.Dataset) -> xr.Dataset:
             f"{'time bounds' if bounded else 'time stamps, no bounds'}): missing files?",
             tuple(problems),
         )
-    return cut_to_run(runfile, need, data)
+    return cut_to_run(runfile, need, data, step_before=need.step_before)
+
+
+def no_step_before(runfile: RunFile, found: Plugins, need: Needs, data: xr.Dataset) -> str:
+    """Why the first step of ``data``, cut to the run, has no value, or ``""``: the recipe takes the
+    step before (``time_change``) and there is none. In a simulation's first year that is right; a
+    file may also have been forgotten, so its name is given."""
+    if not need.step_before or canonical.TIME_BOUNDS not in data:
+        return ""
+    since, _until = _span(runfile)
+    if clock(data[canonical.TIME_BOUNDS].values[0, 0]) < since:
+        return ""
+    op = next(o for o in need.recipe.operations if found.operations[o].step_before)
+    said = f"{op}: no time step before {_day(since)}, so the first one has no value"
+    away = [
+        f
+        for f in _distinct(files_before(runfile, found, need, runfile.years[0]))
+        if not f.is_file()
+    ]
+    return said + (f"; not there: {', '.join(map(str, away))}" if away else "")
 
 
 def start_assumption(runfile: RunFile, need: Needs, data: xr.Dataset) -> str:
@@ -634,17 +677,22 @@ def start_assumption(runfile: RunFile, need: Needs, data: xr.Dataset) -> str:
     )
 
 
-def cut_to_run(runfile: RunFile, need: Needs, data: xr.Dataset) -> xr.Dataset:
+def cut_to_run(
+    runfile: RunFile, need: Needs, data: xr.Dataset, *, step_before: bool = False
+) -> xr.Dataset:
     """The time steps inside the run's span. With time bounds, a step whose interval lies inside
     it (so a mean stamped at the end of its interval stays); without, a step stamped in one of
-    its months. A step reaching across either end is cut too."""
+    its months. A step reaching across either end is cut too. ``step_before``: the step that ends
+    where the span starts stays as well, for a recipe that takes it (``time_change``)."""
     if canonical.TIME not in data.dims:
         return data
     (first, last), (m1, m2) = runfile.years, runfile.months
     if canonical.TIME_BOUNDS in data:
         start, after = _span(runfile)
         bounds = data[canonical.TIME_BOUNDS].values
-        keep = [start <= clock(lo) and clock(hi) <= after for lo, hi in bounds]
+        inside = [start <= clock(lo) and clock(hi) <= after for lo, hi in bounds]
+        before = [step_before and clock(hi) == start for _lo, hi in bounds]
+        keep = [a or b for a, b in zip(inside, before, strict=True)] if any(inside) else inside
     else:
         keep = [(first, m1) <= clock(t)[:2] <= (last, m2) for t in data[canonical.TIME].values]
     if all(keep):
@@ -698,6 +746,7 @@ def check_time(found: Plugins, need: Needs, data: xr.Dataset, spec: VariableSpec
     is refused before any value is computed (ADR 0017). First, each input's time steps are as
     long as its stream's frequency says (ADR 0020), and at the output's frequency, unless the
     recipe takes their mean, maximum or minimum, whichever the output is (``check_frequency``).
+    For one with ``time_change``, the steps follow each other without a gap (``steps_follow``).
     Last, a warning where an operation that is not linear gets averages (``averaging_order``)."""
     steps = check_steps(need, data)
     methods = {
@@ -716,6 +765,7 @@ def check_time(found: Plugins, need: Needs, data: xr.Dataset, spec: VariableSpec
     as_good, from_means = means_for_extremes(need, data, spec, methods, single)
     timemethod.fits(need.branded, methods, spec.cell_methods, as_good)
     check_frequency(found, need, data, spec)
+    steps_follow(need.recipe, data, found.operations)
     periods = time_periods(need.recipe, data, found.operations, spec.frequency)
     step = {v.name: v.time_step for v in need.variables if v.time_step and v.name in methods}
     warnings = averaging_order(found, need, data, methods, step)
@@ -961,6 +1011,13 @@ def check_frequency(found: Plugins, need: Needs, data: xr.Dataset, spec: Variabl
             finer.append(f"{v.name}: stream {v.stream} is {v.frequency}")
         elif STEP_DAYS[v.frequency][0] > high:
             coarser.append(f"{v.name}: stream {v.stream} is {v.frequency}")
+    if finer and need.step_before:
+        raise MipwrightError(
+            "recipe",
+            f"{need.branded}: the output is {frequency}, its input comes more often; the "
+            f"change is from one step to the next, so read a {frequency} stream",
+            tuple(finer),
+        )
     if finer and right is None:
         raise MipwrightError(
             "recipe",
@@ -1139,6 +1196,7 @@ def level_terms(
 
 
 def finish_output(
+    runfile: RunFile,
     found: Plugins,
     need: Needs,
     data: xr.Dataset,
@@ -1148,10 +1206,13 @@ def finish_output(
 ) -> Finished:
     """Stage finish: evaluate the recipe and finish the result; every check runs. ``timing`` is
     the time stage's result: its output periods are not worked out again. ``terms``: the fields in
-    the formula of its levels (``level_terms``)."""
+    the formula of its levels (``level_terms``). A step from before the run, read for
+    ``time_change``, is left out of the result."""
     result = evaluate(
         need.recipe, data, found.operations, spec.out_name, spec.frequency, timing.periods
     )
+    if need.step_before:
+        result = cut_to_run(runfile, need, result)
     for name, term in (terms or {}).items():
         with _about(f"level term {name}"):
             result = _with_term(result, canonical.LEVEL_TERM + name, term.value, need.branded)

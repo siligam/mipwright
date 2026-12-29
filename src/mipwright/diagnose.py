@@ -58,6 +58,7 @@ from mipwright.stages import (
     grid_identity,
     level_terms,
     needs,
+    no_step_before,
     output_files,
     over_time_summary,
     read_inputs,
@@ -327,7 +328,7 @@ def _stages(
             cut = attempt(
                 "years",
                 lambda: check_years(runfile, need, read),
-                lambda c: [*_cut_notes(read, c), *_start_notes(runfile, need, c)],
+                lambda c: [*_cut_notes(read, c), *_start_notes(runfile, found, need, c)],
             )
             data = read if cut is None else cut  # failing, the later stages see what was read
 
@@ -342,6 +343,7 @@ def _stages(
     attempt(
         "finish",
         lambda: _finished(
+            runfile,
             found,
             need,
             data,
@@ -355,6 +357,7 @@ def _stages(
 
 
 def _finished(
+    runfile: RunFile,
     found: Plugins,
     need: Needs,
     data: xr.Dataset,
@@ -363,7 +366,7 @@ def _finished(
     terms: Mapping[str, LevelTerm],
 ) -> Finished:
     """The finished output; ``run`` can write it only if it can be split into files."""
-    finished = finish_output(found, need, data, spec, timing, terms)
+    finished = finish_output(runfile, found, need, data, spec, timing, terms)
     split(finished.dataset, spec.out_name, spec.frequency)
     return finished
 
@@ -443,9 +446,13 @@ def _cut_notes(read: xr.Dataset, cut: xr.Dataset) -> list[str]:
     ]
 
 
-def _start_notes(runfile: RunFile, need: Needs, cut: xr.Dataset) -> list[str]:
+def _start_notes(runfile: RunFile, found: Plugins, need: Needs, cut: xr.Dataset) -> list[str]:
     assumed = start_assumption(runfile, need, cut)
-    return [f"assumed start: {assumed}"] if assumed else []
+    no_before = no_step_before(runfile, found, need, cut)
+    return [
+        *([f"assumed start: {assumed}"] if assumed else []),
+        *([f"warning: {no_before}"] if no_before else []),
+    ]
 
 
 def _units_notes(value: tuple[Any, Any, list[str]]) -> list[str]:

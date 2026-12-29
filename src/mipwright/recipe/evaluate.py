@@ -82,6 +82,32 @@ def time_periods(
     return periods(data[canonical.TIME_BOUNDS], frequency, what, op)
 
 
+def steps_follow(recipe: Recipe, data: xr.Dataset, operations: Mapping[str, Operation]) -> None:
+    """For a recipe with an operation that needs the ``step_before`` (``time_change``): each time
+    step starts where the one before it ends, by the time bounds. Reads no data values."""
+    changes = [op for op in recipe.operations if operations[op].step_before]
+    if not changes:
+        return
+    where = f"{changes[0]}({', '.join(recipe.inputs)})"
+    if canonical.TIME_BOUNDS not in data:
+        raise MipwrightError(
+            "recipe",
+            f"{where}: the input has no time bounds; it takes means, not instantaneous values",
+        )
+    bounds = data[canonical.TIME_BOUNDS].values
+    gaps = [
+        f"{canonical.timestamp(end)} to {canonical.timestamp(start)}"
+        for end, start in zip(bounds[:-1, 1], bounds[1:, 0], strict=True)
+        if end != start
+    ]
+    if gaps:
+        raise MipwrightError(
+            "recipe",
+            f"{where}: the time steps don't follow each other, so the one before is another one",
+            (*gaps[:3], *([f"and {len(gaps) - 3} more"] if len(gaps) > 3 else [])),
+        )
+
+
 def evaluate(
     recipe: Recipe,
     data: xr.Dataset,
@@ -97,6 +123,7 @@ def evaluate(
     ``known``: its ``time_periods``, when they are worked out already."""
     canonical.require(data, "the reader")
     units = derive_units(recipe, {n: data[n].attrs["units"] for n in recipe.inputs}, operations)
+    steps_follow(recipe, data, operations)
     found = known or time_periods(recipe, data, operations, frequency)
     with xr.set_options(keep_attrs=True):
         value = _value(recipe.tree.body, recipe, data, operations, found)
