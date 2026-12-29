@@ -14,7 +14,7 @@ from test_write import GRID, KINDS, finished, ident
 from mipwright.errors import MipwrightError
 from mipwright.finish import finish
 from mipwright.kinds.unstructured_xy import mesh
-from mipwright.summary import Steps, Summary, Watch, polygon_area, weights
+from mipwright.summary import Steps, Summary, Watch, cell_area, polygon_area, weights
 from mipwright.write import write
 
 RSUT = "atmos.rsut.tavg-u-hxy-u.mon.glb"
@@ -224,7 +224,7 @@ def test_levels_count_by_their_thickness():
 def test_without_bounds_every_value_counts_the_same():
     ds = bands(np.ones((1, 4, 2)))
     del ds["lon"].attrs["bounds"]
-    size, by = weights(ds, "x")
+    size, by = weights(ds, "x", cell_area(ds, ds["x"]))
     assert by == () and size.shape == (1, 1, 1)
 
 
@@ -260,9 +260,9 @@ def test_a_cell_that_ends_at_the_pole():
     assert wedge[0] == pytest.approx(narrow, rel=0.05)  # great circles, not the parallel
 
 
-def test_the_unstructured_kinds_output_has_areas():
+def on_a_mesh():
     data = mesh(cells=6)
-    finished_like = xr.Dataset(
+    return xr.Dataset(
         {
             "x": ("i", np.arange(6.0)),
             "vertices_latitude": (("i", "vertices"), data["lat_vertices"].values),
@@ -277,7 +277,25 @@ def test_the_unstructured_kinds_output_has_areas():
             for n, short in (("lat", "lat"), ("long", "lon"))
         },
     )
-    assert_summary(seen(finished_like), 2.5, 0.0, 5.0, ("area",))
+
+
+def test_the_unstructured_kinds_output_has_areas():
+    assert_summary(seen(on_a_mesh()), 2.5, 0.0, 5.0, ("area",))
+
+
+def test_the_areas_of_a_mesh_are_worked_out_once(monkeypatch):
+    """They are the weights, and they say whether the cells cover the globe."""
+    calls = []
+
+    def counted(lat, lon):
+        calls.append(lat.shape)
+        return polygon_area(lat, lon)
+
+    monkeypatch.setattr("mipwright.summary.polygon_area", counted)
+    ds = on_a_mesh()
+    ds["x"].attrs["cell_methods"] = "area: mean where land time: mean"
+    assert_summary(seen(ds), 2.5, 0.0, 5.0, ("area",))
+    assert len(calls) == 1
 
 
 @pytest.mark.parametrize(("branded", "levels"), [(RSUT, None), (TA, LEVELS_HPA)])

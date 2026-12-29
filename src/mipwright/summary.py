@@ -134,10 +134,11 @@ class Watch:
     variable gives it back unchanged; with dask, each chunk is looked at when it is computed."""
 
     def __init__(self, ds: xr.Dataset, name: str) -> None:
-        self._weights, self._by = weights(ds, name)
+        area = cell_area(ds, ds[name])  # worked out once: on a big mesh it takes a while
+        self._weights, self._by = weights(ds, name, area)
         self._shape = ds[name].shape
         part = only_where(ds[name].attrs.get("cell_methods", ""))
-        self._part = part if part and _whole_globe(ds, ds[name]) else None
+        self._part = part if part and _whole_globe(area) else None
         self._missing: set[tuple[int, ...]] = set()  # the chunks with a missing value
         dim = ds[name].dims[0] if ds[name].dims else None
         # CMIP has time first. Without it, the whole field is one step
@@ -231,10 +232,9 @@ def only_where(cell_methods: str) -> str | None:
     return part if part in PARTS else None
 
 
-def _whole_globe(ds: xr.Dataset, var: xr.DataArray) -> bool:
+def _whole_globe(area: xr.DataArray | None) -> bool:
     """Whether the cells cover the globe. An ocean model's mesh leaves out the land, so there a
     value in every cell is right."""
-    area = _area(ds, var)
     return area is not None and float(area.sum()) > WHOLE * 4 * np.pi
 
 
@@ -248,13 +248,16 @@ def _part(values: np.ndarray, size: np.ndarray) -> tuple[float, float, float, fl
         return float((found * by).sum()), float(by.sum()), float(found.min()), float(found.max())
 
 
-def weights(ds: xr.Dataset, name: str) -> tuple[np.ndarray, tuple[str, ...]]:
+def weights(
+    ds: xr.Dataset, name: str, area: xr.DataArray | None
+) -> tuple[np.ndarray, tuple[str, ...]]:
     """The size of each cell of ``name`` as far as its bounds say, in an array that broadcasts to
-    it, and what it is made of. The unit doesn't matter for a mean."""
+    it, and what it is made of. ``area``: what ``cell_area`` found for it. The unit doesn't matter
+    for a mean."""
     var = ds[name]
     size = xr.DataArray(1.0)
     by = []
-    if (area := _area(ds, var)) is not None:
+    if area is not None:
         size, by = size * area, [*by, "area"]
     for dim in var.dims:
         if dim in ds.coords and ds[dim].attrs.get("axis") == "Z":
@@ -266,7 +269,7 @@ def weights(ds: xr.Dataset, name: str) -> tuple[np.ndarray, tuple[str, ...]]:
     return size.expand_dims(missing).transpose(*var.dims).values, tuple(by)
 
 
-def _area(ds: xr.Dataset, var: xr.DataArray) -> xr.DataArray | None:
+def cell_area(ds: xr.Dataset, var: xr.DataArray) -> xr.DataArray | None:
     """Cell areas on the unit sphere, or None without a latitude that has bounds."""
     found = {}
     for coord in ds.coords.values():
