@@ -319,8 +319,8 @@ seaIce.snd.tavg-u-hxy-sn.mon.glb: time_mean(m_snow) / time_mean(a_snow)
 seaIce.sieqthick.tavg-u-hxy-si.mon.glb: time_mean(m_ice)
 seaIce.simass.tavg-u-hxy-si.mon.glb: scale(time_mean(m_ice), factor=910, units="kg m-3")
 seaIce.snw.tavg-u-hxy-si.mon.glb: scale(time_mean(m_snow), factor=290, units="kg m-3")
-# What changes the ice and the snow on it. sbl, snm and evspsbl are left out: CMIP's text wants a loss
-# below zero, its standard names above.
+# What changes the ice and the snow on it, per area of the whole cell, so nothing here is weighted by the ice.
+# sbl and evspsbl are left out: it is open which sign CMIP wants.
 seaIce.sidconcth.tavg-u-hxy-sea.mon.glb: sidc_th
 seaIce.sidconcdyn.tavg-u-hxy-sea.mon.glb: sidc_dyn + sidc_cut
 seaIce.sidmassth.tavg-u-hxy-si.mon.glb: sidm_th
@@ -333,6 +333,9 @@ seaIce.sidmassmelttop.tavg-u-hxy-si.mon.glb: sidm_mtop
 seaIce.sisndmassdyn.tavg-u-hxy-si.mon.glb: sisn_dyn + sisn_cut
 seaIce.sisndmasssi.tavg-u-hxy-si.mon.glb: sisn_si
 seaIce.prsn.tavg-u-hxy-si.mon.glb: sisn_snf
+# Melting is below zero, unlike snm on land: here it is a change of the snow's mass, and what makes the mass less is
+# negative (Notz et al. 2016, doi:10.5194/gmd-9-3427-2016, appendix E).
+seaIce.snm.tavg-u-hxy-si.mon.glb: sisn_mlt
 # One number for the ocean or a hemisphere, as FESOM calculates it (ADR 0052).
 ocean.thetao.tavg-u-hm-sea.mon.glb: thetaoga
 ocean.so.tavg-u-hm-sea.mon.glb: soga
