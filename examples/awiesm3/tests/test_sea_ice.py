@@ -31,6 +31,11 @@ SNOW_MASS = "seaIce.snw.tavg-u-hxy-si.mon.glb"
 MELT = "seaIce.sidmassth.tavg-u-hxy-si.mon.glb"
 SNOWFALL = "seaIce.prsn.tavg-u-hxy-si.mon.glb"
 SNOW_MELT = "seaIce.snm.tavg-u-hxy-si.mon.glb"
+SUBLIMATION = "seaIce.sbl.tavg-u-hxy-si.mon.glb"
+SALT = "seaIce.sisaltmass.tavg-u-hxy-si.mon.glb"
+HEAT = "seaIce.sisnhc.tavg-u-hxy-si.mon.glb"
+HEAT_DAY = "seaIce.sisnhc.tavg-u-hxy-si.day.glb"
+FREEBOARD = "seaIce.sifb.tavg-u-hxy-si.mon.glb"
 # Of six nodes: ice all January, for the first ten days, never, and as the first for the rest
 ICE = np.ones((31, 6), bool)
 ICE[10:, 1] = ICE[:, 2] = False
@@ -178,3 +183,74 @@ def test_the_fraction_on_the_atmospheres_grid_is_0_without_ice(tmp_path, frequen
     with xr.open_dataset(outcome.path) as ds:
         assert ds["siconca"].units == "%" and ds["siconca"].values == pytest.approx(25.0)
         assert ds.sizes["time"] == (31 if frequency == "day" else 1)
+
+
+def test_salt_and_heat_are_per_area_of_the_cell(tmp_path):
+    """Node 1 has ice on ten days of 31. The heat is missing where there is none all month; the
+    salt is 0 there, as CMIP wants it "over all_area_types"."""
+    write_daily(tmp_path, "a_ice", 0.5)
+    write_daily(tmp_path, "m_ice", 1.0)
+    write_daily(tmp_path, "m_snow", 0.1)
+    x = january(tmp_path, [SALT, HEAT, HEAT_DAY])
+    share = np.array([1, 10 / 31, 0, 1, 1, 1])
+    assert x[SALT][0] == pytest.approx(910 * 0.004 * share)
+    there = share > 0
+    assert (np.isfinite(x[HEAT][0]) == there).all()
+    assert x[HEAT][0][there] == pytest.approx((-0.1 * 290 * 3.34e5 * share)[there])
+    assert (np.isfinite(x[HEAT_DAY]) == ICE).all()
+    assert x[HEAT_DAY][ICE] == pytest.approx(-0.1 * 290 * 3.34e5)
+
+
+def test_the_freeboard_is_that_of_floating_ice_weighted_by_its_area(tmp_path):
+    """Node 1: five days with 2 m of ice and 0.3 m of snow on 0.8 of the cell, five with 1 m of
+    ice and no snow on 0.2."""
+    first = np.arange(31)[:, None] < 5
+    fraction = np.where(first, 0.8, 0.2)
+    write_daily(tmp_path, "a_ice", fraction)
+    write_daily(tmp_path, "m_ice", fraction * np.where(first, 2.0, 1.0))
+    write_daily(tmp_path, "m_snow", fraction * np.where(first, 0.3, 0.0))
+    x = january(tmp_path, [FREEBOARD])[FREEBOARD][0]
+    # Ice floats as deep as it displaces its own mass and that of the snow
+    one, two = (2 - (910 * 2 + 290 * 0.3) / 1025), (1 - 910 / 1025)
+    assert x[1] == pytest.approx(0.8 * one + 0.2 * two)
+    assert np.isnan(x).tolist() == [False, False, True, False, False, False]
+
+
+def test_sublimation_is_below_0_and_the_file_says_so(tmp_path):
+    write_fesom(tmp_path / "outdata", "m_ice_month", "m", months=1, missing=[2])
+    write_fesom(tmp_path / "outdata", "sisn_sbl", "kg m-2 s-1", months=1, value=-1e-6)
+    x = january(tmp_path, [SUBLIMATION])[SUBLIMATION][0]
+    assert np.isnan(x).tolist() == [False, False, True, False, False, False]
+    assert x[~np.isnan(x)] == pytest.approx(-1e-6)
+    [file] = (tmp_path / "cmorized").rglob("sbl_*.nc")
+    with xr.open_dataset(file) as ds:
+        assert "Note: Sublimation is negative here" in ds["sbl"].comment
+
+
+@pytest.mark.parametrize("frequency", ["mon", "day"])
+def test_sunlight_over_the_ice_is_missing_without_ice(tmp_path, frequency):
+    """200 W m-2 on the first ten days, with ice on 0.8 of each cell, then 100 with 0.2. The
+    first row of cells never has ice."""
+    first = np.arange(31)[:, None, None] < 10
+    for name, units, value in (("ssrd", "J m-2", (200, 100)), ("ci@oifs_1d", "1", (0.8, 0.2))):
+        path = write(tmp_path / "outdata", name, units, value=0.0, hours=24, month=1)
+        with xr.open_dataset(path, decode_times=False) as ds:
+            ds = ds.load()
+        x = ds[variable(name).in_file]
+        x[:] = np.where(first, *value) * (3600 if units == "J m-2" else 1)
+        if name.startswith("ci"):
+            x[:, 0] = 0
+        ds.to_netcdf(path, engine="netcdf4")
+    branded = f"seaIce.rsds.tavg-u-hxy-si.{frequency}.glb"
+    given = {"directory": "outdata", "years": [1850, 1850], "months": [1, 1]}
+    [outcome] = run(RunFile.load(runfile(tmp_path, select=[branded], input=given)))
+    assert outcome.error is None and outcome.path is not None
+    with xr.open_dataset(outcome.path) as ds:
+        x = ds["rsds"].transpose("time", "lat", "lon").values
+    none = np.isnan(x).all(axis=(0, 2))
+    assert none.sum() == 1 and (none[0] or none[-1]) and np.isfinite(x[:, ~none]).all()
+    got = x[:, ~none][:, 0, 0]
+    if frequency == "day":
+        assert got == pytest.approx([200.0] * 10 + [100.0] * 21)
+    else:
+        assert got == pytest.approx([(200 * 0.8 * 10 + 100 * 0.2 * 21) / (0.8 * 10 + 0.2 * 21)])

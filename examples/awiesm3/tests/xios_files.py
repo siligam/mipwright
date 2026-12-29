@@ -292,7 +292,7 @@ MONTHLY_NATIVE = {  # and on the native grid
 DAILY_REMAPPED = {  # the daily files have the same units as the monthly ones (read 2026-12-27)
     f"{name}@oifs_1d{'_pl' * (name in 'tuvqwz')}": MONTHLY_REMAPPED[name]
     for name in ("ci", "2t", "sp", "msl", "10u", "10v", "t", "u", "v", "q", "w", "z")
-}
+} | {"ssrd": "J m-2"}  # header read on Levante, 2026-12-29
 DAILY_NATIVE = {
     **{f"{name}@oifs_day_rad": "W m-2" for name in ("rls", "rss")},
     **{
@@ -426,6 +426,7 @@ FESOM_UNITS = {
     "pCO2s": "uatm",
     "dpCO2s": "uatm",
     "w_sea": "m s-1",
+    "N2": "s-2",
     "sf6": "mol m-3",
     "fh": "W m-2",
     "fw": "m s-1",
@@ -440,11 +441,13 @@ FESOM_UNITS = {
     **dict.fromkeys(("sidc_th", "sidc_dyn", "sidc_cut"), "s-1"),
     **dict.fromkeys(("sidm_th", "sidm_gbot", "sidm_gwat", "sidm_si"), "kg m-2 s-1"),
     **dict.fromkeys(("sidm_mbot", "sidm_mtop", "sidm_dyn", "sidm_cut"), "kg m-2 s-1"),
-    **dict.fromkeys(("sisn_dyn", "sisn_cut", "sisn_si", "sisn_snf", "sisn_mlt"), "kg m-2 s-1"),
+    **dict.fromkeys(("sisn_dyn", "sisn_cut", "sisn_si", "sisn_snf"), "kg m-2 s-1"),
+    **dict.fromkeys(("sisn_mlt", "sisn_sbl"), "kg m-2 s-1"),
 }
 
 
-ON_EDGES = ("w_sea",)  # on nz1, the edges between the layers (header read on Levante, 2026-12-28)
+# On nz1, the edges between the layers (headers read on Levante, 2026-12-28 and 2026-12-29)
+ON_EDGES = ("w_sea", "N2")
 
 
 def nodes_on_sphere(n):

@@ -91,6 +91,11 @@ streams:
     grid: oifs_remapped
     files: oifs/atm_remapped_1d_{variable}_{year}-{year}.nc
     frequency: day
+  oifs_1d_accumulated:  # the same files, for fields summed over each model step, as the monthly ones
+    grid: oifs_remapped
+    files: oifs/atm_remapped_1d_{variable}_{year}-{year}.nc
+    frequency: day
+    accumulated: 1h
   oifs_1d_pl:
     grid: oifs_remapped
     files: oifs/atm_remapped_1d_pl_{variable}_{year}-{year}.nc
@@ -293,6 +298,8 @@ variables:
     streams: [oifs_1m_accumulated]
   tsr:
     streams: [oifs_1m_accumulated]
+  ssrd:  # downwelling shortwave. OpenIFS has one value for a cell, the same for its ice and its open water
+    streams: [oifs_1d_accumulated]
   t:
     streams: [oifs_1m_pl, oifs_1d_pl, oifs_6h_pl3]
     level_kind: pressure
@@ -615,6 +622,18 @@ variables:
     streams: [fesom_mon]
     level_kind: depth
     units_correction: *brackets_mmol_m3
+  aFe:  # iron from dust, into the ocean
+    streams: [fesom_mon]
+    units_correction:
+      found: umolFe/m2/s
+      units: umol m-2 s-1
+      reason: REcoM writes the element into the unit (umolFe is umol of iron); CF units can't name it
+  benN:  # nitrogen in the sediment
+    streams: [fesom_mon]
+    units_correction:
+      found: mmol
+      units: mmol m-2
+      reason: the file leaves out the area; REcoM keeps its benthos per m2 (recom_sinking.F90)
   pCO2s:  # partial pressure of CO2 in the surface water
     streams: [fesom_mon]
   dpCO2s:  # the same, less that of the air
@@ -666,6 +685,9 @@ variables:
   w_sea:  # vertical velocity, upward, at the edges between the layers. w is the atmosphere's
     streams: [fesom_mon, fesom_day]
     variable: w
+    level_kind: depth
+  N2:  # square of the buoyancy frequency, at the edges too. FESOM copies the value next to it to the
+    streams: [fesom_mon]  # uppermost and the lowest edge (oce_ale_pressure_bv.F90)
     level_kind: depth
   sf6:
     streams: [fesom_mon]
@@ -766,6 +788,9 @@ variables:
     streams: [fesom_mon]
     mask: ice
   sisn_mlt:  # melting, below 0
+    streams: [fesom_mon]
+    mask: ice
+  sisn_sbl:  # sublimation, below 0; above 0 where vapour freezes onto the snow
     streams: [fesom_mon]
     mask: ice
   # FESOM's own means and sums: one number each month, no cells. Only long_name says for which region.
@@ -981,6 +1006,13 @@ variables:
     units: kg m-2 s-1
 # What users of an output should know and CMIP's description doesn't say. It goes into the file's comment (ADR 0077).
 notes:
+  seaIce.sbl.tavg-u-hxy-si.mon.glb:
+    text: >-
+      Sublimation is negative here, a loss of snow, although the standard name is that of a gain of the atmosphere.
+      It is the sublimation of the snow only, without that of bare ice.
+    reason: >-
+      The description, "rate of change of snow mass", comes from Notz et al. (2016), doi:10.5194/gmd-9-3427-2016,
+      appendix E, where all terms that make the mass of the ice or its snow less are negative
   seaIce.snm.tavg-u-hxy-si.mon.glb:
     text: >-
       Melting is negative here, as the description says, although the standard name is that of a melt flux. Over
