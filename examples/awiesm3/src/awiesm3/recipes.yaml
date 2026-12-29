@@ -356,6 +356,20 @@ land.lai.tavg-u-hxy-lnd.mon.glb: time_mean(lai)
 land.lai.tavg-u-hxy-lnd.day.glb: lai
 land.cProduct.tavg-u-hxy-lnd.mon.glb: cProduct
 land.cLand.tavg-u-hxy-lnd.mon.glb: cLand
+land.nVeg.tavg-u-hxy-lnd.mon.glb: nLeaf + nRoot + nStem + nOther
+land.nLeaf.tavg-u-hxy-lnd.mon.glb: nLeaf
+land.nRoot.tavg-u-hxy-lnd.mon.glb: nRoot
+land.nStem.tavg-u-hxy-lnd.mon.glb: nStem
+land.nOther.tavg-u-hxy-lnd.mon.glb: nOther
+land.nLitter.tavg-u-hxy-lnd.mon.glb: nLitter - nLitterCwd  # as for carbon
+land.nLitterSurf.tavg-u-hxy-lnd.mon.glb: nLitterSurf - nLitterCwd
+land.nLitterSubSurf.tavg-u-hxy-lnd.mon.glb: nLitterSubSurf
+land.nLitterCwd.tavg-u-hxy-lnd.mon.glb: nLitterCwd
+land.nSoil.tavg-u-hxy-lnd.mon.glb: nSoil
+land.nMineral.tavg-u-hxy-lnd.mon.glb: nMineral
+land.nMineralNH4.tavg-u-hxy-lnd.mon.glb: nMineralNH4
+land.nMineralNO3.tavg-u-hxy-lnd.mon.glb: nMineralNO3
+land.nLand.tavg-u-hxy-lnd.mon.glb: nLeaf + nRoot + nStem + nOther + nLitter + nSoil + nMineral + nProduct  # nLitter with the debris
 land.rh.tavg-u-hxy-lnd.mon.glb: rh
 land.rhSoil.tavg-u-hxy-lnd.mon.glb: rhSoil
 land.rhLitter.tavg-u-hxy-lnd.mon.glb: rhLitter

@@ -31,7 +31,7 @@ def written(tmp_path_factory):
     for name, v in MODEL.readable().items():
         if v.reader == "lpj_guess":
             # litter has more in it than its coarse woody debris, for a difference above zero
-            number = 1.0 if name == "cLitterCwd" else 1.5
+            number = 1.0 if name in ("cLitterCwd", "nLitterCwd") else 1.5
             one = {"years": [1850]} if v.frequency == "day" else {}  # a row a day: 1 of the 5 years
             where = range(0, 40320, 40)
             write_lpj(base / "outdata", name, where, lambda *_, n=number: n, **one, **G235)

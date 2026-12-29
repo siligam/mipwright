@@ -17,6 +17,11 @@ What is new:
 - For AWI-ESM3, 4 more outputs of LPJ-GUESS: the leaf area (`lai`), daily and monthly, and the monthly carbon in litter, in
   all (`cLitter`) and above the ground (`cLitterSurf`). Both are without coarse woody debris, which has its own output,
   `cLitterCwd`. The monthly leaf area is the mean of the daily one, as in AWI's files.
+- For AWI-ESM3, 14 monthly outputs of LPJ-GUESS for nitrogen: in the plants (`nVeg`) and their leaves, roots, stems and other
+  parts, in litter, soil and coarse woody debris, as ammonium and nitrate, and in all of them together (`nLand`). `nVeg` and
+  `nLand` are added up from their parts, not taken from the model's own tables, so they include the plants' store and count
+  the crops once. Dead leaves of crops are in two of the parts, so they still count twice. `nLitter` and `nLitterSurf` are
+  without coarse woody debris.
 - AWI-ESM3's reader for LPJ-GUESS also reads tables with a value for each day.
 
 ## 0.8.0 (2026-12-29)

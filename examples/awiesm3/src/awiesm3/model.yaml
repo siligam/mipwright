@@ -843,6 +843,47 @@ variables:
   cLand:  # vegetation, litter, soil and products
     streams: [lpj_mon]
     units: kg m-2
+  # Nitrogen. The model's tables nVeg and nLand aren't used: its nVeg is without the plants' store, and its nLand
+  # adds nVeg and nOther, which both have the crops' harvest, stems and dead leaves. The recipes add up the parts.
+  nLeaf:  # of the leaves that are out, and of dead leaves of crops
+    streams: [lpj_mon]
+    units: kg m-2
+  nRoot:  # of the roots, as far as the leaves are out
+    streams: [lpj_mon]
+    units: kg m-2
+  nStem:  # sapwood and heartwood, coarse roots too
+    streams: [lpj_mon]
+    units: kg m-2
+  nOther:  # the plants' store, leaves and roots that aren't out, and the crops' harvest, stems and dead leaves
+    streams: [lpj_mon]
+    units: kg m-2
+  nLitter:  # with the coarse woody debris, like cLitter
+    streams: [lpj_mon]
+    units: kg m-2
+  nLitterSurf:  # with the coarse woody debris as well
+    streams: [lpj_mon]
+    units: kg m-2
+  nLitterSubSurf:
+    streams: [lpj_mon]
+    units: kg m-2
+  nLitterCwd:  # coarse woody debris
+    streams: [lpj_mon]
+    units: kg m-2
+  nSoil:  # without litter and mineral nitrogen
+    streams: [lpj_mon]
+    units: kg m-2
+  nMineral:  # ammonium and nitrate, in the soil and in the snow on it
+    streams: [lpj_mon]
+    units: kg m-2
+  nMineralNH4:
+    streams: [lpj_mon]
+    units: kg m-2
+  nMineralNO3:
+    streams: [lpj_mon]
+    units: kg m-2
+  nProduct:  # harvested wood; one value a year, the same in its twelve months
+    streams: [lpj_mon]
+    units: kg m-2
   rh:
     streams: [lpj_mon]
     units: kg m-2 s-1
