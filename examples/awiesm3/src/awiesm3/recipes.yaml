@@ -229,6 +229,15 @@ ocnBgchem.no3.tavg-ol-hxy-sea.mon.glb: DIN
 ocnBgchem.po4.tavg-ol-hxy-sea.mon.glb: DIN / 16
 ocnBgchem.o2sat.tavg-ol-hxy-sea.mon.glb: O2sat
 ocnBgchem.graz.tavg-ol-hxy-sea.mon.glb: graz
+# What sinks through the water. The model has it at the edges between its layers.
+ocnBgchem.expc.tavg-ol-hxy-sea.mon.glb: layer_mean(expC)
+ocnBgchem.expc.tavg-d100m-hxy-sea.mon.glb: at_depth(expC, depth=100)
+ocnBgchem.expc.tavg-d1000m-hxy-sea.mon.glb: at_depth(expC, depth=1000)
+ocnBgchem.expcalc.tavg-ol-hxy-sea.mon.glb: layer_mean(expCalc)
+ocnBgchem.expcalc.tavg-d100m-hxy-sea.mon.glb: at_depth(expCalc, depth=100)
+ocnBgchem.expcalc.tavg-d1000m-hxy-sea.mon.glb: at_depth(expCalc, depth=1000)
+ocnBgchem.epn.tavg-d100m-hxy-sea.mon.glb: at_depth(expN, depth=100)
+ocnBgchem.epsi.tavg-d100m-hxy-sea.mon.glb: at_depth(expSi, depth=100)
 # What sinks to the sea floor. What the sediment gives back later isn't taken off: it comes in as a source (see fsfe).
 ocnBgchem.expcob.tavg-u-hxy-sea.mon.glb: bflxC
 ocnBgchem.froc.tavg-u-hxy-sea.mon.glb: bflxC
@@ -255,16 +264,24 @@ ocnBgchem.o2.tavg-ols-hxy-sea.mon.glb: surface_layer(O2)
 ocnBgchem.phyc.tavg-ols-hxy-sea.mon.glb: surface_layer(PhyC + DiaC)
 ocnBgchem.si.tavg-ols-hxy-sea.mon.glb: surface_layer(DSi)
 # Daily REcoM (as AWI's rules): the same names, read from FESOM's daily streams (the output's
-# frequency chooses); the surface ones from its own surface files, no layer to pick.
+# frequency chooses); the surface ones from its own surface files, no layer to pick. A variable in
+# two daily streams is named with its stream.
 ocnBgchem.intpp.tavg-u-hxy-sea.day.glb: NPPn + NPPd
-ocnBgchem.chl.tavg-ols-hxy-sea.day.glb: PhyChl + DiaChl
-ocnBgchem.o2.tavg-ols-hxy-sea.day.glb: O2
-ocnBgchem.co3.tavg-ols-hxy-sea.day.glb: CO3
-ocnBgchem.ph.tavg-ols-hxy-sea.day.glb: pH
-ocnBgchem.phyc.tavg-ols-hxy-sea.day.glb: PhyC + DiaC
-ocnBgchem.phydiat.tavg-ols-hxy-sea.day.glb: DiaC
-ocnBgchem.co3satarag.tavg-ols-hxy-sea.day.glb: CO3satA
-ocnBgchem.phynano.tavg-u-hxy-sea.day.glb: PhyC  # CMIP names no depth; the uppermost layer, as AWI's rules
+ocnBgchem.chl.tavg-ols-hxy-sea.day.glb: "`PhyChl@fesom_day_sfc` + `DiaChl@fesom_day_sfc`"
+ocnBgchem.o2.tavg-ols-hxy-sea.day.glb: "`O2@fesom_day_sfc`"
+ocnBgchem.co3.tavg-ols-hxy-sea.day.glb: "`CO3@fesom_day_sfc`"
+ocnBgchem.ph.tavg-ols-hxy-sea.day.glb: "`pH@fesom_day_sfc`"
+ocnBgchem.phyc.tavg-ols-hxy-sea.day.glb: "`PhyC@fesom_day_sfc` + `DiaC@fesom_day_sfc`"
+ocnBgchem.phydiat.tavg-ols-hxy-sea.day.glb: "`DiaC@fesom_day_sfc`"
+ocnBgchem.co3satarag.tavg-ols-hxy-sea.day.glb: "`CO3satA@fesom_day_sfc`"
+ocnBgchem.phynano.tavg-u-hxy-sea.day.glb: "`PhyC@fesom_day_sfc`"  # CMIP names no depth; the uppermost layer, as AWI's rules
+# In sea water of 20.2 bar, which is at a depth of 200 m
+ocnBgchem.chl.tavg-op20bar-hxy-sea.day.glb: "at_depth(`PhyChl@fesom_day_200` + `DiaChl@fesom_day_200`, depth=200)"
+ocnBgchem.co3.tavg-op20bar-hxy-sea.day.glb: "at_depth(`CO3@fesom_day_200`, depth=200)"
+ocnBgchem.co3satarag.tavg-op20bar-hxy-sea.day.glb: "at_depth(`CO3satA@fesom_day_200`, depth=200)"
+ocnBgchem.o2.tavg-op20bar-hxy-sea.day.glb: "at_depth(`O2@fesom_day_200`, depth=200)"
+ocnBgchem.ph.tavg-op20bar-hxy-sea.day.glb: "at_depth(`pH@fesom_day_200`, depth=200)"
+ocnBgchem.phyc.tavg-op20bar-hxy-sea.day.glb: "at_depth(`PhyC@fesom_day_200` + `DiaC@fesom_day_200`, depth=200)"
 ocnBgchem.expcob.tavg-u-hxy-sea.day.glb: bflxC
 ocnBgchem.o2min.tavg-u-hxy-sea.day.glb: O2min
 ocnBgchem.intpoc.tavg-u-hxy-sea.day.glb: scale(intPOC, factor=12.011, units="g mol-1")

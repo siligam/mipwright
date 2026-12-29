@@ -41,7 +41,7 @@ from mipwright.model import (
 )
 from mipwright.recipe import Operation, Recipe, non_linear_uses, parse
 from mipwright.recipe.evaluate import derive_units, evaluate, steps_follow, time_periods
-from mipwright.recipe.operations import can_apply_factor
+from mipwright.recipe.operations import can_apply_factor, depths_taken
 from mipwright.recipe.timemean import Periods
 from mipwright.runfile import RunFile
 from mipwright.spec import VariableSpec
@@ -489,7 +489,9 @@ def read_inputs(
 ) -> xr.Dataset:
     """Stage read: the reader's dataset with the grid's fields, required canonical. Where the
     model description says what a missing value means (``missing_means``), it is filled in,
-    lazily, and the variable says so (``missing_means``, ``missing_note``; ADR 0016). The files'
+    lazily, and the variable says so (``missing_means``, ``missing_note``; ADR 0016). Where it says
+    that the value at the sea floor is not one, that is set to missing (``missing_at_floor``,
+    ADR 0079). The files'
     calendar must be the description's (``canonical.calendar_problem``), the variables must be on
     the grid's cells or be one number (``check_layout``), have the categories that the description
     names (``check_categories``), and the grid must have as many cells as
@@ -514,6 +516,8 @@ def read_inputs(
     if problem := canonical.calendar_problem(data, model.calendar):
         raise MipwrightError("model", f"{need.branded}: {problem}")
     for v in need.variables:
+        if v.missing_at_floor is not None:
+            data[v.name] = _without_floor(data[v.name], v.missing_at_floor)
         if v.missing_means is not None:
             attrs = dict(data[v.name].attrs)
             attrs |= {
@@ -526,6 +530,21 @@ def read_inputs(
     if canonical.layout(data) is not None:
         check_cells(need, data)
     return masked(model, found, need, by_variable, data)
+
+
+def _without_floor(x: xr.DataArray, reason: str) -> xr.DataArray:
+    """``x``, at the edges of the layers, with the deepest value of each column missing, lazily:
+    the last one that is there, whatever it is. Below it the file has to be missing already."""
+    if canonical.LEVEL not in x.dims or not canonical.on_edges(x):
+        raise MipwrightError(
+            "model",
+            f"{x.name}: missing_at_floor is for values at the edges of the layers, and the files "
+            f"have {'them in the layers' if canonical.LEVEL in x.dims else 'no levels'}",
+        )
+    level = x[canonical.LEVEL]
+    depth = level if level.attrs.get("positive") == "down" else -level
+    deepest = depth.where(x.notnull(), -np.inf).max(canonical.LEVEL)
+    return x.where(depth < deepest).assign_attrs(x.attrs, missing_at_floor=reason)
 
 
 def masked(
@@ -1218,7 +1237,25 @@ def compile_spec(found: Plugins, need: Needs) -> VariableSpec:
             f"{need.branded}: level_terms don't fit the formula of its levels",
             tuple(problems),
         )
+    _check_depth(need, spec)
     return replace(spec, note=need.note.text) if need.note else spec
+
+
+def _check_depth(need: Needs, spec: VariableSpec) -> None:
+    """A recipe takes values at the depth the output is at (``at_depth``, ADR 0078). An output at a
+    pressure (``op20bar``) has no depth to compare with."""
+    taken = depths_taken(need.recipe)
+    for axis in spec.axes:
+        if axis.standard_name != "depth" or not isinstance(axis.value, float | int):
+            continue
+        to_metres = conversion(axis.units or "m", "m", layer="recipe", what=f"{spec.name} depth")
+        at = to_metres.scale * axis.value + to_metres.offset
+        if wrong := [d for d in taken if not np.isclose(d, at, rtol=1e-6, atol=0)]:
+            raise MipwrightError(
+                "recipe",
+                f"{need.branded}: the output is at {at:g} m, and the recipe takes the value at "
+                f"{', '.join(f'{d:g} m' for d in wrong)}",
+            )
 
 
 def spec_on(found: Plugins, branded: str, layout: str, levels: Mapping[str, str]) -> VariableSpec:

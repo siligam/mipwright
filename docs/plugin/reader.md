@@ -34,6 +34,9 @@ The rows that aren't plain renames are the interesting ones:
 - **FESOM's surface files.** These hold only the uppermost layer, on a one-layer `nz_sfc`. The
   reader drops that dimension, so the field is a surface field with no level. First it checks
   that the layer's depth is the mesh's top layer.
+- **FESOM's files around 200 m.** These hold two layers of the mesh, on `nz_200`. The reader checks that
+  they are neighbours in the mesh and gives them the mesh's depths and bounds, so a recipe can take
+  the value between them.
 - **Time method.** XIOS writes how it sampled each field (`online_operation`). The reader
   turns that into the canonical `time_method`: `average` is `mean`, `instant` is `point`.
 - **Units.** They come from the file, unless the description fills or corrects them. When the

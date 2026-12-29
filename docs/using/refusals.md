@@ -20,11 +20,19 @@ A close match is suggested, otherwise all names are listed:
   - no input 'NNPd'; did you mean 'NPPd'?
 ```
 
+### A depth that isn't the output's
+
+```text
+[recipe] ocnBgchem.expc.tavg-d100m-hxy-sea.mon.glb: the output is at 100 m, and the recipe takes the value at 1000 m
+```
+
+Change `depth` in `at_depth`, or the name of the output.
+
 ### An operation or syntax a recipe doesn't have
 
 ```text
 [recipe] 'max(`2t`)': 1 problem
-  - no operation 'max'; operations: above_surface, deaccumulate, global_mean, layer_mean, relative_humidity, scale, specific_humidity, surface_layer, time_change, time_max, time_mean, time_min, weighted_time_mean, wind_speed
+  - no operation 'max'; operations: above_surface, at_depth, deaccumulate, global_mean, layer_mean, relative_humidity, scale, specific_humidity, surface_layer, time_change, time_max, time_mean, time_min, weighted_time_mean, wind_speed
 [recipe] 'NPPn ** 2': 1 problem
   - not allowed in a recipe: 'NPPn ** 2'
 ```

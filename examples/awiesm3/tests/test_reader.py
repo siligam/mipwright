@@ -12,6 +12,7 @@ from awiesm3 import reader as reader_module
 from awiesm3.fesom_mesh import FESOM_MESH
 from awiesm3.reader import READER, to_canonical
 from xios_files import (
+    CORE3,
     PLEV19,
     fesom,
     mesh_diag,
@@ -337,6 +338,33 @@ def test_the_edges_of_another_mesh_are_refused(tmp_path):
     fesom("w", "m s-1", edges=True).to_netcdf(path)
     with pytest.raises(MipwrightError, match="not the mesh's 4 mid-points or their 5 edges"):
         READER.read([path], [W], FESOM_MESH.geometry(core3(mesh), None))
+
+
+O2_200 = ModelVariable(name="O2", grid="core3", files="x", level_kind="depth")
+
+
+def around_200(tmp_path, interfaces, positions=None):
+    path = tmp_path / "O2_200.fesom.1850.nc"
+    ds = fesom("O2", daily=True, days=3, around_200=True, interfaces=interfaces)
+    if positions:
+        ds = ds.assign_coords(nz_200=ds["nz_200"].copy(data=np.array(positions, "float32")))
+    ds.to_netcdf(path)
+    mesh = mesh_diag(tmp_path / "core3", interfaces=CORE3)
+    return READER.read([path], [O2_200], FESOM_MESH.geometry(core3(mesh), None))
+
+
+def test_the_two_layers_around_200_m(tmp_path):
+    """They get the mesh's depths and the bounds of these two."""
+    ds = around_200(tmp_path, CORE3)
+    assert ds["level"].values.tolist() == [175.0, 210.0]
+    assert ds["level_bounds"].values.tolist() == [[160.0, 190.0], [190.0, 230.0]]
+    assert canonical.problems(ds) == []
+
+
+@pytest.mark.parametrize("positions", [(175.0, 255.0), (170.0, 210.0), (210.0, 175.0)])
+def test_two_layers_that_are_not_neighbours_in_the_mesh_are_refused(tmp_path, positions):
+    with pytest.raises(MipwrightError, match="not neighbours among the mesh's 47 mid-points"):
+        around_200(tmp_path, CORE3, positions)
 
 
 def surface_file(name, depth=2.5):

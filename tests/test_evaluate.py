@@ -37,6 +37,7 @@ def run(text, data, name="out", frequency=None):
 def test_the_builtins_are_registered():
     assert sorted(OPS) == [
         "above_surface",
+        "at_depth",
         "deaccumulate",
         "global_mean",
         "layer_mean",
@@ -303,6 +304,73 @@ def test_layer_mean_needs_the_edges_of_layers():
         run("layer_mean(x)", pressure)
     with pytest.raises(MipwrightError, match="one edge"):
         run("layer_mean(x)", on_edges().isel(level=[0]))
+
+
+# at_depth
+
+
+@pytest.mark.parametrize(
+    ("depth", "want"), [(20, 4.0), (15, 2.5), (12.5, 1.75), (0, 0.0), (40, 9.0), (39, 8.75)]
+)
+def test_at_depth_is_linear_between_two_levels_and_exact_on_one(depth, want):
+    out = run(f"at_depth(x, depth={depth})", on_edges())
+    assert out["out"].dims == ("time", "lat", "lon")
+    assert out["out"].isel(time=0, lat=0, lon=0).item() == want
+    assert "level" not in out.variables and "level_bounds" not in out.variables
+    assert out["out"].attrs == {"units": "m s-1"}
+
+
+def test_at_depth_in_the_layers_goes_by_their_mid_points():
+    ds = ocean()
+    want = ds["x"].isel(level=0).values * 0.75 + ds["x"].isel(level=1).values * 0.25
+    np.testing.assert_allclose(run("at_depth(x, depth=7.5)", ds)["out"].values, want, rtol=1e-12)
+
+
+def test_at_depth_whichever_way_the_levels_are_stored():
+    up = on_edges(positive="up", edges=(-40.0, -20.0, -10.0, 0.0))  # 0 at 40 m, 1 at 20 m
+    assert run("at_depth(x, depth=30)", up)["out"].isel(time=0, lat=0, lon=0).item() == 0.5
+    down = on_edges(edges=(40.0, 20.0, 10.0, 0.0))
+    assert run("at_depth(x, depth=30)", down)["out"].isel(time=0, lat=0, lon=0).item() == 0.5
+
+
+def test_at_depth_reads_float32_levels_as_their_decimals_and_other_units():
+    ds = on_edges(edges=(0.0, 0.1, 0.3, 0.7))
+    ds = ds.assign_coords(level=ds["level"].astype("float32", keep_attrs=True))
+    assert run("at_depth(x, depth=0.3)", ds)["out"].isel(time=0, lat=0, lon=0).item() == 4.0
+    ds["level"].attrs["units"] = "km"
+    assert run("at_depth(x, depth=300)", ds)["out"].isel(time=0, lat=0, lon=0).item() == 4.0
+
+
+def test_at_depth_is_missing_only_where_a_level_it_needs_is():
+    ds = on_edges()
+    ds["x"] = ds["x"].where(ds["level"] < 40)
+    assert run("at_depth(x, depth=30)", ds)["out"].isnull().all()
+    assert not run("at_depth(x, depth=20)", ds)["out"].isnull().any()
+
+
+def test_at_depth_keeps_the_data_lazy():
+    assert run("at_depth(x, depth=15)", on_edges().chunk(time=1))["out"].chunks is not None
+
+
+@pytest.mark.parametrize("depth", ["41", "1000"])
+def test_at_depth_makes_nothing_up_outside_the_levels(depth):
+    with pytest.raises(MipwrightError, match="levels go from 0 to 40 m, and nothing is made up"):
+        run(f"at_depth(x, depth={depth})", on_edges())
+    with pytest.raises(MipwrightError, match="levels go from 5 to 30 m"):
+        run("at_depth(x, depth=2)", ocean())
+
+
+def test_at_depth_needs_depth_levels_and_a_number():
+    with pytest.raises(MipwrightError, match="has no levels"):
+        run("at_depth(x, depth=10)", canonical_data())
+    with pytest.raises(MipwrightError, match="level_kind is 'pressure'"):
+        run("at_depth(x, depth=700)", canonical_data(levels=[1000, 500]))
+    with pytest.raises(MipwrightError, match="depth is a number of metres, not '100 m'"):
+        run('at_depth(x, depth="100 m")', on_edges())
+    with pytest.raises(MipwrightError, match="takes 1 input, got 2"):
+        run("at_depth(x, 100)", on_edges())
+    with pytest.raises(MipwrightError, match="needs depth="):
+        run("at_depth(x)", on_edges())
 
 
 def test_edges_and_layers_are_not_combined():

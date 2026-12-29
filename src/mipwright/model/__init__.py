@@ -70,6 +70,7 @@ VARIABLE_FACTS = (
     "units_correction",
     "mask",
     "missing_means",
+    "missing_at_floor",
     "outside",
     "level_kind",
     "one_number_for",
@@ -196,6 +197,7 @@ class Quantity:
     units_correction: Correction | None = None
     mask: str | None = None
     missing_means: Fill | None = None
+    missing_at_floor: str | None = None
     outside: Fill | None = None
     level_kind: str | None = None
     one_number_for: str | None = None
@@ -258,6 +260,8 @@ class ModelVariable:
     ``sum``), for files that don't say (``mipwright.timemethod``, ADR 0015).
     ``missing_means``: what a missing value (the file's fill) stands for, with its reason
     (``Fill``); the run fills it in after reading, for this variable only (ADR 0016).
+    ``missing_at_floor``: why the model's value at the sea floor is not one, for a variable at the
+    edges of the layers; the run sets the deepest value of each column to missing (ADR 0079).
     ``outside``: its value outside a ``mask`` that changes, with its reason; without it, those cells
     are missing (ADR 0075).
     ``one_number_for``: the CMIP7 region (``glb``, ``nh``) this is the model's own mean or sum over:
@@ -290,6 +294,7 @@ class ModelVariable:
     level_terms: Mapping[str, str] = field(default_factory=dict)
     time_step: str | None = None
     outside: Fill | None = None
+    missing_at_floor: str | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "categories", _Names(self.categories))
@@ -474,6 +479,7 @@ class ModelDescription:
             level_terms=stream.level_terms,
             time_step=stream.time_step,
             outside=q.outside,
+            missing_at_floor=q.missing_at_floor,
         )
 
     @classmethod
@@ -609,6 +615,16 @@ class ModelDescription:
                 got["missing_means"] = _fill(
                     got["missing_means"], f"{where}missing_means", problems
                 )
+            if "missing_at_floor" in got:
+                got["missing_at_floor"] = _reason(
+                    got["missing_at_floor"], f"{where}missing_at_floor", problems
+                )
+                if kind != "depth":
+                    problems.append(f"{where}missing_at_floor: needs level_kind: depth")
+                if "missing_means" in got:
+                    problems.append(
+                        f"{where}missing_at_floor: missing_means would fill the floor in again"
+                    )
             if "outside" in got:
                 got["outside"] = _fill(got["outside"], f"{where}outside", problems)
                 if "mask" not in got:
@@ -883,6 +899,20 @@ def _fill(data: Any, where: str, problems: list[str]) -> Fill | None:
     if not ok or not isinstance(value, int | float) or not isinstance(reason, str):
         return None
     return Fill(float(value), reason)
+
+
+def _reason(data: Any, where: str, problems: list[str]) -> str | None:
+    """The ``reason`` of a fact that has nothing else to say, on one line."""
+    if not isinstance(data, Mapping):
+        problems.append(f"{where}: expected a mapping with reason")
+        return None
+    got = _fields(data, f"{where}.", ("reason",), (), problems)
+    if "reason" not in got:
+        return None
+    if not isinstance(got["reason"], str) or not got["reason"].strip():
+        problems.append(f"{where}.reason: expected a non-empty string")
+        return None
+    return " ".join(got["reason"].split())
 
 
 def _note(data: Mapping[str, Any], where: str, problems: list[str]) -> Note | None:

@@ -195,6 +195,7 @@ The other facts are for what the files get wrong or leave out:
 - `level_kind`: what the levels are (`pressure`, `depth`, `height`, `model`).
 - `mask`: where the values are valid, if the files have numbers elsewhere too ([below](#a-mask-for-land-or-sea)).
 - `missing_means`: what a missing value stands for, and why.
+- `missing_at_floor`: why the value at the sea floor isn't one ([below](#facts-found-the-hard-way)).
 - `variable`: the name in the files, where it isn't the key.
 - `one_number_for`: the region, where the model has already taken the mean or the sum. FESOM writes the sea-ice
   area of each hemisphere, one number for each month: `siarean` has `one_number_for: nh`, `siareas` has `sh`. A
@@ -349,6 +350,20 @@ can't outlive the bug it was written for.
 ```
 
 The run fills in the value after reading, and the reason goes into the run record.
+
+**A value isn't always a value.** REcoM has the carbon that sinks at the edges between the layers. At the sea floor it writes 0, although
+carbon arrives there, because that is in another variable:
+
+```yaml title="model.yaml"
+  expC:
+    streams: [fesom_mon]
+    level_kind: depth
+    missing_at_floor:
+      reason: REcoM writes 0 there; what reaches the floor is in bflxC (recom_sinking.F90)
+```
+
+The run sets the deepest value of each column to missing. An operation that would need it, such as `layer_mean` in the deepest layer,
+then gives missing too, and not half of the flux from above.
 
 !!! tip "Model facts go here, not in recipes"
     A units fix written in a recipe would have to be repeated in every recipe that uses the

@@ -78,6 +78,7 @@ TIME = "time_counter"
 TIME_BOUNDS = "time_counter_bounds"
 NBOUNDS = "axis_nbounds"
 LEVELS = ("pressure_levels", "pressure_levels_3", "pressure_levels_6", "pressure_levels_7h", "nz")
+AROUND_200 = "nz_200"  # FESOM: the two mid-points around 200 m
 EDGES = "nz1"  # FESOM: the edges between its layers. In the mesh's own file nz1 are the mid-points
 MODEL_LEVELS = "model_levels"
 SURFACE = "nz_sfc"  # FESOM's daily surface files: the uppermost layer only
@@ -115,7 +116,7 @@ def to_canonical(raw: xr.Dataset, variable: ModelVariable) -> xr.Dataset:
                 TIME: canonical.TIME,
                 TIME_BOUNDS: canonical.TIME_BOUNDS,
                 NBOUNDS: canonical.BOUND,
-                **dict.fromkeys((*LEVELS, EDGES, MODEL_LEVELS), canonical.LEVEL),
+                **dict.fromkeys((*LEVELS, EDGES, AROUND_200, MODEL_LEVELS), canonical.LEVEL),
                 NODES: canonical.CELL,
                 TRIANGLES: canonical.CELL,
                 VERTEX: canonical.VERTEX,
@@ -274,6 +275,26 @@ def with_level_bounds(ds: xr.Dataset, geometry: xr.Dataset) -> xr.Dataset:
     return ds.assign_coords({canonical.LEVEL: level}).assign({canonical.LEVEL_BOUNDS: bounds})
 
 
+def with_neighbours(ds: xr.Dataset, geometry: xr.Dataset) -> xr.Dataset:
+    """``ds``, whose files have a few of the mesh's mid-points only (``nz_200``), with the mesh's
+    depths and bounds of these. They must be next to each other in the mesh, so that a value between
+    them is between the right two."""
+    if canonical.LEVEL_BOUNDS not in geometry:
+        return ds
+    have = np.asarray(ds[canonical.LEVEL].values)
+    want = np.asarray(geometry[canonical.LEVEL].values)
+    start = int(np.abs(want - have[0]).argmin())
+    part = slice(start, start + have.size)
+    if have.shape != want[part].shape or not np.allclose(have, want[part], rtol=0, atol=1e-3):
+        raise MipwrightError(
+            "model",
+            f"the files' {have.size} levels are not neighbours among the mesh's {want.size} "
+            "mid-points (wrong mesh?)",
+            (f"files: {have.tolist()}", f"mesh: {want.tolist()}"),
+        )
+    return with_level_bounds(ds, geometry.isel({canonical.LEVEL: part}))
+
+
 def with_model_levels(ds: xr.Dataset, geometry: xr.Dataset) -> xr.Dataset:
     """``ds`` with the geometry's levels, their bounds and the terms of their formula in place of
     the files' numbers, which must count the same levels from 1 at the top."""
@@ -409,10 +430,12 @@ class XiosReader:
         """The variables from their files (in file name order), merged, in canonical form."""
         pieces: dict[str, list[tuple[Path, xr.Dataset]]] = {v.name: [] for v in variables}
         by_source = by_file_name(variables)
+        few = False
         for path in sorted(files):
             raw = opened(path)
             if geometry is not None:
                 surface_is_top_layer(raw, geometry.coords, path)
+            few = few or AROUND_200 in raw.dims
             for source in sorted(set(map(str, raw.data_vars)) & by_source.keys()):
                 name = by_source[source].name
                 pieces[name].append((path, lazy(to_canonical(raw, by_source[source]), name)))
@@ -440,7 +463,8 @@ class XiosReader:
             merged[name].attrs = a
         if geometry is not None and canonical.LEVEL in merged.dims:
             on_model_levels = merged[canonical.LEVEL].attrs["level_kind"] == "model"
-            put = with_model_levels if on_model_levels else with_level_bounds
+            whole = with_neighbours if few else with_level_bounds
+            put = with_model_levels if on_model_levels else whole
             merged = put(merged, geometry.coords)
         on_cells = any(v.one_number_for is None for v in variables)
         if on_cells and geometry is not None and from_mesh:

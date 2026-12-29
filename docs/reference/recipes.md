@@ -209,6 +209,21 @@ lower edge.
 
 A layer is missing where one of its edges is.
 
+### `at_depth(x, depth)`
+
+The value at one depth, such as the sinking flux at 100 m.
+
+| Part | Meaning |
+|---|---|
+| `x` | a field whose levels are depths, in the layers or at their edges |
+| `depth` | the depth in metres, always written |
+| units of the result | those of `x` |
+| refuses | a field without levels, or on levels that aren't depths; a depth above the first level or below the last; a depth that isn't the output's, if the output is at a depth in metres |
+
+A level at that depth is taken as it is. Otherwise the value is linear in depth between the level above and the one
+below, and missing where one of the two is. For values in the layers, the depth of a level is its mid-point.
+Explained in [ADR 0078](../adr/0078-a-value-at-a-depth.md).
+
 ### `above_surface(x, surface_pressure)`
 
 Pressure-level data where there is air. A value is missing where its level's pressure is higher
