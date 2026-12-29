@@ -549,3 +549,17 @@ def test_units_problems_name_the_right_one_of_many_inputs():
     with pytest.raises(MipwrightError) as err:
         derive_units(recipe, units, OPS)
     assert err.value.problems[0].split(":")[0].endswith("`10v` + `11v`")
+
+
+def test_0_divided_by_0_is_missing_and_any_other_number_infinite():
+    """Warnings are errors here, so 0/0 would fail with numpy's."""
+    ds = canonical_data()
+    ds["x"][:] = 6.0
+    ds["y"], ds["none"] = ds["x"] * 0 + 3, ds["x"] * 0
+    for name in ("y", "none"):
+        ds[name].attrs["units"] = "K"
+    ds = ds.chunk(time=1)
+    assert (run("x / y", ds)["out"].values == 2).all()
+    assert np.isnan(run("none / none", ds)["out"].values).all()
+    with pytest.warns(RuntimeWarning, match="divide by zero"):
+        assert np.isinf(run("x / none", ds)["out"].values).all()

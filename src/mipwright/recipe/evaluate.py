@@ -253,7 +253,7 @@ def _value(
             _same_levels(a, b, _text(node, recipe))
             if isinstance(op, ast.Mult | ast.Div):
                 period = _accumulation(a, b, op, _text(node, recipe))
-                out = a * b if isinstance(op, ast.Mult) else a / b
+                out = a * b if isinstance(op, ast.Mult) else _divide(a, b)
                 if isinstance(out, xr.DataArray):
                     out.attrs.pop(ACCUMULATED, None)
                     if period:
@@ -282,6 +282,14 @@ def _value(
                 values.append(found)
             return op.function(*values, **_keywords(node))
     raise MipwrightError("recipe", f"not allowed in a recipe: {_text(node, recipe)!r}")
+
+
+def _divide(a: xr.DataArray | float, b: xr.DataArray | float) -> xr.DataArray | float:
+    """``a / b``; 0/0 is missing without numpy's warning, such as a mean over the ice where there
+    is none. Any other number divided by 0 stays infinite, so that it is found in the file."""
+    if isinstance(b, xr.DataArray):
+        b = b.where((a != 0) | (b != 0))
+    return a / b
 
 
 def _input_units(data: xr.Dataset) -> dict[str, str]:

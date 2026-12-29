@@ -19,6 +19,7 @@ from mipwright.run import run
 from mipwright.runfile import RunFile
 
 THICK = "seaIce.sithick.tavg-u-hxy-si.day.glb"
+THICK_MONTH = "seaIce.sithick.tavg-u-hxy-si.mon.glb"
 SNOW_DEPTH = "seaIce.snd.tavg-u-hxy-sn.day.glb"
 VOLUME = "seaIce.sieqthick.tavg-u-hxy-si.mon.glb"
 MASS = "seaIce.simass.tavg-u-hxy-si.mon.glb"
@@ -90,6 +91,17 @@ def test_a_change_of_the_ice_is_0_without_ice_and_that_of_the_snow_missing(tmp_p
     x = january(tmp_path, [MELT, SNOWFALL])
     assert (x[MELT][0] == 0).all()
     assert np.isnan(x[SNOWFALL][0]).tolist() == [False, False, True, False, False, False]
+
+
+def test_the_monthly_thickness_is_weighted_by_the_ice_of_each_day(tmp_path):
+    """Node 1 has ten days with ice: five with 1 m on 0.8 of the cell, five with 2 m on 0.2."""
+    first = np.arange(31)[:, None] < 5
+    fraction = np.where(first, 0.8, 0.2)
+    write_daily(tmp_path, "a_ice", fraction)
+    write_daily(tmp_path, "m_ice", fraction * np.where(first, 1.0, 2.0))
+    x = january(tmp_path, [THICK_MONTH])[THICK_MONTH][0]
+    assert x[1] == pytest.approx(1.2)
+    assert np.isnan(x).tolist() == [False, False, True, False, False, False]
 
 
 @pytest.mark.parametrize("frequency", ["mon", "day"])
