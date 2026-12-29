@@ -134,7 +134,8 @@ table's units, or the output stops before any value is computed.</figcaption>
 </figure>
 
 `+` and `-` need units that fit together (`mmol m-3` and `mol m-3` do: the right side is
-converted to the left's). `*` and `/` combine units. A plain number has none.
+converted to the left's). `*` and `/` combine units. A plain number has none. 0 divided by 0
+is missing.
 
 So `PhyC + DiaC` is in `mmol m-3`, and the finish stage converts it to the table's `mol m-3`.
 `scale(CO2f, factor=12.011, units="g mol-1")` takes `CO2f`'s `mmol m-2 d-1` to grams of carbon

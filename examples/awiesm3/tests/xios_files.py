@@ -269,6 +269,7 @@ def subdaily(stream: str | None) -> dict:
 
 
 MONTHLY_REMAPPED = {  # in the monthly files on the regular grid (read on Levante, 2026-12-27)
+    "ci": "1",
     **dict.fromkeys(("sp", "msl"), "Pa"),
     **dict.fromkeys(("2t", "skt", "t"), "K"),
     **dict.fromkeys(("10u", "10v", "u", "v"), "m s-1"),
@@ -290,7 +291,7 @@ MONTHLY_NATIVE = {  # and on the native grid
 
 DAILY_REMAPPED = {  # the daily files have the same units as the monthly ones (read 2026-12-27)
     f"{name}@oifs_1d{'_pl' * (name in 'tuvqwz')}": MONTHLY_REMAPPED[name]
-    for name in ("2t", "sp", "msl", "10u", "10v", "t", "u", "v", "q", "w", "z")
+    for name in ("ci", "2t", "sp", "msl", "10u", "10v", "t", "u", "v", "q", "w", "z")
 }
 DAILY_NATIVE = {
     **{f"{name}@oifs_day_rad": "W m-2" for name in ("rls", "rss")},
@@ -431,6 +432,15 @@ FESOM_UNITS = {
     "runoff": "m s-1",
     "tx_sur": "N m-2",
     "ty_sur": "N m-2",
+    # Sea ice (headers read on Levante, 2026-12-29)
+    "a_ice": "1",
+    **dict.fromkeys(("h_ice", "h_snow", "m_ice", "m_ice_month", "m_snow"), "m"),
+    **dict.fromkeys(("uice", "vice"), "m s-1"),
+    "ist": "K",
+    **dict.fromkeys(("sidc_th", "sidc_dyn", "sidc_cut"), "s-1"),
+    **dict.fromkeys(("sidm_th", "sidm_gbot", "sidm_gwat", "sidm_si"), "kg m-2 s-1"),
+    **dict.fromkeys(("sidm_mbot", "sidm_mtop", "sidm_dyn", "sidm_cut"), "kg m-2 s-1"),
+    **dict.fromkeys(("sisn_dyn", "sisn_cut", "sisn_si", "sisn_snf"), "kg m-2 s-1"),
 }
 
 

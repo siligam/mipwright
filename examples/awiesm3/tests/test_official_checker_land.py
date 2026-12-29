@@ -31,7 +31,7 @@ def written(tmp_path_factory):
     for name, v in MODEL.readable().items():
         if v.reader == "lpj_guess":
             write_lpj(base / "outdata", name, range(0, 40320, 40), lambda *_: 1.5, **G235)
-        elif v.mask is not None and v.frequency == "mon":
+        elif v.mask is not None and v.grid == "oifs_native" and v.frequency == "mon":
             options = {"monthly": True, "operation": "average", "value": 1.5, **G235}
             write_native(base / "outdata", name, MONTHLY_NATIVE[name.partition("@")[0]], **options)
     write_soil_types(base / "outdata", slice(0, 28000), **G235)

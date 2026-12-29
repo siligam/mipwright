@@ -117,6 +117,7 @@ def files(tmp_path_factory) -> dict[str, Path]:
 def test_every_output_from_these_files_is_here():
     streams = {"oifs_1d", "oifs_1d_pl", "oifs_day", "oifs_day_rad"}
     here = {n for n, v in MODEL.readable().items() if v.stream in streams and v.mask is None}
+    here.remove("ci@oifs_1d")  # test_sea_ice.py
     assert set(INPUTS) == here  # those for land are in test_land_days_and_hours.py
     plain = {k for k in awiesm3.recipes() if k.startswith("atmos.") and ".day." in k}
     plain = {k for k in plain if "-lnd." not in k}

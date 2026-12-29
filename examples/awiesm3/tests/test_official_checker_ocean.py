@@ -34,7 +34,8 @@ FULL_SIZE = True  # the grids have as many cells as their labels say (conftest.p
 RECOM = sorted(
     k
     for k in awiesm3.recipes()
-    if k.startswith(("ocnBgchem.", "ocean."))
+    if k.startswith(("ocnBgchem.", "ocean.", "seaIce."))
+    and ".siconca." not in k  # on the atmosphere's grid
     and not ("-ol-" in k and ".day." in k)
     and ".3hr." not in k
     and "-hm-" not in k  # one number: test_one_number.py
