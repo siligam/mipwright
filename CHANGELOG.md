@@ -50,6 +50,9 @@ What is new:
   one of the year before, if its file is there. See
   [Recipes](https://siligam.github.io/mipwright/reference/recipes/#time_changex). For AWI-ESM3 it makes the daily change
   of the water in the soil, in the snow and on leaves.
+- `weighted_time_mean(x, weight)` in a recipe: a mean over time in which each step counts by a second field, such as the
+  velocity of the ice by the ice of each day. See
+  [Recipes](https://siligam.github.io/mipwright/reference/recipes/#weighted_time_meanx-weight).
 - A mask in the model description can change in time, with `changes: true`: values only where there is snow on that day,
   for example. See
   [A mask that changes in time](https://siligam.github.io/mipwright/plugin/model/#a-mask-that-changes-in-time). For AWI-ESM3

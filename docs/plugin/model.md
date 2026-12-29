@@ -254,7 +254,7 @@ variables:
 - Look at small values before you choose the limit. A model may keep tiny rests of snow where there is none to speak of, and
   0 as the limit would let the filler through. The limit is in the units of the mask's variable, here `kg m-2`.
 - `snw` has a mask itself, so `snow` is snow on land.
-- It doesn't go with `time_mean`, `time_max`, `time_min` or `time_change` yet.
+- It doesn't go with `time_mean`, `weighted_time_mean`, `time_max`, `time_min` or `time_change` yet.
 
 Every key: [`masks`](../reference/model-description.md#masks).
 
