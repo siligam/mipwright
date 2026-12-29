@@ -35,6 +35,13 @@ What is new:
   atmosphere's grid.
 - For AWI-ESM3, the monthly iron that comes into the ocean from dust and from the sediment (`fsfe`), and the square of the
   buoyancy frequency (`obvfsq`). FESOM has the frequency at the edges of the layers; the output is the mean of the two edges.
+- For AWI-ESM3, 26 more outputs of the ocean's biogeochemistry. Monthly: nitrate (`no3`), phosphate (`po4`), oxygen at saturation
+  (`o2sat`), grazing (`graz`), the difference in the partial pressure of oxygen between water and air (`dpo2`), what sinks to the sea
+  floor (`expcob`, `expcalcob`, `expnob`, `exppob`, `expsiob`, `expfeob`, `froc`, `fric`, `frn`, `frfe`), and calcite, chlorophyll,
+  nitrate, oxygen, phytoplankton and silicon at the surface. Daily: `co3satarag` and `phynano` at the surface, `expcob`, `o2min` and
+  `intpoc`. REcoM has no phosphorus and no iron in particles, so `po4`, `exppob`, `expfeob` and a part of `frfe` are made from nitrogen
+  with the model's fixed ratios. `froc`, `fric` and `frn` are all that reaches the floor, without what the sediment gives back later.
+  Notes in these files say so.
 - A model description can have [notes](https://siligam.github.io/mipwright/plugin/model/#a-note-for-users-of-the-file) for its
   outputs. A note is added to the file's `comment`, after CMIP's description, and its reason goes into the run record. The first one
   explains the signs of `snm` and `sbl` over sea ice.

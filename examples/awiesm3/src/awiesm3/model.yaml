@@ -610,6 +610,10 @@ variables:
     streams: [fesom_mon]
     level_kind: depth
     units_correction: *brackets_mmol_m3
+  DIN:  # dissolved inorganic nitrogen, all of it nitrate: REcoM has no ammonium
+    streams: [fesom_mon]
+    level_kind: depth
+    units_correction: *brackets_mmol_m3
   PhyCalc:  # calcite in small phytoplankton
     streams: [fesom_mon]
     level_kind: depth
@@ -634,20 +638,76 @@ variables:
       found: mmol
       units: mmol m-2
       reason: the file leaves out the area; REcoM keeps its benthos per m2 (recom_sinking.F90)
+  # What sinks to the sea floor, per area of the surface: under a cell of the surface the floor can be at several depths.
+  bflxC:  # organic carbon
+    streams: [fesom_mon, fesom_day]
+    units_correction: &carbon_mmol_m2_s
+      found: mmolC/m2/s
+      units: mmol m-2 s-1
+      reason: REcoM writes the element into the unit (mmolC is mmol of carbon); CF units can't name it
+  bflxCalc:  # calcite
+    streams: [fesom_mon]
+    units_correction: *carbon_mmol_m2_s
+  bflxN:  # organic nitrogen
+    streams: [fesom_mon]
+    units_correction:
+      found: mmolN/m2/s
+      units: mmol m-2 s-1
+      reason: REcoM writes the element into the unit (mmolN is mmol of nitrogen); CF units can't name it
+  bflxSi:  # silica
+    streams: [fesom_mon]
+    units_correction:
+      found: mmolSi/m2/s
+      units: mmol m-2 s-1
+      reason: REcoM writes the element into the unit (mmolSi is mmol of silicon); CF units can't name it
+  scavFe:  # dissolved iron that sticks to particles, in the whole column; it doesn't come back
+    streams: [fesom_mon]
+    units_correction:
+      found: umolFe/m2/d
+      units: umol m-2 d-1
+      reason: REcoM writes the element into the unit (umolFe is umol of iron); CF units can't name it
+  graz:  # phytoplankton eaten by all three groups of zooplankton
+    streams: [fesom_mon]
+    level_kind: depth
+    units_correction:
+      found: mmolC/(m3*d)
+      units: mmol m-3 d-1
+      reason: REcoM writes the element into the unit (mmolC is mmol of carbon); CF units can't name it
+  intPOC:  # particulate organic carbon in the column: phytoplankton, zooplankton and detritus
+    streams: [fesom_day]
+    units_correction:
+      found: mmolC/m2
+      units: mmol m-2
+      reason: REcoM writes the element into the unit (mmolC is mmol of carbon); CF units can't name it
   pCO2s:  # partial pressure of CO2 in the surface water
     streams: [fesom_mon]
   dpCO2s:  # the same, less that of the air
+    streams: [fesom_mon]
+  dpO2s:  # partial pressure of oxygen in the surface water, less that of the air; missing in cavities
     streams: [fesom_mon]
   O2:  # dissolved oxygen
     streams: [fesom_mon, fesom_day_sfc]
     level_kind: depth
     units_correction: *brackets_mmol_m3
+  O2sat:  # oxygen in water that is saturated, under moist air of 1 atm
+    streams: [fesom_mon]
+    level_kind: depth
+    units_correction: &oxygen_mmol_m3
+      found: mmolO/m3
+      units: mmol m-3
+      reason: REcoM writes the element into the unit (mmolO is mmol of O2); CF units can't name it
+  O2min:  # oxygen at the minimum closest to the surface; the lowest of the column if it has no minimum inside
+    streams: [fesom_day]
+    units_correction: *oxygen_mmol_m3
   CO3:  # carbonate ion
     streams: [fesom_day_sfc]
-    units_correction:
+    units_correction: &brackets_mol_m3
       found: "[mol/m3]"
       units: mol m-3
       reason: REcoM writes units in brackets, which is not CF (already mol, as AWI's rules read it)
+  CO3satA:  # carbonate ion in water in equilibrium with aragonite
+    streams: [fesom_day_sfc]
+    units_correction: *brackets_mol_m3
   pH:  # pH on the total scale (MOCSY)
     streams: [fesom_mon, fesom_day_sfc]
     level_kind: depth
@@ -1006,6 +1066,56 @@ variables:
     units: kg m-2 s-1
 # What users of an output should know and CMIP's description doesn't say. It goes into the file's comment (ADR 0077).
 notes:
+  ocnBgchem.expfeob.tavg-u-hxy-sea.mon.glb:
+    text: >-
+      Only the iron in organic matter: 0.033 umol for each mmol of nitrogen, the model's fixed ratio. Iron
+      scavenged onto particles is not included, because REcoM removes it from the water at once and does not let
+      it sink. It is in frfe.
+    reason: >-
+      REcoM has no particulate iron. Its iron equation takes up and gives back Fe2N times the nitrogen
+      (recom_sms_update.F90); Fe2N is in namelist.recom
+  ocnBgchem.exppob.tavg-u-hxy-sea.mon.glb:
+    text: >-
+      REcoM has no phosphorus. This is the flux of particulate organic nitrogen (expnob) divided by 16, the
+      ratio in the model's alkalinity and carbonate chemistry.
+    reason: >-
+      Alkalinity changes by 1 + 1/16 for each nitrogen, in the water (recom_sms_update.F90) and at the sea floor
+      (recom_sinking.F90)
+  ocnBgchem.frfe.tavg-u-hxy-sea.mon.glb:
+    text: >-
+      Iron in organic matter that reaches the sea floor (expfeob), plus dissolved iron scavenged in the whole
+      water column, which REcoM removes for good. Iron that the sediment gives back is not subtracted; it is in
+      fsfe.
+    reason: >-
+      The two are all the iron that the water loses in REcoM (recom_sms_update.F90, recom_sinking.F90)
+  ocnBgchem.fric.tavg-u-hxy-sea.mon.glb:
+    text: >-
+      All calcite that reaches the sea floor, the same as expcalcob. It is not burial: REcoM has none, and the
+      calcite dissolves later. That is not subtracted.
+    reason: >-
+      The standard name is about sedimentation, which CF describes as the sinking of particles to the floor. No
+      burial: recom_sms.F90
+  ocnBgchem.frn.tavg-u-hxy-sea.mon.glb:
+    text: >-
+      All particulate organic nitrogen that reaches the sea floor, the same as expnob. REcoM has no
+      denitrification and no burial. The sediment gives the nitrogen back later; that is not subtracted.
+    reason: >-
+      The standard name is about sedimentation, which CF describes as the sinking of particles to the floor. No
+      burial: recom_sms.F90
+  ocnBgchem.froc.tavg-u-hxy-sea.mon.glb:
+    text: >-
+      All organic carbon that reaches the sea floor, the same as expcob. It is not burial: REcoM has none, and
+      the sediment gives the carbon back later as dissolved inorganic carbon. That is not subtracted.
+    reason: >-
+      The standard name is about sedimentation, which CF describes as the sinking of particles to the floor. No
+      burial: recom_sms.F90
+  ocnBgchem.po4.tavg-ol-hxy-sea.mon.glb:
+    text: >-
+      REcoM has no phosphorus. This is dissolved inorganic nitrogen divided by 16, as the model's own carbonate
+      chemistry assumes, so it has the same pattern as no3.
+    reason: >-
+      recom_sms_init.F90 does the same. Orr et al. (2017), doi:10.5194/gmd-10-2169-2017, ask models without
+      phosphorus for nitrate divided by 16
   seaIce.sbl.tavg-u-hxy-si.mon.glb:
     text: >-
       Sublimation is negative here, a loss of snow, although the standard name is that of a gain of the atmosphere.

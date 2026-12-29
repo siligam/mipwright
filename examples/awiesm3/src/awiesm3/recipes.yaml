@@ -223,12 +223,37 @@ ocnBgchem.zmisc.tavg-ol-hxy-sea.mon.glb: Zoo2C
 ocnBgchem.zooc.tavg-ol-hxy-sea.mon.glb: HetC + Zoo2C + Zoo3C
 ocnBgchem.spco2.tavg-u-hxy-sea.mon.glb: pCO2s
 ocnBgchem.dpco2.tavg-u-hxy-sea.mon.glb: dpCO2s
+ocnBgchem.dpo2.tavg-u-hxy-sea.mon.glb: dpO2s
+ocnBgchem.no3.tavg-ol-hxy-sea.mon.glb: DIN
+# REcoM has no phosphorus. Its own carbonate chemistry takes DIN / 16 for phosphate (recom_sms_init.F90).
+ocnBgchem.po4.tavg-ol-hxy-sea.mon.glb: DIN / 16
+ocnBgchem.o2sat.tavg-ol-hxy-sea.mon.glb: O2sat
+ocnBgchem.graz.tavg-ol-hxy-sea.mon.glb: graz
+# What sinks to the sea floor. What the sediment gives back later isn't taken off: it comes in as a source (see fsfe).
+ocnBgchem.expcob.tavg-u-hxy-sea.mon.glb: bflxC
+ocnBgchem.froc.tavg-u-hxy-sea.mon.glb: bflxC
+ocnBgchem.expcalcob.tavg-u-hxy-sea.mon.glb: bflxCalc
+ocnBgchem.fric.tavg-u-hxy-sea.mon.glb: bflxCalc
+ocnBgchem.expnob.tavg-u-hxy-sea.mon.glb: bflxN
+ocnBgchem.frn.tavg-u-hxy-sea.mon.glb: bflxN  # REcoM has no denitrification
+ocnBgchem.expsiob.tavg-u-hxy-sea.mon.glb: bflxSi
+# Particles have no phosphorus or iron of their own in REcoM: 1 P for 16 N, and 0.033 umol of iron for each mmol of
+# nitrogen (Fe2N in namelist.recom).
+ocnBgchem.exppob.tavg-u-hxy-sea.mon.glb: bflxN / 16
+ocnBgchem.expfeob.tavg-u-hxy-sea.mon.glb: scale(bflxN, factor=0.033, units="umol mmol-1")
+ocnBgchem.frfe.tavg-u-hxy-sea.mon.glb: scale(bflxN, factor=0.033, units="umol mmol-1") + scavFe
 # Surface variants: FESOM's first layer as it is (as AWI's own: no interpolation).
 ocnBgchem.dfe.tavg-ols-hxy-sea.mon.glb: surface_layer(DFe)
 # Iron into the ocean: dust, and what the sediment gives back. That is 0.005 of its nitrogen a day (decayRateBenN) with
 # 0.15 umol of iron for each mmol (Fe2N_benthos in namelist.recom). Rivers and erosion are switched off in this run.
 ocnBgchem.fsfe.tavg-u-hxy-sea.mon.glb: aFe + scale(benN, factor=8.680555555555556e-12, units="s-1")
 ocnBgchem.pp.tavg-ols-hxy-sea.mon.glb: surface_layer(NPPn3D + NPPd3D)
+ocnBgchem.calc.tavg-ols-hxy-sea.mon.glb: surface_layer(PhyCalc + DetCalc + idetz2calc)
+ocnBgchem.chl.tavg-ols-hxy-sea.mon.glb: surface_layer(PhyChl + DiaChl)
+ocnBgchem.no3.tavg-ols-hxy-sea.mon.glb: surface_layer(DIN)
+ocnBgchem.o2.tavg-ols-hxy-sea.mon.glb: surface_layer(O2)
+ocnBgchem.phyc.tavg-ols-hxy-sea.mon.glb: surface_layer(PhyC + DiaC)
+ocnBgchem.si.tavg-ols-hxy-sea.mon.glb: surface_layer(DSi)
 # Daily REcoM (as AWI's rules): the same names, read from FESOM's daily streams (the output's
 # frequency chooses); the surface ones from its own surface files, no layer to pick.
 ocnBgchem.intpp.tavg-u-hxy-sea.day.glb: NPPn + NPPd
@@ -238,6 +263,11 @@ ocnBgchem.co3.tavg-ols-hxy-sea.day.glb: CO3
 ocnBgchem.ph.tavg-ols-hxy-sea.day.glb: pH
 ocnBgchem.phyc.tavg-ols-hxy-sea.day.glb: PhyC + DiaC
 ocnBgchem.phydiat.tavg-ols-hxy-sea.day.glb: DiaC
+ocnBgchem.co3satarag.tavg-ols-hxy-sea.day.glb: CO3satA
+ocnBgchem.phynano.tavg-u-hxy-sea.day.glb: PhyC  # CMIP names no depth; the uppermost layer, as AWI's rules
+ocnBgchem.expcob.tavg-u-hxy-sea.day.glb: bflxC
+ocnBgchem.o2min.tavg-u-hxy-sea.day.glb: O2min
+ocnBgchem.intpoc.tavg-u-hxy-sea.day.glb: scale(intPOC, factor=12.011, units="g mol-1")
 ocnBgchem.detoc.tavg-ol-hxy-sea.day.glb: DetC + idetz2c
 ocnBgchem.dissoc.tavg-ol-hxy-sea.day.glb: DOC
 ocnBgchem.zmeso.tavg-ol-hxy-sea.day.glb: HetC

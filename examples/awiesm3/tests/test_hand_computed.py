@@ -59,6 +59,22 @@ CASES = [
     ("ocnBgchem.dpco2.tavg-u-hxy-sea.mon.glb", {"dpCO2s": -20}, -2.0265),
     ("ocean.mlotst.tavg-u-hxy-sea.day.glb", {"MLD4": -50}, 50.0),
     ("ocnBgchem.co3.tavg-ols-hxy-sea.day.glb", {"CO3": 0.2}, 0.2),  # already mol
+    ("ocnBgchem.co3satarag.tavg-ols-hxy-sea.day.glb", {"CO3satA": 0.07}, 0.07),  # already mol
+    ("ocnBgchem.dpo2.tavg-u-hxy-sea.mon.glb", {"dpO2s": -700}, -700.0),  # already Pa
+    ("ocnBgchem.no3.tavg-ol-hxy-sea.mon.glb", {"DIN": 32}, 0.032),
+    ("ocnBgchem.po4.tavg-ol-hxy-sea.mon.glb", {"DIN": 32}, 0.002),  # 1 P for 16 N
+    ("ocnBgchem.o2sat.tavg-ol-hxy-sea.mon.glb", {"O2sat": 300}, 0.3),
+    ("ocnBgchem.graz.tavg-ol-hxy-sea.mon.glb", {"graz": 86.4}, 1e-6),  # a day has 86400 s
+    ("ocnBgchem.expcob.tavg-u-hxy-sea.mon.glb", {"bflxC": 1e-3}, 1e-6),
+    ("ocnBgchem.expcalcob.tavg-u-hxy-sea.mon.glb", {"bflxCalc": 1e-3}, 1e-6),
+    ("ocnBgchem.expnob.tavg-u-hxy-sea.mon.glb", {"bflxN": 1.6e-3}, 1.6e-6),
+    ("ocnBgchem.expsiob.tavg-u-hxy-sea.mon.glb", {"bflxSi": 1e-3}, 1e-6),
+    ("ocnBgchem.exppob.tavg-u-hxy-sea.mon.glb", {"bflxN": 1.6e-3}, 1e-7),
+    # 0.033 umol of iron for each mmol of nitrogen, and what sticks to particles, per day
+    ("ocnBgchem.expfeob.tavg-u-hxy-sea.mon.glb", {"bflxN": 1e-3}, 3.3e-11),
+    ("ocnBgchem.frfe.tavg-u-hxy-sea.mon.glb", {"bflxN": 1e-3, "scavFe": 0.864}, 4.3e-11),
+    ("ocnBgchem.o2min.tavg-u-hxy-sea.day.glb", {"O2min": 5}, 0.005),
+    ("ocnBgchem.intpoc.tavg-u-hxy-sea.day.glb", {"intPOC": 1000}, 0.012011),  # mmol to kg of carbon
     ("ocean.volcello.ti-ol-hxy-sea.fx.glb", {"level_area": 2e8, "level_thickness": 5}, 1e9),
     ("ocean.masscello.ti-ol-hxy-sea.fx.glb", {"cell_thickness": 10}, 10300.0),
     ("ocean.volcello.tavg-ol-hxy-sea.mon.glb", {"level_area": 2e8, "hnode": 5}, 1e9),
