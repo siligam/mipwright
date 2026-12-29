@@ -57,6 +57,10 @@ class Operation:
     ``time_method`` is what it makes of each period (``time_max``: ``maximum``); only an output
     whose last ``time:`` method is the same can use it (ADR 0039).
 
+    An operation that needs the ``step_before`` (``time_change``) takes each time step together with
+    the one before it. The run reads one step more at its start, and leaves it out of the result
+    (ADR 0072).
+
     An operation that is not ``linear`` (``wind_speed``) gives something else on means than the
     mean of what it gives on single steps, so averaging comes last. A run warns where a recipe or
     its inputs do it the other way round (``non_linear_uses``, ADR 0030)."""
@@ -66,6 +70,7 @@ class Operation:
     units: UnitsFunction
     description: str
     resamples_time: bool = False
+    step_before: bool = False
     linear: bool = True
     time_method: str = "mean"
 
@@ -196,7 +201,8 @@ def _one_time_axis(
 ) -> list[str]:
     """With an operation that resamples time (``time_mean``), every input must be inside one,
     and none inside another: arithmetic on a resampled and a raw time axis would line up
-    unequal axes and lose data without a word.
+    unequal axes and lose data without a word. An operation that needs the ``step_before``
+    (``time_change``) goes with none of these, and not inside itself.
 
     >>> from mipwright.recipe.operations import BUILTIN
     >>> parse("time_mean(a) + b", {"a", "b"}, BUILTIN)
@@ -206,18 +212,18 @@ def _one_time_axis(
       - b: outside time_mean, on the input's time axis; put every input inside time_mean
     """
 
-    def resamples(call: ast.AST) -> str | None:
+    def called(call: ast.AST, what: str) -> str | None:
+        """The operation called here, if it is one that ``what`` is true for."""
         if not (isinstance(call, ast.Call) and isinstance(call.func, ast.Name)):
             return None
-        op = operations.get(call.func.id)
-        return call.func.id if getattr(op, "resamples_time", False) else None
+        return call.func.id if getattr(operations.get(call.func.id), what, False) else None
 
     found: list[str] = []
     outside: list[str] = []
     problems: list[str] = []
 
     def visit(n: ast.AST, inside: str | None) -> None:
-        op = resamples(n)
+        op = called(n, "resamples_time")
         if op:
             found.append(op)
             if inside:
@@ -231,7 +237,17 @@ def _one_time_axis(
             visit(child, inside)
 
     visit(node, None)
-    if found:
+    changes = [(n, op) for n in ast.walk(node) if (op := called(n, "step_before"))]
+    for n, op in changes:
+        within = [c for c in ast.walk(n) if c is not n]
+        problems += [
+            f"{inner} inside {op}: it would need two steps before"
+            for c in within
+            if (inner := called(c, "step_before"))
+        ]
+        if found:
+            problems.append(f"{op} and {found[0]} in one recipe: not possible yet")
+    if found and not changes:
         op = found[0]
         problems += [
             f"{name}: outside {op}, on the input's time axis; put every input inside {op}"

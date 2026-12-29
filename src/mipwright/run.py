@@ -41,6 +41,7 @@ from mipwright.stages import (
     grid_identity,
     level_terms,
     needs,
+    no_step_before,
     output_files,
     over_time_summary,
     read_inputs,
@@ -470,13 +471,14 @@ def _prepare(
     timing = check_time(found, need, data, spec)
     units, convert, assumed = check_units(found, need, data, spec)
     terms = level_terms(runfile, model, found, need, by_variable, spec)
-    finished = finish_output(found, need, data, spec, timing, terms)
+    finished = finish_output(runfile, found, need, data, spec, timing, terms)
     methods = {k: m for t in terms.values() for k, m in t.timing.methods.items()} | timing.methods
     warned = (*timing.warnings, *(w for t in terms.values() for w in t.timing.warnings))
     read_as = {str(n): v for t in terms.values() for n, v in t.data.variables.items()}
     read_as |= {str(n): v for n, v in data.variables.items()}
     said_of = {n: v.attrs for n, v in read_as.items()}  # a mask is read, but its variable not kept
     assumed_start = start_assumption(runfile, need, data)
+    no_before = no_step_before(runfile, found, need, data)
     assumed_time = [a for n, m in methods.items() if (a := timemethod.assumption(n, m))]
     record = {
         **planned,
@@ -491,6 +493,7 @@ def _prepare(
         "time_method": {n: f"{m.method} ({m.source})" for n, m in methods.items()},
         **({"assumed_time_method": assumed_time} if assumed_time else {}),
         **({"assumed_start": [assumed_start]} if assumed_start else {}),
+        **({"no_step_before": [no_before]} if no_before else {}),
         **({"extreme_from_means": list(timing.from_means)} if timing.from_means else {}),
         **({"averaging_order": list(warned)} if warned else {}),
         **over_time_summary(timing.periods),
@@ -538,7 +541,7 @@ def _prepare(
         kept=kept,
         record=record,
         read={target: read * size // whole for target, size in sizes.items()},
-        warnings=warned,
+        warnings=(*warned, *([no_before] if no_before else [])),
         units=spec.units + (f", positive {spec.positive}" if spec.positive else ""),
     )
 

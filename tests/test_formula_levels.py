@@ -384,7 +384,7 @@ def made(tmp_path, reader: HeightReader) -> xr.Dataset:
     data = read_inputs(model, found, need, files)
     timing = check_time(found, need, data, asked)
     terms = level_terms(runs, model, found, need, files, asked)
-    return finish_output(found, need, data, asked, timing, terms).dataset
+    return finish_output(runs, found, need, data, asked, timing, terms).dataset
 
 
 @pytest.fixture

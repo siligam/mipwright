@@ -355,6 +355,10 @@ land.mrso.tavg-u-hxy-lnd.day.glb: mrso
 land.mrsol.tavg-d10cm-hxy-lnd.day.glb: mrsol10
 # All the water on land the model keeps: in the soil, in the snow, on leaves and bare ground
 land.mrtws.tavg-u-hxy-lnd.day.glb: mrso + snw + scale(src, factor=1000, units="kg m-3")
+# Each day's mean less that of the day before
+land.dslw.tavg-u-hxy-lnd.day.glb: time_change(mrso)
+land.dsn.tavg-u-hxy-lnd.day.glb: time_change(snw)
+land.dcw.tavg-u-hxy-lnd.day.glb: time_change(scale(src, factor=1000, units="kg m-3"))
 landIce.snm.tavg-u-hxy-lnd.day.glb: snm
 landIce.snw.tavg-u-hxy-lnd.day.glb: snw
 # Every 3 hours.

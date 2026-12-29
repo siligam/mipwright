@@ -248,14 +248,15 @@ def _added_since(then: Mapping[str, Any], now: Mapping[str, Any]) -> set[str]:
 
 def _as_shorter_run(then: Mapping[str, Any], now: Mapping[str, Any]) -> dict[str, Any]:
     """The record ``now`` with what only says how long the run is as in ``then``: the input files,
-    the names of the output's files, and the span of a ``time_mean`` (``over_time_summary``)."""
+    the names of the output's files, whether the run's first step had one before it
+    (``no_step_before``), and the span of a ``time_mean`` (``over_time_summary``)."""
     inputs = {
         name: {**said, **({"files": then["inputs"][name]["files"]} if "files" in said else {})}
         for name, said in now["inputs"].items()
     }
-    same = {k: v for k, v in now.items() if k != "output_files"}
-    if "output_files" in then:
-        same["output_files"] = then["output_files"]
+    of_the_run = ("output_files", "no_step_before")
+    same = {k: v for k, v in now.items() if k not in of_the_run}
+    same |= {k: then[k] for k in of_the_run if k in then}
     for key, said in now.items():
         if isinstance(said, dict) and "input_steps" in said and isinstance(then.get(key), dict):
             span = ("periods", "input_steps", "from", "until")

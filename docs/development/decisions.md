@@ -70,6 +70,7 @@ accepted, so an early one may describe something a later one extends.
 | [69](../adr/0069-an-output-has-values.md) | An output without a value fails, and a time step without one gets a warning |
 | [70](../adr/0070-unusual-but-right-gets-a-warning.md) | What is unusual but can be right gets a warning, such as years beyond the experiment |
 | [71](../adr/0071-mass-and-mole-fractions.md) | A mass fraction is not taken for a mole fraction |
+| [72](../adr/0072-the-change-since-the-step-before.md) | The change since the step before |
 | [61](../adr/0061-the-mip-profile.md) | What one MIP era decides, such as names and paths, is in its profile |
 | [28](../adr/0028-bounds-of-a-layer.md) | A value that stands for a layer is written with its bounds |
 | [29](../adr/0029-outputs-side-by-side.md) | Outputs run side by side, a process each |

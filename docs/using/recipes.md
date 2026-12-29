@@ -43,7 +43,7 @@ when there is one:
 [recipe] 'NPPn + NNPd': 1 problem
   - no input 'NNPd'; did you mean 'NPPd'?
 [recipe] 'max(`2t`)': 1 problem
-  - no operation 'max'; operations: above_surface, deaccumulate, global_mean, layer_mean, relative_humidity, scale, specific_humidity, surface_layer, time_max, time_mean, time_min, wind_speed
+  - no operation 'max'; operations: above_surface, deaccumulate, global_mean, layer_mean, relative_humidity, scale, specific_humidity, surface_layer, time_change, time_max, time_mean, time_min, wind_speed
 [recipe] 'NPPn ** 2': 1 problem
   - not allowed in a recipe: 'NPPn ** 2'
 ```
@@ -75,6 +75,12 @@ each hour, `time_max(wsg10)`. From hourly means the result would be too low, so 
 single time step of the model or CMIP asks for the highest hourly mean, as for `pr`
 ([Time methods](../concepts/time-methods.md#why-so-strict)).
 The mean of daily maxima is another output (`tmaxavg`), and its recipe is `time_mean(tasmax)`.
+
+**`time_change(x)`** takes each time step less the one before it: `time_change(mrso)` is how much the water in the
+soil changed since the day before. For January 1st, the run also reads the file of the year before. If there is
+none, as in a simulation's first year, that day has no value, and
+[the run says so](refusals.md#no-time-step-before-the-run). It is the change from one day's mean to the next, not
+from midnight to midnight, so it doesn't add up exactly with the rain and the evaporation of the day.
 
 **`surface_layer(x)`** takes the uppermost layer of data on depth levels, as it is: no
 interpolation to a depth, no integral. It is for the ocean's surface outputs (branding `ols`),
