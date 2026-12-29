@@ -114,6 +114,14 @@ streams:
     grid: oifs_native
     files: oifs/atmos_day_rad_{variable}_{year}-{year}.nc
     frequency: day
+  oifs_day_land:  # the file group for land
+    grid: oifs_native
+    files: oifs/atmos_day_land_{variable}_{year}-{year}.nc
+    frequency: day
+  oifs_day_mrsol10:  # soil water in the uppermost 10 cm, in a file group of its own
+    grid: oifs_native
+    files: oifs/atmos_day_land_mrsol10_avg_{variable}_{year}-{year}.nc
+    frequency: day
   oifs_day_minmax:  # daily extremes of the hourly values (XIOS online_operation maximum/minimum)
     grid: oifs_native
     files: oifs/atmos_day_minmax_{variable}_{year}-{year}.nc
@@ -127,6 +135,11 @@ streams:
     files: oifs/atmos_1h_sfc_{variable}_{year}-{year}.nc
     frequency: 1hr
     time_step: 1h  # OpenIFS's TSTEP=3600 at this resolution; at a higher one it is shorter
+  oifs_1h_land:  # the same files, for what is wanted over land only
+    grid: oifs_native
+    files: oifs/atmos_1h_sfc_{variable}_{year}-{year}.nc
+    frequency: 1hr
+    time_step: 1h
   oifs_1h_own:  # hourly means, each variable in a file group of its own name (pr, ts)
     grid: oifs_native
     files: oifs/atmos_1h_{variable}_{variable}_{year}-{year}.nc
@@ -142,6 +155,18 @@ streams:
   oifs_3h_own:  # 3-hourly means (prsn)
     grid: oifs_native
     files: oifs/atmos_3h_{variable}_{variable}_{year}-{year}.nc
+    frequency: 3hr
+  oifs_3h_land:  # the file group for land, 3-hourly means; srfrad in it is for land and sea
+    grid: oifs_native
+    files: oifs/atmos_3h_land_{variable}_{year}-{year}.nc
+    frequency: 3hr
+  oifs_3h_mrsol100:  # soil water in the uppermost metre, 3-hourly means
+    grid: oifs_native
+    files: oifs/atmos_3h_land_mrsol100_avg_{variable}_{year}-{year}.nc
+    frequency: 3hr
+  oifs_3h_mrsol10_pt:  # soil water in the uppermost 10 cm, 3-hourly snapshots
+    grid: oifs_native
+    files: oifs/atmos_3h_land_mrsol10_inst_{variable}_{year}-{year}.nc
     frequency: 3hr
   oifs_3h_pt:  # surface, 3-hourly snapshots
     grid: oifs_native
@@ -387,18 +412,46 @@ variables:
     streams: [oifs_mon, oifs_day]
   evspsbl:
     streams: [oifs_mon_land]
+  srfrad:  # net radiation, shortwave and longwave, positive down
+    streams: [oifs_3h_land]
+  # The files have these over the sea too, where they aren't 0. The mask leaves out what isn't land.
+  evspsbl_land:
+    streams: [oifs_day_rad]
+    variable: evspsbl
+    mask: land
+  rsds_land:
+    streams: [oifs_1h_land]
+    variable: rsds
+    mask: land
   # For land only, and 0 over the sea. XIOS made CMIP's units of OpenIFS's (field_def.xml).
   mrro:  # at the surface and below
-    streams: [oifs_mon_land]
+    streams: [oifs_mon_land, oifs_3h_land]
     mask: land
   mrros:  # at the surface
-    streams: [oifs_mon_land]
+    streams: [oifs_mon_land, oifs_3h_land]
+    mask: land
+  mrrob:  # below the surface
+    streams: [oifs_day_land]
     mask: land
   mrso:  # liquid and frozen, in all four soil layers of OpenIFS, down to 2.89 m
-    streams: [oifs_mon_land]
+    streams: [oifs_mon_land, oifs_day_land]
+    mask: land
+  mrsol10:  # the uppermost 10 cm: all of the first layer (7 cm) and 3 cm of the second
+    streams: [oifs_mon_land, oifs_day_mrsol10, oifs_3h_mrsol10_pt]
+    variable: mrsol
+    mask: land
+  mrsol100:  # the uppermost metre, which is the first three layers
+    streams: [oifs_3h_mrsol100]
+    variable: mrsol
     mask: land
   snw:  # the water in the snow
-    streams: [oifs_mon_land]
+    streams: [oifs_mon_land, oifs_day]
+    mask: land
+  snm:  # melting snow
+    streams: [oifs_day_land]
+    mask: land
+  src:  # water on leaves and on bare ground, as a depth in m
+    streams: [oifs_day_land]
     mask: land
   slt:  # soil type, 1 to 7 on land; for the mask
     streams: [oifs_mon_static]

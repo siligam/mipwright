@@ -39,9 +39,11 @@ OPERATIONS = Plugins.installed().operations
 
 
 def from_hours(branded: str, text: str) -> bool:
-    """Whether the recipe reads a file with steps of 1, 3 or 6 hours."""
+    """Whether the recipe reads a file with steps of 1, 3 or 6 hours. Not those for land only,
+    which are in ``test_land_days_and_hours.py``."""
     names = [n for n in parse(text, MODEL.inputs(), OPERATIONS).inputs if n not in FIELDS]
-    steps = {MODEL.resolve(n, branded.split(".")[3]).frequency for n in names}
+    read = [MODEL.resolve(n, branded.split(".")[3]) for n in names]
+    steps = {v.frequency for v in read if v.mask is None}
     return bool(steps & {"1hr", "3hr", "6hr"})
 
 
@@ -68,7 +70,7 @@ def write_small(base: Path, select: list[str]) -> dict[str, Path]:
     for name, v in MODEL.readable().items():
         if v.grid == "core3_triangles" and v.frequency == "3hr":
             write_fesom(base / "outdata", name, FESOM_UNITS[v.in_file], value=7.0, days=31)
-        elif v.frequency in ("1hr", "3hr", "6hr"):
+        elif v.frequency in ("1hr", "3hr", "6hr") and v.mask is None:
             options = subdaily(v.stream)
             value = SMALL.get(v.in_file, 7.0)
             write_native(base / "outdata", name, SUBDAILY_UNITS[v.in_file], value=value, **options)

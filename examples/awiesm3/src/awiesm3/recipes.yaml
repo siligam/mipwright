@@ -343,3 +343,23 @@ land.mrro.tavg-u-hxy-lnd.mon.glb: mrro
 land.mrros.tavg-u-hxy-lnd.mon.glb: mrros
 land.mrso.tavg-u-hxy-lnd.mon.glb: mrso
 landIce.snw.tavg-u-hxy-lnd.mon.glb: snw
+land.mrsol.tavg-d10cm-hxy-lnd.mon.glb: mrsol10
+land.rsds.tavg-u-hxy-lnd.mon.glb: time_mean(rsds_land)
+landIce.snm.tavg-u-hxy-lnd.mon.glb: time_mean(snm)
+# Daily.
+atmos.evspsbl.tavg-u-hxy-lnd.day.glb: evspsbl_land
+land.mrro.tavg-u-hxy-lnd.day.glb: time_mean(`mrro@oifs_3h_land`)
+land.mrros.tavg-u-hxy-lnd.day.glb: time_mean(`mrros@oifs_3h_land`)
+land.mrrob.tavg-u-hxy-lnd.day.glb: mrrob
+land.mrso.tavg-u-hxy-lnd.day.glb: mrso
+land.mrsol.tavg-d10cm-hxy-lnd.day.glb: mrsol10
+# All the water on land the model keeps: in the soil, in the snow, on leaves and bare ground
+land.mrtws.tavg-u-hxy-lnd.day.glb: mrso + snw + scale(src, factor=1000, units="kg m-3")
+landIce.snm.tavg-u-hxy-lnd.day.glb: snm
+landIce.snw.tavg-u-hxy-lnd.day.glb: snw
+# Every 3 hours.
+land.mrro.tavg-u-hxy-lnd.3hr.glb: mrro
+land.mrros.tavg-u-hxy-lnd.3hr.glb: mrros
+land.mrsol.tavg-d100cm-hxy-lnd.3hr.glb: mrsol100
+land.mrsol.tpt-d10cm-hxy-lnd.3hr.glb: mrsol10
+land.srfrad.tavg-u-hxy-u.3hr.glb: srfrad  # land and sea
