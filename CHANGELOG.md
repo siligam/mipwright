@@ -27,6 +27,8 @@ What is new:
   (`fNgas`, `fNgasFire`, `fNgasNonFire`, `fN2O`, `fNOx`). `fNloss` is the sum of gases and leaching, as CMIP describes it; the
   model's own table also has harvest and land use change. `fNLandToOcean` is what is leached, since the model has no rivers.
   Leached nitrogen is mineral and organic; the model doesn't write them apart.
+- For AWI-ESM3, the monthly melting of the snow on sea ice (`snm`). Melting is below zero, as CMIP7's description says
+  ("always negative or zero"): over sea ice `snm` is a change of the snow's mass. On land, `snm` is positive.
 - AWI-ESM3's reader for LPJ-GUESS also reads tables with a value for each day.
 
 ## 0.8.0 (2026-12-29)

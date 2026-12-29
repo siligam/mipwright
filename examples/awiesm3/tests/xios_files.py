@@ -440,7 +440,7 @@ FESOM_UNITS = {
     **dict.fromkeys(("sidc_th", "sidc_dyn", "sidc_cut"), "s-1"),
     **dict.fromkeys(("sidm_th", "sidm_gbot", "sidm_gwat", "sidm_si"), "kg m-2 s-1"),
     **dict.fromkeys(("sidm_mbot", "sidm_mtop", "sidm_dyn", "sidm_cut"), "kg m-2 s-1"),
-    **dict.fromkeys(("sisn_dyn", "sisn_cut", "sisn_si", "sisn_snf"), "kg m-2 s-1"),
+    **dict.fromkeys(("sisn_dyn", "sisn_cut", "sisn_si", "sisn_snf", "sisn_mlt"), "kg m-2 s-1"),
 }
 
 

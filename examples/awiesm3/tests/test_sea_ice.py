@@ -27,6 +27,7 @@ MASS = "seaIce.simass.tavg-u-hxy-si.mon.glb"
 SNOW_MASS = "seaIce.snw.tavg-u-hxy-si.mon.glb"
 MELT = "seaIce.sidmassth.tavg-u-hxy-si.mon.glb"
 SNOWFALL = "seaIce.prsn.tavg-u-hxy-si.mon.glb"
+SNOW_MELT = "seaIce.snm.tavg-u-hxy-si.mon.glb"
 # Of six nodes: ice all January, for the first ten days, never, and as the first for the rest
 ICE = np.ones((31, 6), bool)
 ICE[10:, 1] = ICE[:, 2] = False
@@ -92,6 +93,15 @@ def test_a_change_of_the_ice_is_0_without_ice_and_that_of_the_snow_missing(tmp_p
     x = january(tmp_path, [MELT, SNOWFALL])
     assert (x[MELT][0] == 0).all()
     assert np.isnan(x[SNOWFALL][0]).tolist() == [False, False, True, False, False, False]
+
+
+def test_the_melting_of_the_snow_is_below_0_and_missing_without_ice(tmp_path):
+    """Over sea ice it is a change of the snow's mass, for FESOM and CMIP: a loss is negative."""
+    write_fesom(tmp_path / "outdata", "m_ice_month", "m", months=1, missing=[2])
+    write_fesom(tmp_path / "outdata", "sisn_mlt", "kg m-2 s-1", months=1, value=-2e-5)
+    x = january(tmp_path, [SNOW_MELT])[SNOW_MELT][0]
+    assert np.isnan(x).tolist() == [False, False, True, False, False, False]
+    assert x[~np.isnan(x)] == pytest.approx(-2e-5)
 
 
 def test_the_monthly_thickness_is_weighted_by_the_ice_of_each_day(tmp_path):

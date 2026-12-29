@@ -765,6 +765,9 @@ variables:
   sisn_snf:  # snowfall onto the ice
     streams: [fesom_mon]
     mask: ice
+  sisn_mlt:  # melting, below 0
+    streams: [fesom_mon]
+    mask: ice
   # FESOM's own means and sums: one number each month, no cells. Only long_name says for which region.
   thetaoga:  # mean potential temperature of the ocean
     streams: [fesom_mon]
