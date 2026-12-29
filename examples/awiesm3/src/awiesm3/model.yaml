@@ -250,6 +250,12 @@ streams:
     frequency: mon
     time_method: mean
     reader: lpj_guess
+  lpj_day:  # one value a day
+    grid: lpj_guess
+    files: lpj_guess/{period}/{variable}_daily.out
+    frequency: day
+    time_method: mean
+    reader: lpj_guess
   lpj_mon_landuse:  # monthly means for each land use type, per area of that type
     grid: lpj_guess
     files: lpj_guess/{period}/{variable}_monthly.out
@@ -816,12 +822,21 @@ variables:
     streams: [lpj_mon]
     units: kg m-2
     level_kind: depth
+  cLitter:  # with the coarse woody debris, which CMIP doesn't count as litter
+    streams: [lpj_mon]
+    units: kg m-2
+  cLitterSurf:  # with the coarse woody debris as well
+    streams: [lpj_mon]
+    units: kg m-2
   cLitterSubSurf:
     streams: [lpj_mon]
     units: kg m-2
   cLitterCwd:  # coarse woody debris
     streams: [lpj_mon]
     units: kg m-2
+  lai:  # the leaves of the day, over the whole cell. The monthly mean is made from it, as AWI does
+    streams: [lpj_day]
+    units: "1"
   cProduct:  # harvested wood
     streams: [lpj_mon]
     units: kg m-2

@@ -283,6 +283,139 @@ def test_a_run_writes_its_years_only(tmp_path):
         np.testing.assert_allclose(ds["gpp"].values[:12, 9], 1e-8 * np.arange(1, 13), rtol=1e-6)
 
 
+def day_number(year, day, cell):
+    """Another one for each year, day and cell."""
+    return (year - 1850) * 1000 + day + cell / 100
+
+
+def test_every_day_gets_to_its_cell_and_date(tmp_path):
+    ds = read(tmp_path, write_lpj(tmp_path, "lai", LAND, day_number), name="lai")
+    assert ds["lai"].dims == ("time", "cell") and ds["lai"].shape == (5 * 365 + 1, 32)
+    days = [(y, d) for y in range(1850, 1855) for d in range(1, 367 if y == 1852 else 366)]
+    want = [[day_number(y, d, c) for c in LAND] for y, d in days]
+    np.testing.assert_allclose(ds["lai"].values[:, LAND], want, atol=1e-9)
+    assert np.isnan(np.delete(ds["lai"].values, LAND, axis=1)).all()
+    leap = 2 * 365 + 59  # the 60th day of 1852
+    bounds = ds["time_bounds"].values.astype("datetime64[D]").astype(str)
+    assert bounds[leap].tolist() == ["1852-02-29", "1852-03-01"]
+    assert bounds[-1].tolist() == ["1854-12-31", "1855-01-01"]
+    assert str(ds["time"].values[leap])[:16] == "1852-02-29T12:00"
+    assert ds["lai"].attrs["units"] == "1"
+
+
+def test_a_daily_file_is_the_same_in_pieces(tmp_path, monkeypatch):
+    path = write_lpj(tmp_path, "lai", LAND, day_number)
+    whole = read(tmp_path, path, name="lai").load()
+    monkeypatch.setattr(lpj_guess, "ROWS", 1000)  # of 5478
+    xr.testing.assert_identical(read(tmp_path, path, name="lai").load(), whole)
+
+
+@pytest.mark.parametrize("first", [1600, 2259])
+def test_days_of_years_that_numpy_s_nanoseconds_can_t_hold(tmp_path, first):
+    path = write_lpj(
+        tmp_path, "lai", LAND, lambda y, d, c: y % 100 + d / 1000, period=(first, first + 4)
+    )
+    ds = read(tmp_path, path, name="lai")
+    bounds = ds["time_bounds"].values
+    assert len(bounds) == 5 * 365 + 1 + (first == 1600)  # 1600 and 1604, or 2260
+    assert (bounds[1:, 0] == bounds[:-1, 1]).all()
+    assert str(bounds[0, 0]) == f"{first}-01-01 00:00:00"
+    assert str(bounds[-1, 1]) == f"{first + 5}-01-01 00:00:00"
+    np.testing.assert_allclose(
+        ds["lai"].values[-1, 9], (first + 4) % 100 + 0.365 + 0.001 * (first == 1600)
+    )
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "said"),
+    [
+        ("Total", "  psl", "its columns are Lon Lat Year Day psl; this reader knows"),
+        (" 1850   60", " 1850   61", "a point doesn't have each day of a year once"),
+        (" 1850  365", " 1850  366", "a point doesn't have each day of a year once"),
+        (" 1850    1", " 1850    0", "a point doesn't have each day of a year once"),
+        (" 1850   60", " 1850  6.5", "can't read"),
+        ("   60.0900", "      nan", "values that aren't numbers"),
+        ("   60.0900", "         ", "values that aren't numbers"),
+        ("   60.0900", "  60.09 1", "can't read"),
+    ],
+)
+def test_another_daily_table_is_refused(tmp_path, old, new, said):
+    path = write_lpj(tmp_path, "lai", LAND, day_number, period=(1850, 1850))
+    text = path.read_text()
+    assert old in text
+    path.write_text(text.replace(old, new, 1))
+    assert said in refused(tmp_path, path, name="lai")
+
+
+def test_a_daily_file_without_some_rows_is_refused(tmp_path):
+    path = write_lpj(tmp_path, "lai", LAND, day_number, period=(1850, 1850))
+    lines = path.read_text().splitlines(keepends=True)
+    path.write_text("".join(lines[:-1]))
+    assert "a point doesn't have each day" in refused(tmp_path, path, name="lai")
+    path.write_text(lines[0])
+    assert "no rows" in refused(tmp_path, path, name="lai")
+
+
+def test_a_daily_file_that_changes_after_it_was_opened_is_refused(tmp_path):
+    path = write_lpj(tmp_path, "lai", LAND, day_number, period=(1850, 1850))
+    ds = read(tmp_path, path, name="lai")
+    path.write_text(path.read_text().replace(" 1850 ", " 1851 "))
+    with pytest.raises(MipwrightError, match="other years or points than when it was opened"):
+        ds["lai"].load()
+
+
+def test_daily_categories_or_layers_are_refused(tmp_path):
+    path = write_lpj(tmp_path, "lai", LAND, day_number, period=(1850, 1850))
+    for more in ({"level_kind": "depth"}, {"categories": {"Total": "crops"}}):
+        with pytest.raises(MipwrightError, match="one value a day, no categories or layers"):
+            READER.read([path], [replace(variable("lai"), **more)], cells(tmp_path))
+
+
+def test_a_run_writes_the_leaf_area_of_days_and_months(tmp_path):
+    write_lpj(tmp_path / "outdata", "lai", LAND, day_number)
+    given = {
+        "directory": "outdata",
+        "years": [1852, 1852],
+        "grids": {"lpj_guess": str(write_cells(tmp_path / "cells.nc"))},
+    }
+    names = [f"land.lai.tavg-u-hxy-lnd.{f}.glb" for f in ("day", "mon")]
+    outcomes = {
+        o.branded: o for o in run(RunFile.load(runfile(tmp_path, select=names, input=given)))
+    }
+    assert [o.error for o in outcomes.values()] == [None, None]
+    with xr.open_dataset(outcomes[names[0]].path) as ds:
+        want = [day_number(1852, d, 9) for d in range(1, 367)]
+        np.testing.assert_allclose(ds["lai"].values[:, 9], want, rtol=1e-6)
+    with xr.open_dataset(outcomes[names[1]].path) as ds:
+        assert ds["lai"].attrs["cell_methods"] == "area: mean where land time: mean"
+        january, february = day_number(1852, 16, 9), day_number(1852, 46, 9)  # the middle days
+        np.testing.assert_allclose(ds["lai"].values[:2, 9], [january, february], rtol=1e-6)
+        assert np.isnan(np.delete(ds["lai"].values, LAND, axis=1)).all()
+
+
+def test_litter_is_written_without_the_coarse_woody_debris(tmp_path):
+    amounts = {"cLitter": 5.0, "cLitterSurf": 3.5, "cLitterCwd": 3.0}
+    for name, amount in amounts.items():
+        value = lambda y, m, c, amount=amount: amount * m  # noqa: E731
+        write_lpj(tmp_path / "outdata", name, LAND, value)
+    given = {
+        "directory": "outdata",
+        "years": [1851, 1851],
+        "grids": {"lpj_guess": str(write_cells(tmp_path / "cells.nc"))},
+    }
+    names = [f"land.{n}.tavg-u-hxy-lnd.mon.glb" for n in ("cLitter", "cLitterSurf")]
+    outcomes = {
+        o.branded: o for o in run(RunFile.load(runfile(tmp_path, select=names, input=given)))
+    }
+    months = np.arange(1, 13)
+    for branded, each in zip(names, (2.0, 0.5), strict=True):
+        assert outcomes[branded].error is None
+        with xr.open_dataset(outcomes[branded].path) as ds:
+            np.testing.assert_allclose(
+                ds[branded.split(".")[1]].values[:, 9], each * months, rtol=1e-6
+            )
+
+
 def test_a_run_writes_land_use_in_cmip_s_order(tmp_path):
     def value(year, month, cell, name):
         return 0.0 if name == "urb" else month * 1e-8 + LANDUSE[name] * 1e-9

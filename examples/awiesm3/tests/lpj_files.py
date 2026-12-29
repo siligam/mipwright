@@ -1,6 +1,8 @@
 """LPJ-GUESS text files for tests, laid out like AWI-ESM3's ``*_monthly.out`` (read on Levante,
 2026-12-26): a folder for each few years, only points with land, no order in the rows."""
 
+from calendar import isleap
+
 import numpy as np
 from xios_files import native, variable
 
@@ -27,8 +29,9 @@ def points(**grid):
 def write_lpj(outdata, name, land, value, *, period=(1850, 1854), years=None, places=4, **grid):
     """``name``'s file for ``period``. ``land``: the cells with land; ``value(year, month, cell)``
     is what stands there. If the stream has categories, or the variable soil layers, there is a row
-    for each month and a column for each of them; its name in the file is the fourth argument. The
-    rows are shuffled, always in the same way."""
+    for each month and a column for each of them; its name in the file is the fourth argument. In a
+    daily stream there is a row for each day, with ``value(year, day, cell)``. The rows are
+    shuffled, always in the same way."""
     first, last = period
     path = outdata / variable(name).files.format(period=f"{first}0101-{last}1231")
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -40,7 +43,15 @@ def write_lpj(outdata, name, land, value, *, period=(1850, 1854), years=None, pl
         for c in land
     ]
     wide = places + 6
-    if names := LAYERS if variable(name).level_kind else list(variable(name).categories):
+    if variable(name).frequency == "day":
+        names = ["Total"]
+        head += f"{'Day':>5}"
+        lines = [
+            f"{row}{d:5d}{value(y, d, c):{wide}.{places}f}"
+            for row, y, c in rows
+            for d in range(1, 366 + isleap(y))
+        ]
+    elif names := LAYERS if variable(name).level_kind else list(variable(name).categories):
         head += f"{'Mth':>5}"
         lines = [
             f"{row}{m:5d}" + "".join(f"{value(y, m, c, n):{wide}.{places}f}" for n in names)

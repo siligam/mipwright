@@ -30,7 +30,11 @@ def written(tmp_path_factory):
     base = tmp_path_factory.mktemp("land")
     for name, v in MODEL.readable().items():
         if v.reader == "lpj_guess":
-            write_lpj(base / "outdata", name, range(0, 40320, 40), lambda *_: 1.5, **G235)
+            # litter has more in it than its coarse woody debris, for a difference above zero
+            number = 1.0 if name == "cLitterCwd" else 1.5
+            one = {"years": [1850]} if v.frequency == "day" else {}  # a row a day: 1 of the 5 years
+            where = range(0, 40320, 40)
+            write_lpj(base / "outdata", name, where, lambda *_, n=number: n, **one, **G235)
         elif v.mask is not None and v.grid == "oifs_native" and v.frequency == "mon":
             options = {"monthly": True, "operation": "average", "value": 1.5, **G235}
             write_native(base / "outdata", name, MONTHLY_NATIVE[name.partition("@")[0]], **options)
