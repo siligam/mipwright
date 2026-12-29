@@ -39,7 +39,7 @@ The lines to look at are:
 | `units` | what kind of quantity: an amount, a mass, a rate |
 | `cell methods` | a mean, a maximum or a snapshot |
 | `positive` | for a flux, which direction counts as positive; it is for the recipe and isn't written into the file |
-| `description` | what belongs in it; mipwright writes this into the output's `comment` |
+| `description` | what belongs in it; mipwright writes this into the output's `comment`, with the model's [note](../plugin/model.md#a-note-for-users-of-the-file) behind it if there is one |
 
 Read the description closely. Often it nearly is the recipe.
 
@@ -154,7 +154,8 @@ recipe:
 - **Ask someone who knows the model** to read the line. It is one line, so this is quick. For all the recipes of
   a model at once, there is [`definition_review`](../plugin/recipes.md#definitions).
 - **Write down why,** in a comment above the recipe, if the reason isn't obvious: where a number comes
-  from, or why this variable and not the other one.
+  from, or why this variable and not the other one. What users of the file should know as well goes into a
+  [note](../plugin/model.md#a-note-for-users-of-the-file).
 
 ## A flux: `rsut`
 

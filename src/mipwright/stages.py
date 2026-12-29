@@ -35,6 +35,7 @@ from mipwright.model import (
     GridProvider,
     ModelDescription,
     ModelVariable,
+    Note,
     Reader,
     file_finder,
 )
@@ -135,7 +136,8 @@ class Needs:
     read from and why (ADR 0020). ``terms``: what each field in the formula of its levels needs, by
     the term's name (ADR 0056). ``masks``: what each mask of its inputs is made from needs, by the
     mask's name (ADR 0060). ``step_before``: the recipe takes each time step together with the one
-    before it (``time_change``), so one from before the run is read as well (ADR 0072)."""
+    before it (``time_change``), so one from before the run is read as well (ADR 0072).
+    ``note``: what the model description adds to CMIP's text (ADR 0077)."""
 
     branded: str
     recipe: Recipe
@@ -146,6 +148,7 @@ class Needs:
     terms: Mapping[str, Needs] = field(default_factory=dict)
     masks: Mapping[str, Needs] = field(default_factory=dict)
     step_before: bool = False
+    note: Note | None = None
 
     @property
     def written(self) -> tuple[Needs, ...]:
@@ -183,7 +186,7 @@ def needs(
     for the fields in the formula of its levels (ADR 0056)."""
     need = _own_needs(recipes, model, found, branded)
     _check_grid_name(recipes, model, found, need)
-    return replace(need, terms=_term_needs(need, model, found))
+    return replace(need, terms=_term_needs(need, model, found), note=model.notes.get(branded))
 
 
 def _check_grid_name(
@@ -1197,8 +1200,8 @@ def over_time_summary(periods: Periods | None) -> dict[str, dict[str, Any]]:
 
 def compile_spec(found: Plugins, need: Needs) -> VariableSpec:
     """Stage spec: what CMIP asks for the output, with the horizontal kind of the grid's layout
-    (as the model description declares it, so no file is read). The streams give the fields that
-    the formula of its levels has, and no others."""
+    (as the model description declares it, so no file is read), and the model description's note.
+    The streams give the fields that the formula of its levels has, and no others."""
     spec = spec_on(found, need.branded, need.grid.layout, need.grid.levels)
     asked = {t.name for t in spec.term_fields}
     problems = [
@@ -1215,7 +1218,7 @@ def compile_spec(found: Plugins, need: Needs) -> VariableSpec:
             f"{need.branded}: level_terms don't fit the formula of its levels",
             tuple(problems),
         )
-    return spec
+    return replace(spec, note=need.note.text) if need.note else spec
 
 
 def spec_on(found: Plugins, branded: str, layout: str, levels: Mapping[str, str]) -> VariableSpec:

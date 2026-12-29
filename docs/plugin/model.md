@@ -354,6 +354,25 @@ The run fills in the value after reading, and the reason goes into the run recor
     A units fix written in a recipe would have to be repeated in every recipe that uses the
     variable, and forgotten in one of them. Written here, it holds for every output.
 
+## A note for users of the file
+
+The `comment` in each file is CMIP's description of the output. Sometimes that isn't enough. The melting of the snow on sea ice
+has the standard name of a melt flux, but its description says "always negative or zero". Someone who opens the file may take the
+negative values for a mistake. A note tells them:
+
+```yaml title="model.yaml"
+notes:
+  seaIce.snm.tavg-u-hxy-si.mon.glb:
+    text: Melting is negative here, as the description says, although the standard name is that of a melt flux.
+    reason: The description comes from Notz et al. (2016), appendix E
+```
+
+The text comes after CMIP's description, which stays as it is. The reason goes into the run record.
+
+A note doesn't make a value right that isn't what CMIP asks for. If you think the description is wrong, find out first where it
+comes from, and ask someone who knows the model. If it is still open, follow CMIP, because users compare models by it, and write a note
+([ADR 0077](../adr/0077-a-note-after-the-description.md)).
+
 !!! success "The kit checks"
     Loading the description checks its shape: every key known and in its place, and every grid a
     stream names and every stream a variable names declared. `check_model` then compiles every recipe against

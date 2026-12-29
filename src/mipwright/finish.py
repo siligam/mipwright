@@ -109,12 +109,14 @@ def variable_attrs(spec: VariableSpec) -> dict[str, str]:
     """The output variable's attributes, all from the spec, in a fixed order.
 
     ``positive`` is not one of them: in CMIP's table it says which sign the values need, and CF
-    has the attribute for vertical coordinates only (ADR 0066).
+    has the attribute for vertical coordinates only (ADR 0066). A note of the model's people comes
+    after CMIP's description, which stays as it is (ADR 0077).
     """
+    note = f"Note: {spec.note}" if spec.note else None
     attrs = {
         "standard_name": spec.standard_name,
         "long_name": spec.long_name,
-        "comment": spec.comment,
+        "comment": " ".join(text for text in (spec.comment, note) if text),
         "units": spec.units,
         "cell_methods": spec.cell_methods,
         "cell_measures": spec.cell_measures,

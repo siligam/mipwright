@@ -979,3 +979,12 @@ variables:
   rhLut:
     streams: [lpj_mon_landuse]
     units: kg m-2 s-1
+# What users of an output should know and CMIP's description doesn't say. It goes into the file's comment (ADR 0077).
+notes:
+  seaIce.snm.tavg-u-hxy-si.mon.glb:
+    text: >-
+      Melting is negative here, as the description says, although the standard name is that of a melt flux. Over
+      land, snm is positive.
+    reason: >-
+      The description comes from Notz et al. (2016), doi:10.5194/gmd-9-3427-2016, appendix E, where all terms that make
+      the mass of the ice or its snow less are negative

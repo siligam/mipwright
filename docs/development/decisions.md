@@ -75,6 +75,7 @@ accepted, so an early one may describe something a later one extends.
 | [74](../adr/0074-a-weighted-time-mean.md) | A time mean weighted by something that comes and goes, such as sea ice |
 | [75](../adr/0075-a-value-outside-a-mask.md) | A variable can have a value outside a mask that changes, such as the area of the snow |
 | [76](../adr/0076-a-masked-field-with-its-weight.md) | A field can be missing outside a mask that changes, if its weight in the time mean is 0 there |
+| [77](../adr/0077-a-note-after-the-description.md) | The model description can add a note to CMIP's description of an output |
 | [61](../adr/0061-the-mip-profile.md) | What one MIP era decides, such as names and paths, is in its profile |
 | [28](../adr/0028-bounds-of-a-layer.md) | A value that stands for a layer is written with its bounds |
 | [29](../adr/0029-outputs-side-by-side.md) | Outputs run side by side, a process each |

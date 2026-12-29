@@ -23,7 +23,7 @@ from mipwright.errors import LAYERS, MipwrightError
 from mipwright.kinds import AxisKind
 from mipwright.mip import Identity, Parent, compile_variable
 from mipwright.mips.cmip7 import tables
-from mipwright.model import Fill, Geometry, Grid, Mask, ModelDescription
+from mipwright.model import Fill, Geometry, Grid, Mask, ModelDescription, Note
 from mipwright.plugins import GROUPS
 from mipwright.recipe import Operation, parse
 from mipwright.recipe.operations import BUILTIN
@@ -100,9 +100,9 @@ def test_run_file_example_loads(tmp_path):
 
 def test_model_description_keys():
     text = page("model-description")
-    taken = {"name", "calendar", "reader", "grids", "streams", "variables"}
+    taken = {"name", "calendar", "reader", "grids", "streams", "variables", "notes"}
     taken |= (names(Grid) - {"name"}) | {*model.STREAM_FACTS, *model.VARIABLE_FACTS}
-    assert keys(text) == taken | names(Correction) | names(Fill) | names(Mask)
+    assert keys(text) == taken | names(Correction) | names(Fill) | names(Mask) | names(Note)
     values = {*model.LAYOUTS, *model.FREQUENCIES, *timemethod.METHODS, *canonical.LEVEL_KINDS}
     assert values - words(text) == set()
 

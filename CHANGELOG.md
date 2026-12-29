@@ -29,6 +29,9 @@ What is new:
   Leached nitrogen is mineral and organic; the model doesn't write them apart.
 - For AWI-ESM3, the monthly melting of the snow on sea ice (`snm`). Melting is below zero, as CMIP7's description says
   ("always negative or zero"): over sea ice `snm` is a change of the snow's mass. On land, `snm` is positive.
+- A model description can have [notes](https://siligam.github.io/mipwright/plugin/model/#a-note-for-users-of-the-file) for its
+  outputs. A note is added to the file's `comment`, after CMIP's description, and its reason goes into the run record. The first one
+  explains the sign of `snm` over sea ice.
 - AWI-ESM3's reader for LPJ-GUESS also reads tables with a value for each day.
 
 ## 0.8.0 (2026-12-29)

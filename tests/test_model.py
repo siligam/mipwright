@@ -7,7 +7,7 @@ import pytest
 import xarray as xr
 
 from mipwright.errors import MipwrightError
-from mipwright.model import Fill, ModelDescription, same_in_every_file
+from mipwright.model import Fill, ModelDescription, Note, same_in_every_file
 
 FESOM: dict[str, Any] = {
     "name": "awiesm3-recom",
@@ -405,3 +405,26 @@ def test_every_difference_between_the_files_is_listed():
 
 def test_a_missing_centre_in_every_file_is_no_difference():
     same_in_every_file("rsds", years(*[piece(lat=(0.0, float("nan")))] * 2))
+
+
+SST = "ocean.tos.tavg-u-hxy-sea.mon.glb"
+
+
+def test_a_note_is_one_line_however_the_file_breaks_it():
+    said = {"text": "Melting is\n  negative. ", "reason": "the paper,\nappendix E"}
+    model = ModelDescription.from_mapping({**FESOM, "notes": {SST: said}})
+    assert dict(model.notes) == {SST: Note("Melting is negative.", "the paper, appendix E")}
+    assert dict(ModelDescription.from_mapping(FESOM).notes) == {}
+
+
+def test_a_note_needs_a_text_and_a_reason():
+    notes = {"a": {"text": "x"}, "b": {"text": " ", "reason": 1}, "c": "x", "d": {"note": "x"}}
+    assert problems({**FESOM, "notes": notes}) == (
+        "notes.c: expected a mapping",
+        "notes.a.reason: missing",
+        "notes.b.text: expected a non-empty string",
+        "notes.b.reason: expected a non-empty string",
+        "notes.d.text: missing",
+        "notes.d.reason: missing",
+        "notes.d.note: unknown key (known: reason, text)",
+    )

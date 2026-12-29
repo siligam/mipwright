@@ -87,7 +87,8 @@ def failures(results: Iterable[CheckResult]) -> list[str]:
 def check_model(
     model: ModelDescription, recipes: Mapping[str, str], found: Plugins | None = None
 ) -> list[CheckResult]:
-    """The description's plugins are registered, and every recipe parses and compiles."""
+    """The description's plugins are registered, every recipe parses and compiles, and every note
+    is for an output with a recipe."""
     found = found or Plugins.installed()
     reader_problems = [
         problem
@@ -109,6 +110,9 @@ def check_model(
         CheckResult.from_problems("reader_registered", reader_problems),
         CheckResult.from_problems("grid_providers_registered", grid_problems),
         CheckResult.from_problems("recipes", recipe_problems),
+        CheckResult.from_problems(
+            "notes", [f"{n}: no recipe for it" for n in sorted(model.notes) if n not in recipes]
+        ),
     ]
 
 
@@ -173,11 +177,11 @@ def definition_review(
 ) -> list[str]:
     """Every output's recipe beside CMIP's long name and description, one block of lines per
     variable, sorted. Outputs of a variable with the same words and the same recipe share an
-    entry. One without a description stays in and says so; recipes that don't compile are left
-    out (``check_model`` reports them)."""
+    entry. The model description's note is there too. One without a description stays in and says
+    so; recipes that don't compile are left out (``check_model`` reports them)."""
     found = found or Plugins.installed()
-    # variable -> (CMIP's words, recipe) -> the outputs they hold for
-    variables: dict[str, dict[tuple[str, str], list[str]]] = {}
+    # variable -> (CMIP's words, the note, recipe) -> the outputs they hold for
+    variables: dict[str, dict[tuple[str, str, str], list[str]]] = {}
     for branded in sorted(recipes):
         try:
             spec = compile_spec(found, needs(recipes, model, found, branded))
@@ -189,16 +193,17 @@ def definition_review(
         words = f"{spec.long_name or name}: {spec.comment or '(CMIP has no description)'}"
         words = " ".join(words.split())  # the same text is spaced differently here and there
         entries = variables.setdefault(f"{realm}.{name}", {})
-        entries.setdefault((words, recipes[branded]), []).append(output)
+        entries.setdefault((words, spec.note or "", recipes[branded]), []).append(output)
     return [
         "\n".join(
             [variable]
             + [
                 line
-                for (words, recipe), outputs in entries.items()
+                for (words, note, recipe), outputs in entries.items()
                 for line in (
                     *_wrapped("  ", ", ".join(outputs)),
                     *_wrapped("    CMIP    ", words),
+                    *_wrapped("    note    ", note),
                     *_wrapped("    recipe  ", recipe),
                 )
             ]

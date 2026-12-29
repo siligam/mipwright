@@ -35,6 +35,7 @@ wrong place, or a name that is there twice. Explained in [Describing the model](
 | `grids` | no | Grids by name: [below](#grids). |
 | `streams` | no | Streams by name: [below](#streams). |
 | `variables` | no | Variables by name: [below](#variables). |
+| `notes` | no | Notes for users of the files, by output: [below](#notes). |
 
 ## `grids`
 
@@ -125,3 +126,14 @@ Two variables in one stream can't have the same name in the files, unless one of
 | `reason` | yes | How you know. It goes into the run record. |
 
 A cell inside the mask without a value stays missing ([ADR 0075](../adr/0075-a-value-outside-a-mask.md)).
+
+## `notes`
+
+The key is an output's name as in the recipes, like `seaIce.snm.tavg-u-hxy-si.mon.glb`.
+
+| Key | Required | Value |
+|---|---|---|
+| `text` | yes | What users of the file should know. It is added to the file's `comment`, after CMIP's description and `Note: `. |
+| `reason` | yes | How you know. It goes into the run record, not into the file. |
+
+A note can't change CMIP's description or any other attribute ([ADR 0077](../adr/0077-a-note-after-the-description.md)).

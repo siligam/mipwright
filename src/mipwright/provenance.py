@@ -8,7 +8,7 @@ what the stages found. ``changed_since`` compares two records, and ``keep`` deci
 
 import json
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -266,7 +266,7 @@ def _as_shorter_run(then: Mapping[str, Any], now: Mapping[str, Any]) -> dict[str
 
 _PLANNED = (
     *("mipwright", "cmip", "code", "model_facts", "model", "branded", "grid", "recipe"),
-    *("level_terms", "grid_path", "input_files"),
+    *("level_terms", "note", "grid_path", "input_files"),
 )
 
 _PLANNED_INPUT = ("stream", "files", "grid", "path")
@@ -309,6 +309,7 @@ def planned_record(
         "grid": need.grid.name,
         "recipe": need.recipe.text,
         **({"level_terms": terms} if terms else {}),
+        **({"note": asdict(need.note)} if need.note else {}),
         "inputs": {
             **{
                 v.name: {

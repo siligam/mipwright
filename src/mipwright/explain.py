@@ -13,7 +13,7 @@ from dataclasses import asdict, dataclass
 from typing import Any
 
 from mipwright import mip
-from mipwright.model import ModelDescription
+from mipwright.model import ModelDescription, Note
 from mipwright.runfile import RunFile
 from mipwright.stages import Plugins, chosen_model
 
@@ -39,7 +39,8 @@ class StreamVariables:
 class ModelSide:
     """What a run file has for an output: its recipe, None if there is none yet, and all that the
     model writes. ``others`` are the recipes for the same output on other grids, by their names with
-    ``@``. ``fields`` are the fields of each grid, usable in recipes like variables."""
+    ``@``. ``fields`` are the fields of each grid, usable in recipes like variables. ``note`` is
+    what the model description adds to CMIP's text, with its reason."""
 
     run_file: str
     model: str
@@ -47,6 +48,7 @@ class ModelSide:
     others: dict[str, str]
     streams: tuple[StreamVariables, ...]
     fields: dict[str, tuple[str, ...]]
+    note: Note | None = None
 
 
 @dataclass(frozen=True)
@@ -134,6 +136,7 @@ def _model_side(branded: str, runfile: RunFile) -> ModelSide:
         },
         streams=_streams(model),
         fields={name: tuple(sorted(g.fields)) for name, g in sorted(model.grids.items())},
+        note=model.notes.get(branded),
     )
 
 
@@ -164,6 +167,10 @@ def _model_lines(side: ModelSide) -> list[str]:
     for name, recipe in side.others.items():
         grid = mip.split(name)[1]
         lines += _entry("", f"{recipe} ({f'@{grid}' if grid else 'without a grid in its name'})", 0)
+    if side.note:
+        lines += ["", "Note in the file, after the description"]
+        lines += _entry("", side.note.text, 0)
+        lines += _entry("reason", side.note.reason, 8)
     lines += ["", f"{side.model} has (every variable, not a suggestion)"]
     width = max((len(s.stream) for s in side.streams), default=0) + 2
     for s in side.streams:

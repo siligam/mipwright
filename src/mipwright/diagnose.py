@@ -303,7 +303,11 @@ def _stages(
         later = ("spec", "identity", "files", "read", "years", "time", "units", "finish")
         return [*stages, *(Stage.skipped(s, "recipe") for s in later)]
 
-    spec = attempt("spec", lambda: compile_spec(found, need), none)
+    spec = attempt(
+        "spec",
+        lambda: compile_spec(found, need),
+        lambda s: [f"note in the file's comment: {s.note}"] if s.note else [],
+    )
     if spec is None:
         stages.append(Stage.skipped("identity", "spec"))
     else:

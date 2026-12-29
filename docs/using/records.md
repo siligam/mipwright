@@ -83,6 +83,7 @@ What each part answers:
 | `model_facts` | a hash of what the model description says about this output's inputs: units, streams, grid |
 | `recipe`, `inputs` | what was read: each input's stream and why, its files, and what the reader said about it (units and where they came from, time method, accumulation period, what a missing value means, its mask and its value outside). What only a mask is made from has just its stream and files |
 | `level_terms` | only for an output on the atmosphere's model levels: the recipe of each field in the formula of the levels, such as the surface pressure. What it was read from is among the `inputs` |
+| `note` | only if the model description has a [note](../plugin/model.md#a-note-for-users-of-the-file) for the output: its text, which is also in the file's `comment`, and the reason |
 | `input_files` | the size and the date of each input file and each file of the grid, before the first was opened. `status` and `run --missing` see by it that a file was replaced. mipwright fills it in; there is nothing to set |
 | `grid_path` | where the grid's files were, for a grid built from files of its own |
 | `derived_units`, `output_units`, `conversion` | what the recipe gave, what the table asks for, and the factor between them |
