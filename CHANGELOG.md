@@ -22,6 +22,11 @@ What is new:
   `nLand` are added up from their parts, not taken from the model's own tables, so they include the plants' store and count
   the crops once. Dead leaves of crops are in two of the parts, so they still count twice. `nLitter` and `nLitterSurf` are
   without coarse woody debris.
+- For AWI-ESM3, 13 monthly nitrogen fluxes of LPJ-GUESS: deposition (`fNdep`), fixation (`fBNF`), fertiliser (`fNfert`), net
+  mineralisation (`fNnetmin`), from the plants to the litter (`fNVegLitter`), leaching (`fNleach`, `fNLandToOcean`) and gases
+  (`fNgas`, `fNgasFire`, `fNgasNonFire`, `fN2O`, `fNOx`). `fNloss` is the sum of gases and leaching, as CMIP describes it; the
+  model's own table also has harvest and land use change. `fNLandToOcean` is what is leached, since the model has no rivers.
+  Leached nitrogen is mineral and organic; the model doesn't write them apart.
 - AWI-ESM3's reader for LPJ-GUESS also reads tables with a value for each day.
 
 ## 0.8.0 (2026-12-29)

@@ -370,6 +370,19 @@ land.nMineral.tavg-u-hxy-lnd.mon.glb: nMineral
 land.nMineralNH4.tavg-u-hxy-lnd.mon.glb: nMineralNH4
 land.nMineralNO3.tavg-u-hxy-lnd.mon.glb: nMineralNO3
 land.nLand.tavg-u-hxy-lnd.mon.glb: nLeaf + nRoot + nStem + nOther + nLitter + nSoil + nMineral + nProduct  # nLitter with the debris
+land.fNdep.tavg-u-hxy-lnd.mon.glb: fNdep
+land.fBNF.tavg-u-hxy-lnd.mon.glb: fBNF
+land.fNfert.tavg-u-hxy-lnd.mon.glb: fNfert
+land.fNnetmin.tavg-u-hxy-lnd.mon.glb: fNnetmin
+land.fNVegLitter.tavg-u-hxy-lnd.mon.glb: fNVegLitter
+land.fNleach.tavg-u-hxy-lnd.mon.glb: fNleach
+land.fNLandToOcean.tavg-u-hxy-lnd.mon.glb: fNleach  # the model has no rivers: what is leached is on its way to the ocean
+land.fNgas.tavg-u-hxy-lnd.mon.glb: fNgas
+land.fNgasFire.tavg-u-hxy-lnd.mon.glb: fNgasFire
+land.fNgasNonFire.tavg-u-hxy-lnd.mon.glb: fNgasNonFire
+land.fNloss.tavg-u-hxy-lnd.mon.glb: fNgas + fNleach  # without harvest and land use change
+land.fN2O.tavg-u-hxy-lnd.mon.glb: fN2O
+land.fNOx.tavg-u-hxy-lnd.mon.glb: fNOx
 land.rh.tavg-u-hxy-lnd.mon.glb: rh
 land.rhSoil.tavg-u-hxy-lnd.mon.glb: rhSoil
 land.rhLitter.tavg-u-hxy-lnd.mon.glb: rhLitter

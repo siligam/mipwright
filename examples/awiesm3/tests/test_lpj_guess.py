@@ -439,6 +439,27 @@ def test_nitrogen_in_plants_and_on_land_is_the_sum_of_its_parts(tmp_path):
             np.testing.assert_allclose(ds[name].values[:, 9], each * np.arange(1, 13), rtol=1e-6)
 
 
+def test_nitrogen_lost_is_gas_and_leaching_only(tmp_path):
+    amounts = {"fNgas": 1e-9, "fNleach": 4e-9, "fN2O": 2e-10, "fNnetmin": -3e-9}
+    for name, amount in amounts.items():
+        value = lambda y, m, c, amount=amount: amount * m  # noqa: E731
+        write_lpj(tmp_path / "outdata", name, LAND, value, places=14)
+    given = {
+        "directory": "outdata",
+        "years": [1851, 1851],
+        "grids": {"lpj_guess": str(write_cells(tmp_path / "cells.nc"))},
+    }
+    want = {"fNloss": 5e-9, "fNLandToOcean": 4e-9, "fN2O": 2e-10, "fNnetmin": -3e-9}
+    names = [f"land.{n}.tavg-u-hxy-lnd.mon.glb" for n in want]
+    outcomes = {
+        o.branded: o for o in run(RunFile.load(runfile(tmp_path, select=names, input=given)))
+    }
+    for branded, (name, each) in zip(names, want.items(), strict=True):
+        assert outcomes[branded].error is None
+        with xr.open_dataset(outcomes[branded].path) as ds:
+            np.testing.assert_allclose(ds[name].values[:, 9], each * np.arange(1, 13), rtol=1e-6)
+
+
 def test_a_run_writes_land_use_in_cmip_s_order(tmp_path):
     def value(year, month, cell, name):
         return 0.0 if name == "urb" else month * 1e-8 + LANDUSE[name] * 1e-9
