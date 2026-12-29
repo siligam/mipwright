@@ -65,7 +65,8 @@ A name for each mask, with what it is made from, like `{land: {variable: slt, ab
 
 A cell where the variable is missing is outside. The mask has to be the same at all time steps
 ([ADR 0060](../adr/0060-a-mask-comes-from-a-variable.md)), unless it says `changes: true`. Then its variable needs the
-same time steps as the data ([ADR 0073](../adr/0073-a-mask-that-changes-in-time.md)).
+same time steps as the data ([ADR 0073](../adr/0073-a-mask-that-changes-in-time.md)), so it is read at the frequency of the
+variable that has the mask.
 
 ## `streams`
 

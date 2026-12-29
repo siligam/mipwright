@@ -1,9 +1,10 @@
 """The temperature of the snow on land and its sublimation: missing where there is no snow, which
-changes from day to day and from month to month (ADR 0073)."""
+changes from day to day and from month to month (ADRs 0073, 0076)."""
 
 import json
 
 import numpy as np
+import pytest
 import xarray as xr
 from test_run import runfile
 from xios_files import (
@@ -20,6 +21,7 @@ from mipwright.run import run
 from mipwright.runfile import RunFile
 
 TS = "atmos.ts.tavg-u-hxy-lnd.day.glb"
+TSN = "landIce.tsn.tavg-u-hxy-lnd.mon.glb"
 SBL = "landIce.sbl.tavg-u-hxy-lnd.mon.glb"
 SEA = [0, 5, 31]  # of 32 cells
 FILLER = 273.16
@@ -88,3 +90,31 @@ def test_sublimation_goes_by_the_months_snow(tmp_path):
     with xr.open_dataset(outcome.path) as ds:
         assert (np.isfinite(ds["sbl"].values) == expected(amount > 0.001)).all()
         assert np.nanmax(abs(ds["sbl"].values)) == 0.0  # snow that doesn't sublimate stays 0
+
+
+@pytest.mark.parametrize("snow", [True, False])
+def test_the_monthly_temperature_is_weighted_by_the_snow_of_each_day(tmp_path, snow):
+    """Snow on three days, a rest on one, none on the others, where the file has the filler. The
+    last ten cells have 100 kg m-2 every day, at 100 K as ``write_changing`` has it."""
+    out = tmp_path / "outdata"
+    amount, kelvin = np.zeros(31), np.full(31, FILLER)
+    amount[4] = 0.0009
+    if snow:
+        amount[:3], kelvin[:3] = [30.0, 10.0, 0.002], [250.0, 260.0, 270.0]
+    write_changing(out, "snw@oifs_day", DAILY_NATIVE["snw@oifs_day"], amount, days=31)
+    write_changing(out, "tsns", "K", kelvin, days=31)
+    write_soil_types(out, SEA)
+    given = run_file(tmp_path, TSN, [1, 1])
+    [outcome] = run(given)
+    assert outcome.error is None and outcome.warnings == () and outcome.path is not None
+    with xr.open_dataset(outcome.path) as ds:
+        [x] = ds["tsn"].values
+    assert (np.isfinite(x) == expected(np.array([1.0 if snow else 0.0]))[0]).all()
+    assert x[22:31] == pytest.approx(100.0)
+    if snow:  # the plain mean of the three days is 260 K
+        want = (30 * 250 + 10 * 260 + 0.002 * 270) / 40.002
+        assert x[1:5] == pytest.approx(want, abs=1e-4)
+
+    notes = {s.name: s.notes for s in diagnose(given)[TSN].stages}
+    said = "mask snow, snw > 0.001: snw: stream oifs_day (the input's frequency)"
+    assert said in notes["recipe"]

@@ -469,6 +469,13 @@ variables:
   tsns:  # temperature of the snow layer; 273.16 K where there is no snow
     streams: [oifs_day_snow]
     mask: snow
+  snw_weight:  # the water in the snow, as the weight of its temperature in a mean over time
+    streams: [oifs_day]
+    variable: snw
+    mask: snow
+    outside:
+      value: 0
+      reason: up to the limit of the mask it counts as no snow, and there is none on the sea
   src:  # water on leaves and on bare ground, as a depth in m
     streams: [oifs_day_land]
     mask: land

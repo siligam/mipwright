@@ -296,6 +296,7 @@ WEIGHTED_TIME_MEAN = Operation(
     _weighted_time_mean_units,
     "mean over each period of the output's frequency, weighted by a second field",
     resamples_time=True,
+    weighted=True,
 )
 
 TIME_MAX = Operation(

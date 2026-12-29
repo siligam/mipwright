@@ -248,14 +248,15 @@ variables:
     mask: snow
 ```
 
-- For a daily output the run takes the daily `snw`, for a monthly one the monthly. Its time steps have to be those of the
-  data.
+- The run reads `snw` at the frequency of the variable that has the mask: the daily one for the daily `tsns`, also if the output
+  is monthly. Its time steps have to be those of the data.
 - A cell is inside for a whole step or not at all, by the mean of the step.
 - Look at small values before you choose the limit. A model may keep tiny rests of snow where there is none to speak of, and
   0 as the limit would let the filler through. The limit is in the units of the mask's variable, here `kg m-2`.
 - `snw` has a mask itself, so `snow` is snow on land.
 - It doesn't go with `time_change` yet. With `time_mean`, `weighted_time_mean`, `time_max` and `time_min` it goes only if the
-  variable has a value outside, because one missing day makes the whole month missing.
+  variable has a value outside, because one missing day makes the whole month missing. The exception is a field whose weight
+  is 0 outside, below.
 
 **A value outside.** Without snow the temperature of the snow is missing, but its area is known: it is 0. Then say so, with
 the reason:
@@ -272,6 +273,22 @@ the reason:
 
 The monthly thickness of the snow is then its volume by its area, `time_mean(m_snow) / time_mean(a_snow)`, and days with bare
 ice don't count ([ADR 0075](../adr/0075-a-value-outside-a-mask.md)).
+
+**A field and its weight.** A temperature has no right value outside. But it can go into `weighted_time_mean` if the weight has
+the same mask and is 0 outside. Then a day without snow doesn't count:
+
+```yaml title="model.yaml"
+  snw_weight:  # the water in the snow, as a weight
+    streams: [oifs_day]
+    variable: snw
+    mask: snow
+    outside:
+      value: 0
+      reason: up to the limit of the mask it counts as no snow, and there is none on the sea
+```
+
+The monthly temperature of the snow is `weighted_time_mean(tsns, snw_weight)`. The weight has to be the variable itself, not an
+expression ([ADR 0076](../adr/0076-a-masked-field-with-its-weight.md)).
 
 Every key: [`masks`](../reference/model-description.md#masks).
 

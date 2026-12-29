@@ -61,6 +61,10 @@ class Operation:
     the one before it. The run reads one step more at its start, and leaves it out of the result
     (ADR 0072).
 
+    In a ``weighted`` one (``weighted_time_mean``) the second argument is a weight for each time
+    step of the first. A step of weight 0 doesn't count, also if the first has no value there, so
+    the first can be missing outside a mask that changes (ADR 0076).
+
     An operation that is not ``linear`` (``wind_speed``) gives something else on means than the
     mean of what it gives on single steps, so averaging comes last. A run warns where a recipe or
     its inputs do it the other way round (``non_linear_uses``, ADR 0030)."""
@@ -73,6 +77,7 @@ class Operation:
     step_before: bool = False
     linear: bool = True
     time_method: str = "mean"
+    weighted: bool = False
 
 
 @dataclass(frozen=True)

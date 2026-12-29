@@ -9,6 +9,8 @@ evaluated and finished (``finish_output``). Each raises one ``MipwrightError`` w
 it found.
 """
 
+import ast
+from collections import Counter
 from collections.abc import Generator, Iterable, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
@@ -224,18 +226,25 @@ def _frequency(branded: str) -> str | None:
 
 
 def _own_needs(
-    recipes: Mapping[str, str], model: ModelDescription, found: Plugins, branded: str
+    recipes: Mapping[str, str],
+    model: ModelDescription,
+    found: Plugins,
+    branded: str,
+    of_input: str | None = None,
 ) -> Needs:
-    """What the output's own recipe needs, without the terms of its levels."""
+    """What the output's own recipe needs, without the terms of its levels. ``of_input``: the
+    frequency to choose streams by instead of the output's, for a mask that changes."""
     recipe = parse(recipes[branded], model.inputs(), found.operations)
     fields = tuple(n for n in recipe.inputs if model.field_grid(n))
-    frequency = _frequency(branded)
+    frequency, whose = _frequency(branded), "the output"
+    if of_input not in (None, frequency):
+        frequency, whose = of_input, "the input"
     chosen: dict[str, tuple[str, str]] = {}
     unchosen: list[str] = []
     for n in recipe.inputs:
         if n not in fields:
             try:
-                chosen[n] = model.choose_stream(n, frequency)
+                chosen[n] = model.choose_stream(n, frequency, whose)
             except MipwrightError as err:
                 unchosen.append(err.message)
     if unchosen:
@@ -280,9 +289,11 @@ def _own_needs(
 def _check_changing_masks(need: Needs, found: Plugins) -> None:
     """An input whose mask changes goes with an operation over a period only if it has a value
     outside the mask (``outside``, ADR 0075): a missing step would make the whole period missing.
+    Or if its steps outside don't count, because their weight is 0 (``_outside_has_no_weight``).
     It doesn't go with one that takes the step before."""
     changing = [v for v in need.variables if v.mask and need.grid.masks[v.mask].changes]
-    missing = [v for v in changing if v.outside is None]
+    no_weight = _outside_has_no_weight(need, found)
+    missing = [v for v in changing if v.outside is None and v.name not in no_weight]
     for op in need.recipe.operations:
         before = found.operations[op].step_before
         if before and changing:
@@ -293,6 +304,12 @@ def _check_changing_masks(need: Needs, found: Plugins) -> None:
                 "one step outside makes the whole period missing. If its value there is known, say "
                 "so in the model description (outside); or read a stream at the output's frequency"
             )
+            if found.operations[op].weighted:
+                hint = (
+                    "a step outside may have a weight, which makes the whole period missing. The "
+                    "weight has to be a variable with the same mask and the value 0 outside, said "
+                    "in the model description (outside)"
+                )
         else:
             continue
         names = ", ".join(f"{v.name}: {v.mask}" for v in bad)
@@ -300,6 +317,32 @@ def _check_changing_masks(need: Needs, found: Plugins) -> None:
             "recipe",
             f"{need.branded}: {op} with an input whose mask changes in time ({names}): {hint}",
         )
+
+
+def _outside_has_no_weight(need: Needs, found: Plugins) -> set[str]:
+    """The inputs that are missing outside a mask that changes, but only where they don't count:
+    each time they are in the recipe, it is in the field of a ``weighted`` operation, whose weight
+    is a variable with the same mask that is 0 outside (ADR 0076)."""
+    recipe = need.recipe
+    variables = {v.name: v for v in need.variables}
+
+    def used(node: ast.AST) -> Counter[str]:
+        ids = (n.id for n in ast.walk(node) if isinstance(n, ast.Name))
+        return Counter(name for i in ids if (name := recipe.names.get(i, i)) in variables)
+
+    without: Counter[str] = Counter()
+    weighted = {op for op in recipe.operations if found.operations[op].weighted}
+    for node in ast.walk(recipe.tree):
+        match node:
+            case ast.Call(func=ast.Name(id=op), args=[first, ast.Name(id=key)]) if op in weighted:
+                weight = variables.get(recipe.names.get(key, key))
+                if weight and weight.mask and weight.outside and weight.outside.value == 0:
+                    same = {
+                        n: c for n, c in used(first).items() if variables[n].mask == weight.mask
+                    }
+                    without += Counter(same)
+    everywhere = used(recipe.tree)
+    return {name for name, count in without.items() if count == everywhere[name]}
 
 
 def _mask_needs(
@@ -311,12 +354,16 @@ def _mask_needs(
 ) -> dict[str, Needs]:
     """What the masks of the inputs are made from: a variable each, read through the same stage as
     the output's own (ADR 0060). That of a mask that changes may have a mask itself, which doesn't,
-    so this ends (ADR 0073)."""
+    so this ends (ADR 0073). It is read at the frequency of its inputs, whose time steps it needs:
+    the day's snow for a monthly mean of days (ADR 0076)."""
     made = {}
     for name in sorted({v.mask for v in variables if v.mask is not None}):
+        mask = grid.masks[name]
+        steps = {v.frequency for v in variables if v.mask == name}
+        of_input = steps.pop() if mask.changes and len(steps) == 1 else None
         with _about(f"mask {name}"):
             made[name] = _own_needs(
-                {branded: f"`{grid.masks[name].variable}`"}, model, found, branded
+                {branded: f"`{mask.variable}`"}, model, found, branded, of_input
             )
     return made
 
