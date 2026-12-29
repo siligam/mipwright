@@ -228,6 +228,34 @@ record. The reader has nothing to do, and neither has the run file.
 - The mask has to be on the same grid as the variable and must not change in time. A run refuses it otherwise, and also if
   no cell or every cell is inside.
 
+### A mask that changes in time
+
+Snow comes and goes. CMIP wants the temperature of the snow only where there is some, and models often write a filler, such
+as the melting point, elsewhere. Say `changes: true`, and the mask is made anew for each time step:
+
+```yaml title="model.yaml"
+grids:
+  oifs_native:
+    masks:
+      land: {variable: slt, above: 0}
+      snow: {variable: snw, above: 0.001, changes: true}  # kg m-2
+variables:
+  snw:
+    streams: [oifs_mon_land, oifs_day]
+    mask: land
+  tsns:
+    streams: [oifs_day_snow]
+    mask: snow
+```
+
+- For a daily output the run takes the daily `snw`, for a monthly one the monthly. Its time steps have to be those of the
+  data.
+- A cell is inside for a whole step or not at all, by the mean of the step.
+- Look at small values before you choose the limit. A model may keep tiny rests of snow where there is none to speak of, and
+  0 as the limit would let the filler through. The limit is in the units of the mask's variable, here `kg m-2`.
+- `snw` has a mask itself, so `snow` is snow on land.
+- It doesn't go with `time_mean`, `time_max`, `time_min` or `time_change` yet.
+
 Every key: [`masks`](../reference/model-description.md#masks).
 
 ### In the wrong place

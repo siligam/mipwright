@@ -282,7 +282,7 @@ MONTHLY_NATIVE = {  # and on the native grid
     **dict.fromkeys(("rldscs", "rluscs", "rsdscs", "rsuscs", "rls", "rss"), "W m-2"),
     **dict.fromkeys(("rsdt", "rsut", "rsutcs", "rlut", "rlutcs"), "W m-2"),
     **dict.fromkeys(("tauu", "tauv"), "Pa"),
-    **dict.fromkeys(("prc", "evspsbl", "mrro", "mrros"), "kg m-2 s-1"),
+    **dict.fromkeys(("prc", "evspsbl", "mrro", "mrros", "sbl"), "kg m-2 s-1"),
     **dict.fromkeys(("mrso", "mrsol10", "snw"), "kg m-2"),
     "slt": "1",
 }
@@ -306,6 +306,7 @@ DAILY_NATIVE = {
     **dict.fromkeys(("evspsbl_land", "mrrob", "snm"), "kg m-2 s-1"),
     **dict.fromkeys(("mrso@oifs_day_land", "mrsol10@oifs_day_mrsol10", "snw@oifs_day"), "kg m-2"),
     "src": "m",
+    "tsns": "K",
 }
 
 

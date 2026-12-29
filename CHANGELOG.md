@@ -50,6 +50,10 @@ What is new:
   one of the year before, if its file is there. See
   [Recipes](https://siligam.github.io/mipwright/reference/recipes/#time_changex). For AWI-ESM3 it makes the daily change
   of the water in the soil, in the snow and on leaves.
+- A mask in the model description can change in time, with `changes: true`: values only where there is snow on that day,
+  for example. See
+  [A mask that changes in time](https://siligam.github.io/mipwright/plugin/model/#a-mask-that-changes-in-time). For AWI-ESM3
+  it makes the daily temperature of the snow (`ts` over land) and the monthly sublimation of snow and ice (`sbl`).
 - `mipwright run` [warns](https://siligam.github.io/mipwright/using/running/#look-at-the-values) if a time step has no
   value, or an infinite one, and says which is the first.
 - `diagnose` and `run` warn if the years go beyond the experiment: `esm-hist` goes from 1850 to 2021. The files are

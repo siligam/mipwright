@@ -12,7 +12,7 @@ from helpers import canonical_data
 
 from mipwright import interactive
 from mipwright.errors import MipwrightError
-from mipwright.model import ModelDescription
+from mipwright.model import Mask, ModelDescription
 from mipwright.provenance import model_facts
 from mipwright.stages import Plugins, find_files, needs, read_inputs
 
@@ -109,6 +109,78 @@ def test_the_mask_can_name_the_stream_of_its_variable(tmp_path, streams):
     assert (soil.name, soil.in_file, soil.stream) == ("soil@s", "soil", "s")
 
 
+SNOW = np.stack([SOIL, np.zeros((3, 3)), SOIL - 1])
+"""Snow in five cells, in none, and in four."""
+CHANGING = {"snow": {"variable": "soil", "above": 0, "changes": True}}
+FROM_SNOW = {"streams": ["s"], "mask": "snow"}
+
+
+def test_a_mask_that_changes_is_applied_step_by_step(tmp_path):
+    x = read(tmp_path, Reader(soil=SNOW), masks=CHANGING, runoff=FROM_SNOW)["runoff"]
+    assert isinstance(x.data, dask.array.Array)
+    assert x.dtype == "float32" and x.dims == ("time", "lat", "lon")
+    assert (np.isfinite(x.values) == (SNOW > 0)).all()
+    assert (x.values[2][SNOW[2] > 0] == 2 * SOIL[SNOW[2] > 0]).all()
+    assert x.attrs["mask"] == "snow: soil > 0, at each time step"
+
+
+def test_a_mask_that_changes_may_be_made_from_a_variable_with_a_mask(tmp_path):
+    masks = {**CHANGING, "land": {"variable": "heat", "above": 1}}
+    masks["snow"] = {**CHANGING["snow"], "variable": "soil"}
+
+    class Both(Reader):
+        def read(self, files, variables, geometry):
+            data = super().read(files, variables, geometry)
+            if "heat" in data:  # the same at all steps: 1 in the first row, 2 elsewhere
+                rows = np.broadcast_to([[1.0], [2.0], [2.0]], (3, 3, 3))
+                data["heat"] = data["heat"].copy(data=rows.astype("float32"))
+            return data
+
+    soil = {"streams": ["s"], "mask": "land"}
+    x = read(tmp_path, Both(soil=SNOW), masks=masks, runoff=FROM_SNOW, soil=soil)["runoff"]
+    want = SNOW > 0
+    want[:, 0] = False
+    assert (np.isfinite(x.values) == want).all()
+
+
+class OtherSteps(Reader):
+    """The mask's variable with other time steps than the data."""
+
+    def __init__(self, change):
+        super().__init__(soil=SNOW)
+        self.change = change
+
+    def read(self, files, variables, geometry):
+        data = super().read(files, variables, geometry)
+        return self.change(data) if "soil" in data else data
+
+
+def a_day_later(data):
+    return data.assign_coords(time=data["time"] + np.timedelta64(1, "D"))
+
+
+@pytest.mark.parametrize(
+    ("reader", "message"),
+    [
+        (OtherSteps(lambda d: d.isel(time=[0, 1])), "time: 2, the output has 3"),
+        (OtherSteps(a_day_later), "other time steps; the first is 1850-01-17"),
+        (OtherSteps(lambda d: d.drop_vars("time_bounds")), "the data has time_bounds, the mask"),
+        (Reader(monthly=False), "it has no time steps, so it can't change"),
+        (Reader(soil=SNOW, shift=0.5), "lat: up to 0.5 degrees off the output's cells"),
+    ],
+)
+def test_a_mask_that_changes_needs_the_steps_and_the_cells_of_the_data(tmp_path, reader, message):
+    with pytest.raises(MipwrightError, match="mask snow doesn't fit the data") as err:
+        read(tmp_path, reader, masks=CHANGING, runoff=FROM_SNOW)
+    assert message in str(err.value)
+
+
+@pytest.mark.parametrize("operation", ["time_mean", "time_change"])
+def test_a_mask_that_changes_goes_with_no_operation_over_several_steps(tmp_path, operation):
+    with pytest.raises(MipwrightError, match=f"{operation} with an input whose mask changes"):
+        read(tmp_path, recipe=f"{operation}(runoff)", masks=CHANGING, runoff=FROM_SNOW)
+
+
 def test_the_workbench_refuses_data_that_nobody_masked(monkeypatch):
     model = ModelDescription.from_mapping(describe())
     found = replace(Plugins.installed(), readers={"toy": Reader()})
@@ -187,6 +259,16 @@ def test_a_mask_that_can_not_be_right_is_refused(tmp_path, reader, message):
             "grids.g.masks.land.variable: 'soil' has a mask itself",
         ),
         (
+            CHANGING,
+            {"soil": {"streams": ["s"], "mask": "snow"}, "runoff": {"streams": ["s"]}},
+            "grids.g.masks.snow.variable: 'soil' has a mask itself that changes, snow",
+        ),
+        (
+            {"land": {"variable": "soil", "above": 0, "changes": "daily"}},
+            {},
+            "grids.g.masks.land.changes: expected true or false, got 'daily'",
+        ),
+        (
             {"land": {"variable": "slt", "above": 0}},
             {},
             "grids.g.masks.land.variable: 'slt' is not a variable of the model",
@@ -224,6 +306,11 @@ def test_another_limit_makes_an_output_out_of_date_only_if_it_uses_the_mask():
 
     assert facts(0, "runoff") != facts(1, "runoff")
     assert facts(0, "heat") == facts(1, "heat")
+
+
+def test_a_limit_is_needed_whether_the_mask_changes_or_not():
+    with pytest.raises(MipwrightError, match="one limit, above or below"):
+        Mask("snow", changes=True)
 
 
 def test_xarray_is_not_asked_to_match_cells_by_value(tmp_path):

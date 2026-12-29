@@ -293,7 +293,7 @@ def _stages(
             ),
             *(
                 f"mask {mask}, {p.grid.masks[mask].rule}: {name}: stream {why}"
-                for p in n.written
+                for p in n.parts
                 for mask, part in p.masks.items()
                 for name, why in part.streams.items()
             ),

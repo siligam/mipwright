@@ -25,6 +25,9 @@ grids:
     # the soil type is 0 where it is sea.
     masks:
       land: {variable: slt, above: 0}
+      # OpenIFS keeps a tiny rest of snow on most land, down to 1e-15 kg m-2. Up to 0.001 the
+      # temperature of the snow is nearly always 273.16 K, which stands for "no snow".
+      snow: {variable: snw, above: 0.001, changes: true}  # kg m-2
     description: OpenIFS TCO95 native reduced Gaussian grid (40320 cells)
   oifs_levels:  # the same cells, on OpenIFS's 91 levels. The files only number them; the run file
     # says where the table with their coefficients is, vtable_L91 (input.grids).
@@ -117,6 +120,10 @@ streams:
   oifs_day_land:  # the file group for land
     grid: oifs_native
     files: oifs/atmos_day_land_{variable}_{year}-{year}.nc
+    frequency: day
+  oifs_day_snow:  # the temperature of the snow
+    grid: oifs_native
+    files: oifs/atmos_day_snow_{variable}_{year}-{year}.nc
     frequency: day
   oifs_day_mrsol10:  # soil water in the uppermost 10 cm, in a file group of its own
     grid: oifs_native
@@ -450,6 +457,12 @@ variables:
   snm:  # melting snow
     streams: [oifs_day_land]
     mask: land
+  sbl:  # snow and ice that turn into water vapour; 0 where there is no snow
+    streams: [oifs_mon_land]
+    mask: snow
+  tsns:  # temperature of the snow layer; 273.16 K where there is no snow
+    streams: [oifs_day_snow]
+    mask: snow
   src:  # water on leaves and on bare ground, as a depth in m
     streams: [oifs_day_land]
     mask: land

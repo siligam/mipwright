@@ -38,6 +38,7 @@ INPUTS = {
     "snw@oifs_day": 40.0,
     "snm": 3e-5,
     "src": 0.0002,
+    "tsns": 265.0,
     "mrro@oifs_3h_land": 5e-5,
     "mrros@oifs_3h_land": 4e-5,
     "mrsol100": 240.0,
@@ -50,6 +51,7 @@ others."""
 STEPS = {"mon": 1, "day": 31, "3hr": 248}
 WANT = {
     "atmos.evspsbl.tavg-u-hxy-lnd.day.glb": 1e-5,
+    "atmos.ts.tavg-u-hxy-lnd.day.glb": 265.0,
     **dict.fromkeys(CHANGES, 0.0),
     "land.mrro.tavg-u-hxy-lnd.day.glb": 5e-5,
     "land.mrro.tavg-u-hxy-lnd.3hr.glb": 5e-5,

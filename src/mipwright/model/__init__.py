@@ -82,7 +82,8 @@ GRID_FACTS = ("provider", "layout", "label", "nominal_resolution")
 @dataclass(frozen=True)
 class Mask:
     """Which cells of a grid a variable has values for, such as land (ADR 0060): those where the
-    model's ``variable`` is ``above`` a limit, or ``below`` one. The limit itself is outside.
+    model's ``variable`` is ``above`` a limit, or ``below`` one. The limit itself is outside. It is
+    the same at all time steps, unless it ``changes``, such as where there is snow (ADR 0073).
 
     >>> land = Mask("slt", above=0)
     >>> land.rule, land.inside(xr.DataArray([0.0, 2.0, float("nan")])).values.tolist()
@@ -92,6 +93,7 @@ class Mask:
     variable: str
     above: float | None = None
     below: float | None = None
+    changes: bool = False
 
     def __post_init__(self) -> None:
         if (self.above is None) == (self.below is None):
@@ -862,15 +864,19 @@ def _masks(data: Any, where: str, problems: list[str]) -> Mapping[str, Mask]:
         if not isinstance(said, Mapping):
             problems.append(f"{at}: expected a mapping with variable, and above or below")
             continue
-        got = _fields(said, f"{at}.", ("variable",), ("above", "below"), problems)
+        got = _fields(said, f"{at}.", ("variable",), ("above", "below", "changes"), problems)
         _text(got, f"{at}.", ("variable",), problems)
         limits = {k: got[k] for k in ("above", "below") if k in got}
         wrong = [k for k, v in limits.items() if isinstance(v, bool) or not _finite(v)]
         problems += [f"{at}.{k}: expected a number, got {limits[k]!r}" for k in wrong]
+        changes = got.get("changes", False)
+        if not isinstance(changes, bool):
+            problems.append(f"{at}.changes: expected true or false, got {changes!r}")
         if len(limits) != 1:
             problems.append(f"{at}: expected one limit, above or below, got {len(limits)}")
         elif "variable" in got and not wrong:
-            masks[name] = Mask(got["variable"], **{k: float(v) for k, v in limits.items()})
+            numbers = {k: float(v) for k, v in limits.items()}
+            masks[name] = Mask(got["variable"], **numbers, changes=changes is True)
     return MappingProxyType(masks)
 
 
@@ -882,7 +888,8 @@ def _mask_problems(
     grids: Mapping[str, Grid], streams: Mapping[str, Stream], variables: Mapping[str, Quantity]
 ) -> list[str]:
     """Masks that can't work: made from a variable that isn't on their grid or has a mask itself,
-    or named by a variable whose grid has no such mask."""
+    or named by a variable whose grid has no such mask. The variable of a mask that changes may have
+    one that doesn't."""
     problems = []
     for grid in grids.values():
         for name, mask in grid.masks.items():
@@ -895,8 +902,12 @@ def _mask_problems(
             on = {streams[s].grid for s in ([named] if named else source.streams) if s in streams}
             if on - {grid.name}:
                 problems.append(f"{where} is on grid {', '.join(sorted(on - {grid.name}))}")
-            if source.mask is not None:
+            if source.mask is None:
+                continue
+            if not mask.changes:
                 problems.append(f"{where} has a mask itself")
+            elif (its := grid.masks.get(source.mask)) is not None and its.changes:
+                problems.append(f"{where} has a mask itself that changes, {source.mask}")
     for v in variables.values():
         if v.mask is None:
             continue
