@@ -249,8 +249,10 @@ SUBDAILY_UNITS = {  # as in the real files (read on Levante, 2026-12-22)
     **dict.fromkeys(("10u", "10v", "100u", "100v", "wsg10", "u", "v", "ua", "va"), "m s-1"),
     **dict.fromkeys(("hfls", "hfss", "rlds", "rlus", "rsds", "rsus"), "W m-2"),
     **dict.fromkeys(("sp", "msl"), "Pa"),
-    **dict.fromkeys(("pr", "prsn"), "kg m-2 s-1"),
+    **dict.fromkeys(("pr", "prsn", "mrro", "mrros"), "kg m-2 s-1"),
     **dict.fromkeys(("blh", "zg"), "m"),
+    "mrsol": "kg m-2",
+    "srfrad": "W m-2",
     "clt": "%",
     "hus": "kg*kg-1",
     "wap": "Pa s-1",
@@ -281,7 +283,7 @@ MONTHLY_NATIVE = {  # and on the native grid
     **dict.fromkeys(("rsdt", "rsut", "rsutcs", "rlut", "rlutcs"), "W m-2"),
     **dict.fromkeys(("tauu", "tauv"), "Pa"),
     **dict.fromkeys(("prc", "evspsbl", "mrro", "mrros"), "kg m-2 s-1"),
-    **dict.fromkeys(("mrso", "snw"), "kg m-2"),
+    **dict.fromkeys(("mrso", "mrsol10", "snw"), "kg m-2"),
     "slt": "1",
 }
 
@@ -301,6 +303,9 @@ DAILY_NATIVE = {
     "tclw@oifs_day": "kg m-2",
     "clivi": "kg m-2",
     "prw": "kg m-2",
+    **dict.fromkeys(("evspsbl_land", "mrrob", "snm"), "kg m-2 s-1"),
+    **dict.fromkeys(("mrso@oifs_day_land", "mrsol10@oifs_day_mrsol10", "snw@oifs_day"), "kg m-2"),
+    "src": "m",
 }
 
 

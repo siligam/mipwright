@@ -116,8 +116,10 @@ def files(tmp_path_factory) -> dict[str, Path]:
 
 def test_every_output_from_these_files_is_here():
     streams = {"oifs_1d", "oifs_1d_pl", "oifs_day", "oifs_day_rad"}
-    assert set(INPUTS) == {n for n, v in MODEL.readable().items() if v.stream in streams}
-    plain = {k for k, r in awiesm3.recipes().items() if k.startswith("atmos.") and ".day." in k}
+    here = {n for n, v in MODEL.readable().items() if v.stream in streams and v.mask is None}
+    assert set(INPUTS) == here  # those for land are in test_land_days_and_hours.py
+    plain = {k for k in awiesm3.recipes() if k.startswith("atmos.") and ".day." in k}
+    plain = {k for k in plain if "-lnd." not in k}
     others = {k for k in plain if "time_mean" in awiesm3.recipes()[k] or ".tm" in k}
     assert {branded(e) for e in WANT} == plain - others
 

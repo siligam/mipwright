@@ -1,9 +1,11 @@
 """The official CMIP7 checker on the outputs for land, of LPJ-GUESS and of OpenIFS, and on the area
-of the atmosphere's cells, with as many cells as the real grids."""
+of the atmosphere's cells, with as many cells as the real grids. Those from daily, 3-hourly and
+hourly files are in ``test_land_days_and_hours.py``."""
 
 import awiesm3
 import pytest
 from lpj_files import write_cells, write_lpj
+from test_land_days_and_hours import from_days_or_hours
 from test_official_checker import G235, KNOWN, findings
 from test_run import runfile
 from xios_files import MODEL, MONTHLY_NATIVE, write, write_native, write_soil_types
@@ -13,7 +15,12 @@ from mipwright.run import run
 from mipwright.runfile import RunFile
 
 FULL_SIZE = True  # the grid has as many cells as its label says (conftest.py)
-LAND = [b for b in sorted(awiesm3.recipes()) if b.startswith(("land.", "landIce."))]
+DAYS_AND_HOURS = {b for b in awiesm3.recipes() if from_days_or_hours(b)}
+LAND = [
+    b
+    for b in sorted(awiesm3.recipes())
+    if b.startswith(("land.", "landIce.")) and b not in DAYS_AND_HOURS
+]
 AREAS = [b for b in sorted(awiesm3.recipes()) if b.startswith("atmos.areacella.")]
 
 
@@ -24,9 +31,9 @@ def written(tmp_path_factory):
     for name, v in MODEL.readable().items():
         if v.reader == "lpj_guess":
             write_lpj(base / "outdata", name, range(0, 40320, 40), lambda *_: 1.5, **G235)
-        elif v.mask is not None:
+        elif v.mask is not None and v.frequency == "mon":
             options = {"monthly": True, "operation": "average", "value": 1.5, **G235}
-            write_native(base / "outdata", name, MONTHLY_NATIVE[name], **options)
+            write_native(base / "outdata", name, MONTHLY_NATIVE[name.partition("@")[0]], **options)
     write_soil_types(base / "outdata", slice(0, 28000), **G235)
     given = {
         "directory": "outdata",
