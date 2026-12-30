@@ -19,6 +19,9 @@ What is new:
 - Means over ten years. `time_mean`, `time_max` and `time_min` also make outputs with the frequency `dec`. A decade is 1850 to 1859,
   1860 to 1869 and so on, and has to be complete. For a run whose years don't end with a decade, write these outputs with a
   run file of their own. mipwright can describe 11 more outputs, 1369 of 1969.
+- The tables for aerosol and atmospheric chemistry, so all realms of the release come with mipwright. It can describe 252 more outputs,
+  1621 of 1969. No plugin has recipes for them yet. If you installed another release of the tables, mipwright asks you to install it
+  again, because it needs these two files from it.
 - For AWI-ESM3, nine ocean outputs every ten years: temperature, salinity, thickness, volume and mass in each layer
   (`thetao`, `so`, `thkcello`, `volcello`, `masscello`), the stress on the ocean (`tauuo`, `tauvo`), and its whole volume and mass
   (`volo`, `masso`).
@@ -33,7 +36,7 @@ What is new:
   The files have the grid label `g262`.
 - For AWI-ESM3, the northward transport of heat and of salt (`hfbasin`, `sltbasin`), monthly. The folder of the mesh needs its
   `basin_mask.nc` for them.
-- An axis kind for a latitude without a longitude, and the basins as a list of names. mipwright can describe 54 more outputs, 1423 of 1969.
+- An axis kind for a latitude without a longitude, and the basins as a list of names. mipwright can describe 67 more outputs, 1688 of 1969.
 - For AWI-ESM3, 7 more outputs of the ocean: the monthly mean temperature and salinity of the whole surface (`tos`, `sos`), weighted by
   the open water; the flux of heat and of fresh water every 3 hours (`hfds`, `wfo`); the daily salinity in each layer (`so`); and
   yearly the volume of each layer (`volcello`) and the sunlight that stays in it (`rsdoabsorb`).

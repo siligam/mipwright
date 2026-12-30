@@ -7,7 +7,7 @@ mipwright is an early version: names and file formats can still change. The
 
 | Outputs | How far |
 |---|---|
-| 1423 | **Described.** mipwright knows every axis and can write the file, if a model provides the input. |
+| 1688 | **Described.** mipwright knows every axis and can write the file, if a model provides the input. |
 | 460 of them | **Written from real output**, of AWI-ESM3, and checked with the official CMIP7 checker. |
 
 The checker looks at names, attributes and coordinates. It can't say whether the values are right.
@@ -29,7 +29,7 @@ a latitude band ([ADR 0021](adr/0021-regions.md)).
 
 ## What it can describe
 
-The CMIP7 data request (v1.2.2.6) has 1969 outputs. For 1423 of them, mipwright knows every axis
+The CMIP7 data request (v1.2.2.6) has 1969 outputs. For 1688 of them, mipwright knows every axis
 and can write the file, if a model provides the input. For the others something is missing, and
 `diagnose` says what.
 
@@ -41,10 +41,10 @@ numbers are counted by a test, not by hand.</figcaption>
 
 | Outputs | What is missing |
 |---|---|
-| 282 | **The table.** The tables for atmosphere, ocean, ocean biogeochemistry, sea ice, land and land ice come with mipwright. Aerosol has 197 outputs, atmospheric chemistry 85. Some of these would also need a new axis. |
-| 264 | **Another axis or region.** Fields for Antarctica and Greenland. Single sites, lines across a strait, satellite-like cloud diagnostics, climatologies. |
+| 281 | **Another axis or region.** Fields for Antarctica and Greenland. Single sites, lines across a strait, satellite-like cloud diagnostics, climatologies. |
 
-Most of the 1423 have never been tried with a real model.
+Most of the 1688 have never been tried with a real model. No plugin has recipes for aerosol or atmospheric chemistry yet:
+mipwright knows what CMIP asks for there, 186 and 79 outputs, and that is all.
 
 ## What it refuses on purpose
 
@@ -73,6 +73,5 @@ Most of the 1423 have never been tried with a real model.
 
 ## Next
 
-- The [open issues](https://github.com/siligam/mipwright/issues): the tables for aerosol and
-  atmospheric chemistry. They wait for a model that needs them.
+- The [open issues](https://github.com/siligam/mipwright/issues).
 - For land: more outputs of LPJ-GUESS, the vegetation model in AWI-ESM3.

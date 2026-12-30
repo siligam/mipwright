@@ -4,7 +4,9 @@ From [WCRP-CMIP/cmip7-cmor-tables](https://github.com/WCRP-CMIP/cmip7-cmor-table
 `DR-1.2.2.6-v1.0.1` (data request content v1.2.2.6, tables dated 2026-11-19), BSD-3-Clause
 (`LICENSE`). Files copied unchanged from `tables/`:
 
+- `CMIP7_aerosol.json`: `fb617f79c9ef5047b9629ec597026a50089124b38c515f6f75b20477078001db`
 - `CMIP7_atmos.json`: `b896c2db8a8f320b0e3bae22d8687973d9cbd7d77ecffdce77d40e98cd9a8a2d`
+- `CMIP7_atmosChem.json`: `98ddfc775b5b36740d811874e220c7657c16e848e2758e8d2a33961d3682ab3f`
 - `CMIP7_land.json`: `6aadcb035a57890bc86ae8bf42628f8ba2cebe63db0dd41f62b7f85dfe1d112a`
 - `CMIP7_landIce.json`: `ee5a02330f13c38027db4c9e83e02e749c497e752e94ee4591a472a0b887a001`
 - `CMIP7_ocnBgchem.json`: `beb6c119d142491d9c1e27704f677f2cc688aab66ea6f22969797486fb485bc2`
@@ -14,9 +16,8 @@ From [WCRP-CMIP/cmip7-cmor-tables](https://github.com/WCRP-CMIP/cmip7-cmor-table
 - `CMIP7_formula_terms.json`: `ff0d69fa355bc76ef68793767d0d7f1ba27853d3e8ccfb0db956aca21fdd2094`
 - `LICENSE`: `2fb09b30c2ac4171e697ffbbb7009f86c4237345fd0d63b1daded9d38c32c0eb`
 
-Only the realms the work so far needs are here. To add one, copy `tables/CMIP7_<realm>.json`
-from the same tag and add its checksum here and in `tests/test_spec.py`. To move to a new tag,
-replace all files together and update `TAG` in `mips/cmip7/tables.py`.
+These are all realms of the release. The checksums are also in `tests/test_spec.py`. To move to a
+new tag, replace all files together and update `TAG` in `mips/cmip7/tables.py`.
 
 A run file can name another release (`cmip.tables`, ADR 0024). `mipwright versions install <tag>`
 puts it next to the vocabularies, not here.

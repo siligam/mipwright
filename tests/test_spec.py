@@ -18,7 +18,9 @@ CLAIMS = {
 }
 
 CHECKSUMS = {
+    "CMIP7_aerosol.json": "fb617f79c9ef5047b9629ec597026a50089124b38c515f6f75b20477078001db",
     "CMIP7_atmos.json": "b896c2db8a8f320b0e3bae22d8687973d9cbd7d77ecffdce77d40e98cd9a8a2d",
+    "CMIP7_atmosChem.json": "98ddfc775b5b36740d811874e220c7657c16e848e2758e8d2a33961d3682ab3f",
     "CMIP7_land.json": "6aadcb035a57890bc86ae8bf42628f8ba2cebe63db0dd41f62b7f85dfe1d112a",
     "CMIP7_landIce.json": "ee5a02330f13c38027db4c9e83e02e749c497e752e94ee4591a472a0b887a001",
     "CMIP7_ocnBgchem.json": "beb6c119d142491d9c1e27704f677f2cc688aab66ea6f22969797486fb485bc2",
@@ -126,8 +128,10 @@ def test_not_a_branded_name():
 
 
 def test_unknown_realm_names_the_vendored_ones():
-    with pytest.raises(MipwrightError, match="no vendored table 'aerosol'; vendored: atmos, land"):
-        spec("aerosol.od550aer.tavg-u-hxy-u.mon.glb")
+    with pytest.raises(
+        MipwrightError, match="no vendored table 'aerosols'; vendored: aerosol, atmos"
+    ):
+        spec("aerosols.od550aer.tavg-u-hxy-u.mon.glb")
 
 
 def test_no_cell_measure_is_named_twice():
@@ -141,7 +145,7 @@ def test_no_cell_measure_is_named_twice():
     assert twice == []
 
 
-@pytest.mark.parametrize("realm", ["atmos", "land", "landIce"])
+@pytest.mark.parametrize("realm", ["aerosol", "atmos", "atmosChem", "land", "landIce"])
 def test_every_variable_compiles_or_names_what_is_missing(realm):
     """Whole-table sweep: the only problems are axes no Phase 1 kind takes, never a crash."""
     entries = tables._table(realm)["variable_entry"]
