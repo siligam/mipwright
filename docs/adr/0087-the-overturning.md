@@ -1,6 +1,6 @@
 # 87. The overturning, on depth
 
-Status: proposed, 2026-12-30.
+Status: accepted, 2026-12-30.
 
 Context: CMIP7 asks for the meridional overturning of the ocean as a mass streamfunction, for each latitude, depth and basin: `msftm`, and
 the part of it due to the parameterized eddies, `msftmmpa`. [Griffies et al. (2016)](https://doi.org/10.5194/gmd-9-3231-2016), appendix I6,
