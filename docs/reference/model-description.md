@@ -48,7 +48,7 @@ wrong place, or a name that is there twice. Explained in [Describing the model](
 | `path` | no | Where the provider finds its files, such as a mesh directory. Leave it out when that differs by machine: the run file's [`input.grids`](run-file.md#input) says it. |
 | `description` | no | A sentence for the files' `grid` attribute. |
 | `levels` | no | What a generic CMIP7 level is on this grid, like `{olevel: depth_coord}` in the ocean or `{alevel: alternate_hybrid_sigma}` for the atmosphere's model levels. The edges between those are `alevhalf`, like `{alevhalf: alternate_hybrid_sigma_half}`. The names are those of the CMIP7 coordinate table. |
-| `fields` | no | A list of what the provider gives besides coordinates, like `cell_area`. Recipes use them like variables, alone or together with some. |
+| `fields` | no | A list of what the provider gives besides coordinates, like `cell_area`. Recipes use them like variables, alone or together with some. One at the edges between the layers, like `edge_area`, goes with data that is at the edges too. |
 | `masks` | no | The parts of the grid that a variable's `mask` can name, like `land`: [below](#masks). |
 
 A field's name must be unique: not on two grids, and not also a variable.

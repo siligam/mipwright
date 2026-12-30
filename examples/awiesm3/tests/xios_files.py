@@ -429,6 +429,7 @@ FESOM_UNITS = {
     "limNd": "1",
     "limFed": "1",
     "w_sea": "m s-1",
+    "bolus_w": "m s-1",
     "N2": "s-2",
     "Kv": "m2 s-1",
     "sf6": "mol m-3",
@@ -455,7 +456,7 @@ FESOM_UNITS = {
 
 
 # On nz1, the edges between the layers (headers read on Levante, 2026-12-28 and 2026-12-29)
-ON_EDGES = ("w_sea", "Kv", "N2", "expC", "expCalc", "expN", "expSi")
+ON_EDGES = ("w_sea", "bolus_w", "Kv", "N2", "expC", "expCalc", "expN", "expSi")
 
 
 def nodes_on_sphere(n):

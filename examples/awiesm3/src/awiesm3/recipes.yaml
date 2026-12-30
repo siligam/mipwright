@@ -351,6 +351,8 @@ ocean.vo.tavg-ol-hxy-sea.mon.glb: vnod
 # FESOM has the vertical velocity at the edges of the layers. Between them it is linear (ADR 0062).
 ocean.wo.tavg-ol-hxy-sea.mon.glb: layer_mean(w_sea)
 ocean.wo.tavg-ol-hxy-sea.day.glb: layer_mean(w_sea)
+# All of the flow, with the part for the eddies, through the area of the water at each edge.
+ocean.wmo.tavg-ol-hxy-sea.mon.glb: scale(layer_mean((w_sea + bolus_w) * edge_area), factor=1030, units="kg m-3")
 ocean.obvfsq.tavg-ol-hxy-sea.mon.glb: layer_mean(N2)
 # Mixing across layers of equal density, the same for temperature and salt.
 ocean.difvho.tavg-ol-hxy-sea.yr.glb: layer_mean(time_mean(Kv))

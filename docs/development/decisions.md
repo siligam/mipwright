@@ -50,6 +50,7 @@ accepted, so an early one may describe something a later one extends.
 | [85](../adr/0085-over-the-depth-of-the-ocean.md) | Values at the sea floor, and means and sums over the depth, are operations; a layer that the depth cuts counts by its part above |
 | [86](../adr/0086-transports-across-latitudes.md) | Transports across latitudes follow the sides of the model's cells, and a basin has a value only where its path runs from coast to coast |
 | [87](../adr/0087-the-overturning.md) | The overturning is summed from the sea floor up, along the same paths, with the minus of its definition |
+| [88](../adr/0088-a-grid-field-between-the-layers.md) | A grid can give a field at the edges between the layers, for data that is there too |
 | [22](../adr/0022-no-means-from-point-samples.md) | Snapshots never become a mean |
 | [30](../adr/0030-averages-before-a-non-linear-operation.md) | A warning when averages reach an operation that is not linear |
 | [62](../adr/0062-the-edges-of-the-layers.md) | Values at the edges of the ocean's layers are brought into them by the recipe |

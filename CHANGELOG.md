@@ -39,6 +39,9 @@ What is new:
 - The overturning of the ocean, for each latitude, depth and basin: the operation `overturning` (ADR 0087). It sums the flow from the sea
   floor up, along the same paths.
 - For AWI-ESM3, the monthly overturning (`msftm`) and the part of it due to the parameterized eddies (`msftmmpa`), on depth.
+- A grid provider can give a field at the edges between the layers, such as the area there. It is on the dimension `level_edge` and goes
+  with data at the edges (ADR 0088).
+- For AWI-ESM3, the mass that moves upward in each layer (`wmo`), monthly, with the part of the eddies.
 - An axis kind for a latitude without a longitude, and the basins as a list of names. mipwright can describe 67 more outputs, 1688 of 1969.
 - For AWI-ESM3, 7 more outputs of the ocean: the monthly mean temperature and salinity of the whole surface (`tos`, `sos`), weighted by
   the open water; the flux of heat and of fresh water every 3 hours (`hfds`, `wfo`); the daily salinity in each layer (`so`); and

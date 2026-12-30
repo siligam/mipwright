@@ -90,7 +90,7 @@ grids:
     nominal_resolution: 100 km
     levels: {olevel: depth_coord}
     # From the mesh, for fixed fields. basin is there only if the mesh has a basin_mask.nc.
-    fields: [cell_area, level_area, level_thickness, cell_thickness, sea_floor_depth, sea_area_share, ice_shelf_share, basin]
+    fields: [cell_area, level_area, edge_area, level_thickness, cell_thickness, sea_floor_depth, sea_area_share, ice_shelf_share, basin]
     masks:
       ice: {variable: m_ice_month, above: 0, changes: true}  # cells with ice at some time in the month
       snow_on_ice: {variable: m_snow, above: 0, changes: true}
@@ -819,6 +819,9 @@ variables:
   w_sea:  # vertical velocity, upward, at the edges between the layers. w is the atmosphere's
     streams: [fesom_mon, fesom_day]
     variable: w
+    level_kind: depth
+  bolus_w:  # the part that stands for the eddies (GM), which isn't in w
+    streams: [fesom_mon]
     level_kind: depth
   N2:  # square of the buoyancy frequency, at the edges too. FESOM copies the value next to it to the
     streams: [fesom_mon]  # uppermost and the lowest edge (oce_ale_pressure_bv.F90)

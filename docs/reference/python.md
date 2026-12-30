@@ -68,7 +68,7 @@ From `mipwright.model`. Builds a grid from its own files.
 |---|---|
 | `layout` | `regular` or `unstructured` |
 | `coords` | a dataset of coordinates with canonical names |
-| `fields` | a dataset with the grid's `fields`, each with units |
+| `fields` | a dataset with the grid's `fields`, each with units. One at the edges between the layers is on the dimension `level_edge`, with their depths as its coordinate ([ADR 0088](../adr/0088-a-grid-field-between-the-layers.md)) |
 | `paths` | optional: a function without arguments that returns the [paths across the latitudes](canonical-form.md#paths). It is called only for an output that needs them. |
 
 ### `Operation`
@@ -150,6 +150,7 @@ From `mipwright.canonical`:
 | `TIME`, `LAT`, `LON`, `CELL`, `LEVEL`, `CATEGORY`, `BOUND`, `VERTEX` | the names of the [dimensions](canonical-form.md#dimensions) |
 | `TIME_BOUNDS`, `LEVEL_BOUNDS`, `VERTICES` | the names of the [bounds](canonical-form.md#coordinates-and-bounds). `VERTICES` has two, for latitude and longitude. |
 | `LEVEL_AT`, `EDGES` | the attribute of `level` that says its values are [at the edges of the layers](canonical-form.md#coordinates-and-bounds), and its value |
+| `LEVEL_EDGE` | the dimension of a grid's field at these edges |
 | `LEVEL_TERM`, `LEVEL_TERM_BOUNDS` | what the names of the [terms of a level's formula](canonical-form.md#levels-with-a-formula) and of their bounds start with |
 | `PATH_PARTS`, `PATH_LATITUDE`, `PATH_BASIN` | the variables that [paths](canonical-form.md#paths) are made of, with their dimensions, and the names of the two dimensions that have coordinates |
 | `support(ds)`, `level_terms(ds)` | the names of the bounds and terms in `ds`, and those of the terms alone, as in the formula |
