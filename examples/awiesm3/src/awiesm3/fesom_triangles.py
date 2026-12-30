@@ -8,24 +8,26 @@ gives the corners from there, and the middle of the triangle on the sphere as it
 FESOM lists the corners clockwise. CF asks for them anticlockwise, seen from above, so they are
 turned.
 
-Its one field, ``triangle_area``, is the file's ``elem_area``, the area that FESOM calculates with.
+Its levels are those of the nodes. Its fields: ``triangle_area`` is the file's ``elem_area``, the
+area that FESOM calculates with. ``triangle_thickness`` is the thickness of each layer, missing
+where the triangle has no water: above the first of its layers (``ulevels``, under an ice shelf) and
+below the last (``nlevels``, the edge at the sea floor).
+
+It also makes the paths across the latitudes, for transports (``fesom_paths``). They need the ocean
+that each node is in, from ``basin_mask.nc``.
 """
 
+from functools import partial
 from pathlib import Path
 
 import numpy as np
 import xarray as xr
 
-from awiesm3.fesom_mesh import DIAG
+from awiesm3.fesom_mesh import BASINS, DIAG, basins, levels, on_sphere
+from awiesm3.fesom_paths import paths
 from mipwright import canonical
 from mipwright.errors import MipwrightError
 from mipwright.model import Geometry, Grid
-
-
-def on_sphere(lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
-    """Points in degrees as unit vectors, x, y and z on a last dimension."""
-    lat, lon = np.deg2rad(lat.astype("float64")), np.deg2rad(lon.astype("float64"))
-    return np.stack([np.cos(lat) * np.cos(lon), np.cos(lat) * np.sin(lon), np.sin(lat)], axis=-1)
 
 
 def middle(lat: np.ndarray, lon: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -52,8 +54,8 @@ def anticlockwise(lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
     return np.einsum("ij,ij->i", normal, corner.sum(axis=1)) > 0
 
 
-def triangles(diag: xr.Dataset, where: str) -> xr.Dataset:
-    """Canonical centres and corners of the triangles in a mesh's ``fesom.mesh.diag.nc``."""
+def corner_nodes(diag: xr.Dataset, where: str) -> np.ndarray:
+    """The three nodes of each triangle (n, 3), counted from 0."""
     missing = [v for v in ("face_nodes", "lat", "lon") if v not in diag.variables]
     if missing:
         raise MipwrightError("model", f"{where}: no {', '.join(missing)}")
@@ -69,6 +71,12 @@ def triangles(diag: xr.Dataset, where: str) -> xr.Dataset:
         raise MipwrightError(
             "model", f"{where}: {outside} triangle(s) with a node the mesh doesn't have"
         )
+    return nodes
+
+
+def triangles(diag: xr.Dataset, where: str) -> xr.Dataset:
+    """Canonical centres and corners of the triangles in a mesh's ``fesom.mesh.diag.nc``."""
+    nodes = corner_nodes(diag, where)
     lat, lon = (np.asarray(diag[v].values, dtype="float64")[nodes] for v in ("lat", "lon"))
     turn = ~anticlockwise(lat, lon)
     lat[turn], lon[turn] = lat[turn, ::-1], lon[turn, ::-1]
@@ -91,13 +99,41 @@ def areas(diag: xr.Dataset, where: str) -> xr.Dataset:
     return xr.Dataset({"triangle_area": (canonical.CELL, area, {"units": "m2"})})
 
 
+def thickness(diag: xr.Dataset, level: xr.Dataset, where: str) -> xr.Dataset:
+    """Canonical ``triangle_thickness`` on the levels that ``fesom_mesh.levels`` gives."""
+    if missing := [n for n in ("ulevels", "nlevels") if n not in diag]:
+        raise MipwrightError("model", f"{where}: no {', '.join(missing)}")
+    edges = level[canonical.LEVEL_BOUNDS].values
+    number = np.arange(1, edges.shape[0] + 1)[:, None]
+    wet = (number >= diag["ulevels"].values) & (number < diag["nlevels"].values)
+    size = np.where(wet, (edges[:, 1] - edges[:, 0])[:, None], np.nan)
+    dims = (canonical.LEVEL, canonical.CELL)
+    return xr.Dataset({"triangle_thickness": (dims, size, {"units": "m"})})
+
+
+def across(path: Path) -> xr.Dataset:
+    """The paths across the latitudes in the mesh whose ``fesom.mesh.diag.nc`` is ``path``."""
+    mask = path.with_name(BASINS)
+    if not mask.is_file():
+        raise MipwrightError(
+            "model", f"no {BASINS} in {path.parent}; transports need the ocean that each node is in"
+        )
+    with (
+        xr.open_dataset(path, decode_times=False) as diag,
+        xr.open_dataset(mask, decode_times=False, mask_and_scale=False) as raw,
+    ):
+        lat, lon = (np.asarray(diag[v].values, dtype="float64") for v in ("lat", "lon"))
+        ocean = basins(raw, lat.size, str(mask)).values
+        return paths(lat, lon, corner_nodes(diag, str(path)), ocean)
+
+
 class FesomTriangles:
     """Registered as ``fesom_triangles`` under ``mipwright.grids``."""
 
     name = "fesom_triangles"
 
     def geometry(self, grid: Grid, sample: xr.Dataset | None) -> Geometry:
-        """The centres and corners of the mesh's triangles, and their areas if declared."""
+        """The mesh's triangles and levels, the fields the grid declares, and the paths."""
         if not grid.path:
             raise MipwrightError(
                 "edge",
@@ -108,10 +144,18 @@ class FesomTriangles:
         if not path.is_file():
             raise MipwrightError("model", f"grid {grid.name!r}: no {DIAG} in {grid.path}")
         with xr.open_dataset(path, decode_times=False) as diag:
-            coords = triangles(diag, str(path))
-            given = areas(diag, str(path)) if grid.fields else xr.Dataset()
+            level = levels(diag, str(path))
+            coords = xr.merge([level, triangles(diag, str(path))])
+            given = xr.Dataset()
+            if "triangle_area" in grid.fields:
+                given = given.merge(areas(diag, str(path)))
+            if "triangle_thickness" in grid.fields:
+                given = given.merge(thickness(diag, level, str(path)))
         return Geometry(
-            layout=grid.layout, coords=coords, fields=given.assign_coords(coords.coords)
+            layout=grid.layout,
+            coords=coords,
+            fields=given.assign_coords(coords.coords),
+            paths=partial(across, path),
         )
 
 

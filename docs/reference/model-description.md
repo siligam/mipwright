@@ -43,7 +43,7 @@ wrong place, or a name that is there twice. Explained in [Describing the model](
 |---|---|---|
 | `provider` | yes | What builds the grid. `in_file` means the coordinates are in the model's files. Others are registered under `mipwright.grids`. |
 | `layout` | yes | `regular` (latitude and longitude axes) or `unstructured` (a list of cells). |
-| `label` | yes | The grid's registered CMIP7 label, like `g236`. `mipwright grids --cells 220509` finds it. The data must have the number of cells it is registered with. A [global mean](recipes.md#global_meanx-area) gets a label of its own. |
+| `label` | yes | The grid's registered CMIP7 label, like `g236`. `mipwright grids --cells 220509` finds it. The data must have the number of cells it is registered with. A [global mean](recipes.md#global_meanx-area) and a [transport across latitudes](recipes.md#across_latitudeseastward-northward) get a label of their own. |
 | `nominal_resolution` | yes | CMIP's class for the size of the cells, like `100 km` ([how to find it](../plugin/model.md#nominal-resolution)). |
 | `path` | no | Where the provider finds its files, such as a mesh directory. Leave it out when that differs by machine: the run file's [`input.grids`](run-file.md#input) says it. |
 | `description` | no | A sentence for the files' `grid` attribute. |

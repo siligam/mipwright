@@ -1,16 +1,16 @@
 <svg class="mw" viewBox="0 0 1000 148" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="i17-title i17-desc">
 <title id="i17-title">The 1969 outputs of the CMIP7 data request</title>
-<desc id="i17-desc">can be written: 1369; table not included: 282; another axis or region: 318.</desc>
-<g><title>can be written: 1369 of 1969 outputs (70 %)</title><rect x="20" y="8" width="920" height="40" fill="transparent"/>
+<desc id="i17-desc">can be written: 1423; table not included: 282; another axis or region: 264.</desc>
+<g><title>can be written: 1423 of 1969 outputs (72 %)</title><rect x="20" y="8" width="920" height="40" fill="transparent"/>
 <text x="246" y="33" text-anchor="end">can be written</text>
-<path class="bar-ok" d="M260,14 h676.2 a4,4 0 0 1 4,4 v20 a4,4 0 0 1 -4,4 h-676.2 z"/>
-<text class="h" x="950.2" y="33">1369</text></g>
+<path class="bar-ok" d="M260,14 h703.0 a4,4 0 0 1 4,4 v20 a4,4 0 0 1 -4,4 h-703.0 z"/>
+<text class="h" x="977.0" y="33">1423</text></g>
 <g><title>table not included: 282 of 1969 outputs (14 %)</title><rect x="20" y="52" width="920" height="40" fill="transparent"/>
 <text x="246" y="77" text-anchor="end">table not included</text>
 <path class="bar-run" d="M260,58 h136.1 a4,4 0 0 1 4,4 v20 a4,4 0 0 1 -4,4 h-136.1 z"/>
 <text class="h" x="410.1" y="77">282</text></g>
-<g><title>another axis or region: 318 of 1969 outputs (16 %)</title><rect x="20" y="96" width="920" height="40" fill="transparent"/>
+<g><title>another axis or region: 264 of 1969 outputs (13 %)</title><rect x="20" y="96" width="920" height="40" fill="transparent"/>
 <text x="246" y="121" text-anchor="end">another axis or region</text>
-<path class="bar-run" d="M260,102 h154.0 a4,4 0 0 1 4,4 v20 a4,4 0 0 1 -4,4 h-154.0 z"/>
-<text class="h" x="428.0" y="121">318</text></g>
+<path class="bar-run" d="M260,102 h127.2 a4,4 0 0 1 4,4 v20 a4,4 0 0 1 -4,4 h-127.2 z"/>
+<text class="h" x="401.2" y="121">264</text></g>
 <path class="line" d="M260,6 V138"/></svg>

@@ -15,7 +15,7 @@ knows one sort of axis, and how to write and check it:
 
 <figure class="mw-figure">
 --8<-- "i8-axis-kinds.svg"
-<figcaption>The eight kinds that come with mipwright. An axis
+<figcaption>The nine kinds that come with mipwright. An axis
 must be claimed by exactly one kind. If none takes it, the output is refused.</figcaption>
 </figure>
 
@@ -34,6 +34,9 @@ numbers for each level, from the grid. `ps`, the surface pressure, is a field, a
 Some outputs are at the edges between these levels (`alevhalf`), such as the mass flux of convection. The same kind writes
 them, with the same formula and without bounds. The reader says which data is at the edges, and data in the levels is
 never moved there.
+
+A latitude without a longitude is an axis of its own, and the kind `latitude` takes it. The transports of the ocean have one:
+a value for each latitude and basin. The basins are a list of names, like the land use types.
 
 ## Two outputs, side by side
 
@@ -82,4 +85,5 @@ More: [ADR 0003](../adr/0003-finishing-from-the-spec.md),
 [ADR 0010](../adr/0010-generic-levels-from-the-grid.md),
 [ADR 0054](../adr/0054-categories-go-by-name.md),
 [ADR 0056](../adr/0056-levels-with-a-formula.md),
-[ADR 0082](../adr/0082-the-edges-between-the-atmospheres-levels.md).
+[ADR 0082](../adr/0082-the-edges-between-the-atmospheres-levels.md),
+[ADR 0086](../adr/0086-transports-across-latitudes.md).

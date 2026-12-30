@@ -8,6 +8,14 @@ names and quirks stop at the reader. The form, by role:
   regular: dimensions ``lat`` and ``lon`` with 1-D coordinates of the same name;
   unstructured: dimension ``cell`` with coordinates ``lat(cell)`` and ``lon(cell)``, optional
   ``lat_vertices`` and ``lon_vertices`` (``cell``, ``vertex``).
+  A result for each latitude, such as a transport, has ``lat`` alone and neither layout.
+- **paths** (optional), along the sides of cells and across the grid at given latitudes (ADR 0086):
+  ``path_latitude`` and ``path_basin`` are dimensions with coordinates, the latitudes in degrees
+  and the basins' names. Each path is made of pieces (dimension ``path_piece``): ``path_cell``, the
+  number of the cell the flow is taken from; ``path_row``, the number of the latitude;
+  ``path_eastward`` and ``path_northward``, how many metres of the path count for each direction
+  of the flow; and ``path_in`` (``path_piece``, ``path_basin``), whether it belongs to a basin.
+  ``path_closed`` (``path_latitude``, ``path_basin``) says where a path runs from coast to coast.
 - **vertical** (optional): dimension and coordinate ``level`` with ``units``, ``positive``
   (``up`` or ``down``) and ``level_kind`` (one of ``LEVEL_KINDS``); optional ``level_bounds``.
   Values between the layers instead of in them (an ocean's vertical velocity) say so with
@@ -57,7 +65,22 @@ VERTEX = "vertex"
 LEVEL = "level"
 CATEGORY = "category"
 BOUND = "bound"
+PATH = "path_"
+PATH_PIECE = "path_piece"
+PATH_LATITUDE = "path_latitude"
+PATH_BASIN = "path_basin"
+PATH_PARTS = {
+    "path_cell": (PATH_PIECE,),
+    "path_row": (PATH_PIECE,),
+    "path_eastward": (PATH_PIECE,),
+    "path_northward": (PATH_PIECE,),
+    "path_in": (PATH_PIECE, PATH_BASIN),
+    "path_closed": (PATH_LATITUDE, PATH_BASIN),
+}
+"""The variables that paths are made of, with their dimensions (ADR 0086)."""
+PATH_DIMS = frozenset(d for dims in PATH_PARTS.values() for d in dims)
 DIMS = frozenset({TIME, LAT, LON, CELL, VERTEX, LEVEL, CATEGORY, BOUND})
+"""The dimensions a reader can use. Those of paths come from a grid provider only."""
 LAYOUT_DIMS = {"regular": (LAT, LON), "unstructured": (CELL,)}
 """The horizontal dimensions of each layout."""
 HORIZONTAL = frozenset(d for dims in LAYOUT_DIMS.values() for d in dims)
@@ -74,10 +97,10 @@ LEVEL_TERM = "level_term_"
 LEVEL_TERM_BOUNDS = "level_term_bounds_"
 ACCUMULATED = "accumulated"
 
-SUPPORT = (TIME_BOUNDS, LEVEL_BOUNDS, *VERTICES)
-"""Variables that describe a coordinate (bounds, cell corners), not model data. Recipes and
-finishing carry them along for the kinds (ADR 0009). The terms of a level's formula are support
-variables too; their names depend on the formula (``support``)."""
+SUPPORT = (TIME_BOUNDS, LEVEL_BOUNDS, *VERTICES, *PATH_PARTS)
+"""Variables that describe a coordinate or the grid (bounds, cell corners, paths), not model data.
+Recipes and finishing carry them along for the kinds (ADR 0009). The terms of a level's formula are
+support variables too; their names depend on the formula (``support``)."""
 
 Clock = tuple[int, int, int, int, int, int]
 """Year, month, day, hour, minute, second."""
@@ -134,10 +157,11 @@ GREGORIAN_START = (1582, 10, 15)
 
 
 def layout(ds: xr.Dataset) -> str | None:
-    """``regular``, ``unstructured``, or None when the dataset has no horizontal dimension."""
+    """``regular``, ``unstructured``, or None when the dataset has no horizontal plane: no
+    horizontal dimension, or latitudes alone."""
     if CELL in ds.dims:
         return "unstructured"
-    if LAT in ds.dims or LON in ds.dims:
+    if LON in ds.dims:
         return "regular"
     return None
 
@@ -233,10 +257,10 @@ def problems(ds: xr.Dataset) -> list[str]:
     """Everything about ``ds`` that isn't canonical, in a stable order. Empty when it is."""
     found: list[str] = []
     for dim in sorted(str(d) for d in ds.dims):
-        if dim not in DIMS:
+        if dim not in DIMS | PATH_DIMS:
             found.append(f"dimension {dim!r} is not canonical (known: {', '.join(sorted(DIMS))})")
     found += _time(ds) + _horizontal(ds) + _degrees(ds) + _vertical(ds) + _categories(ds)
-    found += _variables(ds)
+    found += _paths(ds) + _variables(ds)
     return found
 
 
@@ -278,6 +302,8 @@ def _horizontal(ds: xr.Dataset) -> list[str]:
             elif name not in ds.coords or ds[name].dims != (name,):
                 found.append(f"dimension {name!r} needs a 1-D coordinate {name}({name})")
         return found
+    if LAT in ds.dims and (LAT not in ds.coords or ds[LAT].dims != (LAT,)):
+        return [f"dimension {LAT!r} needs a 1-D coordinate {LAT}({LAT})"]
     return []
 
 
@@ -351,6 +377,26 @@ def _categories(ds: xr.Dataset) -> list[str]:
     if twice := sorted({n for n in names if names.count(n) > 1}):
         return [f"{CATEGORY} has {', '.join(map(repr, twice))} more than once"]
     return []
+
+
+def _paths(ds: xr.Dataset) -> list[str]:
+    if not any(n in ds.variables for n in PATH_PARTS):
+        return []
+    found = [f"paths without {n}" for n in PATH_PARTS if n not in ds.variables]
+    found += [
+        f"{n} has dimensions {ds[n].dims}, expected ({', '.join(dims)})"
+        for n, dims in PATH_PARTS.items()
+        if n in ds.variables and ds[n].dims != dims
+    ]
+    found += [
+        f"dimension {d!r} has no coordinate"
+        for d in (PATH_LATITUDE, PATH_BASIN)
+        if d in ds.dims and d not in ds.coords
+    ]
+    for name in ("path_eastward", "path_northward"):
+        if name in ds.variables and ds[name].attrs.get("units") != "m":
+            found.append(f"{name} needs units m, has {ds[name].attrs.get('units')!r}")
+    return found
 
 
 def _variables(ds: xr.Dataset) -> list[str]:

@@ -43,7 +43,7 @@ when there is one:
 [recipe] 'NPPn + NNPd': 1 problem
   - no input 'NNPd'; did you mean 'NPPd'?
 [recipe] 'max(`2t`)': 1 problem
-  - no operation 'max'; operations: above_surface, at_depth, deaccumulate, deepest_layer, depth_integral, depth_mean, global_mean, layer_mean, relative_humidity, scale, specific_humidity, surface_layer, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed
+  - no operation 'max'; operations: above_surface, across_latitudes, at_depth, deaccumulate, deepest_layer, depth_integral, depth_mean, global_mean, layer_mean, relative_humidity, scale, specific_humidity, surface_layer, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed
 [recipe] 'NPPn ** 2': 1 problem
   - not allowed in a recipe: 'NPPn ** 2'
 ```
@@ -123,6 +123,11 @@ extrapolated values. `above_surface(ta, sp)` compares each level with the surfac
 by cell and step by step. On snapshots that is exact. On a monthly mean, with the monthly mean
 surface pressure, it is approximate: where the ground was above the level for part of the month,
 the mean already contains extrapolated values ([ADR 0025](../adr/0025-below-the-ground.md)).
+
+**`across_latitudes(eastward, northward)`** is what a flow carries northward across each latitude, in the
+Atlantic with the Arctic, in the Indian and Pacific Ocean, and in all oceans. `hfbasin` and `sltbasin`, the
+transports of heat and salt, are made with it. The grid provider has to know the way along the cells
+([how it works](../reference/recipes.md#across_latitudeseastward-northward)).
 
 **`global_mean(x, area)`** is the mean over all cells, each counted by its area: one value per time
 step. Its main use is to take that mean out. CMIP7 wants `zos`, the sea surface height, with a global

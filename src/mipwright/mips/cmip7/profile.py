@@ -28,6 +28,9 @@ ONE_CELL = {
     "ata": "g017",
 }
 """The grids with one cell, by region: the official checker asks for these (ADR 0050)."""
+BASIN_BY_LATITUDE = "g262"
+"""The grid of what is given for each basin and latitude (``hyb``): the official checker asks for
+its type (ADR 0086)."""
 
 
 def _parts(branded: str) -> dict[str, str]:
@@ -110,11 +113,18 @@ class Cmip7:
         """The registered grids, or those with that many cells."""
         return vocab.grids(cells)
 
-    def output_label(self, spec: VariableSpec, label: str) -> str:
-        """The grid label of an output made on the grid ``label``: the same, unless the
-        output is one number for its region (``hm``), which has a label of its own (ADR 0050)."""
-        parts = _parts(spec.name)
-        return ONE_CELL.get(parts["region"], label) if parts["horizontal"] == "hm" else label
+    def output_label(self, output: str, label: str) -> str:
+        """The grid label of an output made on the grid ``label``: the same, unless the output has
+        other cells. One number for its region (``hm``) has a label of its own (ADR 0050), and so
+        has a value for each basin and latitude (``hyb``, ADR 0086).
+
+        >>> PROFILE.output_label("ocean.hfbasin.tavg-u-hyb-sea.mon.glb", "g238")
+        'g262'
+        """
+        parts = _parts(output)
+        if parts.get("horizontal") == "hyb":
+            return BASIN_BY_LATITUDE
+        return ONE_CELL.get(parts["region"], label) if parts.get("horizontal") == "hm" else label
 
     def global_attributes(
         self,

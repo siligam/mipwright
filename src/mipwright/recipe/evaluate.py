@@ -282,6 +282,8 @@ def _value(
                 values.append(found)
             if op.layer_bounds:
                 values.append(_layer_bounds(data, _text(node, recipe)))
+            if op.follows_paths:
+                values.append(_paths(data, _text(node, recipe)))
             return op.function(*values, **_keywords(node))
     raise MipwrightError("recipe", f"not allowed in a recipe: {_text(node, recipe)!r}")
 
@@ -301,6 +303,17 @@ def _layer_bounds(data: xr.Dataset, text: str) -> xr.DataArray:
             "is unknown",
         )
     return data[canonical.LEVEL_BOUNDS]
+
+
+def _paths(data: xr.Dataset, text: str) -> xr.Dataset:
+    """The paths of the grid that ``data`` is on, for an operation that follows them."""
+    if any(n not in data for n in canonical.PATH_PARTS):
+        raise MipwrightError(
+            "recipe",
+            f"{text}: the data comes without paths across the latitudes; a grid provider makes "
+            "them (Geometry.paths)",
+        )
+    return data[list(canonical.PATH_PARTS)].reset_coords(drop=True)
 
 
 def _divide(a: xr.DataArray | float, b: xr.DataArray | float) -> xr.DataArray | float:

@@ -317,6 +317,34 @@ has the grid label `g010`, CMIP7's label for a single cell around the globe, and
 ([ADR 0050](../adr/0050-the-label-of-one-number.md)). If the model has written that number itself, the recipe is just its
 name, as in `ocean.volo.tavg-u-hm-sea.mon.glb: volo`.
 
+### `across_latitudes(eastward, northward)`
+
+How much a flow carries northward across each latitude, in each ocean basin: the transport of heat or salt.
+
+| Part | Meaning |
+|---|---|
+| `eastward`, `northward` | the two parts of the flow at the same cells and times, summed over the depth (`depth_integral`). They are in geographic directions, not those of a rotated grid |
+| gives | one value for each time step, basin and latitude |
+| units of the result | those of the flow, times `m` |
+| refuses | a grid whose provider makes no [paths](canonical-form.md#paths); a flow with levels or without cells; two parts that differ in units or shape |
+
+The sum is along the sides of the model's own cells, so that the water that crosses adds up. A basin has a value only where
+its path runs from coast to coast: in the Southern Ocean the basins are open to each other, and the value is missing. A cell
+on the path without a value makes it missing too.
+
+```yaml
+ocean.hfbasin.tavg-u-hyb-sea.mon.glb: scale(across_latitudes(depth_integral(utemp, triangle_thickness), depth_integral(vtemp, triangle_thickness)), factor=4.2e6, units="J m-3 degC-1")
+```
+
+The temperature is in degrees Celsius, as CMIP says for `hfbasin`. `J m-3 degC-1` is the heat capacity of a volume of
+seawater, and with `K-1` the units would not become `W`.
+
+mipwright can't see a rotated grid. If the parts of the flow are in its directions, the result looks like a transport and is
+wrong. Check it once: across every latitude, the water itself has to add up to nearly 0.
+
+The file has the grid label `g262`, "basin by latitude", and not the one of the model's grid. Explained in
+[ADR 0086](../adr/0086-transports-across-latitudes.md).
+
 ### `wind_speed(u, v)`
 
 The speed of the wind from its two components.

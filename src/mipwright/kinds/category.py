@@ -1,4 +1,4 @@
-"""Kind ``category``: a list of names instead of numbers (``landuse``, ``vegtype``, ``soilpools``).
+"""Kind ``category``: a list of names instead of numbers (``landuse``, ``soilpools``, ``basin``).
 
 The names come with the data, in the canonical coordinate ``category``. Where the table lists the
 names it wants, they are matched by name and written in the table's order, and both a missing one
@@ -28,7 +28,8 @@ SECTOR = "sector"
 
 
 class Category:
-    """The ``category`` kind: every table axis of text, except single values and places."""
+    """The ``category`` kind: every table axis of text, except single values and lines across a
+    strait. Basins are taken (ADR 0086)."""
 
     name = "category"
     canonical_dims = (canonical.CATEGORY,)
@@ -37,7 +38,7 @@ class Category:
         return (
             entry.get("type") == "character"
             and not entry.get("value")
-            and entry.get("standard_name") != "region"
+            and (name == "basin" or entry.get("standard_name") != "region")
         )
 
     def finish(self, ds: xr.Dataset, spec: VariableSpec, axis: AxisSpec) -> xr.Dataset:

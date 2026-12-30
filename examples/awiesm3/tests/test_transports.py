@@ -1,0 +1,206 @@
+"""Transports of the ocean across latitudes: the paths through FESOM's triangles, with flows whose
+transport is known, and a run from the model's files to checked output."""
+
+from dataclasses import replace
+
+import awiesm3
+import numpy as np
+import pytest
+import xarray as xr
+from awiesm3.fesom_mesh import BASIN_NUMBERS, on_sphere
+from awiesm3.fesom_paths import LATITUDES, OCEANS, RADIUS, corners, paths
+from awiesm3.fesom_triangles import FESOM_TRIANGLES
+from test_run import runfile
+from xios_files import CORE3, triangle_diag, triangle_mesh, write_fesom
+
+from mipwright.errors import MipwrightError
+from mipwright.recipe.operations import across_latitudes
+from mipwright.run import run
+from mipwright.runfile import RunFile
+
+HEAT = "ocean.hfbasin.tavg-u-hyb-sea.mon.glb"
+SALT = "ocean.sltbasin.tavg-u-hyb-sea.mon.glb"
+ATLANTIC, PACIFIC = BASIN_NUMBERS["atlantic_ocean"], BASIN_NUMBERS["pacific_ocean"]
+
+
+def crossing(flow, across):
+    """What a flow (triangle, 2) carries across: by basin and latitude."""
+    east, north = (xr.DataArray(flow[:, k], dims="cell") for k in (0, 1))
+    return across_latitudes(east, north, across).values
+
+
+def around(lat, lon, nodes, psi):
+    """The flow along the lines of equal ``psi`` (given at the nodes): it has no divergence, and
+    between two points it carries the difference of ``psi``."""
+    p = corners(lat, lon, nodes)
+    (ax, ay), (bx, by) = (np.moveaxis(p[:, k] - p[:, 0], -1, 0) for k in (1, 2))
+    a, b = (psi[nodes[:, k]] - psi[nodes[:, 0]] for k in (1, 2))
+    size = ax * by - ay * bx
+    dx, dy = (a * by - b * ay) / size, (b * ax - a * bx) / size
+    return np.stack([-dy, dx], axis=-1)
+
+
+def globe():
+    return triangle_mesh(20)
+
+
+def fine():
+    """One degree wide, from 80 S to 80 N."""
+    return triangle_mesh(2 * 360 * 160, 360)
+
+
+def strip():
+    """A sea of 60 degrees of longitude, with coasts in the west and the east."""
+    lat, lon, nodes = triangle_mesh(2 * 72 * 40, 72)
+    return lat, lon, nodes[(np.abs(lon[nodes]) <= 30).all(axis=1)]
+
+
+def test_a_flow_without_divergence_adds_up_to_0():
+    lat, lon, nodes = globe()
+    psi = np.random.default_rng(1).normal(size=lat.size)
+    flow = around(lat, lon, nodes, psi)
+    across = paths(lat, lon, nodes, np.full(lat.size, ATLANTIC))
+    got = crossing(flow, across)[2]
+    inside = np.abs(LATITUDES) < 80
+    np.testing.assert_allclose(got[inside], 0, atol=1e-9)
+    assert np.isnan(got[~inside]).all()  # no node is farther north
+    turned = np.stack([flow[:, 1], -flow[:, 0]], axis=-1)  # as if on a grid turned by 90 degrees
+    assert np.abs(crossing(turned, across)[2][inside]).min() > 1e-3
+
+
+def test_between_two_coasts_it_is_the_difference_between_them():
+    """``psi`` is 1 on the western coast and 4 on the eastern one."""
+    lat, lon, nodes = strip()
+    used = np.unique(nodes)
+    ring = np.round(lat, 6)
+    psi = np.random.default_rng(1).normal(size=lat.size)
+    for one in np.unique(ring[used]):
+        row = used[ring[used] == one]
+        psi[row[lon[row].argmin()]], psi[row[lon[row].argmax()]] = 1.0, 4.0
+    across = paths(lat, lon, nodes, np.full(lat.size, PACIFIC))
+    got = crossing(around(lat, lon, nodes, psi), across)
+    inside = np.abs(LATITUDES) < 80
+    np.testing.assert_allclose(got[1:, inside], 3.0)
+    assert np.isnan(got[0]).all()  # no Atlantic
+
+
+def test_a_flow_to_the_north_crosses_the_whole_circle():
+    lat, lon, nodes = fine()
+    across = paths(lat, lon, nodes, np.full(lat.size, ATLANTIC))
+    got = crossing(np.tile([0.0, 2.0], (len(nodes), 1)), across)[2]
+    inside = np.abs(LATITUDES) < 80
+    want = 2 * 2 * np.pi * RADIUS * np.cos(np.deg2rad(LATITUDES))
+    np.testing.assert_allclose(got[inside], want[inside], rtol=0.01)
+    east = crossing(np.tile([2.0, 0.0], (len(nodes), 1)), across)[2]
+    assert np.abs(east[inside]).max() < 1e-6 * want.max()
+
+
+def test_two_basins_that_touch_have_no_value_there():
+    """The Atlantic is west of 0 E, the Pacific east of it, with land between them in the north."""
+    lat, lon, nodes = strip()
+    ocean = np.where(lon < 0, ATLANTIC, PACIFIC)
+    both = (ocean[nodes] == ATLANTIC).any(axis=1) & (ocean[nodes] == PACIFIC).any(axis=1)
+    nodes = nodes[~(both & (lat[nodes] > 0).any(axis=1))]
+    got = paths(lat, lon, nodes, ocean)
+    closed = got["path_closed"].values.T
+    inside = np.abs(LATITUDES) < 80
+    touching = inside & (LATITUDES < -4)  # rows are 4 degrees apart
+    assert not closed[:2, touching].any()
+    assert closed[:, inside & (LATITUDES > 0)].all()
+    assert closed[2, inside].all()
+    flow = np.tile([0.0, 1.0], (len(nodes), 1))
+    west, east, everywhere = crossing(flow, got)
+    north = inside & (LATITUDES > 0)
+    np.testing.assert_allclose(west[north] + east[north], everywhere[north])
+
+
+def test_the_pieces_are_the_ways_from_the_middle_to_the_cut_sides():
+    """One triangle around 0 N 0 E, by hand: the node in the north has two sides that are cut."""
+    lat, lon = np.array([1.0, -1.0, -1.0]), np.array([0.0, 1.0, -1.0])
+    got = paths(lat, lon, np.array([[0, 1, 2]]), np.full(3, ATLANTIC), np.array([0.0]))
+    assert got["path_cell"].values.tolist() == [0, 0]
+    degree = RADIUS * np.pi / 180
+    # to the middles of the sides, half a degree to the east and to the west
+    np.testing.assert_allclose(got["path_northward"].values, 0.5 * degree, rtol=1e-3)
+    np.testing.assert_allclose(np.abs(got["path_eastward"].values), degree / 3, rtol=1e-3)
+    assert got["path_eastward"].values.sum() == pytest.approx(0, abs=1e-3 * degree)
+
+
+def test_every_basin_of_the_table_and_no_other():
+    assert {n for names in OCEANS.values() for n in names} == set(BASIN_NUMBERS)
+    np.testing.assert_allclose(np.linalg.norm(on_sphere(LATITUDES, LATITUDES), axis=-1), 1)
+
+
+UPPER, LOWER = np.abs(CORE3)[:-1], np.abs(CORE3)[1:]
+FIRST = np.where(np.arange(20) == 7, 3, 1)  # one triangle under an ice shelf
+LAST = np.where(np.arange(20) == 4, 5, 47)  # and one in shallow water
+WATER = (np.arange(1, 48) >= FIRST[:, None]) & (np.arange(1, 48) <= LAST[:, None])
+DEPTH = (WATER * (LOWER - UPPER)).sum(axis=1)
+
+
+def outdata(base, ocean="atlantic_ocean"):
+    triangle_diag(base / "mesh", interfaces=CORE3, layers=(FIRST, LAST))
+    attrs = {"flag_values": np.array([1], "int32"), "flag_meanings": ocean}
+    basin = xr.Dataset({"basin": ("ncells", np.ones(12, "int32"), attrs)})
+    basin.to_netcdf(base / "mesh" / "basin_mask.nc")
+    month = np.arange(1.0, 13.0)[:, None, None]
+    for name, units, value in (
+        ("utemp", "m s-1 degC", 0.3),
+        ("vtemp", "m s-1 degC", 0.2),
+        ("usalt", "m s-1 psu", 1.0),
+        ("vsalt", "m s-1 psu", 3.0),
+    ):
+        field = np.where(WATER, value, np.nan)[None] * month
+        write_fesom(base / "outdata", name, units, interfaces=CORE3, value=field)
+
+
+def outcomes(tmp_path):
+    grids = {"core3_triangles": str(tmp_path / "mesh")}
+    given = {"directory": "outdata", "years": [1850, 1850], "grids": grids}
+    loaded = RunFile.load(runfile(tmp_path, input=given, select=[HEAT, SALT]))
+    return {o.branded: o for o in run(loaded)}
+
+
+def test_from_the_files_to_checked_output(tmp_path):
+    outdata(tmp_path)
+    found = outcomes(tmp_path)
+    assert {b: (o.error, o.warnings) for b, o in found.items()} == {
+        HEAT: (None, ()),
+        SALT: (None, ()),
+    }
+    lat, lon, nodes = triangle_mesh()
+    across = paths(lat, lon, nodes, np.full(12, ATLANTIC))
+    month = np.arange(1.0, 13.0)[:, None, None]
+    for branded, name, units, flow, factor in (
+        (HEAT, "hfbasin", "W", (0.3, 0.2), 4.2e6),
+        (SALT, "sltbasin", "kg s-1", (1.0, 3.0), 1.030),  # 1030 kg m-3, and 1E-03 of it is salt
+    ):
+        want = crossing(DEPTH[:, None] * flow, across) * factor * month
+        with xr.open_dataset(found[branded].path) as ds:
+            assert ds.attrs["grid_label"] == "g262"
+            assert ds[name].dims == ("time", "basin", "lat")
+            assert ds[name].attrs["units"] == units
+            assert "equal density" in ds[name].attrs["comment"]
+            assert [n.decode() for n in ds["sector"].values] == list(OCEANS)
+            np.testing.assert_allclose(ds["lat"].values, LATITUDES)
+            np.testing.assert_allclose(ds["lat_bnds"].values[[0, -1]], [[-90, -89], [89, 90]])
+            np.testing.assert_allclose(ds[name].values, want, rtol=1e-5)
+            assert np.isfinite(ds[name].values[:, 0]).sum() == 12 * 160
+
+
+def test_without_a_mask_of_the_basins_it_says_so(tmp_path):
+    outdata(tmp_path)
+    (tmp_path / "mesh" / "basin_mask.nc").unlink()
+    for outcome in outcomes(tmp_path).values():
+        assert outcome.error is not None
+        assert "no basin_mask.nc in" in str(outcome.error)
+
+
+def test_the_layers_of_a_mesh_without_them_are_refused(tmp_path):
+    path = triangle_diag(tmp_path / "mesh") / "fesom.mesh.diag.nc"
+    with xr.open_dataset(path) as ds:
+        changed = ds.load().drop_vars("nlevels")
+    changed.to_netcdf(path)
+    grid = awiesm3.model().grids["core3_triangles"]
+    with pytest.raises(MipwrightError, match="no nlevels"):
+        FESOM_TRIANGLES.geometry(replace(grid, path=str(path.parent)), None)

@@ -1,6 +1,6 @@
 # 86. Transports across latitudes, for each ocean basin
 
-Status: proposed, 2026-12-30.
+Status: accepted, 2026-12-30.
 
 Context: CMIP7 asks how much heat and salt the ocean carries northward across each latitude (`hfbasin`, `sltbasin` and their parts), for
 three basins: Atlantic with Arctic, Indian with Pacific, and all oceans. The dimensions are `latitude basin time`. mipwright can't
@@ -19,7 +19,8 @@ Decision:
   them, because only it knows the shape of the cells. They are in geographic directions, always. So is the flow: the model
   description says so.
 - **One operation, `across_latitudes(eastward, northward)`**, multiplies the flow by the pieces and sums them for each latitude and basin.
-  It takes a flow that is already summed over the depth, or one that still has its layers. So the heat transport is
+  It takes a flow that is already summed over the depth. In one that still has its layers, a cell below the sea floor would look like a
+  missing value on the path. So the heat transport is
   `across_latitudes(depth_integral(utemp, thickness), depth_integral(vtemp, thickness))` times the heat capacity of a volume of seawater,
   a factor in the recipe. The operation knows nothing about triangles.
 - **The temperature is in degrees Celsius**, as CMIP says for `hfbasin`. Water flows through the Bering Strait, so the net flow in a single basin
@@ -36,7 +37,7 @@ Decision:
 New in the core, each usable without the others:
 
 - A kind for a latitude without a longitude. The zonal means of the atmosphere need the same axis; how they are made is not decided here.
-- A kind for the basins, with their names in `sector`, as for the land use types.
+- The basins, with their names in `sector`: the kind for the land use types takes them too. Lines across a strait stay refused.
 
 How it is tested, with made-up data: a flow whose transport can be worked out by hand; a flow without divergence, which has to add up to 0
 across every latitude; a path turned by an angle, which has to change the result; and a basin with an open end, which has to be missing.

@@ -13,6 +13,8 @@ CLAIMS = {
     "time": lambda name, entry: entry["axis"] == "T",
     "scalar": lambda name, entry: entry["value"] != "",
     "pressure": lambda name, entry: entry["standard_name"] == "air_pressure" and not entry["value"],
+    "latitude": lambda name, entry: entry["axis"] == "Y",
+    "category": lambda name, entry: name == "basin",
 }
 
 CHECKSUMS = {
@@ -100,9 +102,17 @@ def test_an_axis_claimed_twice_names_both_kinds():
         compile_variable("atmos.rsut.tavg-u-hxy-u.mon.glb", horizontal="regular_xy", kinds=greedy)
 
 
-def test_lone_latitude_is_refused_for_now():
-    with pytest.raises(MipwrightError, match="'latitude' without its pair"):
-        spec("atmos.ta.tavg-p39-hy-air.mon.glb")
+def test_a_latitude_without_a_longitude_is_an_axis_of_its_own():
+    zonal = spec("atmos.ta.tavg-p39-hy-air.mon.glb")
+    assert [a.kind for a in zonal.axes] == ["latitude", "pressure", "time"]
+    transport = spec("ocean.hfbasin.tavg-u-hyb-sea.mon.glb")
+    assert [a.kind for a in transport.axes] == ["latitude", "category", "time"]
+    assert transport.axis("latitude").bounds
+    assert transport.axis("category").values == (
+        "atlantic_arctic_ocean",
+        "indian_pacific_ocean",
+        "global_ocean",
+    )
 
 
 def test_unknown_variable_suggests_close_names():

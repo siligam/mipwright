@@ -23,6 +23,7 @@ part of an earlier one (`time_mean`: 8, then 17), so where two differ, the later
 | Notes: what the model description adds to CMIP's description in the file's `comment` (ADR 0077) | `src/mipwright/model/`, `src/mipwright/finish.py` | `tests/test_model.py`, `examples/awiesm3/tests/test_sea_ice.py` |
 | Regions: the cut to a latitude band (ADR 0021) | `src/mipwright/region.py` | `tests/test_region.py` |
 | Axis kinds (claims, finishing and checks per kind; built-ins registered in pyproject) | `src/mipwright/kinds/` | `tests/test_kinds.py`, `tests/test_formula_levels.py` |
+| Transports across latitudes: a grid's paths and the operation that follows them (ADR 0086) | `src/mipwright/canonical.py`, `src/mipwright/recipe/operations.py`, `examples/awiesm3/src/awiesm3/fesom_paths.py` | `tests/test_across_latitudes.py`, `examples/awiesm3/tests/test_transports.py` |
 | Plugins (entry point groups) | `src/mipwright/plugins.py` | `tests/test_plugins.py` |
 | Conformance kit: what every model plugin must do (guide: `docs/plugin/`) | `src/mipwright/conformance.py` | `tests/test_conformance.py`, `examples/*/tests/test_conformance.py` |
 | The MIP profile: all that one MIP era decides, such as names, attributes and paths (ADR 0061) | `src/mipwright/mip.py`, `src/mipwright/mips/cmip7/profile.py` | `tests/test_layers.py`, `tests/test_mip_profile.py` |

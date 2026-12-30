@@ -437,6 +437,8 @@ FESOM_UNITS = {
     "fw": "m s-1",
     "runoff": "m s-1",
     "tx_sur": "N m-2",
+    "utemp": "m s-1 degC",
+    "vtemp": "m s-1 degC",
     "ty_sur": "N m-2",
     # Sea ice (headers read on Levante, 2026-12-29)
     "a_ice": "1",
@@ -679,13 +681,18 @@ def triangle_mesh(count=20, per_ring=3):
     return lat, lon, faces[:count]
 
 
-def triangle_diag(directory, count=20, per_ring=3, shift=0.0):
+def triangle_diag(directory, count=20, per_ring=3, shift=0.0, interfaces=INTERFACES, layers=None):
     """A mesh directory with what ``fesom.mesh.diag.nc`` says about the triangles of
-    ``triangle_mesh`` (moved north by ``shift`` degrees)."""
+    ``triangle_mesh`` (moved north by ``shift`` degrees). ``layers``: the first and the last layer
+    with water of each triangle, from 1; all of them by default."""
     lat, lon, faces = triangle_mesh(count, per_ring)
     directory.mkdir(exist_ok=True)
+    first, last = layers or (np.ones(count, int), np.full(count, len(interfaces) - 1))
     ds = xr.Dataset(
         {
+            "nz": ("nz", np.asarray(interfaces, "float64"), {"units": "meters"}),
+            "ulevels": ("elem", np.asarray(first, "int32")),
+            "nlevels": ("elem", np.asarray(last, "int32") + 1),
             "face_nodes": (("n3", "elem"), faces.T.astype("int32") + 1, {"start_index": 1}),
             "lat": ("nod2", lat + shift, {"units": "degrees_north"}),
             "lon": ("nod2", lon, {"units": "degrees_east"}),

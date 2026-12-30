@@ -37,6 +37,7 @@ def run(text, data, name="out", frequency=None):
 def test_the_builtins_are_registered():
     assert sorted(OPS) == [
         "above_surface",
+        "across_latitudes",
         "at_depth",
         "deaccumulate",
         "deepest_layer",
