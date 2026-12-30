@@ -46,7 +46,7 @@ grids:
     label: g236
     nominal_resolution: 100 km
     levels: {olevel: depth_coord}
-    fields: [cell_area, level_area, level_thickness, cell_thickness, sea_floor_depth]
+    fields: [cell_area, level_area, edge_area, level_thickness, cell_thickness, sea_floor_depth]
     description: FESOM2 CORE3 unstructured mesh (220509 nodes, 47 z-levels)
 ```
 

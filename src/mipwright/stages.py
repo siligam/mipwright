@@ -701,7 +701,8 @@ def check_cells(need: Needs, data: xr.Dataset) -> None:
 def _with_fields(data: xr.Dataset, geometry: Geometry, need: Needs) -> xr.Dataset:
     """``data`` with the grid's fields, cell by cell and level by level. xarray would line them up
     by exact coordinate value and leave a level out where the file's (float32) and the grid's
-    differ in the last digit; here the sizes must be the same and the coordinates agree."""
+    differ in the last digit; here the sizes must be the same and the coordinates agree. A field at
+    the edges of the layers goes with data at the edges only (ADR 0088)."""
     problems = []
     fields = {}
     for name in need.fields:
@@ -709,6 +710,12 @@ def _with_fields(data: xr.Dataset, geometry: Geometry, need: Needs) -> xr.Datase
         if canonical.TIME in given.dims:  # a recipe may have it beside a mean over time (ADR 0083)
             problems.append(f"{name}: has a time axis; a field of the grid has none")
             continue
+        if canonical.LEVEL_EDGE in given.dims:
+            if not canonical.on_edges(data):
+                where = "in the layers" if canonical.LEVEL in data.dims else "without levels"
+                problems.append(f"{name}: is at the edges of the layers, and the data is {where}")
+                continue
+            given = given.rename({canonical.LEVEL_EDGE: canonical.LEVEL})
         for dim in map(str, given.dims):
             if dim not in data.dims:
                 continue

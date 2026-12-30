@@ -1219,6 +1219,45 @@ def test_vertical_velocity_from_the_edges_of_the_layers(tmp_path, frequency, ste
         assert ds["lev_bnds"].values.tolist() == [[0, 5], [5, 10], [10, 20], [20, 30]]
 
 
+def test_the_mass_that_moves_upward_goes_through_the_water_only(tmp_path):
+    """The flow and the area are multiplied at the edges. At the sea floor the mesh has no area
+    left, so nothing flows through it. Node 1 is under an ice shelf."""
+    mesh = mesh_diag(tmp_path / "core3")
+    area = nod_area(len(INTERFACES), 6)
+    wet = area[:-1] > 0  # the layers with water, and there the edges on either side of them
+    there = np.vstack([wet, np.zeros(6, bool)]) | np.vstack([np.zeros(6, bool), wet])
+    flow = {"w_sea": 2e-6, "bolus_w": -5e-7}
+    for name, value in flow.items():
+        field = np.where(there, value, np.nan).T[None] * np.arange(1.0, 13.0)[:, None, None]
+        write_fesom(tmp_path / "outdata", name, FESOM_UNITS[name], value=field)
+    wmo = "ocean.wmo.tavg-ol-hxy-sea.mon.glb"
+    one_year = {"directory": "outdata", "years": [1850, 1850], "grids": {"core3": str(mesh)}}
+    (outcome,) = run(RunFile.load(runfile(tmp_path, input=one_year, select=[wmo])))
+    assert outcome.error is None
+    want = 1030 * 1.5e-6 * (area[:-1] + area[1:]) / 2
+    want[~wet] = np.nan
+    with xr.open_dataset(outcome.path) as ds:
+        assert ds["wmo"].attrs["units"] == "kg s-1"
+        got = ds["wmo"].transpose("time", "lev", "i").values
+        np.testing.assert_allclose(got[0], want, rtol=1e-6)
+        np.testing.assert_allclose(got[11], 12 * want, rtol=1e-6)
+    assert np.isnan(want[0]).tolist() == [False, True, False, False, False, False]
+
+
+def test_a_field_at_the_edges_does_not_go_with_data_in_the_layers(tmp_path):
+    mesh = mesh_diag(tmp_path / "core3")
+    write_fesom(tmp_path / "outdata", "hnode", "m")
+    write_fesom(tmp_path / "outdata", "sst", "degC")
+    volume, surface = "ocean.volcello.tavg-ol-hxy-sea.mon.glb", "ocean.tos.tavg-u-hxy-sea.day.glb"
+    recipes = tmp_path / "edges.yaml"
+    recipes.write_text(f"{volume}: edge_area * hnode\n{surface}: sst * edge_area\n")
+    one_year = {"directory": "outdata", "years": [1850, 1850], "grids": {"core3": str(mesh)}}
+    path = runfile(tmp_path, input=one_year, select=[volume, surface], recipes=str(recipes))
+    for branded, where in ((volume, "in the layers"), (surface, "without levels")):
+        (error,) = [str(o.error) for o in run(RunFile.load(path)) if o.branded == branded]
+        assert f"edge_area: is at the edges of the layers, and the data is {where}" in error
+
+
 def with_grids(tmp_path, grids, select=(SICONC,)):
     given = {"directory": "outdata", "years": [1850, 1851], "grids": grids}
     return RunFile.load(runfile(tmp_path, select=list(select), input=given))

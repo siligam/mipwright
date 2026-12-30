@@ -17,7 +17,9 @@ REcoM notes first pointed at core3_nocav, with 211726 nodes. The run used core3,
 Fields (for fixed fields like areacello, volcello and thkcello): ``cell_area`` is ``mesh.nc``'s
 ``cell_area`` (m2). ``level_area`` is the diag's ``nod_area`` for each layer (the area at its top
 interface, which shrinks near the sea floor), missing where the layer is dry (below the sea
-floor, or above it under an ice shelf, where ``nod_area`` is 0). ``level_thickness`` is the
+floor, or above it under an ice shelf, where ``nod_area`` is 0). ``edge_area`` is ``nod_area`` at
+all the interfaces, the area that FESOM divides the flow through them by to get the vertical
+velocity (``oce_ale.F90``); it is 0 at the sea floor and below. ``level_thickness`` is the
 distance between a layer's interfaces. ``cell_thickness`` is that distance in each cell, missing
 where ``level_area`` is: full layers, as FESOM has without partial cells. AWI's published
 areacello, volcello and thkcello are ``cell_area``, ``level_area x level_thickness`` and
@@ -121,6 +123,7 @@ def fields(diag: xr.Dataset, mesh: xr.Dataset, level: xr.Dataset, where: str) ->
                 np.where(wet, nod_area[:-1], np.nan),
                 area,
             ),
+            "edge_area": ((canonical.LEVEL_EDGE, canonical.CELL), nod_area, area),
             "level_thickness": (canonical.LEVEL, thickness, {"units": "m"}),
             "cell_thickness": (
                 (canonical.LEVEL, canonical.CELL),
@@ -130,7 +133,10 @@ def fields(diag: xr.Dataset, mesh: xr.Dataset, level: xr.Dataset, where: str) ->
             "sea_floor_depth": (canonical.CELL, floor, {"units": "m"}),
             "ice_shelf_share": (canonical.CELL, np.where(some & ~wet[0], 100.0, 0.0), percent),
             "sea_area_share": (canonical.CELL, np.where(some, 100.0, 0.0), percent),
-        }
+        },
+        coords={
+            canonical.LEVEL_EDGE: np.append(interfaces[:, 0], interfaces[-1, 1]),
+        },
     )
 
 

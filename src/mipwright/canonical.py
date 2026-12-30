@@ -93,6 +93,9 @@ LEVEL_KINDS = ("pressure", "depth", "height", "model")
 LEVEL_AT = "level_at"
 EDGES = "edges"
 """``level_at: edges`` on the level coordinate: the values are at the edges of the layers."""
+LEVEL_EDGE = "level_edge"
+"""The dimension of a grid's field at the edges of the layers, whose geometry has a ``level`` for
+the layers. Beside data at the edges it becomes the data's ``level`` (ADR 0088)."""
 LEVEL_TERM = "level_term_"
 LEVEL_TERM_BOUNDS = "level_term_bounds_"
 ACCUMULATED = "accumulated"

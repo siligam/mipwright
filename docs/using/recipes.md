@@ -96,7 +96,9 @@ when the model writes only full-depth fields.
 vertical velocity. CMIP7 wants them in the layers, like the temperature, and the mean of a layer's two
 edges gives that: `layer_mean(w)`. For the vertical velocity this is exact, because it is linear from
 one edge to the next. For other variables it can be an approximation
-([ADR 0062](../adr/0062-the-edges-of-the-layers.md)).
+([ADR 0062](../adr/0062-the-edges-of-the-layers.md)). What has to be multiplied at the edges goes inside it: the mass that
+moves upward, `wmo`, is `layer_mean((w + bolus_w) * edge_area)` times the density, because the area shrinks near the sea floor
+([ADR 0088](../adr/0088-a-grid-field-between-the-layers.md)).
 
 **`at_depth(x, depth=100)`** is for outputs at one depth, in metres. If the model has a level there, it takes that. Otherwise the
 value is on a straight line between the level above and the one below. Where one of these is missing, because the sea is
