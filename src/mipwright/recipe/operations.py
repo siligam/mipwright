@@ -32,6 +32,9 @@
   Units unchanged.
 - ``global_mean(x, area)``: the mean over all cells, weighted by their area: one value per step
   (and level). ``x - global_mean(x, area)`` takes it out (ADR 0038). Units unchanged.
+- ``across_latitudes(eastward, northward)``: how much a flow carries northward across each latitude
+  of the grid's paths, in each ocean basin (ADR 0086). It takes a flow summed over the depth, in
+  geographic directions. The cells go, latitudes and basins come. Units gain ``m``.
 - ``wind_speed``, ``relative_humidity``, ``specific_humidity``: see ``recipe.air`` (ADR 0026).
 
 >>> import xarray as xr
@@ -552,6 +555,83 @@ def _global_mean_units(x: Unit, area: Unit) -> Unit:
     return x
 
 
+def across_latitudes(
+    eastward: xr.DataArray, northward: xr.DataArray, paths: xr.Dataset
+) -> xr.DataArray:
+    """The flow (``eastward``, ``northward``), summed over the depth, that crosses each path from
+    south to north, for each latitude and basin (evaluate passes the ``paths``; ADR 0086).
+
+    A path without an end at a coast has no value. A cell without a value on a path makes the path
+    missing, so it is noticed."""
+    names = ", ".join(str(part.name or "expression") for part in (eastward, northward))
+    what = f"across_latitudes({names})"
+    for part, role in ((eastward, "eastward"), (northward, "northward")):
+        if canonical.CELL not in part.dims:
+            raise MipwrightError("recipe", f"{what}: the {role} flow has no cells")
+        if canonical.LEVEL in part.dims:
+            raise MipwrightError(
+                "recipe",
+                f"{what}: the {role} flow has levels; depth_integral sums them up first",
+            )
+    if set(eastward.dims) != set(northward.dims) or eastward.sizes != northward.sizes:
+        have = " and ".join(str(dict(part.sizes)) for part in (eastward, northward))
+        raise MipwrightError("recipe", f"{what}: the two flows differ in shape: {have}")
+    cell, row = (paths[n].values.astype("int64") for n in ("path_cell", "path_row"))
+    rows, cells = paths.sizes[canonical.PATH_LATITUDE], eastward.sizes[canonical.CELL]
+    for number, count, of in ((cell, cells, "cells"), (row, rows, "latitudes")):
+        if number.size and not 0 <= number.min() <= number.max() < count:
+            raise MipwrightError(
+                "recipe",
+                f"{what}: the paths go through {of} {number.min()} to {number.max()}, and there "
+                f"are {count}",
+            )
+    east, north = (paths[n].values.astype("float64") for n in ("path_eastward", "path_northward"))
+    basins = [np.flatnonzero(inside) for inside in paths["path_in"].values.T]
+
+    def crossing(u: np.ndarray, v: np.ndarray) -> np.ndarray:
+        out = np.empty((*u.shape[:-1], len(basins), rows))
+        for step in np.ndindex(u.shape[:-1]):  # one at a time: the pieces are many
+            flow = u[step][cell] * east + v[step][cell] * north
+            for number, inside in enumerate(basins):
+                out[(*step, number)] = np.bincount(row[inside], flow[inside], minlength=rows)
+        return out
+
+    whole = [
+        part.chunk({canonical.CELL: -1}) if part.chunks else part for part in (eastward, northward)
+    ]
+    out = xr.apply_ufunc(
+        crossing,
+        *(
+            part.drop_vars([n for n, c in part.coords.items() if canonical.CELL in c.dims])
+            for part in whole
+        ),
+        input_core_dims=[[canonical.CELL]] * 2,
+        output_core_dims=[[canonical.CATEGORY, canonical.LAT]],
+        dask="parallelized",
+        output_dtypes=["float64"],
+        dask_gufunc_kwargs={"output_sizes": {canonical.CATEGORY: len(basins), canonical.LAT: rows}},
+    )
+    out = out.assign_coords(
+        {
+            canonical.CATEGORY: paths[canonical.PATH_BASIN].values.astype(object),
+            canonical.LAT: paths[canonical.PATH_LATITUDE].values,
+        }
+    )
+    closed = paths["path_closed"].values.T
+    return out.where(xr.DataArray(closed, dims=(canonical.CATEGORY, canonical.LAT))).rename(
+        eastward.name
+    )
+
+
+def _across_latitudes_units(eastward: Unit, northward: Unit) -> Unit:
+    if to_cf(eastward) != to_cf(northward):
+        raise MipwrightError(
+            "recipe",
+            f"the eastward flow is in {to_cf(eastward)!r}, the northward in {to_cf(northward)!r}",
+        )
+    return eastward * parse("m", layer="recipe")
+
+
 DEACCUMULATE = Operation(
     "deaccumulate", deaccumulate, _deaccumulate_units, "accumulated field to a rate per second"
 )
@@ -665,6 +745,14 @@ GLOBAL_MEAN = Operation(
     "mean over all cells, weighted by their area",
 )
 
+ACROSS_LATITUDES = Operation(
+    "across_latitudes",
+    across_latitudes,
+    _across_latitudes_units,
+    "what a flow carries northward across each latitude, in each ocean basin",
+    follows_paths=True,
+)
+
 BUILTIN = {
     op.name: op
     for op in (
@@ -684,6 +772,7 @@ BUILTIN = {
         WEIGHTED_DEPTH_MEAN,
         ABOVE_SURFACE,
         GLOBAL_MEAN,
+        ACROSS_LATITUDES,
         WIND_SPEED,
         RELATIVE_HUMIDITY,
         SPECIFIC_HUMIDITY,

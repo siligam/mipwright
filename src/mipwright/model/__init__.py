@@ -704,11 +704,14 @@ class Geometry:
     """A grid's geometry in canonical names: ``coords`` holds ``lat``, ``lon`` (and
     ``lat_vertices``, ``lon_vertices``, ``level``, ``level_bounds`` and the terms of the levels'
     formula, ``level_term_<name>``, when known) as coordinates only; ``fields`` holds the grid's
-    fields (``Grid.fields``) as data variables with units, on the same dimensions."""
+    fields (``Grid.fields``) as data variables with units, on the same dimensions.
+    ``paths``, if the provider can make them, gives the paths across the grid at given latitudes
+    (``canonical.PATH_PARTS``, ADR 0086). It is called only for an output that needs them."""
 
     layout: str
     coords: xr.Dataset
     fields: xr.Dataset = field(default_factory=xr.Dataset)
+    paths: Callable[[], xr.Dataset] | None = None
 
 
 @runtime_checkable

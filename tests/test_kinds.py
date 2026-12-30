@@ -50,6 +50,7 @@ def test_the_kinds_are_registered_and_fit_the_protocol():
         "category",
         "depth",
         "formula_levels",
+        "latitude",
         "pressure",
         "regular_xy",
         "scalar",
@@ -901,8 +902,8 @@ def test_wrong_categories_fail_the_check(change, said):
     assert any(said in m for m in failures(change(done), s)["category.names"])
 
 
-def test_places_are_no_categories():
-    """Basins and lines across a strait stand where other outputs have their cells."""
+def test_basins_are_categories_and_lines_are_not():
+    """Lines across a strait stand where other outputs have their cells."""
     entries = tables._table("coordinate")["axis_entry"]
     claimed = [n for n, e in sorted(entries.items()) if CLAIMS["category"](n, e)]
-    assert claimed == ["landuse", "modelvegtype", "soilpools", "vegtype"]
+    assert claimed == ["basin", "landuse", "modelvegtype", "soilpools", "vegtype"]

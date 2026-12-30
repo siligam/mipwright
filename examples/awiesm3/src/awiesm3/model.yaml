@@ -100,7 +100,7 @@ grids:
     layout: unstructured
     label: g238
     nominal_resolution: 100 km  # 82.5 km across, weighted by area: triangles far from land are large
-    fields: [triangle_area]
+    fields: [triangle_area, triangle_thickness]
     description: FESOM2 CORE3 unstructured mesh, on its triangles (426403 triangles)
 streams:
   # OpenIFS monthly means remapped by XIOS, one file per variable and year.
@@ -850,6 +850,26 @@ variables:
     streams: [fesom_tri_mon, fesom_tri_3h]
   ty_sur:  # northward
     streams: [fesom_tri_mon, fesom_tri_3h]
+  # What the water carries, summed up in every time step on the triangles: the velocity, with the part
+  # that stands for the eddies (GM), times the mean of the three nodes (gen_modules_diag.F90). FESOM
+  # turns these back from its rotated grid too.
+  utemp:  # heat, eastward
+    streams: [fesom_tri_mon]
+    level_kind: depth
+  vtemp:  # heat, northward
+    streams: [fesom_tri_mon]
+    level_kind: depth
+  usalt:  # salt, eastward
+    streams: [fesom_tri_mon]
+    level_kind: depth
+    units_correction: &salt_flow
+      found: m s-1 psu
+      units: "1E-03 m s-1"
+      reason: practical salinity, which CMIP writes in 1E-03; psu is not a CF unit
+  vsalt:  # salt, northward
+    streams: [fesom_tri_mon]
+    level_kind: depth
+    units_correction: *salt_flow
   a_ice:  # sea-ice area fraction
     streams: [fesom_ice_day]
     units: "1"  # the file's '1' is a plain fraction: values 0 to 1.0 in 1850 (AWI: expected_units '1')
@@ -1153,6 +1173,14 @@ notes:
     reason: >-
       CMIP's vocabulary gives this output the cell measure areacella. The ice shelves are in the ocean's mesh
       (g236), and the atmosphere's cells are on another grid
+  ocean.hfbasin.tavg-u-hyb-sea.mon.glb: &along_density
+    text: >-
+      What the resolved and the eddy-induced velocity carry. The diffusion along layers of equal density is not
+      in it.
+    reason: >-
+      FESOM's utemp, vtemp, usalt and vsalt are a velocity times the tracer (gen_modules_diag.F90), and the
+      model has no output of what its diffusion (Redi) carries sideways
+  ocean.sltbasin.tavg-u-hyb-sea.mon.glb: *along_density
   land.mrsll.tavg-sl-hxy-lnd.mon.glb:
     text: >-
       From the soil of the vegetation model LPJ-GUESS, with 15 layers down to 1.5 m, as in slthick. mrso and mrsol

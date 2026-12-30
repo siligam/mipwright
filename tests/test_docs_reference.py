@@ -121,8 +121,9 @@ def test_operations():
             p.name if p.default is p.empty else f"{p.name}={p.default!r}"
             for p in inspect.signature(op.function).parameters.values()
         ]
-        # evaluate passes the periods and the layers' bounds, the recipe doesn't
+        # evaluate passes the periods, the layers' bounds and the paths, the recipe doesn't
         given = ["periods"] * op.resamples_time + ["bounds"] * op.layer_bounds
+        given += ["paths"] * op.follows_paths
         parameters = [p for p in parameters if p not in given]
         assert headings[name].replace('"', "'") == ", ".join(parameters)
 

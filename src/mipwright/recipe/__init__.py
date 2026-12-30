@@ -69,6 +69,10 @@ class Operation:
     as the last positional argument, ``level`` by ``bound``; a recipe is refused without them
     (ADR 0080).
 
+    One that ``follows_paths`` (``across_latitudes``) gets the grid's paths as the last positional
+    argument, a dataset with the variables in ``canonical.PATH_PARTS``. Its result is on the paths'
+    latitudes and basins, not on the grid (ADR 0086).
+
     An operation that is not ``linear`` (``wind_speed``) gives something else on means than the
     mean of what it gives on single steps, so averaging comes last. A run warns where a recipe or
     its inputs do it the other way round (``non_linear_uses``, ADR 0030)."""
@@ -83,6 +87,7 @@ class Operation:
     time_method: str = "mean"
     weighted: bool = False
     layer_bounds: bool = False
+    follows_paths: bool = False
 
 
 @dataclass(frozen=True)
@@ -195,7 +200,8 @@ def _call(name: str, op: Any, args: int, keywords: list[str | None]) -> list[str
     anything = any(p.kind is p.VAR_KEYWORD for p in parameters)
     named = [p for p in parameters if p.kind not in (p.VAR_POSITIONAL, p.VAR_KEYWORD)]
     positional = [p for p in named if p.kind is not p.KEYWORD_ONLY]
-    if given := op.resamples_time + op.layer_bounds:  # evaluate gives the periods and the bounds
+    # what evaluate gives is not an input: the periods, the bounds, the paths
+    if given := op.resamples_time + op.layer_bounds + op.follows_paths:
         positional = positional[:-given]
         named = [p for p in named if p in positional or p.kind is p.KEYWORD_ONLY]
     problems = []

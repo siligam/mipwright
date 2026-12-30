@@ -74,7 +74,10 @@ class MipProfile(Protocol):
         region and description."""
         ...
 
-    def output_label(self, spec: VariableSpec, label: str) -> str: ...
+    def output_label(self, output: str, label: str) -> str:
+        """The label of the grid that ``output`` is on when it is made on the grid ``label``."""
+        ...
+
     def global_attributes(
         self,
         spec: VariableSpec,

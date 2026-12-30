@@ -209,7 +209,8 @@ def _check_grid_name(
             on = _own_needs(recipes, model, found, other).grid
         except MipwrightError:  # its own needs say what is wrong with it
             continue
-        if on.label == grid.label or mip.parse(name).one_number:
+        label = mip.active().output_label
+        if label(name, on.label) == label(name, grid.label):
             same.append(f"{other}: on grid {on.name}, label {on.label}")
     if same:
         raise MipwrightError(
@@ -495,8 +496,9 @@ def read_inputs(
     calendar must be the description's (``canonical.calendar_problem``), the variables must be on
     the grid's cells or be one number (``check_layout``), have the categories that the description
     names (``check_categories``), and the grid must have as many cells as
-    its label is registered with (``check_cells``). Last, a variable with a ``mask`` is set to
-    missing outside it, or to its value there (``masked``)."""
+    its label is registered with (``check_cells``). For a recipe
+    that follows the grid's paths, they come along (ADR 0086). Last, a variable with a ``mask`` is
+    set to missing outside it, or to its value there (``masked``)."""
     geometry = found.grids[need.grid.provider].geometry(need.grid, None)
     absent = [f for f in need.fields if f not in geometry.fields]
     if absent:
@@ -512,6 +514,14 @@ def read_inputs(
         data = _with_fields(data, geometry, need)
     else:  # a fixed field: the grid is all there is
         data = _grid_only(geometry, need.fields)
+    if any(found.operations[op].follows_paths for op in need.recipe.operations):
+        if geometry.paths is None:
+            raise MipwrightError(
+                "plugin",
+                f"{need.branded}: grid provider {need.grid.provider!r} makes no paths across the "
+                f"latitudes for grid {need.grid.name!r}",
+            )
+        data = data.assign(geometry.paths())
     data = canonical.require(data, f"grid {need.grid.name!r} with fields")
     if problem := canonical.calendar_problem(data, model.calendar):
         raise MipwrightError("model", f"{need.branded}: {problem}")
@@ -1444,8 +1454,9 @@ def files_read(need: Needs, by_variable: Mapping[str, list[Path]]) -> list[Path]
 
 def grid_identity(grid: Grid, spec: VariableSpec) -> GridIdentity:
     """What an output's file name and attributes say about its grid. For a global mean the label is
-    that of a single cell; resolution and description stay those of the grid it is made from."""
-    label = mip.active().output_label(spec, grid.label)
+    that of a single cell, for a transport across latitudes that of its latitudes. Resolution and
+    description stay those of the grid it is made from."""
+    label = mip.active().output_label(spec.name, grid.label)
     return GridIdentity(label, grid.nominal_resolution, grid.description)
 
 

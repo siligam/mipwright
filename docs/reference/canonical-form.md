@@ -15,8 +15,10 @@ Explained in [The canonical form](../concepts/canonical-form.md).
 | `category` | a list of names, such as land use types |
 | `bound` | the two ends of an interval |
 | `vertex` | the corners of a cell |
+| `path_piece`, `path_latitude`, `path_basin` | [paths](#paths) across the latitudes |
 
-A dataset is on `lat` and `lon`, or on `cell`, never both.
+A dataset is on `lat` and `lon`, or on `cell`, never both. Only the result of a recipe can have `lat` alone, such as a
+transport across each latitude.
 
 ## Coordinates and bounds
 
@@ -64,6 +66,22 @@ gives the numbers. A field such as `ps` it leaves out: mipwright adds it, from t
 
 Values at the edges between these levels, such as a flux from one level to the next, have `level_at: edges`. Then `level` and
 the terms have one value for each edge, and there are no bounds of either.
+
+## Paths
+
+For the transports across latitudes ([`across_latitudes`](recipes.md#across_latitudeseastward-northward)). A reader
+never gives them. They come from the grid provider's [`Geometry.paths`](python.md#gridprovider), because only it knows
+the shape of the cells.
+
+| Name | On | What it is |
+|---|---|---|
+| `path_latitude` | itself | The latitudes in degrees, increasing. |
+| `path_basin` | itself | CMIP's names of the basins, as text. |
+| `path_cell` | `path_piece` | The cell that the flow is taken from, counted from 0. |
+| `path_row` | `path_piece` | Which latitude the piece is part of, counted from 0. |
+| `path_eastward`, `path_northward` | `path_piece` | How many metres count for the eastward and for the northward flow, in geographic directions. A positive product goes north. |
+| `path_in` | `path_piece`, `path_basin` | Whether the piece belongs to the basin. |
+| `path_closed` | `path_latitude`, `path_basin` | Whether the basin's path runs from coast to coast. Where it doesn't, the result is missing. |
 
 ## Data variables
 

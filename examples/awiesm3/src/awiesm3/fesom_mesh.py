@@ -59,6 +59,12 @@ BASIN_NUMBERS = {
 """The flags of ``basin`` in CMIP7's table (a test compares them)."""
 
 
+def on_sphere(lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
+    """Points in degrees as unit vectors, x, y and z on a last dimension."""
+    lat, lon = np.deg2rad(lat.astype("float64")), np.deg2rad(lon.astype("float64"))
+    return np.stack([np.cos(lat) * np.cos(lon), np.cos(lat) * np.sin(lon), np.sin(lat)], axis=-1)
+
+
 def cells(mesh: xr.Dataset, where: str) -> xr.Dataset:
     """Canonical centres and corners from a pyfesom2 CDO grid (``ncells``, ``vertices``)."""
     missing = [v for v in ("lat", "lon", "lat_bnds", "lon_bnds") if v not in mesh.variables]

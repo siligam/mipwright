@@ -377,6 +377,10 @@ ocean.friver.tavg-u-hxy-sea.mon.glb: scale(runoff, factor=1000, units="kg m-3")
 # Salinity is changed in the ocean itself, so its reference density, as for masscello.
 ocean.vsf.tavg-u-hxy-sea.mon.glb: scale(virtsalt, factor=1030, units="kg m-3")
 # Stress on the ocean, on the triangles of FESOM's mesh.
+# Northward across each latitude, in each basin. 4.2e6 J m-3 K-1 is what FESOM takes for the heat capacity
+# of a volume of seawater (vcpw), 1030 kg m-3 its density_0. The temperature is in degC, as CMIP asks.
+ocean.hfbasin.tavg-u-hyb-sea.mon.glb: scale(across_latitudes(depth_integral(utemp, triangle_thickness), depth_integral(vtemp, triangle_thickness)), factor=4.2e6, units="J m-3 degC-1")
+ocean.sltbasin.tavg-u-hyb-sea.mon.glb: scale(across_latitudes(depth_integral(usalt, triangle_thickness), depth_integral(vsalt, triangle_thickness)), factor=1030, units="kg m-3")
 ocean.tauuo.tavg-u-hxy-sea.mon.glb: tx_sur
 ocean.tauvo.tavg-u-hxy-sea.mon.glb: ty_sur
 ocean.tauuo.tavg-u-hxy-sea.3hr.glb: tx_sur

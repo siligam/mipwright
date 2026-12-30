@@ -18,6 +18,7 @@ from xios_files import (
     FESOM_UNITS,
     mesh_diag,
     triangle_diag,
+    triangle_mesh,
     write_basins,
     write_fesom,
 )
@@ -56,6 +57,7 @@ def written_and_checked(base, select: list[str]) -> tuple[dict[str, Findings], d
     The model description's mesh path is on Levante, so the run gets the same description with
     the path of a mesh written here."""
     model = awiesm3.model()
+    transports = any("-hyb-" in k for k in select)  # nothing else has layers on the triangles
     for name, variable in sorted(model.readable().items()):
         source = name.partition("@")[0]
         daily_levels = variable.stream == "fesom_day" and variable.level_kind is not None
@@ -71,17 +73,19 @@ def written_and_checked(base, select: list[str]) -> tuple[dict[str, Findings], d
                 days=31,
                 interfaces=CORE3,
             )
-        elif variable.stream == "fesom_tri_mon":
+        elif variable.stream == "fesom_tri_mon" and (transports or variable.level_kind is None):
             write_fesom(
                 base / "outdata",
                 name,
-                FESOM_UNITS[variable.in_file],
+                correction.found if correction else FESOM_UNITS[variable.in_file],
                 nodes=CORE3_TRIANGLES,
                 months=1,
                 per_ring=640,
+                interfaces=CORE3,
             )
     write_basins(mesh_diag(base / "core3", interfaces=CORE3, nodes=CORE3_NODES), CORE3_NODES)
-    triangle_diag(base / "triangles", CORE3_TRIANGLES, per_ring=640)
+    triangle_diag(base / "triangles", CORE3_TRIANGLES, per_ring=640, interfaces=CORE3)
+    write_basins(base / "triangles", triangle_mesh(CORE3_TRIANGLES, 640)[0].size)
     one_month = {
         "directory": "outdata",
         "years": [1850, 1850],

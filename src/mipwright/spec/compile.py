@@ -2,7 +2,8 @@
 
 The spec doesn't know the axis kinds: each kind says which table axes it takes (``claims``),
 and every axis must be taken by exactly one. Longitude and latitude together are the horizontal
-plane, one axis whose kind the caller names, because the grid decides it. A generic level
+plane, one axis whose kind the caller names, because the grid decides it. A latitude without a
+longitude is an axis like any other. A generic level
 (``olevel``) stands for several coordinate entries; the grid decides which, through ``levels``.
 ``mipwright.mip.compile_variable`` finds the entry by the output's name.
 """
@@ -57,19 +58,22 @@ def compile_entry(
     except MipwrightError as err:
         problems.append(err.message)
 
-    axes: list[AxisSpec] = []
-    plane: dict[str, AxisSpec] = {}
+    asked: list[tuple[str, Mapping[str, Any]]] = []
     for generic in entry["dimensions"]:
         axis_name, problem = _resolve(tables, generic, levels or {})
         if problem:
             problems.append(problem)
             continue
         try:
-            axis = tables.axis_entry(axis_name)
+            asked.append((axis_name, tables.axis_entry(axis_name)))
         except MipwrightError as err:
             problems.append(err.message)
-            continue
-        if axis["axis"] in ("X", "Y"):
+
+    axes: list[AxisSpec] = []
+    plane: dict[str, AxisSpec] = {}
+    has_plane = {"X", "Y"} <= {axis["axis"] for _, axis in asked}
+    for axis_name, axis in asked:
+        if has_plane and axis["axis"] in ("X", "Y"):
             plane[axis["axis"]] = _axis(tables, axis_name, axis, kind=horizontal)
             if len(plane) == 2:
                 axes.append(_plane(horizontal, plane["Y"], plane["X"]))
@@ -83,12 +87,7 @@ def compile_entry(
             axes.append(_axis(tables, axis_name, axis, kind=takers[0]))
         except MipwrightError as err:
             problems.append(err.message)
-    if len(plane) == 1:
-        (only,) = plane.values()
-        problems.append(f"axis {only.table_axis!r} without its pair: no kind for a lone X or Y yet")
-    region_problem = regions.problem(
-        name.region, has_plane=len(plane) == 2, one_number=name.one_number
-    )
+    region_problem = regions.problem(name.region, has_plane=has_plane, one_number=name.one_number)
     if region_problem:
         problems.append(region_problem)
 

@@ -69,6 +69,7 @@ From `mipwright.model`. Builds a grid from its own files.
 | `layout` | `regular` or `unstructured` |
 | `coords` | a dataset of coordinates with canonical names |
 | `fields` | a dataset with the grid's `fields`, each with units |
+| `paths` | optional: a function without arguments that returns the [paths across the latitudes](canonical-form.md#paths). It is called only for an output that needs them. |
 
 ### `Operation`
 
@@ -84,6 +85,7 @@ From `mipwright.recipe`. A function recipes can call.
 | `step_before` | true only for an operation that takes each time step together with the one before it, like `time_change`. The run then reads one step more at its start and leaves it out of the result. Default false. |
 | `weighted` | true only for an operation whose second argument is a weight for each time step, like `weighted_time_mean`. A step of weight 0 must not count, also if the first argument is missing there. Default false. |
 | `layer_bounds` | true only for an operation that has to know where each layer begins and ends, like `weighted_depth_mean`. It then gets the bounds of the levels as its last positional argument. Default false. |
+| `follows_paths` | true only for an operation that needs the grid's [paths](canonical-form.md#paths), like `across_latitudes`. It then gets them as its last positional argument. Default false. |
 | `time_method` | what such an operation makes of each period: `mean`, `maximum` or `minimum`. The output has to be the same. Default `mean`. |
 | `linear` | false if the operation on means isn't the mean of its results, like `wind_speed`. A run then [warns about averages](recipes.md#operations-that-are-not-linear). Default true. |
 
@@ -149,6 +151,7 @@ From `mipwright.canonical`:
 | `TIME_BOUNDS`, `LEVEL_BOUNDS`, `VERTICES` | the names of the [bounds](canonical-form.md#coordinates-and-bounds). `VERTICES` has two, for latitude and longitude. |
 | `LEVEL_AT`, `EDGES` | the attribute of `level` that says its values are [at the edges of the layers](canonical-form.md#coordinates-and-bounds), and its value |
 | `LEVEL_TERM`, `LEVEL_TERM_BOUNDS` | what the names of the [terms of a level's formula](canonical-form.md#levels-with-a-formula) and of their bounds start with |
+| `PATH_PARTS`, `PATH_LATITUDE`, `PATH_BASIN` | the variables that [paths](canonical-form.md#paths) are made of, with their dimensions, and the names of the two dimensions that have coordinates |
 | `support(ds)`, `level_terms(ds)` | the names of the bounds and terms in `ds`, and those of the terms alone, as in the formula |
 | `ACCUMULATED` | the name of the attribute `accumulated` |
 

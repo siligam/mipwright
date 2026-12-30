@@ -48,6 +48,7 @@ accepted, so an early one may describe something a later one extends.
 | [83](../adr/0083-a-grids-fields-beside-a-mean.md) | A field of the grid has no time axis and may stand beside a mean over time |
 | [84](../adr/0084-ten-year-means.md) | A mean over ten years is of 1850 to 1859 and so on, and its file has the year of the middle |
 | [85](../adr/0085-over-the-depth-of-the-ocean.md) | Values at the sea floor, and means and sums over the depth, are operations; a layer that the depth cuts counts by its part above |
+| [86](../adr/0086-transports-across-latitudes.md) | Transports across latitudes follow the sides of the model's cells, and a basin has a value only where its path runs from coast to coast |
 | [22](../adr/0022-no-means-from-point-samples.md) | Snapshots never become a mean |
 | [30](../adr/0030-averages-before-a-non-linear-operation.md) | A warning when averages reach an operation that is not linear |
 | [62](../adr/0062-the-edges-of-the-layers.md) | Values at the edges of the ocean's layers are brought into them by the recipe |

@@ -31,6 +31,12 @@ What is new:
   (`d300m`) refuses a recipe with another one.
 - For AWI-ESM3, 10 more outputs of the ocean: `tob`, `sob`, `thetaot`, `thetao` over the upper 300, 700 and 2000 m, `opottempmint`,
   `somint`, `difvho` and `difvso`.
+- Transports across latitudes, for each ocean basin: the operation `across_latitudes` (ADR 0086). It follows the sides of the model's
+  own cells, on paths that the grid provider makes (`Geometry.paths`). A basin has a value only where its path runs from coast to coast.
+  The files have the grid label `g262`.
+- For AWI-ESM3, the northward transport of heat and of salt (`hfbasin`, `sltbasin`), monthly. The folder of the mesh needs its
+  `basin_mask.nc` for them.
+- An axis kind for a latitude without a longitude, and the basins as a list of names. mipwright can describe 67 more outputs, 1688 of 1969.
 - For AWI-ESM3, 7 more outputs of the ocean: the monthly mean temperature and salinity of the whole surface (`tos`, `sos`), weighted by
   the open water; the flux of heat and of fresh water every 3 hours (`hfds`, `wfo`); the daily salinity in each layer (`so`); and
   yearly the volume of each layer (`volcello`) and the sunlight that stays in it (`rsdoabsorb`).

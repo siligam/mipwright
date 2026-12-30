@@ -7,8 +7,8 @@ mipwright is an early version: names and file formats can still change. The
 
 | Outputs | How far |
 |---|---|
-| 1621 | **Described.** mipwright knows every axis and can write the file, if a model provides the input. |
-| 458 of them | **Written from real output**, of AWI-ESM3, and checked with the official CMIP7 checker. |
+| 1688 | **Described.** mipwright knows every axis and can write the file, if a model provides the input. |
+| 460 of them | **Written from real output**, of AWI-ESM3, and checked with the official CMIP7 checker. |
 
 The checker looks at names, attributes and coordinates. It can't say whether the values are right.
 
@@ -20,7 +20,7 @@ The checker looks at names, attributes and coordinates. It can't say whether the
 | 7 atmosphere, on model levels | monthly: temperature, humidity, cloud cover, cloud water and ice, on OpenIFS's 91 levels; daily and monthly: the pressure at the 92 edges between them |
 | 68 atmosphere, every 1, 3 or 6 hours | temperature, wind, humidity, pressure, precipitation, clouds, radiation and heat fluxes at the surface; temperature, wind, humidity and height on pressure levels |
 | 82 ocean biogeochemistry | 59 monthly and 23 daily: carbon, alkalinity, oxygen, pH, nitrate, phosphate, silicon and iron in the water, and the iron that comes in; phytoplankton, zooplankton, detritus and calcite; primary production and grazing; how much nitrogen and iron limit the diatoms; what sinks through the water, in each layer, at 100 m and at 1000 m, and to the sea floor; carbonate, oxygen, pH, chlorophyll and phytoplankton at 200 m, daily; the CO2 flux and the partial pressures of CO2 and oxygen at the surface |
-| 71 ocean | cell area, at the nodes and on the triangles of the mesh; volume, thickness and mass; the depth of the sea floor, the share of sea and the ocean each cell is in; sea surface height, vertical velocity, temperature and salinity at the surface and mixed layer depth, daily and monthly; the velocity at the surface, daily; mean temperature and salinity, of all the water and of its surface, total volume and mass; the salinity of each layer, daily; the fluxes of heat and fresh water, every 3 hours; the temperature and salinity next to the sea floor, and the mean temperature of the upper 300, 700 and 2000 m and of the whole depth, monthly; the sunlight that stays in each layer, the volume of each layer, its vertical mixing, and the sum of temperature and salinity over the depth, yearly; every ten years: temperature, salinity, thickness, volume and mass of each layer, the stress on the ocean, and total volume and mass; and monthly: temperature, salinity, horizontal velocity, SF6 and the square of the buoyancy frequency in each layer, the squares of the surface temperature and salinity, of the mixed layer depth and of the sea surface height, and the fluxes of heat, fresh water, river water and salt into the ocean; the stress on the ocean, monthly and every 3 hours, on the triangles of FESOM's mesh |
+| 73 ocean | cell area, at the nodes and on the triangles of the mesh; volume, thickness and mass; the depth of the sea floor, the share of sea and the ocean each cell is in; sea surface height, vertical velocity, temperature and salinity at the surface and mixed layer depth, daily and monthly; the velocity at the surface, daily; mean temperature and salinity, of all the water and of its surface, total volume and mass; the salinity of each layer, daily; the fluxes of heat and fresh water, every 3 hours; the temperature and salinity next to the sea floor, and the mean temperature of the upper 300, 700 and 2000 m and of the whole depth, monthly; the sunlight that stays in each layer, the volume of each layer, its vertical mixing, and the sum of temperature and salinity over the depth, yearly; every ten years: temperature, salinity, thickness, volume and mass of each layer, the stress on the ocean, and total volume and mass; and monthly: temperature, salinity, horizontal velocity, SF6 and the square of the buoyancy frequency in each layer, the squares of the surface temperature and salinity, of the mixed layer depth and of the sea surface height, and the fluxes of heat, fresh water, river water and salt into the ocean; the heat and the salt that the ocean carries northward across each latitude, in each basin; the stress on the ocean, monthly and every 3 hours, on the triangles of FESOM's mesh |
 | 43 sea ice | sea-ice fraction, daily and monthly, on the ocean's and on the atmosphere's grid; thickness, velocity and temperature at the surface, the depth of the snow on it, the heat to melt the snow, and the sunlight on the ice, daily and monthly; monthly: volume, freeboard, mass of the salt, mass and mass of the snow for each cell, how freezing, melting and movement change the fraction, the mass and the snow, snowfall onto the ice, and the melting and sublimation of the snow on it; area, extent and volume in each hemisphere |
 | 87 land and snow | the height of the surface, the thickness of the soil layers, the area of the cells for the rivers and the share of floating ice shelves; leaf area, daily and monthly; monthly and daily: runoff, in all and at the surface, soil moisture, in all and in the uppermost 10 cm, the mass of snow and its melting; daily: runoff below the surface, all the water on land, and the change since the day before of the water in the soil, in the snow and on leaves, and the temperature at the top of the snow; every 3 hours: runoff, soil moisture in the uppermost 10 cm and in the uppermost metre, net radiation at the surface; and monthly: sunlight on the land; snow and ice that turn into vapour; temperature and liquid water in each of 15 soil layers; carbon in vegetation, soil and each of its three pools, litter, in all, above and below the ground, woody debris and wood products, and in all of them together; nitrogen in vegetation and each of its parts, soil, litter, in all, above and below the ground, and woody debris, as ammonium and nitrate, and in all of them together; nitrogen that comes from deposition, fixation and fertiliser, that is mineralised, that goes from the plants to the litter, and that is lost by leaching and as gas, from fires and from the soil, with N2O and NOx on their own; gross and net primary production, net ecosystem and net biome production; respiration of the soil, of the plants and of each of their parts; carbon from fires; gross and net primary production, and respiration of the plants and the soil, for each of four land use types; the area of each of these types |
 
@@ -29,7 +29,7 @@ a latitude band ([ADR 0021](adr/0021-regions.md)).
 
 ## What it can describe
 
-The CMIP7 data request (v1.2.2.6) has 1969 outputs. For 1621 of them, mipwright knows every axis
+The CMIP7 data request (v1.2.2.6) has 1969 outputs. For 1688 of them, mipwright knows every axis
 and can write the file, if a model provides the input. For the others something is missing, and
 `diagnose` says what.
 
@@ -41,10 +41,10 @@ numbers are counted by a test, not by hand.</figcaption>
 
 | Outputs | What is missing |
 |---|---|
-| 348 | **Another axis or region.** Fields for Antarctica and Greenland. Zonal means and ocean basins, single sites, lines across a strait, satellite-like cloud diagnostics, climatologies. |
+| 281 | **Another axis or region.** Fields for Antarctica and Greenland. Single sites, lines across a strait, satellite-like cloud diagnostics, climatologies. |
 
-Most of the 1621 have never been tried with a real model. No plugin has recipes for aerosol or atmospheric chemistry yet:
-mipwright knows what CMIP asks for there, 177 and 75 outputs, and that is all.
+Most of the 1688 have never been tried with a real model. No plugin has recipes for aerosol or atmospheric chemistry yet:
+mipwright knows what CMIP asks for there, 186 and 79 outputs, and that is all.
 
 ## What it refuses on purpose
 
@@ -64,6 +64,10 @@ mipwright knows what CMIP asks for there, 177 and 75 outputs, and that is all.
   `above_surface` takes them out of snapshots exactly. For daily and monthly means, such as `ta` and `ua`, it is
   approximate: a mean over steps above and below the ground can't be separated again
   ([ADR 0025](adr/0025-below-the-ground.md)).
+- **Zonal means**, such as `ta` for each latitude. mipwright knows the axis, but no operation makes the mean, and it doesn't
+  take a mean that the model made.
+- **Transports on other grids.** The operation is in the core, but the paths along the cells come from the grid provider,
+  and only the one for FESOM's triangles makes them.
 - **Curvilinear grids**, with latitude and longitude in two dimensions. There are kinds for regular
   grids and for lists of cells.
 
