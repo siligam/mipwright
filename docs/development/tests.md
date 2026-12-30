@@ -26,6 +26,10 @@ Plain `uv run pytest` runs the same tests one after another.
 No run is shorter than its slowest file. So tests that share a slow setup are spread over a few files, such
 as `test_subdaily.py` and `test_subdaily_others.py`.
 
+A test that takes longer than ten minutes, its setup included, is stopped and fails with the place
+where it hung (`timeout` in `pyproject.toml`). To look around in a debugger for longer, add
+`--timeout 0`.
+
 CI runs all of this on every push to `main` and on every pull request (`.github/workflows/ci.yml`).
 
 To see which lines of the core no test reaches, add `--cov` to the command for everything. CI does
@@ -43,6 +47,10 @@ tests say that the vocabulary isn't installed or that the descriptions are missi
 - **Prove that no data is read.** The `no_reads` fixture is an array that fails when anyone asks for
   its values. Give it to a new check.
 - **Check the message too.** A refusal is part of what users see, so tests match its text.
+- **Let Hypothesis look for the odd case.** Some rules hold for any input: a mean lies between the
+  lowest and the highest value, and chunks don't change it. `tests/test_timemean.py` states such
+  rules, and [Hypothesis](https://hypothesis.readthedocs.io) makes up the data and cuts a failure
+  down to a small example. Turn that example into a test of its own.
 - **Give a mistake its own test.** When a real run shows a problem, write the test that would have
   caught it first, then fix it.
 
