@@ -12,8 +12,17 @@ it with, or write a new `output.version`.
 
 ## Unreleased
 
+What you may have to change:
+
+- For AWI-ESM3, the monthly temperature of the snow on land (`tsn`) is no longer written. CMIP asks for the mean over the whole
+  depth of the snow, and OpenIFS writes only the temperature of the uppermost of its five layers. Don't use the `tsn` files
+  that 0.8.0 made, and take `landIce.tsn.tavg-u-hxy-lnd.mon.glb` out of your run file if it is there. The daily `ts` over land
+  is this uppermost layer, and stays.
+
 What is new:
 
+- For AWI-ESM3, more notes in the files: that `tossq`, `sossq`, `zossq` and `mlotstsq` are made from daily means, that `mrso`
+  is from another soil than `mrsll` and `tsl`, and that `friver` also has the ice that glaciers lose to the ocean.
 - For AWI-ESM3, 4 more outputs of LPJ-GUESS: the leaf area (`lai`), daily and monthly, and the monthly carbon in litter, in
   all (`cLitter`) and above the ground (`cLitterSurf`). Both are without coarse woody debris, which has its own output,
   `cLitterCwd`. The monthly leaf area is the mean of the daily one, as in AWI's files.

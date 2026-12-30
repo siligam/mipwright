@@ -67,7 +67,6 @@ WANT = {
     "landIce.snm.tavg-u-hxy-lnd.day.glb": 3e-5,
     "landIce.snm.tavg-u-hxy-lnd.mon.glb": 3e-5,
     "landIce.snw.tavg-u-hxy-lnd.day.glb": 40.0,
-    "landIce.tsn.tavg-u-hxy-lnd.mon.glb": 265.0,
 }
 
 
@@ -102,8 +101,7 @@ def written(tmp_path_factory):
 def test_every_output_and_every_input_is_here():
     native = {n: v for n, v in MODEL.readable().items() if v.grid == "oifs_native"}
     masked = {n: v for n, v in native.items() if v.mask and v.frequency != "mon"}
-    # one with a value outside is made from the field of another, so its file is here already
-    assert set(INPUTS) == {n for n, v in masked.items() if v.outside is None}
+    assert set(INPUTS) == set(masked)
     # srfrad is for land and sea: test_subdaily.py
     here = {b for b in awiesm3.recipes() if from_days_or_hours(b)}
     assert set(WANT) == here - {"land.srfrad.tavg-u-hxy-u.3hr.glb"}

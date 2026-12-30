@@ -506,16 +506,9 @@ variables:
   sbl:  # snow and ice that turn into water vapour; 0 where there is no snow
     streams: [oifs_mon_land]
     mask: snow
-  tsns:  # temperature of the snow layer; 273.16 K where there is no snow
+  tsns:  # temperature of the uppermost of OpenIFS's five snow layers (hpos.F90); 273.16 K where there is no snow
     streams: [oifs_day_snow]
     mask: snow
-  snw_weight:  # the water in the snow, as the weight of its temperature in a mean over time
-    streams: [oifs_day]
-    variable: snw
-    mask: snow
-    outside:
-      value: 0
-      reason: up to the limit of the mask it counts as no snow, and there is none on the sea
   src:  # water on leaves and on bare ground, as a depth in m
     streams: [oifs_day_land]
     mask: land
@@ -1135,6 +1128,24 @@ notes:
     reason: >-
       CMIP's vocabulary gives this output the cell measure areacella. The ice shelves are in the ocean's mesh
       (g236), and the atmosphere's cells are on another grid
+  land.mrsll.tavg-sl-hxy-lnd.mon.glb:
+    text: >-
+      From the soil of the vegetation model LPJ-GUESS, with 15 layers down to 1.5 m, as in slthick. mrso and mrsol
+      come from the atmosphere model, which has a soil of its own, 2.89 m deep.
+    reason: >-
+      The headers of LPJ-GUESS's tables, and what the outputs of the soil are made from
+  land.mrso.tavg-u-hxy-lnd.day.glb:
+    text: >-
+      From the soil of the atmosphere model, with four layers down to 2.89 m. mrsll and tsl come from the vegetation
+      model LPJ-GUESS, which has a soil of its own, 1.5 m deep. They don't add up to this.
+    reason: >-
+      OpenIFS calculates the water in its soil, and LPJ-GUESS that in its own (the layers in the headers of its tables)
+  land.mrso.tavg-u-hxy-lnd.mon.glb:
+    text: >-
+      From the soil of the atmosphere model, with four layers down to 2.89 m. mrsll and tsl come from the vegetation
+      model LPJ-GUESS, which has a soil of its own, 1.5 m deep. They don't add up to this.
+    reason: >-
+      OpenIFS calculates the water in its soil, and LPJ-GUESS that in its own (the layers in the headers of its tables)
   land.slthick.ti-sl-hxy-lnd.fx.glb:
     text: >-
       The soil layers of the vegetation model LPJ-GUESS, which tsl and mrsll are on. The atmosphere model has
@@ -1148,17 +1159,54 @@ notes:
     reason: >-
       OpenIFS keeps the height of the surface as a sum of waves on the sphere, which can't end at a coast.
       Compared with its land-sea mask on 2026-12-30
+  land.tsl.tavg-sl-hxy-lnd.mon.glb:
+    text: >-
+      From the soil of the vegetation model LPJ-GUESS, with 15 layers down to 1.5 m, as in slthick. mrso and mrsol
+      come from the atmosphere model, which has a soil of its own, 2.89 m deep.
+    reason: >-
+      The headers of LPJ-GUESS's tables, and what the outputs of the soil are made from
   ocean.basin.ti-u-hxy-u.fx.glb:
     text: >-
       Only the five oceans are told apart. The Mediterranean, the Black Sea, the Baltic Sea and Hudson Bay count
       as Atlantic Ocean, the Red Sea as Indian Ocean.
     reason: >-
       The mesh's basin_mask.nc has no other basins; the seas were looked up in it on 2026-12-30
+  ocean.friver.tavg-u-hxy-sea.mon.glb:
+    text: >-
+      Also with the ice that glaciers lose to the ocean, as the amount of water in it. The model output has only the
+      sum.
+    reason: >-
+      FESOM adds the solid discharge from OpenIFS (excess snow on glaciers) to the liquid runoff
+      (gen_forcing_couple.F90)
+  ocean.mlotstsq.tavg-u-hxy-sea.mon.glb:
+    text: >-
+      The square of each day's mean mixed layer depth, averaged over the month. How it varies within a
+      day is not included.
+    reason: >-
+      FESOM writes the daily mean, and the square of a mean is never more than the mean of the squares
   ocean.sftof.ti-u-hxy-u.fx.glb:
     text: >-
       Also 100 % under the floating ice shelves, where the model has ocean. They are in sftflf.
     reason: >-
       FESOM's mesh has the cavities under the ice shelves (use_cavity in namelist.config)
+  ocean.sossq.tavg-u-hxy-sea.mon.glb:
+    text: >-
+      The square of each day's mean salinity, averaged over the month. How it varies within a
+      day is not included.
+    reason: >-
+      FESOM writes the daily mean, and the square of a mean is never more than the mean of the squares
+  ocean.tossq.tavg-u-hxy-sea.mon.glb:
+    text: >-
+      The square of each day's mean temperature, averaged over the month. How it varies within a
+      day is not included.
+    reason: >-
+      FESOM writes the daily mean, and the square of a mean is never more than the mean of the squares
+  ocean.zossq.tavg-u-hxy-sea.mon.glb:
+    text: >-
+      The square of each day's mean sea surface height above the global mean, averaged over the month. How it varies
+      within a day is not included.
+    reason: >-
+      FESOM writes the daily mean, and the square of a mean is never more than the mean of the squares
   ocnBgchem.chl.tavg-op20bar-hxy-sea.day.glb:
     text: >-
       At a depth of 200 m, interpolated between 175 and 210 m.

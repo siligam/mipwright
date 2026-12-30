@@ -496,9 +496,9 @@ land.mrsol.tavg-d10cm-hxy-lnd.mon.glb: mrsol10
 land.rsds.tavg-u-hxy-lnd.mon.glb: time_mean(rsds_land)
 landIce.snm.tavg-u-hxy-lnd.mon.glb: time_mean(snm)
 landIce.sbl.tavg-u-hxy-lnd.mon.glb: sbl  # missing where there is no snow
-landIce.tsn.tavg-u-hxy-lnd.mon.glb: weighted_time_mean(tsns, snw_weight)  # of the days with snow
+# No tsn: CMIP asks for the mean over the depth of the snow, and OpenIFS writes only its top layer (tsns).
 # Daily.
-atmos.ts.tavg-u-hxy-lnd.day.glb: tsns  # of the snow; missing where there is none
+atmos.ts.tavg-u-hxy-lnd.day.glb: tsns  # of the top of the snow; missing where there is none
 atmos.evspsbl.tavg-u-hxy-lnd.day.glb: evspsbl_land
 land.mrro.tavg-u-hxy-lnd.day.glb: time_mean(`mrro@oifs_3h_land`)
 land.mrros.tavg-u-hxy-lnd.day.glb: time_mean(`mrros@oifs_3h_land`)

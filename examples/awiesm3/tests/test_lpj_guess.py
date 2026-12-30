@@ -460,6 +460,25 @@ def test_nitrogen_lost_is_gas_and_leaching_only(tmp_path):
             np.testing.assert_allclose(ds[name].values[:, 9], each * np.arange(1, 13), rtol=1e-6)
 
 
+def test_tiny_fluxes_stay_as_they_are(tmp_path):
+    """Nitrogen deposition is below 1e-10 kg m-2 s-1 everywhere: nothing may take that for 0."""
+    fluxes = {3: 4e-14, 9: 5.6e-11, 30: 0.0}
+    write_lpj(tmp_path / "outdata", "fNdep", LAND, lambda y, m, c: fluxes[c] * m, places=16)
+    given = {
+        "directory": "outdata",
+        "years": [1851, 1851],
+        "grids": {"lpj_guess": str(write_cells(tmp_path / "cells.nc"))},
+    }
+    select = ["land.fNdep.tavg-u-hxy-lnd.mon.glb"]
+    [outcome] = run(RunFile.load(runfile(tmp_path, select=select, input=given)))
+    assert outcome.error is None and outcome.path is not None
+    with xr.open_dataset(outcome.path) as ds:
+        values = ds["fNdep"].values
+    for cell, each in fluxes.items():
+        np.testing.assert_allclose(values[:, cell], each * np.arange(1, 13), rtol=1e-6)
+    assert np.isnan(np.delete(values, LAND, axis=1)).all()  # no land is missing, not 0
+
+
 def test_a_run_writes_land_use_in_cmip_s_order(tmp_path):
     def value(year, month, cell, name):
         return 0.0 if name == "urb" else month * 1e-8 + LANDUSE[name] * 1e-9
