@@ -58,7 +58,8 @@ run's output directory; the model description's file patterns are relative to it
 `years: [first, last]` is the span, both years included. `grids` is for a grid that is built from
 files of its own, such as FESOM's mesh: it says where those files are on this machine, by the
 grid's name in the model description. AWI-ESM3's `oifs_levels` is another one: its file is OpenIFS's table of
-levels, `vtable_L91`. Without it, outputs on such a grid are refused.
+levels, `vtable_L91`. `oifs_edges`, the edges between the levels, takes the same one. Without it, outputs on such a grid
+are refused.
 
 **`output`** says where to write. `root` is the top directory. `version` is the version
 directory of the CMIP7 layout (`v20261221`), and defaults to today's date.

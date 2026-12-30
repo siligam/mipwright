@@ -1,4 +1,5 @@
-"""The ``openifs_levels`` grid provider: the model levels of OpenIFS.
+"""The grid providers for the model levels of OpenIFS: ``openifs_levels`` for the levels and
+``openifs_edges`` for the edges between them.
 
 The files on model levels number them from the top, 1 to 91, and say nothing else. What each level
 is stands in a table that comes with the model's input, ``vtable_L91``: the coefficients A (in Pa)
@@ -12,6 +13,9 @@ namelist::
 
 The pressure is ``A + B * ps`` at an edge, and that of a level is the mean of its two edges. The
 grid's ``path``, given in the run file, says where the table is.
+
+OpenIFS writes nothing at the edges. ``openifs_edges`` has the two coefficients as fields, so that a
+recipe can make the pressure there from the surface pressure.
 """
 
 import re
@@ -71,6 +75,40 @@ def geometry(a: np.ndarray, b: np.ndarray) -> xr.Dataset:
     return xr.Dataset(coords=coords)
 
 
+def at_edges(a: np.ndarray, b: np.ndarray) -> xr.Dataset:
+    """The edges themselves, top first: ``edge_ap`` (Pa) and ``edge_b`` as fields, with the
+    canonical coordinates of levels at the edges.
+
+    >>> edges = at_edges(np.array([0.0, 2000.0, 0.0]), np.array([0.0, 0.5, 1.0]))
+    >>> edges["level"].values.tolist(), edges["edge_ap"].values.tolist()
+    ([0.0, 0.52, 1.0], [0.0, 2000.0, 0.0])
+    """
+    nominal = geometry(a, b)[canonical.LEVEL].attrs | {canonical.LEVEL_AT: canonical.EDGES}
+    terms = {
+        "ap": (canonical.LEVEL, a, {"units": "Pa"}),
+        "b": (canonical.LEVEL, b, {"units": "1"}),
+    }
+    coords = {canonical.LEVEL_TERM + name: term for name, term in terms.items()}
+    coords[canonical.LEVEL] = (canonical.LEVEL, a / REFERENCE + b, nominal)
+    return xr.Dataset({f"edge_{name}": term for name, term in terms.items()}, coords=coords)
+
+
+def coefficients(grid: Grid) -> tuple[np.ndarray, np.ndarray]:
+    """A and B from the table at the grid's ``path``."""
+    if not grid.path:
+        raise MipwrightError(
+            "edge",
+            f"grid {grid.name!r}: the run file doesn't say where the levels' coefficients are; "
+            f"add input.grids: {{{grid.name}: <OpenIFS's vtable_L91>}}",
+        )
+    text = Path(grid.path).read_text(encoding="utf-8")
+    return edges(text, "DVALH"), edges(text, "DVBH")
+
+
+def _unreadable(grid: Grid, err: Exception) -> MipwrightError:
+    return MipwrightError("model", f"grid {grid.name!r}: can't read {grid.path}: {err}")
+
+
 class OpenifsLevels:
     """Registered as ``openifs_levels`` under ``mipwright.grids``."""
 
@@ -78,20 +116,26 @@ class OpenifsLevels:
 
     def geometry(self, grid: Grid, sample: xr.Dataset | None) -> Geometry:
         """The levels in the table at the grid's ``path``. The cells are in the model's files."""
-        if not grid.path:
-            raise MipwrightError(
-                "edge",
-                f"grid {grid.name!r}: the run file doesn't say where the levels' coefficients are; "
-                f"add input.grids: {{{grid.name}: <OpenIFS's vtable_L91>}}",
-            )
         try:
-            text = Path(grid.path).read_text(encoding="utf-8")
-            coords = geometry(edges(text, "DVALH"), edges(text, "DVBH"))
+            coords = geometry(*coefficients(grid))
         except (OSError, ValueError) as err:
-            raise MipwrightError(
-                "model", f"grid {grid.name!r}: can't read {grid.path}: {err}"
-            ) from err
+            raise _unreadable(grid, err) from err
         return Geometry(layout=grid.layout, coords=coords)
 
 
+class OpenifsEdges:
+    """Registered as ``openifs_edges`` under ``mipwright.grids``."""
+
+    name = "openifs_edges"
+
+    def geometry(self, grid: Grid, sample: xr.Dataset | None) -> Geometry:
+        """The coefficients at the edges as fields. The cells are in the model's files."""
+        try:
+            fields = at_edges(*coefficients(grid))
+        except (OSError, ValueError) as err:
+            raise _unreadable(grid, err) from err
+        return Geometry(layout=grid.layout, coords=xr.Dataset(), fields=fields)
+
+
 OPENIFS_LEVELS = OpenifsLevels()
+OPENIFS_EDGES = OpenifsEdges()

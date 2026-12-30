@@ -9,7 +9,7 @@ known to mipwright: someone wrote its plugin ([Adding your model](../plugin/inde
 $ mipwright plugins
 mipwright.models: awiesm3-lr
 mipwright.readers: lpj_guess, xios
-mipwright.grids: fesom_mesh, fesom_triangles, in_file, lpj_guess_soil, openifs_cells, openifs_fixed, openifs_levels
+mipwright.grids: fesom_mesh, fesom_triangles, in_file, lpj_guess_soil, openifs_cells, openifs_edges, openifs_fixed, openifs_levels
 ...
 ```
 
