@@ -29,14 +29,17 @@ What else the wet layers say: ``sea_floor_depth`` is the lower interface of the 
 ``ice_shelf_share`` is 100 % where the uppermost layer is dry, which is under an ice shelf, and
 ``sea_area_share`` is 100 % in every node, as the mesh leaves out the land. ``basin`` is the ocean
 each node is in, from ``basin_mask.nc`` if the mesh has one. That file has numbers of its own and
-says what they mean, so they are turned into CMIP's by name.
+says what they mean, so they are turned into CMIP's by name. For the overturning in classes of
+density, ``fesom_paths.places`` says from the same file where each node is (ADR 0090).
 """
 
+from functools import partial
 from pathlib import Path
 
 import numpy as np
 import xarray as xr
 
+from awiesm3.fesom_paths import BASIN_NUMBERS, places
 from mipwright import canonical
 from mipwright.errors import MipwrightError
 from mipwright.model import Geometry, Grid
@@ -45,26 +48,6 @@ from mipwright.units import conversion
 DIAG = "fesom.mesh.diag.nc"
 CELLS = "mesh.nc"
 BASINS = "basin_mask.nc"
-BASIN_NUMBERS = {
-    "global_land": 0,
-    "southern_ocean": 1,
-    "atlantic_ocean": 2,
-    "pacific_ocean": 3,
-    "arctic_ocean": 4,
-    "indian_ocean": 5,
-    "mediterranean_sea": 6,
-    "black_sea": 7,
-    "hudson_bay": 8,
-    "baltic_sea": 9,
-    "red_sea": 10,
-}
-"""The flags of ``basin`` in CMIP7's table (a test compares them)."""
-
-
-def on_sphere(lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
-    """Points in degrees as unit vectors, x, y and z on a last dimension."""
-    lat, lon = np.deg2rad(lat.astype("float64")), np.deg2rad(lon.astype("float64"))
-    return np.stack([np.cos(lat) * np.cos(lon), np.cos(lat) * np.sin(lon), np.sin(lat)], axis=-1)
 
 
 def cells(mesh: xr.Dataset, where: str) -> xr.Dataset:
@@ -161,6 +144,22 @@ def basins(mask: xr.Dataset, nodes: int, where: str) -> xr.DataArray:
     return xr.DataArray(out, dims=canonical.CELL, attrs={"units": "1"})
 
 
+def where_the_nodes_are(lat: np.ndarray, mask: Path) -> xr.Dataset:
+    """North of which latitudes and in which of CMIP's basins each node is (``places``)."""
+    return places(lat, ocean_of_nodes(mask, lat.size))
+
+
+def ocean_of_nodes(mask: Path, nodes: int) -> np.ndarray:
+    """The ocean each node is in (``BASIN_NUMBERS``), from the mesh's ``basin_mask.nc``."""
+    if not mask.is_file():
+        raise MipwrightError(
+            "model",
+            f"no {BASINS} in {mask.parent}; transports need the ocean that each node is in",
+        )
+    with xr.open_dataset(mask, decode_times=False, mask_and_scale=False) as raw:
+        return basins(raw, nodes, str(mask)).values
+
+
 def levels(diag: xr.Dataset, where: str) -> xr.Dataset:
     """Canonical ``level`` and ``level_bounds`` from a mesh diag's interfaces ``nz``."""
     if "nz" not in diag:
@@ -215,7 +214,10 @@ class FesomMesh:
             with xr.open_dataset(mask, decode_times=False, mask_and_scale=False) as raw:
                 given["basin"] = basins(raw, coords.sizes[canonical.CELL], str(mask))
         return Geometry(
-            layout=grid.layout, coords=coords, fields=given.assign_coords(coords.coords)
+            layout=grid.layout,
+            coords=coords,
+            fields=given.assign_coords(coords.coords),
+            paths=partial(where_the_nodes_are, coords[canonical.LAT].values, mask),
         )
 
 

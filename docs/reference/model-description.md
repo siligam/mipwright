@@ -100,7 +100,7 @@ The key is the name recipes use.
 | `outside` | no | Its value outside a `mask` that `changes`: [below](#outside). Default: missing. |
 | `missing_means` | no | What a missing value stands for: [below](#missing_means). |
 | `missing_at_floor` | no | Why its value at the sea floor isn't one: [below](#missing_at_floor). |
-| `level_kind` | if it has levels | `pressure`, `depth`, `height` or `model`. |
+| `level_kind` | if it has levels | `pressure`, `depth`, `height`, `model`, or `sigma2` for classes of potential density referenced to 2000 dbar. |
 | `one_number_for` | if it has no cells | The region the model took a mean or sum over: `glb`, `nh`, `sh`, `30S-90S`, `ata` or `grl`. Only an output for the same region can use it ([ADR 0052](../adr/0052-numbers-the-model-has-made.md)). |
 
 Two variables in one stream can't have the same name in the files, unless one of them has `outside`. A recipe can't use both.

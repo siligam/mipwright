@@ -44,6 +44,10 @@ What is new:
 - For AWI-ESM3, the mass that moves upward in each layer (`wmo`), monthly, with the part of the eddies.
 - An input that is made by a recipe of its own: `derived` in the model description (ADR 0089). It can come from another grid if it has no
   cells any more, such as a mean over all of them.
+- The overturning in classes of density: the operations `overturning_by_density` and `through_openings`, and an axis kind for `rho`
+  (ADR 0090). A grid provider can say where the basins are open to each other and where its cells are. mipwright can describe 2 more
+  outputs, 1690 of 1969.
+- For AWI-ESM3, `msftm` and `msftmmpa` on density, monthly. The folder of the nodes' mesh needs its `basin_mask.nc` for them.
 - An axis kind for a latitude without a longitude, and the basins as a list of names. mipwright can describe 67 more outputs, 1688 of 1969.
 - For AWI-ESM3, 7 more outputs of the ocean: the monthly mean temperature and salinity of the whole surface (`tos`, `sos`), weighted by
   the open water; the flux of heat and of fresh water every 3 hours (`hfds`, `wfo`); the daily salinity in each layer (`so`); and

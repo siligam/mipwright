@@ -43,7 +43,7 @@ when there is one:
 [recipe] 'NPPn + NNPd': 1 problem
   - no input 'NNPd'; did you mean 'NPPd'?
 [recipe] 'max(`2t`)': 1 problem
-  - no operation 'max'; operations: above_surface, across_latitudes, at_depth, deaccumulate, deepest_layer, depth_integral, depth_mean, global_mean, layer_mean, overturning, relative_humidity, scale, specific_humidity, surface_layer, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed
+  - no operation 'max'; operations: above_surface, across_latitudes, at_depth, deaccumulate, deepest_layer, depth_integral, depth_mean, global_mean, layer_mean, overturning, overturning_by_density, relative_humidity, scale, specific_humidity, surface_layer, through_openings, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed
 [recipe] 'NPPn ** 2': 1 problem
   - not allowed in a recipe: 'NPPn ** 2'
 ```
@@ -135,6 +135,10 @@ transports of heat and salt, are made with it. The grid provider has to know the
 goes north near the surface and comes back south below. It is `msftm`, once it is multiplied by the density. CMIP7 wants all of
 the flow in it. If the model writes the part that stands for the eddies on its own, add it in the recipe
 ([how it works](../reference/recipes.md#overturningeastward-northward-thickness)).
+
+**`overturning_by_density(inflow, openings)`** is the same circulation, sorted by the density of the water in place of its depth. The model has
+to do the sorting while it runs. **`through_openings(eastward, northward, thickness)`** makes its second input: what flows through the
+Bering Strait ([how it works](../reference/recipes.md#overturning_by_densityinflow-openings)).
 
 **`global_mean(x, area)`** is the mean over all cells, each counted by its area: one value per time
 step. Its main use is to take that mean out. CMIP7 wants `zos`, the sea surface height, with a global

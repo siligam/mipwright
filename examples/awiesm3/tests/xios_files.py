@@ -442,6 +442,8 @@ FESOM_UNITS = {
     "vtemp": "m s-1 degC",
     "ty_sur": "N m-2",
     **dict.fromkeys(("u_sea", "v_sea", "bolus_u", "bolus_v"), "m s-1"),
+    **dict.fromkeys(("std_dens_DIV", "std_dens_DIVbolus"), "m3 s-1"),
+    "std_dens_H": "m",
     # Sea ice (headers read on Levante, 2026-12-29)
     "a_ice": "1",
     **dict.fromkeys(("h_ice", "h_snow", "m_ice", "m_ice_month", "m_snow"), "m"),
@@ -490,6 +492,7 @@ def fesom(
     days=None,
     edges=False,
     hours=24,
+    classes=None,
 ):
     """One monthly FESOM XIOS file, undecoded: ``time`` + ``time_bounds``, nodes ``nod2`` with
     8 corners padded by repeating one, ``nz`` level mid-points (positive down) when ``levels``.
@@ -499,7 +502,8 @@ def fesom(
     ``around_200``: the two mid-points around 200 m only, on ``nz_200`` (the daily ``_200`` files);
     ``days``: daily files with only the first ``days`` days (full-size meshes);
     ``edges``: values at the edges of the layers, on ``nz1`` (the vertical velocity);
-    ``hours``: with ``daily``, the length of a step."""
+    ``hours``: with ``daily``, the length of a step;
+    ``classes``: the values of sigma-2 on ``std_dens`` in place of the layers."""
     if daily:
         starts = pd.date_range(f"{year}-01-01", f"{year + 1}-01-01", freq=f"{hours}h")
         starts = starts[: days * 24 // hours + 1] if days else starts
@@ -527,7 +531,14 @@ def fesom(
         ),
     }
     dims, shape = ("time", "nod2"), (months, nodes)
-    if levels and edges:
+    if classes is not None:
+        coords["std_dens"] = (
+            "std_dens",
+            np.asarray(classes, "float32"),
+            {"standard_name": "sea_water_sigma_2", "units": "kg m-3", "axis": "Z"},
+        )
+        dims, shape = ("time", "nod2", "std_dens"), (months, nodes, len(classes))
+    elif levels and edges:
         coords["nz1"] = (
             "nz1",
             np.abs(interfaces).astype("float32"),
@@ -567,6 +578,8 @@ def fesom(
 
 
 CELL_AREA = 1e8
+CLASSES = (0.0, 30.0, 30.55556, 35.0, 37.0, 40.0)
+"""Some of FESOM's 89 values of sigma-2, with the first and the last (std_dens, 2026-12-30)."""
 
 
 BASIN_FLAGS = {  # core3/basin_mask.nc (read on Levante 2026-12-30)
@@ -736,6 +749,8 @@ def write_fesom(directory, name, units, *, per_ring=3, **kwargs):
     kwargs.setdefault("surface", surface)
     kwargs.setdefault("around_200", v.stream == "fesom_day_200")
     kwargs.setdefault("edges", name.partition("@")[0] in ON_EDGES)
+    if v.level_kind == "sigma2":
+        kwargs.setdefault("classes", CLASSES)
     levels = v.level_kind is not None and not surface
     ds = fesom(v.in_file, units, levels=levels, **kwargs)
     if v.one_number_for:  # only time and its bounds (headers read on Levante, 2026-12-26)

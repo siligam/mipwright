@@ -10,6 +10,7 @@ refused: the recipe brings them into the layers (``layer_mean``).
 """
 
 from collections.abc import Mapping, Sequence
+from functools import partial
 from typing import Any
 
 import numpy as np
@@ -31,30 +32,38 @@ from mipwright.spec import AxisSpec, VariableSpec
 from mipwright.units import conversion
 
 
-class Depth:
-    """The ``depth`` kind: table axes on depth with no requested values."""
+class Layers:
+    """Table axes on the layers that the data has, with no requested values: what ``depth`` and
+    ``density`` have in common. ``offset`` is added to the data's levels, in the table's units."""
 
-    name = "depth"
+    name: str
+    standard_name: str
+    out_names: tuple[str, ...]
+    level_kind: str
+    offset = 0.0
     canonical_dims = (canonical.LEVEL,)
 
     def claims(self, name: str, entry: Mapping[str, Any]) -> bool:
         return (
             entry.get("axis") == "Z"
-            and entry.get("standard_name") == "depth"
-            and entry.get("out_name") in ("lev", "depth")
+            and entry.get("standard_name") == self.standard_name
+            and entry.get("out_name") in self.out_names
             and not entry.get("value")
             and not entry.get("requested")
         )
 
     def finish(self, ds: xr.Dataset, spec: VariableSpec, axis: AxisSpec) -> xr.Dataset:
-        """Canonical depth ``level`` (and ``level_bounds``) to the output depth axis."""
+        """Canonical ``level`` (and ``level_bounds``) to the output axis."""
         level = ds.get(canonical.LEVEL)
         if level is None or canonical.LEVEL not in ds.dims:
-            raise MipwrightError("finish", f"{spec.name}: needs depth levels; the data has none")
-        kind = level.attrs.get("level_kind")
-        if kind != "depth":
             raise MipwrightError(
-                "finish", f"{spec.name}: needs depth levels; the data's level_kind is {kind!r}"
+                "finish", f"{spec.name}: needs {self.name} levels; the data has none"
+            )
+        kind = level.attrs.get("level_kind")
+        if kind != self.level_kind:
+            raise MipwrightError(
+                "finish",
+                f"{spec.name}: needs {self.name} levels; the data's level_kind is {kind!r}",
             )
         if canonical.on_edges(ds):
             raise MipwrightError(
@@ -63,20 +72,23 @@ class Depth:
                 "in each layer; use layer_mean in the recipe",
             )
         convert = conversion(
-            level.attrs["units"], axis.units or "m", layer="finish", what=f"{spec.name} level"
+            level.attrs["units"],
+            axis.units or level.attrs["units"],
+            layer="finish",
+            what=f"{spec.name} level",
         )
-        sign = -1.0 if level.attrs.get("positive") == "up" else 1.0
+        sign = self.sign(level)
 
-        def converted(depths: xr.DataArray) -> np.ndarray:
-            return sign * convert.apply(depths.copy(data=as_float64(depths.values))).values
+        def converted(levels: xr.DataArray) -> np.ndarray:
+            values = convert.apply(levels.copy(data=as_float64(levels.values))).values
+            return sign * values + self.offset
 
-        depth = converted(level)
-        out = ds.assign_coords({canonical.LEVEL: depth}).sortby(canonical.LEVEL)
+        out = ds.assign_coords({canonical.LEVEL: converted(level)}).sortby(canonical.LEVEL)
         has_bounds = canonical.LEVEL_BOUNDS in out
         if axis.bounds and not has_bounds:
             raise MipwrightError(
                 "finish",
-                f"{spec.name}: the table asks for depth bounds and the data has no "
+                f"{spec.name}: the table asks for {self.name} bounds and the data has no "
                 "level_bounds; the grid provider (or reader) must provide them",
             )
         values = np.asarray(out[canonical.LEVEL].values)
@@ -90,18 +102,44 @@ class Depth:
             {axis.out_name: xr.Variable(axis.out_name, values, bounded_attrs(axis))}
         )
 
+    def sign(self, level: xr.DataArray) -> float:
+        """What turns the data's levels into ones that increase downward."""
+        return -1.0 if level.attrs.get("positive") == "up" else 1.0
+
     def checks(self) -> Sequence[Check]:
-        return CHECKS
+        name = self.name
+        return (
+            Check(f"{name}.attrs", partial(_attrs, name), f"{name} coordinate attributes"),
+            Check(
+                f"{name}.values",
+                partial(_values, name),
+                f"{name} 1-D, increasing, bounds in the valid range",
+            ),
+            Check(
+                f"{name}.bounds",
+                partial(_bounds, name),
+                f"{name} bounds present, contain, and touch",
+            ),
+        )
 
 
-def _attrs(ds: xr.Dataset, spec: VariableSpec, axis: AxisSpec) -> CheckResult:
+class Depth(Layers):
+    """The ``depth`` kind: table axes on depth with no requested values."""
+
+    name = "depth"
+    standard_name = "depth"
+    out_names = ("lev", "depth")
+    level_kind = "depth"
+
+
+def _attrs(kind: str, ds: xr.Dataset, spec: VariableSpec, axis: AxisSpec) -> CheckResult:
     return CheckResult.from_problems(
-        "depth.attrs", attrs_problems(ds, axis.out_name, bounded_attrs(axis))
+        f"{kind}.attrs", attrs_problems(ds, axis.out_name, bounded_attrs(axis))
     )
 
 
-def _values(ds: xr.Dataset, spec: VariableSpec, axis: AxisSpec) -> CheckResult:
-    name = "depth.values"
+def _values(kind: str, ds: xr.Dataset, spec: VariableSpec, axis: AxisSpec) -> CheckResult:
+    name = f"{kind}.values"
     if axis.out_name not in ds.variables:
         return CheckResult.failed(name, f"no variable {axis.out_name!r}")
     found = []
@@ -122,15 +160,9 @@ def _values(ds: xr.Dataset, spec: VariableSpec, axis: AxisSpec) -> CheckResult:
     return CheckResult.from_problems(name, found)
 
 
-def _bounds(ds: xr.Dataset, spec: VariableSpec, axis: AxisSpec) -> CheckResult:
+def _bounds(kind: str, ds: xr.Dataset, spec: VariableSpec, axis: AxisSpec) -> CheckResult:
     found = bounds_problems(ds, axis.out_name, bounds_name(axis)) if axis.bounds else []
-    return CheckResult.from_problems("depth.bounds", found)
+    return CheckResult.from_problems(f"{kind}.bounds", found)
 
-
-CHECKS = (
-    Check("depth.attrs", _attrs, "depth coordinate attributes"),
-    Check("depth.values", _values, "depth 1-D, increasing, bounds in the valid range"),
-    Check("depth.bounds", _bounds, "depth bounds present, contain, and touch"),
-)
 
 KIND = Depth()

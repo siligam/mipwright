@@ -69,7 +69,7 @@ From `mipwright.model`. Builds a grid from its own files.
 | `layout` | `regular` or `unstructured` |
 | `coords` | a dataset of coordinates with canonical names |
 | `fields` | a dataset with the grid's `fields`, each with units. One at the edges between the layers is on the dimension `level_edge`, with their depths as its coordinate ([ADR 0088](../adr/0088-a-grid-field-between-the-layers.md)) |
-| `paths` | optional: a function without arguments that returns the [paths across the latitudes](canonical-form.md#paths). It is called only for an output that needs them. |
+| `paths` | optional: a function without arguments that returns the [paths across the latitudes](canonical-form.md#paths), the openings between the basins and the place of the cells, or what it can say of them. It is called only for an output that needs them. |
 
 ### `Operation`
 
@@ -85,7 +85,7 @@ From `mipwright.recipe`. A function recipes can call.
 | `step_before` | true only for an operation that takes each time step together with the one before it, like `time_change`. The run then reads one step more at its start and leaves it out of the result. Default false. |
 | `weighted` | true only for an operation whose second argument is a weight for each time step, like `weighted_time_mean`. A step of weight 0 must not count, also if the first argument is missing there. Default false. |
 | `layer_bounds` | true only for an operation that has to know where each layer begins and ends, like `weighted_depth_mean`. It then gets the bounds of the levels as its last positional argument. Default false. |
-| `follows_paths` | true only for an operation that needs the grid's [paths](canonical-form.md#paths), like `across_latitudes` and `overturning`. It then gets them as its last positional argument. Default false. |
+| `follows_paths` | true only for an operation that needs the grid's [paths](canonical-form.md#paths), like `across_latitudes` and `overturning`, or the openings and the place of the cells beside them. It then gets them as its last positional argument. Default false. |
 | `time_method` | what such an operation makes of each period: `mean`, `maximum` or `minimum`. The output has to be the same. Default `mean`. |
 | `linear` | false if the operation on means isn't the mean of its results, like `wind_speed`. A run then [warns about averages](recipes.md#operations-that-are-not-linear). Default true. |
 
@@ -153,6 +153,7 @@ From `mipwright.canonical`:
 | `LEVEL_EDGE` | the dimension of a grid's field at these edges |
 | `LEVEL_TERM`, `LEVEL_TERM_BOUNDS` | what the names of the [terms of a level's formula](canonical-form.md#levels-with-a-formula) and of their bounds start with |
 | `PATH_PARTS`, `PATH_LATITUDE`, `PATH_BASIN` | the variables that [paths](canonical-form.md#paths) are made of, with their dimensions, and the names of the two dimensions that have coordinates |
+| `OPENING_PARTS`, `CELL_PARTS` | the same for the [openings between the basins and the place of the cells](canonical-form.md#paths) |
 | `support(ds)`, `level_terms(ds)` | the names of the bounds and terms in `ds`, and those of the terms alone, as in the formula |
 | `ACCUMULATED` | the name of the attribute `accumulated` |
 

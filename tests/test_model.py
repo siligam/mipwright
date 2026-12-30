@@ -382,7 +382,9 @@ def test_a_duration_or_level_kind_that_doesnt_exist_is_the_descriptions_problem(
     data = {**FESOM, "streams": {"mon": mon}, "variables": {"chl": chl}}
     duration, kind = problems(data)
     assert duration.startswith("streams.mon.accumulated: duration '1hr' not understood")
-    assert kind == ("variables.chl.level_kind: 'presure', one of pressure, depth, height, model")
+    assert kind == (
+        "variables.chl.level_kind: 'presure', one of pressure, depth, height, model, sigma2"
+    )
     mon = {**FESOM["streams"]["mon"], "time_step": "15 minutes"}
     (step,) = problems({**FESOM, "streams": {"mon": mon}})
     assert step.startswith("streams.mon.time_step: duration '15 minutes' not understood")

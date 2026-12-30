@@ -37,6 +37,12 @@
   geographic directions. The cells go, latitudes and basins come. Units gain ``m``.
 - ``overturning(eastward, northward, thickness)``: minus what flows northward across each latitude
   between the sea floor and each level, in each ocean basin (ADR 0087). Units gain ``m`` twice.
+- ``through_openings(eastward, northward, thickness)``: what flows into each basin through its
+  openings to other basins north of each latitude, in classes of density (ADR 0090). The flow is
+  summed over the depth, and split by the thickness of each class. Units gain ``m``.
+- ``overturning_by_density(inflow, openings)``: like ``overturning``, in classes of density: from
+  the flow into each cell, summed over all cells north of a latitude, less what came in through the
+  openings (ADR 0090). Units unchanged.
 - ``wind_speed``, ``relative_humidity``, ``specific_humidity``: see ``recipe.air`` (ADR 0026).
 
 >>> import xarray as xr
@@ -72,7 +78,7 @@
 """
 
 import ast
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -642,6 +648,7 @@ class _Along:
 
 def _along(paths: xr.Dataset, cells: int, what: str) -> _Along:
     """The ``paths``, refused if they don't fit a flow in so many ``cells``."""
+    _need(paths, canonical.PATH_PARTS, "paths across the latitudes", what)
     cell, row = (paths[n].values.astype("int64") for n in ("path_cell", "path_row"))
     rows = paths.sizes[canonical.PATH_LATITUDE]
     for number, count, of in ((cell, cells, "cells"), (row, rows, "latitudes")):
@@ -723,6 +730,201 @@ def overturning(
     )
     out = out.assign_coords({canonical.LEVEL: level.variable})
     return along.placed(out).rename(eastward.name)
+
+
+def _need(paths: xr.Dataset, parts: Mapping[str, object], said: str, what: str) -> None:
+    """Refuse a grid whose provider doesn't give these ``parts``."""
+    if absent := [n for n in parts if n not in paths]:
+        raise MipwrightError(
+            "recipe",
+            f"{what}: the grid provider gives no {said} (Geometry.paths: {', '.join(absent)})",
+        )
+
+
+def _numbers(values: xr.DataArray, count: int, of: str, what: str) -> np.ndarray:
+    """Positions among ``count`` cells, latitudes or basins, refused if one is outside."""
+    number = values.values.astype("int64")
+    if number.size and not 0 <= number.min() <= number.max() < count:
+        raise MipwrightError(
+            "recipe",
+            f"{what}: the grid's {values.name} goes from {number.min()} to {number.max()}, and "
+            f"there are {count} {of}",
+        )
+    return number
+
+
+def _north_of(row: np.ndarray, values: np.ndarray, rows: int) -> np.ndarray:
+    """For each latitude the sum of the ``values`` north of it. ``row`` is the northernmost latitude
+    that each is north of.
+
+    >>> _north_of(np.array([0, 2, 2]), np.array([1.0, 10.0, 5.0]), 4).tolist()
+    [16.0, 15.0, 15.0, 0.0]
+    """
+    return np.bincount(row, values, minlength=rows)[::-1].cumsum()[::-1]
+
+
+def _classes(x: xr.DataArray, what: str) -> None:
+    """Refuse levels that aren't classes of density."""
+    kind = x[canonical.LEVEL].attrs.get("level_kind") if canonical.LEVEL in x.dims else None
+    if kind != "sigma2":
+        have = f"its level_kind is {kind!r}" if kind else "it has no levels"
+        raise MipwrightError(
+            "recipe", f"{what}: {x.name or 'the input'} needs classes of density (sigma2); {have}"
+        )
+
+
+def through_openings(
+    eastward: xr.DataArray, northward: xr.DataArray, thickness: xr.DataArray, paths: xr.Dataset
+) -> xr.DataArray:
+    """What flows into each basin through its openings to the others north of each latitude, in
+    classes of density (evaluate passes the ``paths``; ADR 0090).
+
+    The flow is summed over the depth. The ``thickness`` of each class says which part of it is in
+    the class, as if the whole column moved at one speed. A basin that is open at a latitude itself
+    has no value there."""
+    names = ", ".join(str(p.name or "expression") for p in (eastward, northward, thickness))
+    what = f"through_openings({names})"
+    for part, role in ((eastward, "eastward"), (northward, "northward")):
+        if canonical.LEVEL in part.dims:
+            raise MipwrightError(
+                "recipe", f"{what}: the {role} flow has levels; depth_integral sums them up first"
+            )
+    _same_cells(eastward, northward, what)
+    _classes(thickness, what)
+    if set(thickness.dims) != {*eastward.dims, canonical.LEVEL} or any(
+        thickness.sizes[d] != n for d, n in eastward.sizes.items()
+    ):
+        have = f"{dict(thickness.sizes)}, the flow {dict(eastward.sizes)}"
+        raise MipwrightError("recipe", f"{what}: the thickness has another shape: {have}")
+    _need(paths, canonical.PATH_PARTS, "paths across the latitudes", what)
+    _need(paths, canonical.OPENING_PARTS, "openings between the basins", what)
+    rows, count = paths.sizes[canonical.PATH_LATITUDE], paths.sizes[canonical.PATH_BASIN]
+    cell = _numbers(paths["opening_cell"], eastward.sizes[canonical.CELL], "cells", what)
+    row = _numbers(paths["opening_row"], rows, "latitudes", what)
+    basin = _numbers(paths["opening_basin"], count, "basins", what)
+    east, north = (paths[f"opening_{w}ward"].values.astype("float64") for w in ("east", "north"))
+    pieces = [np.flatnonzero(basin == b) for b in range(count)]
+
+    def inflow(u: np.ndarray, v: np.ndarray, size: np.ndarray) -> np.ndarray:
+        flow = u * east + v * north  # step by piece
+        with np.errstate(invalid="ignore", divide="ignore"):  # 0/0: a flow without any water
+            part = flow[..., None, :] * (size / size.sum(axis=-2, keepdims=True))
+        out = np.empty((*part.shape[:-1], count, rows))
+        for at in np.ndindex(part.shape[:-1]):
+            for b, i in enumerate(pieces):
+                out[(*at, b)] = _north_of(row[i], part[at][i], rows)
+        return out
+
+    level = thickness[canonical.LEVEL]
+    chosen = [
+        x.drop_vars([n for n, c in x.coords.items() if canonical.CELL in c.dims])
+        .isel({canonical.CELL: cell})
+        .astype("float64")
+        for x in (eastward, northward, thickness)
+    ]
+    names_and_rows = {n: paths[n].variable for n in (canonical.PATH_BASIN, canonical.PATH_LATITUDE)}
+    if not cell.size:  # basins that are closed everywhere
+        nothing = xr.zeros_like(chosen[2].isel({canonical.CELL: slice(0, 0)}).sum(canonical.CELL))
+        out = nothing.expand_dims(names_and_rows)
+        return out.where(paths["path_closed"]).rename(eastward.name)
+    out = xr.apply_ufunc(
+        inflow,
+        *_whole(chosen, (canonical.LEVEL, canonical.CELL)),
+        input_core_dims=[[canonical.CELL], [canonical.CELL], [canonical.LEVEL, canonical.CELL]],
+        output_core_dims=[[canonical.LEVEL, canonical.PATH_BASIN, canonical.PATH_LATITUDE]],
+        dask="parallelized",
+        output_dtypes=["float64"],
+        dask_gufunc_kwargs={
+            "output_sizes": {canonical.PATH_BASIN: count, canonical.PATH_LATITUDE: rows}
+        },
+    )
+    out = out.assign_coords({canonical.LEVEL: level.variable, **names_and_rows})
+    return out.where(paths["path_closed"]).rename(eastward.name)
+
+
+def overturning_by_density(
+    inflow: xr.DataArray, openings: xr.DataArray, paths: xr.Dataset
+) -> xr.DataArray:
+    """Minus the flow that crosses each latitude northward in the water of each class and all denser
+    ones, in each basin (evaluate passes the ``paths``; ADR 0090).
+
+    ``inflow`` is what flows into each cell in each class. Its sum over the cells of a basin north
+    of a latitude came across the latitude, or through the ``openings`` (``through_openings``). A
+    class begins at its value, so all of it counts there. The value of the lightest class is minus
+    the net flow."""
+    what = f"overturning_by_density({inflow.name or 'expression'}, {openings.name or 'expression'})"
+    if canonical.CELL not in inflow.dims:
+        raise MipwrightError("recipe", f"{what}: the inflow has no cells")
+    _classes(inflow, what)
+    _need(paths, canonical.CELL_PARTS, "place of its cells", what)
+    over = [canonical.LEVEL, canonical.PATH_BASIN, canonical.PATH_LATITUDE]
+    if absent := [d for d in over if d not in openings.dims]:
+        raise MipwrightError(
+            "recipe",
+            f"{what}: the openings have no {', '.join(absent)}; through_openings gives them",
+        )
+    for d in over[1:]:
+        if not np.array_equal(openings[d].values, paths[d].values):
+            raise MipwrightError(
+                "recipe", f"{what}: the openings have another {d} than the grid of the inflow"
+            )
+    cells, rows = inflow.sizes[canonical.CELL], paths.sizes[canonical.PATH_LATITUDE]
+    row = paths["cell_row"].values.astype("int64")
+    if row.size != cells or not -1 <= row.min() <= row.max() < rows:
+        raise MipwrightError(
+            "recipe",
+            f"{what}: the grid places {row.size} cells north of latitudes {row.min()} to "
+            f"{row.max()}; there are {cells} cells and {rows} latitudes",
+        )
+    basins = [np.flatnonzero(inside & (row >= 0)) for inside in paths["cell_in"].values.T]
+    level = inflow[canonical.LEVEL]
+    densest_first = np.argsort(-canonical.as_float64(level.values))
+
+    def streamfunction(into: np.ndarray, opened: np.ndarray) -> np.ndarray:
+        steps = into.shape[:-2]
+        opened = np.broadcast_to(opened, (*steps, *opened.shape[-3:]))
+        out = np.empty(opened.shape)
+        for step in np.ndindex(steps):
+            across = np.empty(opened.shape[-3:])
+            for k in range(len(densest_first)):
+                x = into[step][k].astype("float64")
+                across[k] = [_north_of(row[i], x[i], rows) for i in basins]
+            across -= opened[step]
+            out[step][densest_first] = -np.cumsum(across[densest_first], axis=0)
+        return out
+
+    column = [canonical.LEVEL, canonical.CELL]
+    out = xr.apply_ufunc(
+        streamfunction,
+        *_whole((inflow, openings.transpose(..., *over)), (*column, *over)),
+        input_core_dims=[column, over],
+        output_core_dims=[[canonical.LEVEL, canonical.CATEGORY, canonical.LAT]],
+        dask="parallelized",
+        output_dtypes=["float64"],
+        dask_gufunc_kwargs={"output_sizes": {canonical.CATEGORY: len(basins), canonical.LAT: rows}},
+    )
+    out = out.assign_coords(
+        {
+            canonical.LEVEL: level.variable,
+            canonical.CATEGORY: paths[canonical.PATH_BASIN].values.astype(object),
+            canonical.LAT: paths[canonical.PATH_LATITUDE].values,
+        }
+    )
+    return out.rename(inflow.name)
+
+
+def _through_openings_units(eastward: Unit, northward: Unit, thickness: Unit) -> Unit:
+    _length(thickness)
+    return _across_latitudes_units(eastward, northward)
+
+
+def _overturning_by_density_units(inflow: Unit, openings: Unit) -> Unit:
+    if to_cf(inflow) != to_cf(openings):
+        raise MipwrightError(
+            "recipe",
+            f"the inflow is in {to_cf(inflow)!r}, the openings in {to_cf(openings)!r}",
+        )
+    return inflow
 
 
 def _across_latitudes_units(eastward: Unit, northward: Unit) -> Unit:
@@ -868,6 +1070,23 @@ OVERTURNING = Operation(
     follows_paths=True,
 )
 
+THROUGH_OPENINGS = Operation(
+    "through_openings",
+    through_openings,
+    _through_openings_units,
+    "what flows into each ocean basin through its openings to others, in classes of density",
+    linear=False,
+    follows_paths=True,
+)
+
+OVERTURNING_BY_DENSITY = Operation(
+    "overturning_by_density",
+    overturning_by_density,
+    _overturning_by_density_units,
+    "minus the flow northward across each latitude, from the densest water to each density",
+    follows_paths=True,
+)
+
 BUILTIN = {
     op.name: op
     for op in (
@@ -889,6 +1108,8 @@ BUILTIN = {
         GLOBAL_MEAN,
         ACROSS_LATITUDES,
         OVERTURNING,
+        THROUGH_OPENINGS,
+        OVERTURNING_BY_DENSITY,
         WIND_SPEED,
         RELATIVE_HUMIDITY,
         SPECIFIC_HUMIDITY,

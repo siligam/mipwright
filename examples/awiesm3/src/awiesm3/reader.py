@@ -32,6 +32,10 @@ What XIOS writes and what this reader does with it:
   The centre in the files is up to 0.17 degrees off the middle of the triangle near the pole, so
   the middle of the file's corners takes its place, and that is what must match the mesh
   (``fesom_triangles``).
+- FESOM's fields in classes of density have ``std_dens`` in place of ``nz``: the values of sigma-2
+  that it sorts the water by. It becomes ``level`` (``level_kind: sigma2``). The bounds go from
+  halfway to the lighter value to halfway to the denser one, which is how FESOM shares out a layer
+  that lies across several values. The first begins and the last ends at its own value.
 - FESOM's means and sums over the globe or a hemisphere (``volo``, ``siarean``) have only
   ``time``. The model description names their region (``one_number_for``), and they get no cells.
 - XIOS's ``online_operation`` says how a variable was sampled in time: it becomes the canonical
@@ -81,6 +85,7 @@ LEVELS = ("pressure_levels", "pressure_levels_3", "pressure_levels_6", "pressure
 AROUND_200 = "nz_200"  # FESOM: the two mid-points around 200 m
 EDGES = "nz1"  # FESOM: the edges between its layers. In the mesh's own file nz1 are the mid-points
 MODEL_LEVELS = "model_levels"
+CLASSES = "std_dens"  # FESOM: classes of potential density referenced to 2000 dbar
 SURFACE = "nz_sfc"  # FESOM's daily surface files: the uppermost layer only
 NODES = "nod2"
 TRIANGLES = "elem"
@@ -90,7 +95,7 @@ CORNERS = {"bounds_lat": canonical.VERTICES[0], "bounds_lon": canonical.VERTICES
 DATES = xr.coders.CFDatetimeCoder(time_unit="us")
 DROP = ("time_centered", "time_centered_bounds", "time_instant", "time_instant_bounds")
 # Level kinds whose direction XIOS gets wrong, and the right one.
-POSITIVE = {"pressure": "down", "model": "down"}
+POSITIVE = {"pressure": "down", "model": "down", "sigma2": "down"}
 
 
 def to_canonical(raw: xr.Dataset, variable: ModelVariable) -> xr.Dataset:
@@ -116,7 +121,9 @@ def to_canonical(raw: xr.Dataset, variable: ModelVariable) -> xr.Dataset:
                 TIME: canonical.TIME,
                 TIME_BOUNDS: canonical.TIME_BOUNDS,
                 NBOUNDS: canonical.BOUND,
-                **dict.fromkeys((*LEVELS, EDGES, AROUND_200, MODEL_LEVELS), canonical.LEVEL),
+                **dict.fromkeys(
+                    (*LEVELS, EDGES, AROUND_200, MODEL_LEVELS, CLASSES), canonical.LEVEL
+                ),
                 NODES: canonical.CELL,
                 TRIANGLES: canonical.CELL,
                 VERTEX: canonical.VERTEX,
@@ -273,6 +280,18 @@ def with_level_bounds(ds: xr.Dataset, geometry: xr.Dataset) -> xr.Dataset:
     bounds = geometry[canonical.LEVEL_BOUNDS].variable.copy(deep=False)
     level = ds[canonical.LEVEL].copy(data=want.astype("float64"))
     return ds.assign_coords({canonical.LEVEL: level}).assign({canonical.LEVEL_BOUNDS: bounds})
+
+
+def with_class_bounds(ds: xr.Dataset) -> xr.Dataset:
+    """``ds`` with the bounds of its classes of density: halfway to the next value on either side,
+    and the value itself at the two ends (``diag_densMOC`` in FESOM)."""
+    value = np.asarray(ds[canonical.LEVEL].values, dtype="float64")
+    if not np.all(np.diff(value) > 0):
+        raise MipwrightError("model", f"{CLASSES}: the values of the classes don't increase")
+    halfway = (value[:-1] + value[1:]) / 2
+    edge = np.concatenate([value[:1], halfway, value[-1:]])
+    bounds = np.stack([edge[:-1], edge[1:]], axis=1)
+    return ds.assign({canonical.LEVEL_BOUNDS: ((canonical.LEVEL, canonical.BOUND), bounds)})
 
 
 def with_neighbours(ds: xr.Dataset, geometry: xr.Dataset) -> xr.Dataset:
@@ -461,7 +480,13 @@ class XiosReader:
             ) from err
         for name, a in attrs.items():  # merge drops every variable's attributes
             merged[name].attrs = a
-        if geometry is not None and canonical.LEVEL in merged.dims:
+        in_classes = (
+            canonical.LEVEL in merged.dims
+            and merged[canonical.LEVEL].attrs["level_kind"] == "sigma2"
+        )
+        if in_classes:
+            merged = with_class_bounds(merged)
+        elif geometry is not None and canonical.LEVEL in merged.dims:
             on_model_levels = merged[canonical.LEVEL].attrs["level_kind"] == "model"
             whole = with_neighbours if few else with_level_bounds
             put = with_model_levels if on_model_levels else whole

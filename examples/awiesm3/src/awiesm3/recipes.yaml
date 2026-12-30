@@ -386,6 +386,9 @@ ocean.sltbasin.tavg-u-hyb-sea.mon.glb: scale(across_latitudes(depth_integral(usa
 # The overturning: all of the flow, and the part for the eddies alone.
 ocean.msftm.tavg-ol-hyb-sea.mon.glb: scale(overturning(u_sea + bolus_u, v_sea + bolus_v, triangle_thickness), factor=1030, units="kg m-3")
 ocean.msftmmpa.tavg-ol-hyb-sea.mon.glb: scale(overturning(bolus_u, bolus_v, triangle_thickness), factor=1030, units="kg m-3")
+# The same in classes of density, from what flows into each cell north of the latitude.
+ocean.msftm.tavg-rho-hyb-sea.mon.glb: scale(overturning_by_density(std_dens_DIV + std_dens_DIVbolus, strait_flow), factor=1030, units="kg m-3")
+ocean.msftmmpa.tavg-rho-hyb-sea.mon.glb: scale(overturning_by_density(std_dens_DIVbolus, strait_eddies), factor=1030, units="kg m-3")
 ocean.tauuo.tavg-u-hxy-sea.mon.glb: tx_sur
 ocean.tauvo.tavg-u-hxy-sea.mon.glb: ty_sur
 ocean.tauuo.tavg-u-hxy-sea.3hr.glb: tx_sur

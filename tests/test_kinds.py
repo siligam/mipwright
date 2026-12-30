@@ -48,6 +48,7 @@ def failures(ds, s):
 def test_the_kinds_are_registered_and_fit_the_protocol():
     assert sorted(KINDS) == [
         "category",
+        "density",
         "depth",
         "formula_levels",
         "latitude",

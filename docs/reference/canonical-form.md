@@ -46,7 +46,7 @@ has the names and the order that the reader gives.
 |---|---|
 | `units` | like `Pa` or `m` |
 | `positive` | `up` or `down` |
-| `level_kind` | `pressure`, `depth`, `height` or `model` |
+| `level_kind` | `pressure`, `depth`, `height`, `model`, or `sigma2`: classes of potential density referenced to 2000 dbar, less 1000 kg m-3 |
 | `level_at` | `edges` if the values are at the edges of the layers, not in them. There is one more than there are layers, and no `level_bounds`. Left out otherwise. |
 
 ### Levels with a formula
@@ -82,6 +82,19 @@ the shape of the cells.
 | `path_eastward`, `path_northward` | `path_piece` | How many metres count for the eastward and for the northward flow, in geographic directions. A positive product goes north. |
 | `path_in` | `path_piece`, `path_basin` | Whether the piece belongs to the basin. |
 | `path_closed` | `path_latitude`, `path_basin` | Whether the basin's path runs from coast to coast. Where it doesn't, the result is missing. |
+
+A provider can also say where the basins are open to each other north of their paths, as at the Bering Strait, and where each cell is.
+[`through_openings`](recipes.md#through_openingseastward-northward-thickness) and
+[`overturning_by_density`](recipes.md#overturning_by_densityinflow-openings) need that. The basins and latitudes are those above.
+
+| Name | On | What it is |
+|---|---|---|
+| `opening_cell` | `opening_piece` | The cell that the flow is taken from, counted from 0. |
+| `opening_row` | `opening_piece` | The northernmost latitude that the opening is north of, counted from 0. An opening is on the side of its basin's cell. |
+| `opening_basin` | `opening_piece` | The basin that the opening leads into, counted from 0. An opening between two basins is there twice. |
+| `opening_eastward`, `opening_northward` | `opening_piece` | How many metres count for the eastward and for the northward flow. A positive product goes into the basin. |
+| `cell_row` | `cell` | The northernmost latitude that the cell is north of, counted from 0. -1 if there is none. |
+| `cell_in` | `cell`, `path_basin` | Whether the cell is in the basin. |
 
 ## Data variables
 

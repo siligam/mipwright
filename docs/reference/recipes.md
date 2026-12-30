@@ -373,6 +373,55 @@ path has an open end. A cell with water but no value makes its layer and all abo
 The uppermost value isn't 0: it is nearly minus the net flow across the latitude, and water flows through the Bering Strait. The
 grid label is `g262`, as for `across_latitudes`. Explained in [ADR 0087](../adr/0087-the-overturning.md).
 
+### `overturning_by_density(inflow, openings)`
+
+The meridional overturning in classes of density in place of depths: minus what flows northward across each latitude in the water of
+each class and all denser ones, in each ocean basin.
+
+| Part | Meaning |
+|---|---|
+| `inflow` | how much water flows into each cell in each class. The model has to sort the water while it runs; monthly means can't be sorted afterwards |
+| `openings` | what comes into each basin through its openings to others, from [`through_openings`](#through_openingseastward-northward-thickness) |
+| gives | one value for each time step, class, basin and latitude |
+| units of the result | those of the inflow. The openings have to have the same |
+| refuses | an inflow without cells, or on levels that aren't classes of density (`level_kind: sigma2`); a grid whose provider doesn't say [where its cells are](canonical-form.md#paths) |
+
+```yaml
+ocean.msftm.tavg-rho-hyb-sea.mon.glb: scale(overturning_by_density(std_dens_DIV + std_dens_DIVbolus, strait_flow), factor=1030, units="kg m-3")
+```
+
+What flows into all cells north of a latitude came across it, or through another opening of the basin. `strait_flow` is a
+[derived input](model-description.md#derived), because the velocity is on another grid.
+
+A class counts at its own value, as if all of its water were denser than that. This fits a model that puts water between two values into the class
+of the lower one. If yours puts it into the nearest, the result is off by about half a class. Check which it is.
+
+The lightest class has minus the net flow across the latitude. A density that no water reaches has 0, and is not missing. The grid label
+is `g262`. Explained in [ADR 0090](../adr/0090-the-overturning-by-density.md).
+
+### `through_openings(eastward, northward, thickness)`
+
+What flows into each ocean basin through its openings to the others north of each latitude, in classes of density. It is made for a
+[derived input](model-description.md#derived) that `overturning_by_density` takes.
+
+| Part | Meaning |
+|---|---|
+| `eastward`, `northward` | the two parts of the flow, summed over the depth, in geographic directions |
+| `thickness` | how thick the water of each class is, in the same cells |
+| gives | one value for each time step, class, basin and latitude, without cells. It counts for every latitude south of the opening |
+| units of the result | those of the flow, times `m` |
+| refuses | a flow with levels (`depth_integral` sums them up); a thickness that isn't a length, or not in classes of density; a grid whose provider gives no [paths and openings](canonical-form.md#paths) |
+
+```yaml
+derived:
+  column_u: {recipe: "depth_integral(u_sea, triangle_thickness)"}
+  column_v: {recipe: "depth_integral(v_sea, triangle_thickness)"}
+  strait_flow: {recipe: "through_openings(column_u, column_v, std_dens_H)"}
+```
+
+Each class gets the part of the flow that its share of the thickness is, as if the whole column moved at one speed. The sum of all classes is
+exact, and the split is good where the water is shallow. It isn't linear, so a run on monthly means warns about it.
+
 ### `wind_speed(u, v)`
 
 The speed of the wind from its two components.

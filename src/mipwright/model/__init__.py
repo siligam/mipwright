@@ -723,7 +723,9 @@ class Geometry:
     fields (``Grid.fields``) as data variables with units, on the same dimensions, or on
     ``level_edge`` for one at the edges of the layers (``canonical.LEVEL_EDGE``, ADR 0088).
     ``paths``, if the provider can make them, gives the paths across the grid at given latitudes
-    (``canonical.PATH_PARTS``, ADR 0086). It is called only for an output that needs them."""
+    (``canonical.PATH_PARTS``, ADR 0086), the openings between the basins (``OPENING_PARTS``) and
+    the place of its cells (``CELL_PARTS``, ADR 0090): as much of it as the provider can say. It is
+    called only for an output that needs them."""
 
     layout: str
     coords: xr.Dataset

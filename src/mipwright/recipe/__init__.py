@@ -71,7 +71,9 @@ class Operation:
 
     One that ``follows_paths`` (``across_latitudes``, ``overturning``) gets the grid's paths as the
     last positional argument, a dataset with the variables in ``canonical.PATH_PARTS``. Its result
-    is on the paths' latitudes and basins, not on the grid (ADR 0086).
+    is on the paths' latitudes and basins, not on the grid (ADR 0086). A grid can also say where the
+    basins are open to each other (``OPENING_PARTS``) and where its cells are (``CELL_PARTS``); they
+    are in the same dataset, for ``through_openings`` and ``overturning_by_density`` (ADR 0090).
 
     An operation that is not ``linear`` (``wind_speed``) gives something else on means than the
     mean of what it gives on single steps, so averaging comes last. A run warns where a recipe or
