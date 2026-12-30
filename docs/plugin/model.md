@@ -288,8 +288,11 @@ the same mask and is 0 outside. Then a day without snow doesn't count:
       reason: up to the limit of the mask it counts as no snow, and there is none on the sea
 ```
 
-The monthly temperature of the snow is `weighted_time_mean(tsns, snw_weight)`. The weight has to be the variable itself, not an
-expression ([ADR 0076](../adr/0076-a-masked-field-with-its-weight.md)).
+The monthly mean is then `weighted_time_mean(tsns, snw_weight)`. The weight has to be the variable itself, not an expression
+([ADR 0076](../adr/0076-a-masked-field-with-its-weight.md)).
+
+Check in the model's source what a field is before you give it a name. CMIP's `tsn` is the mean over the whole depth of the
+snow. OpenIFS has five layers of snow and writes the temperature of the uppermost, so AWI-ESM3 has no recipe for `tsn`.
 
 Every key: [`masks`](../reference/model-description.md#masks).
 
