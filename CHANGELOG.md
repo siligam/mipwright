@@ -14,6 +14,9 @@ it with, or write a new `output.version`.
 
 What is new:
 
+- Values at the edges between the atmosphere's model levels (`alevhalf`), such as the mass flux of convection and the
+  radiation between the levels. mipwright can describe 29 more outputs, 1358 of 1969. A model that has such output
+  names the coordinate in its grid's `levels`, and its reader marks the data with `level_at: edges`. AWI-ESM3 has none.
 - For AWI-ESM3, a note in the files of the nitrogen in plants (`nVeg`): the nitrogen that grasses and crops store is in the sum
   twice, so it is somewhat too high where they grow. The model's output doesn't have the store on its own, so it can't be
   taken out. The values are the same as before.

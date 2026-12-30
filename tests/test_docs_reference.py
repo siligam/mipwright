@@ -205,13 +205,16 @@ def missing(branded: str, kinds: Mapping[str, Claim]) -> str:
     """What stands between mipwright and an output of the data request; "" for nothing."""
     for horizontal in ("regular_xy", "unstructured_xy"):
         try:
-            levels = {"olevel": "depth_coord", "alevel": "alternate_hybrid_sigma"}
+            levels = {
+                "olevel": "depth_coord",
+                "alevel": "alternate_hybrid_sigma",
+                "alevhalf": "alternate_hybrid_sigma_half",
+            }
             compile_variable(branded, horizontal=horizontal, kinds=kinds, levels=levels)
         except MipwrightError as err:
             if "no vendored table" in err.message:
                 return "table"
-            on_levels = any("'alevhalf'" in p for p in err.problems)
-            return "model levels" if on_levels else "axis or region"
+            return "axis or region"
     frequency = branded.split(".")[3]
     return "" if frequency in {*_TIME_RANGE, "fx"} else "frequency"
 
@@ -225,7 +228,7 @@ def test_status_counts():
     assert f"has {len(outputs)} outputs. For {found['']} of them" in status
     describe = status.split("## What it can describe")[1]
     rows = [int(n) for n in re.findall(r"^\| (\d+) \| \*\*", describe, flags=re.MULTILINE)]
-    parts = [found[k] for k in ("table", "axis or region", "model levels", "frequency")]
+    parts = [found[k] for k in ("table", "axis or region", "frequency")]
     assert rows == parts
     picture = (PAGES.parent / "assets" / "i17-coverage.svg").read_text(encoding="utf-8")
     drawn = re.findall(r'<text class="h"[^>]*>(\d+)</text>', picture)

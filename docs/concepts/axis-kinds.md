@@ -31,6 +31,10 @@ five of them. AWI-ESM3 says `levels: {alevel: alternate_hybrid_sigma}`, which is
 numbers for each level, from the grid. `ps`, the surface pressure, is a field, and the stream has a recipe for it
 ([`level_terms`](../reference/model-description.md#streams)).
 
+Some outputs are at the edges between these levels (`alevhalf`), such as the mass flux of convection. The same kind writes
+them, with the same formula and without bounds. The reader says which data is at the edges, and data in the levels is
+never moved there.
+
 ## Two outputs, side by side
 
 | | `tas`, monthly | `phyc`, monthly |
@@ -77,4 +81,5 @@ More: [ADR 0003](../adr/0003-finishing-from-the-spec.md),
 [ADR 0007](../adr/0007-kinds-claim-table-axes.md),
 [ADR 0010](../adr/0010-generic-levels-from-the-grid.md),
 [ADR 0054](../adr/0054-categories-go-by-name.md),
-[ADR 0056](../adr/0056-levels-with-a-formula.md).
+[ADR 0056](../adr/0056-levels-with-a-formula.md),
+[ADR 0082](../adr/0082-the-edges-between-the-atmospheres-levels.md).

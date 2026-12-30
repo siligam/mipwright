@@ -62,7 +62,8 @@ If several fit, compare the description and the region. If none does, the grid h
 with CMIP7 first. When the files are read, a grid with another number of cells than its label is refused. `description` goes into each written file's `grid` attribute.
 
 `levels` says what CMIP7's generic ocean level (`olevel`) is on this grid: depth. For the atmosphere's model levels (`alevel`), it is the name
-of the coordinate with the model's formula, such as `alternate_hybrid_sigma` for `p = ap + b*ps`. `fields` lists what the grid provider can give besides coordinates. Recipes use those like
+of the coordinate with the model's formula, such as `alternate_hybrid_sigma` for `p = ap + b*ps`. A model with output at the edges between these levels
+(`alevhalf`) names the coordinate for them too, `alternate_hybrid_sigma_half`. `fields` lists what the grid provider can give besides coordinates. Recipes use those like
 variables: alone for fixed fields such as `areacello`, or together with variables, for a mean weighted
 by `cell_area` for example.
 

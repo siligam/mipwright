@@ -30,6 +30,7 @@ _AXIS_ATTRS = (
     "valid_min",
     "valid_max",
     "climatology",
+    "generic_level_name",
     "formula",
     "z_factors",
     "z_bounds_factors",
@@ -179,7 +180,7 @@ def _terms(tables: TableSet, entry: Mapping[str, Any]) -> tuple[TermSpec, ...]:
     for name, variable in _pairs(entry.get("z_factors")).items():
         if variable == entry["out_name"]:
             continue
-        term = tables.formula_term(variable)
+        term = tables.formula_term(variable, entry.get("generic_level_name") or "")
         dims = term["dimensions"].split()
         edges = bounds.get(name) if any(tables.generic_level(d) for d in dims) else None
         found.append(

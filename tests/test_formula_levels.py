@@ -1,6 +1,6 @@
-"""Levels with a formula (ADR 0056): the kind for every such coordinate of CMIP7, and a made-up
-model that differs from AWI-ESM3 in everything: height instead of pressure, numbers from the surface
-upwards, and a field without time."""
+"""Levels with a formula (ADR 0056) and the edges between them (ADR 0082): the kind for every such
+coordinate of CMIP7, and a made-up model that differs from AWI-ESM3 in everything: height instead of
+pressure, numbers from the surface upwards, and a field without time."""
 
 from dataclasses import replace
 from types import SimpleNamespace
@@ -34,6 +34,7 @@ from mipwright.stages import (
 )
 
 CL = "atmos.cl.tavg-al-hxy-u.mon.glb"
+MC = "atmos.mc.tavg-alh-hxy-u.mon.glb"  # at the edges
 KINDS = Plugins.installed().kinds
 CLAIMS = {name: kind.claims for name, kind in KINDS.items()}
 WITH_FORMULA = [n for n in generic_level("alevel") if axis_entry(n).get("formula")]
@@ -166,6 +167,108 @@ def test_terms_get_the_units_of_the_table():
     done = finished(given, "alternate_hybrid_sigma")
     for name in ("ap", "ap_bnds", "ps"):
         np.testing.assert_allclose(done[name], right[name], rtol=1e-6)
+
+
+# The edges between the levels (ADR 0082)
+
+AT_EDGES = [n for n in generic_level("alevhalf") if axis_entry(n).get("formula")]
+
+
+def edge_spec(entry: str):
+    return compile_variable(MC, horizontal="regular_xy", kinds=CLAIMS, levels={"alevhalf": entry})
+
+
+def on_edges(entry: str) -> xr.Dataset:
+    """A canonical mass flux: 0, 1, 2 and 3 at the four edges of the levels of ``levels_of``."""
+    given = levels_of(entry.removesuffix("_half"))
+    ds = canonical_data()
+    x = xr.concat([ds["x"] * 0 + i for i in range(4)], "level").transpose("time", "level", ...)
+    ds = ds.assign(x=x.assign_attrs(units="kg m-2 s-1"))
+    for name, value in given.items():
+        if name == "level":
+            ds[name] = (canonical.LEVEL, EDGES, value[2] | {"level_at": "edges"})
+        elif canonical.LEVEL not in value[0]:
+            ds[name] = value
+        elif canonical.BOUND not in value[0]:
+            ds[name] = (canonical.LEVEL, 10 * EDGES, value[2])
+    return ds.set_coords("level")
+
+
+def at_edges(ds: xr.Dataset, entry: str) -> xr.Dataset:
+    return finish(ds, edge_spec(entry), KINDS).dataset
+
+
+def test_every_formula_has_its_coordinate_at_the_edges():
+    assert [f"{n}_half" for n in WITH_FORMULA] == AT_EDGES
+
+
+@pytest.mark.parametrize("entry", AT_EDGES)
+def test_the_edges_are_written_from_the_table_without_bounds(entry):
+    given = on_edges(entry)
+    assert canonical.problems(given) == []
+    done = at_edges(given, entry)
+    table = axis_entry(entry)
+    lev = done["lev"]
+    assert lev.attrs["formula"] == table["formula"]
+    assert lev.attrs["formula_terms"] == table["z_factors"]
+    assert "bounds" not in lev.attrs and "level_at" not in lev.attrs
+    named = table["z_factors"].split()[1::2]
+    assert [n for n in named if n not in done.variables] == []
+    of_levels = [n for n in done.variables if "lev" in done[n].dims and str(n).endswith("_bnds")]
+    assert of_levels == [] and not [n for n in done.variables if str(n).startswith("level")]
+    order = [3, 2, 1, 0] if table["stored_direction"] == "decreasing" else [0, 1, 2, 3]
+    assert done["mc"].isel(time=0, lat=0, lon=0).values.tolist() == order
+    np.testing.assert_allclose(lev, EDGES[order])
+    np.testing.assert_allclose(done["b"] if "b" in done else 10 * lev, 10 * lev)
+    assert [r for r in check(done, edge_spec(entry), KINDS) if r.status == "fail"] == []
+    turned = given.isel(level=slice(None, None, -1))
+    xr.testing.assert_identical(done, at_edges(turned, entry))
+
+
+def test_the_terms_at_the_edges_have_their_own_entries():
+    """Found by the official checker first (COORD004): the coordinates at the edges name the terms
+    in the levels, but the table describes ``ap`` and ``b`` at the edges on their own."""
+    done = at_edges(on_edges(AT_EDGES[0]), AT_EDGES[0])
+    for name in ("ap", "b"):
+        assert done[name].attrs["long_name"] == f"vertical coordinate formula term: {name}(k)"
+    in_levels = finished(on_levels(WITH_FORMULA[0]), WITH_FORMULA[0])
+    assert in_levels["ap"].attrs["long_name"] == "vertical coordinate formula term: ap"
+    assert done["ps"].attrs["standard_name"] == in_levels["ps"].attrs["standard_name"]
+
+
+def test_levels_and_edges_are_not_taken_for_each_other():
+    entry = "alternate_hybrid_sigma"
+    levels = on_levels(entry)
+    levels["x"].attrs["units"] = "kg m-2 s-1"
+    with pytest.raises(MipwrightError) as err:
+        at_edges(levels, f"{entry}_half")
+    assert err.value.problems == (
+        "the data is in the levels; alternate_hybrid_sigma_half is for values at the edges "
+        "between the levels",
+    )
+    edges = on_edges(f"{entry}_half")
+    edges["x"].attrs["units"] = "%"
+    with pytest.raises(MipwrightError) as err:
+        finished(edges, entry)
+    assert err.value.problems == (
+        "the data is at the edges between the levels; alternate_hybrid_sigma is for values in "
+        "the levels",
+    )
+
+
+def test_a_term_that_is_missing_at_the_edges_is_named():
+    entry = "alternate_hybrid_sigma_half"
+    with pytest.raises(MipwrightError) as err:
+        at_edges(on_edges(entry).drop_vars("level_term_b"), entry)
+    assert err.value.problems == ("no level_term_b",)
+
+
+def test_terms_at_the_edges_have_no_bounds():
+    pairs = (("level", "bound"), np.zeros((4, 2)))
+    ds = on_edges("alternate_hybrid_sigma_half").assign(level_term_bounds_b=pairs)
+    assert canonical.problems(ds) == [
+        "level is at the edges of the layers, and edges have no level_term_bounds_b"
+    ]
 
 
 def without(*names):

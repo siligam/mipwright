@@ -19,6 +19,7 @@ from mipwright.errors import MipwrightError
 from mipwright.record import find_record
 from mipwright.run import run
 from mipwright.runfile import RunFile
+from mipwright.stages import Plugins
 
 A, B = [0.0, 2000.0, 1000.0, 0.0], [0.0, 0.1, 0.6, 1.0]  # three levels, top first
 OUTPUTS = {name: f"atmos.{name[:3].strip('_')}.tavg-al-hxy-u.mon.glb" for name in MODEL_LEVELS}
@@ -178,3 +179,48 @@ def test_the_official_checker_finds_nothing(written):
     # the small grid has fewer cells than its label says
     for name, outcome in written.items():
         assert {k for k in findings(outcome.path, name) if "cell count" not in k} == set()
+
+
+# AWI-ESM3 writes nothing at the edges between its levels. A model that does is made up from its
+# files here, because only a whole run shows what the official checker says (ADR 0082).
+
+
+class EdgesOfLevels:
+    """The edges in the table instead of the levels between them."""
+
+    name = "openifs_levels"
+
+    def geometry(self, grid, sample):
+        found = OPENIFS_LEVELS.geometry(grid, sample)
+        a, b = np.array(A), np.array(B)
+        at = found.coords["level"].attrs | {"level_at": "edges"}
+        coords = {
+            "level": ("level", a / 1e5 + b, at),
+            "level_term_ap": ("level", a, {"units": "Pa"}),
+            "level_term_b": ("level", b, {"units": "1"}),
+        }
+        return replace(found, coords=xr.Dataset(coords=coords))
+
+
+def test_a_file_at_the_edges_of_the_levels(tmp_path, monkeypatch):
+    phalf = "atmos.phalf.tavg-alh-hxy-u.mon.glb"
+    table = write_inputs(tmp_path, ["ta_ml"])
+    put(tmp_path / "outdata", "ta_ml", "Pa", [0.0, 1.0, 2.0, 3.0], **model_levels("ta_ml", 4))
+    has = Plugins.installed()
+    grid = MODEL.grids["oifs_levels"]
+    grid = replace(grid, levels={**grid.levels, "alevhalf": "alternate_hybrid_sigma_half"})
+    model = replace(MODEL, grids={**MODEL.grids, "oifs_levels": grid})
+    grids = {**has.grids, "openifs_levels": EdgesOfLevels()}
+    found = replace(has, models={**has.models, "awiesm3-lr": lambda: model}, grids=grids)
+    monkeypatch.setattr(Plugins, "installed", classmethod(lambda cls: found))
+    path = run_file(tmp_path, ["ta_ml"], table).path
+    recipes = path.with_name("recipes.yaml")
+    recipes.write_text(f"{recipes.read_text()}\n{phalf}: ta_ml\n")
+    path.write_text(path.read_text().replace(OUTPUTS["ta_ml"], phalf))
+    [outcome] = run(RunFile.load(path))
+    assert outcome.error is None
+    with xr.open_dataset(outcome.path) as ds:
+        np.testing.assert_array_equal(ds["phalf"][0, :, 0], [3.0, 2.0, 1.0, 0.0])
+        np.testing.assert_allclose(ds["lev"], [1.0, 0.61, 0.12, 0.0])
+        assert "ps" in ds and "lev_bnds" not in ds.variables
+    assert {k for k in findings(outcome.path, "phalf") if "cell count" not in k} == set()

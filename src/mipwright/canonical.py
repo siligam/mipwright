@@ -13,7 +13,8 @@ names and quirks stop at the reader. The form, by role:
   Values between the layers instead of in them (an ocean's vertical velocity) say so with
   ``level_at: edges``: one level more than there are layers, and no ``level_bounds``.
   Levels with a formula (``p = ap + b*ps``) have its terms: ``level_term_<name>`` with ``units``,
-  and ``level_term_bounds_<name>`` (``level``, ``bound``) for those with a value on each level.
+  and ``level_term_bounds_<name>`` (``level``, ``bound``) for those with a value on each level;
+  the edges of such levels have the terms too, and no bounds.
 - **categories** (optional): dimension and coordinate ``category``, the names of what the values
   are for, such as land use types, as text and in CMIP's words. Their order doesn't matter.
 - **data variables**: every one has a non-empty ``units`` attribute.
@@ -332,6 +333,8 @@ def _vertical(ds: xr.Dataset) -> list[str]:
     for bounds in (n for n in support(ds) if n.startswith(LEVEL_TERM_BOUNDS)):
         if bounds.removeprefix(LEVEL_TERM_BOUNDS) not in terms:
             found.append(f"{bounds} without {LEVEL_TERM}{bounds.removeprefix(LEVEL_TERM_BOUNDS)}")
+        if on_edges(ds):
+            found.append(f"{LEVEL} is at the edges of the layers, and edges have no {bounds}")
         if ds[bounds].dims != (LEVEL, BOUND):
             found.append(f"{bounds} has dimensions {ds[bounds].dims}, expected (level, bound)")
     return found

@@ -95,8 +95,8 @@ Then write one file and run the official checker on it.
 
 ## If the canonical form is too small
 
-Some axes need something readers can't express yet. Hybrid model levels, for example, come with
-coefficients. Then the canonical form grows first: a new entry in `canonical.py`, a check for it
+Some axes need something readers can't express yet. Hybrid model levels, for example, came with
+coefficients that had no place in it ([ADR 0056](../adr/0056-levels-with-a-formula.md)). Then the canonical form grows first: a new entry in `canonical.py`, a check for it
 there and in the conformance kit, a row on its [reference page](../reference/canonical-form.md),
 and a decision record.
 
