@@ -34,6 +34,7 @@ input:
     oifs_height: outdata/oifs/atmos_mon_land_orog_1850-1850.nc   # the height of the surface, of any year
     oifs_land_share: outdata/oifs/atm_remapped_1m_lsm_1850-1850.nc   # the share of land, of any year
     oifs_levels: /path/to/oifs-48r1/vtables/vtable_L91   # OpenIFS's table of model levels, in the run's input
+    oifs_edges: /path/to/oifs-48r1/vtables/vtable_L91   # the same table, for the edges between the levels
 output:
   root: cmorized
 ```

@@ -88,6 +88,7 @@ def test_reader_conforms_for_every_variable(tmp_path):
         "core3": mesh,
         "core3_triangles": triangle_diag(tmp_path / "triangles"),
         "lpj_guess": write_cells(tmp_path / "cells.nc"),
+        "oifs_edges": levels,
         "oifs_levels": levels,
     }
     given = {n: replace(MODEL.grids[n], path=str(p)) for n, p in paths.items()}

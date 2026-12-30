@@ -96,6 +96,10 @@ atmos.cli.tavg-al-hxy-u.mon.glb: cli
 atmos.clw.tavg-al-hxy-u.mon.glb: clw
 atmos.hus.tavg-al-hxy-u.mon.glb: hus_ml
 atmos.ta.tavg-al-hxy-u.mon.glb: ta_ml
+# At the edges between the levels, which OpenIFS doesn't write: from its coefficients and the surface
+# pressure of every hour.
+atmos.phalf.tavg-alh-hxy-u.mon.glb: time_mean(edge_ap + edge_b * `sp@oifs_1h_edges`)
+atmos.phalf.tavg-alh-hxy-u.day.glb: time_mean(edge_ap + edge_b * `sp@oifs_1h_edges`)
 atmos.tas.tmax-h2m-hxy-u.day.glb: tasmax
 atmos.tas.tmin-h2m-hxy-u.day.glb: tasmin
 atmos.sfcWind.tmax-h10m-hxy-u.day.glb: sfcWindmax

@@ -37,6 +37,14 @@ grids:
     nominal_resolution: 100 km
     levels: {alevel: alternate_hybrid_sigma}  # p = ap + b*ps
     description: OpenIFS TCO95 native reduced Gaussian grid (40320 cells)
+  oifs_edges:  # the same cells, on the 92 edges between those levels, from the same table
+    provider: openifs_edges
+    layout: unstructured
+    label: g235
+    nominal_resolution: 100 km
+    levels: {alevhalf: alternate_hybrid_sigma_half}  # p = ap + b*ps
+    fields: [edge_ap, edge_b]  # the coefficients: OpenIFS writes no pressure at the edges
+    description: OpenIFS TCO95 native reduced Gaussian grid (40320 cells)
   lpj_guess:  # the same cells, for LPJ-GUESS's text files, which have only the centres of those with
     # land. The run file says which OpenIFS file to take the cells from (input.grids).
     provider: openifs_cells
@@ -173,6 +181,11 @@ streams:
     files: oifs/atmos_1h_sfc_{variable}_{year}-{year}.nc
     frequency: 1hr
     time_step: 1h  # OpenIFS's TSTEP=3600 at this resolution; at a higher one it is shorter
+  oifs_1h_edges:  # the same files, for the pressure at the edges between the model levels
+    grid: oifs_edges
+    files: oifs/atmos_1h_sfc_{variable}_{year}-{year}.nc
+    frequency: 1hr
+    level_terms: {ps: time_mean(`sp@oifs_1h`)}
   oifs_1h_land:  # the same files, for what is wanted over land only
     grid: oifs_native
     files: oifs/atmos_1h_sfc_{variable}_{year}-{year}.nc
@@ -395,7 +408,7 @@ variables:
   ts:
     streams: [oifs_1h_own, oifs_3h_pt, oifs_6h_pt]
   sp:  # surface pressure
-    streams: [oifs_1m, oifs_1d, oifs_1h, oifs_1h_pt, oifs_3h_pt, oifs_6h_pt]
+    streams: [oifs_1m, oifs_1d, oifs_1h, oifs_1h_edges, oifs_1h_pt, oifs_3h_pt, oifs_6h_pt]
   msl:  # mean sea level pressure
     streams: [oifs_1m, oifs_1d, oifs_1h_pt, oifs_6h_pt]
   skt:  # skin temperature, the monthly one of ts

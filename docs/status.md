@@ -8,7 +8,7 @@ mipwright is an early version: names and file formats can still change. The
 | Outputs | How far |
 |---|---|
 | 1358 | **Described.** mipwright knows every axis and can write the file, if a model provides the input. |
-| 429 of them | **Written from real output**, of AWI-ESM3, and checked with the official CMIP7 checker. |
+| 431 of them | **Written from real output**, of AWI-ESM3, and checked with the official CMIP7 checker. |
 
 The checker looks at names, attributes and coordinates. It can't say whether the values are right.
 
@@ -17,7 +17,7 @@ The checker looks at names, attributes and coordinates. It can't say whether the
 | Outputs | Which |
 |---|---|
 | 100 atmosphere, daily, monthly or fixed | near-surface temperature with its daily extremes and their monthly means; near-surface wind speed, with its daily maximum and the monthly mean of it, and humidity, relative humidity with its daily extremes; the strongest gust of each month; the highest hourly precipitation of each day; daily and monthly: surface pressure, sea level pressure, wind, precipitation and snowfall, clouds and water vapour in the column, heat fluxes, radiation at the surface and at the top of the atmosphere, with and without clouds; temperature, wind, humidity and height on 19 pressure levels; and only monthly: surface temperature, wind stress, evaporation and the net radiation at the top; evaporation over land, daily; the area of the cells, on both grids, and the share of land |
-| 5 atmosphere, on model levels | monthly: temperature, humidity, cloud cover, cloud water and ice, on OpenIFS's 91 levels |
+| 7 atmosphere, on model levels | monthly: temperature, humidity, cloud cover, cloud water and ice, on OpenIFS's 91 levels; daily and monthly: the pressure at the 92 edges between them |
 | 68 atmosphere, every 1, 3 or 6 hours | temperature, wind, humidity, pressure, precipitation, clouds, radiation and heat fluxes at the surface; temperature, wind, humidity and height on pressure levels |
 | 82 ocean biogeochemistry | 59 monthly and 23 daily: carbon, alkalinity, oxygen, pH, nitrate, phosphate, silicon and iron in the water, and the iron that comes in; phytoplankton, zooplankton, detritus and calcite; primary production and grazing; how much nitrogen and iron limit the diatoms; what sinks through the water, in each layer, at 100 m and at 1000 m, and to the sea floor; carbonate, oxygen, pH, chlorophyll and phytoplankton at 200 m, daily; the CO2 flux and the partial pressures of CO2 and oxygen at the surface |
 | 44 ocean | cell area, at the nodes and on the triangles of the mesh; volume, thickness and mass; the depth of the sea floor, the share of sea and the ocean each cell is in; sea surface height, vertical velocity, temperature and salinity at the surface and mixed layer depth, daily and monthly; the velocity at the surface, daily; mean temperature and salinity, total volume; and monthly: temperature, salinity, horizontal velocity, SF6 and the square of the buoyancy frequency in each layer, the squares of the surface temperature and salinity, of the mixed layer depth and of the sea surface height, and the fluxes of heat, fresh water, river water and salt into the ocean; the stress on the ocean, monthly and every 3 hours, on the triangles of FESOM's mesh |
