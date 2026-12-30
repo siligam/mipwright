@@ -132,6 +132,17 @@ def test_the_depth_of_the_recipe_is_that_of_the_output():
     )
 
 
+def test_a_mean_over_the_upper_ocean_goes_as_deep_as_the_output():
+    upper = "ocean.thetao.tavg-d300m-hxy-sea.mon.glb"
+    axis = planned(upper, "depth_mean(x, x, depth=300)").axis("scalar")
+    assert axis.bounds_values == (0, 300)
+    for recipe, end in (("depth_mean(x, x, depth=700)", "700 m"), ("depth_mean(x, x)", "the sea")):
+        with pytest.raises(
+            MipwrightError, match=f"mean down to 300 m, and the recipe's goes to {end}"
+        ):
+            planned(upper, recipe)
+
+
 def test_an_output_at_a_pressure_has_no_depth_to_compare():
     at_pressure = "ocnBgchem.o2.tavg-op20bar-hxy-sea.day.glb"
     assert planned(at_pressure, "at_depth(x, depth=200)").axis("scalar").units == "bar"

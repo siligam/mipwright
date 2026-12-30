@@ -352,7 +352,19 @@ ocean.vo.tavg-ol-hxy-sea.mon.glb: vnod
 ocean.wo.tavg-ol-hxy-sea.mon.glb: layer_mean(w_sea)
 ocean.wo.tavg-ol-hxy-sea.day.glb: layer_mean(w_sea)
 ocean.obvfsq.tavg-ol-hxy-sea.mon.glb: layer_mean(N2)
+# Mixing across layers of equal density, the same for temperature and salt.
+ocean.difvho.tavg-ol-hxy-sea.yr.glb: layer_mean(time_mean(Kv))
+ocean.difvso.tavg-ol-hxy-sea.yr.glb: layer_mean(time_mean(Kv))
 ocean.sf6.tavg-ol-hxy-sea.mon.glb: sf6
+# Next to the sea floor, the means over a depth and the sums over all of it, by each layer's thickness.
+ocean.tob.tavg-u-hxy-sea.mon.glb: deepest_layer(temp)
+ocean.sob.tavg-u-hxy-sea.mon.glb: deepest_layer(salt)
+ocean.thetao.tavg-d300m-hxy-sea.mon.glb: depth_mean(temp, hnode, depth=300)
+ocean.thetao.tavg-d700m-hxy-sea.mon.glb: depth_mean(temp, hnode, depth=700)
+ocean.thetao.tavg-d2000m-hxy-sea.mon.glb: depth_mean(temp, hnode, depth=2000)
+ocean.thetaot.tavg-u-hxy-sea.mon.glb: depth_mean(temp, hnode)
+ocean.opottempmint.tavg-u-hxy-sea.yr.glb: scale(time_mean(depth_integral(temp, hnode)), factor=1030, units="kg m-3")
+ocean.somint.tavg-u-hxy-sea.yr.glb: scale(time_mean(depth_integral(`salt@fesom_mon`, hnode)), factor=1030, units="kg m-3")
 ocean.volcello.tavg-ol-hxy-sea.mon.glb: level_area * hnode
 ocean.volcello.tavg-ol-hxy-sea.yr.glb: level_area * time_mean(hnode)
 ocean.rsdoabsorb.tavg-ol-hxy-sea.yr.glb: time_mean(rsdoabsorb)

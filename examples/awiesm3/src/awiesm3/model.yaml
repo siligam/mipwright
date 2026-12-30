@@ -822,6 +822,9 @@ variables:
   N2:  # square of the buoyancy frequency, at the edges too. FESOM copies the value next to it to the
     streams: [fesom_mon]  # uppermost and the lowest edge (oce_ale_pressure_bv.F90)
     level_kind: depth
+  Kv:  # vertical diffusivity of temperature and salt alike, at the edges. Without the vertical part of the
+    streams: [fesom_mon]  # mixing along layers of equal density (Redi), which is on (oce_ale_tracer.F90)
+    level_kind: depth
   rsdoabsorb:  # sunlight that stays in each layer
     streams: [fesom_mon]
     level_kind: depth

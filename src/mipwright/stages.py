@@ -41,10 +41,10 @@ from mipwright.model import (
 )
 from mipwright.recipe import Operation, Recipe, non_linear_uses, parse
 from mipwright.recipe.evaluate import derive_units, evaluate, steps_follow, time_periods
-from mipwright.recipe.operations import can_apply_factor, depths_taken
+from mipwright.recipe.operations import DEPTH_MEAN, can_apply_factor, depths_taken
 from mipwright.recipe.timemean import Periods
 from mipwright.runfile import RunFile
-from mipwright.spec import VariableSpec
+from mipwright.spec import AxisSpec, VariableSpec
 from mipwright.units import (
     Conversion,
     Unit,
@@ -1245,12 +1245,15 @@ def compile_spec(found: Plugins, need: Needs) -> VariableSpec:
 
 
 def _check_depth(need: Needs, spec: VariableSpec) -> None:
-    """A recipe takes values at the depth the output is at (``at_depth``, ADR 0078). An output at a
-    pressure (``op20bar``) has no depth to compare with."""
+    """A recipe takes values at the depth the output is at (``at_depth``, ADR 0078), and its means
+    go down to the depth the output's do (``depth_mean``, ADR 0085). An output at a pressure
+    (``op20bar``) has no depth to compare with."""
     taken = depths_taken(need.recipe)
     for axis in spec.axes:
         if axis.standard_name != "depth" or not isinstance(axis.value, float | int):
             continue
+        if axis.bounds_values:
+            _check_layer(need, axis)
         to_metres = conversion(axis.units or "m", "m", layer="recipe", what=f"{spec.name} depth")
         at = to_metres.scale * axis.value + to_metres.offset
         if wrong := [d for d in taken if not np.isclose(d, at, rtol=1e-6, atol=0)]:
@@ -1259,6 +1262,22 @@ def _check_depth(need: Needs, spec: VariableSpec) -> None:
                 f"{need.branded}: the output is at {at:g} m, and the recipe takes the value at "
                 f"{', '.join(f'{d:g} m' for d in wrong)}",
             )
+
+
+def _check_layer(need: Needs, axis: AxisSpec) -> None:
+    """The output stands for the water down to a depth (``olayer300m``)."""
+    if DEPTH_MEAN.name not in need.recipe.operations:
+        return
+    to_metres = conversion(axis.units or "m", "m", layer="recipe", what=f"{axis.out_name} bounds")
+    end = to_metres.scale * max(axis.bounds_values or ()) + to_metres.offset
+    means = depths_taken(need.recipe, DEPTH_MEAN.name)
+    wrong = [f"{d:g} m" for d in means if not np.isclose(d, end, rtol=1e-6, atol=0)]
+    if wrong or not means:
+        raise MipwrightError(
+            "recipe",
+            f"{need.branded}: the output is a mean down to {end:g} m, and the recipe's goes to "
+            f"{', '.join(wrong) or 'the sea floor'}",
+        )
 
 
 def spec_on(found: Plugins, branded: str, layout: str, levels: Mapping[str, str]) -> VariableSpec:

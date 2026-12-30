@@ -91,7 +91,7 @@ If none of these gives exactly one stream, the recipe is refused.
 
 ## Operations
 
-These thirteen come with mipwright. A plugin can register more, and
+These come with mipwright. A plugin can register more, and
 `mipwright plugins` lists all of them.
 
 ### `deaccumulate(x, period=None)`
@@ -196,6 +196,18 @@ The uppermost layer of data on depth levels, as it is.
 | units of the result | those of `x` |
 | refuses | a field without levels, or on levels that aren't depths |
 
+### `deepest_layer(x)`
+
+The deepest layer with water of an ocean field, as it is, for each cell.
+
+| Part | Meaning |
+|---|---|
+| `x` | a field in the ocean's layers |
+| units of the result | those of `x` |
+| refuses | a field without levels, at the edges of the layers, or on levels that aren't depths |
+
+Missing where the column has no value at all. Explained in [ADR 0085](../adr/0085-over-the-depth-of-the-ocean.md).
+
 ### `layer_mean(x)`
 
 Values at the edges of the ocean's layers, brought into the layers: the mean of a layer's upper and
@@ -224,6 +236,34 @@ The value at one depth, such as the sinking flux at 100 m.
 A level at that depth is taken as it is. Otherwise the value is linear in depth between the level above and the one
 below, and missing where one of the two is. For values in the layers, the depth of a level is its mid-point.
 Explained in [ADR 0078](../adr/0078-a-value-at-a-depth.md).
+
+### `depth_mean(x, thickness, depth=None)`
+
+One value for each column: the mean over its layers, each counted by its thickness.
+
+| Part | Meaning |
+|---|---|
+| `x` | a field in the ocean's layers |
+| `thickness` | the thickness of each layer |
+| `depth` | optional: how far down from the surface, in metres. A layer that it cuts counts by its part above |
+| units of the result | those of `x` |
+| refuses | a field without levels, at the edges of the layers, or on levels that aren't depths; layers without bounds; with a `depth`: layers that don't begin at the surface, and a depth below the deepest one; a thickness that isn't a length |
+
+Where the sea is shallower than the depth, the mean is over the water there is. It is missing where only one of the two inputs has a
+value in a layer that counts. For an output down to a depth, such as `d300m`, a recipe with another `depth` or without one is refused.
+Explained in [ADR 0085](../adr/0085-over-the-depth-of-the-ocean.md).
+
+### `depth_integral(x, thickness)`
+
+One value for each column: the sum over its layers of `x` times the thickness.
+
+| Part | Meaning |
+|---|---|
+| `x`, `thickness` | as in `depth_mean` |
+| units of the result | the product of the two |
+| refuses | a field without levels, at the edges of the layers, or on levels that aren't depths; a thickness that isn't a length |
+
+Missing where a layer has a value in only one of the two. Explained in [ADR 0085](../adr/0085-over-the-depth-of-the-ocean.md).
 
 ### `weighted_depth_mean(x, weight, thickness, depth)`
 

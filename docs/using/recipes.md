@@ -43,7 +43,7 @@ when there is one:
 [recipe] 'NPPn + NNPd': 1 problem
   - no input 'NNPd'; did you mean 'NPPd'?
 [recipe] 'max(`2t`)': 1 problem
-  - no operation 'max'; operations: above_surface, at_depth, deaccumulate, global_mean, layer_mean, relative_humidity, scale, specific_humidity, surface_layer, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed
+  - no operation 'max'; operations: above_surface, at_depth, deaccumulate, deepest_layer, depth_integral, depth_mean, global_mean, layer_mean, relative_humidity, scale, specific_humidity, surface_layer, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed
 [recipe] 'NPPn ** 2': 1 problem
   - not allowed in a recipe: 'NPPn ** 2'
 ```
@@ -103,6 +103,13 @@ value is on a straight line between the level above and the one below. Where one
 shallower, the result is missing too. `at_depth(expC, depth=100)` is the carbon that sinks through 100 m. For an output at 100 m,
 any other `depth` is refused. Six daily outputs are at a pressure of 20.2 bar (`op20bar`), which is at a depth of 200 m, so their
 recipes say `depth=200` ([ADR 0078](../adr/0078-a-value-at-a-depth.md)).
+
+**`deepest_layer(x)`** is the value next to the sea floor: `deepest_layer(temp)`. Each cell has its own deepest layer.
+
+**`depth_mean(x, thickness)`** is the mean over the whole depth of the ocean, and `depth_mean(temp, hnode, depth=300)` the mean over the
+upper 300 m. Thick layers count more. If 300 m is inside a layer, only the part of it above 300 m counts.
+**`depth_integral(x, thickness)`** is the sum instead of the mean, such as the heat in the column before it is multiplied by the density
+([ADR 0085](../adr/0085-over-the-depth-of-the-ocean.md)).
 
 **`weighted_depth_mean(x, weight, thickness, depth=100)`** is for outputs that are one value for the upper ocean, where some layers
 count more than others. `weighted_depth_mean(limNd, DiaC, hnode, depth=100)` is how much nitrogen limits the growth of diatoms in the
