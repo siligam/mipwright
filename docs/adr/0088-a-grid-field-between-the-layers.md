@@ -1,6 +1,6 @@
 # 88. A grid's field between the layers
 
-Status: proposed, 2026-12-30.
+Status: accepted, 2026-12-30.
 
 Context: CMIP7 asks for `wmo`, the mass that moves upward through each cell of the ocean, in kg s-1. It is the vertical velocity times the
 area it goes through. A model has both at the edges between its layers, and the area can shrink from one edge to the next: near the sea

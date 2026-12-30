@@ -69,8 +69,8 @@ the terms have one value for each edge, and there are no bounds of either.
 
 ## Paths
 
-For the transports across latitudes ([`across_latitudes`](recipes.md#across_latitudeseastward-northward)). A reader
-never gives them. They come from the grid provider's [`Geometry.paths`](python.md#gridprovider), because only it knows
+For the transports across latitudes ([`across_latitudes`](recipes.md#across_latitudeseastward-northward)) and the overturning
+([`overturning`](recipes.md#overturningeastward-northward-thickness)). A reader never gives them. They come from the grid provider's [`Geometry.paths`](python.md#gridprovider), because only it knows
 the shape of the cells.
 
 | Name | On | What it is |

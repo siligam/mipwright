@@ -36,6 +36,9 @@ What is new:
   The files have the grid label `g262`.
 - For AWI-ESM3, the northward transport of heat and of salt (`hfbasin`, `sltbasin`), monthly. The folder of the mesh needs its
   `basin_mask.nc` for them.
+- The overturning of the ocean, for each latitude, depth and basin: the operation `overturning` (ADR 0087). It sums the flow from the sea
+  floor up, along the same paths.
+- For AWI-ESM3, the monthly overturning (`msftm`) and the part of it due to the parameterized eddies (`msftmmpa`), on depth.
 - A grid provider can give a field at the edges between the layers, such as the area there. It is on the dimension `level_edge` and goes
   with data at the edges (ADR 0088).
 - For AWI-ESM3, the mass that moves upward in each layer (`wmo`), monthly, with the part of the eddies.

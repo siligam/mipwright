@@ -43,7 +43,7 @@ when there is one:
 [recipe] 'NPPn + NNPd': 1 problem
   - no input 'NNPd'; did you mean 'NPPd'?
 [recipe] 'max(`2t`)': 1 problem
-  - no operation 'max'; operations: above_surface, across_latitudes, at_depth, deaccumulate, deepest_layer, depth_integral, depth_mean, global_mean, layer_mean, relative_humidity, scale, specific_humidity, surface_layer, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed
+  - no operation 'max'; operations: above_surface, across_latitudes, at_depth, deaccumulate, deepest_layer, depth_integral, depth_mean, global_mean, layer_mean, overturning, relative_humidity, scale, specific_humidity, surface_layer, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed
 [recipe] 'NPPn ** 2': 1 problem
   - not allowed in a recipe: 'NPPn ** 2'
 ```
@@ -130,6 +130,11 @@ the mean already contains extrapolated values ([ADR 0025](../adr/0025-below-the-
 Atlantic with the Arctic, in the Indian and Pacific Ocean, and in all oceans. `hfbasin` and `sltbasin`, the
 transports of heat and salt, are made with it. The grid provider has to know the way along the cells
 ([how it works](../reference/recipes.md#across_latitudeseastward-northward)).
+
+**`overturning(eastward, northward, thickness)`** is the circulation in depth and latitude, in the same basins: how much water
+goes north near the surface and comes back south below. It is `msftm`, once it is multiplied by the density. CMIP7 wants all of
+the flow in it. If the model writes the part that stands for the eddies on its own, add it in the recipe
+([how it works](../reference/recipes.md#overturningeastward-northward-thickness)).
 
 **`global_mean(x, area)`** is the mean over all cells, each counted by its area: one value per time
 step. Its main use is to take that mean out. CMIP7 wants `zos`, the sea surface height, with a global
