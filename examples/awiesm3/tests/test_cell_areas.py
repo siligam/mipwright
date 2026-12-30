@@ -20,6 +20,10 @@ from mipwright.stages import Plugins, compile_spec, needs
 MODEL = awiesm3.model()
 ATMOS, OCEAN = "atmos.areacella.ti-u-hxy-u.fx.glb", "ocean.areacello.ti-u-hxy-u.fx.glb"
 REGULAR, TRIANGLES = f"{ATMOS}@oifs_regular_cells", f"{OCEAN}@core3_triangles"
+# The ice shelves (sftflf) are in the ocean's mesh, but CMIP's vocabulary names the atmosphere's
+# area for them, and the official checker warns about another one. A note in the file says where
+# the right one is.
+NOT_THERE = {("areacella", "g236")}
 SPHERE = 4 * np.pi * RADIUS**2
 
 
@@ -148,5 +152,6 @@ def test_every_area_that_a_file_names_is_written():
         ("areacella", "g271"),
         ("areacello", "g236"),
         ("areacello", "g238"),
+        *NOT_THERE,
     }
-    assert named <= written
+    assert named - NOT_THERE <= written

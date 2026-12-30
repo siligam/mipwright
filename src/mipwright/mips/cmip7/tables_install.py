@@ -26,7 +26,8 @@ _REQUEST = (
     "https://raw.githubusercontent.com/CMIP-Data-Request/CMIP7_DReq_Content/{version}"
     "/airtable_export/dreq_release_export.json"
 )
-_HEADER = ("Conventions", "missing_value", "product")  # what is read from a table's header
+# what is read from a table's header
+_HEADER = ("Conventions", "int_missing_value", "missing_value", "product")
 
 
 def _fetch(url: str, what: str) -> bytes:

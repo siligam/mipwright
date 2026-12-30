@@ -22,6 +22,12 @@ distance between a layer's interfaces. ``cell_thickness`` is that distance in ea
 where ``level_area`` is: full layers, as FESOM has without partial cells. AWI's published
 areacello, volcello and thkcello are ``cell_area``, ``level_area x level_thickness`` and
 ``cell_thickness`` (checked on Levante 2026-12-20 and 12-21, 3.8e-6).
+
+What else the wet layers say: ``sea_floor_depth`` is the lower interface of the deepest wet layer,
+``ice_shelf_share`` is 100 % where the uppermost layer is dry, which is under an ice shelf, and
+``sea_area_share`` is 100 % in every node, as the mesh leaves out the land. ``basin`` is the ocean
+each node is in, from ``basin_mask.nc`` if the mesh has one. That file has numbers of its own and
+says what they mean, so they are turned into CMIP's by name.
 """
 
 from pathlib import Path
@@ -36,6 +42,21 @@ from mipwright.units import conversion
 
 DIAG = "fesom.mesh.diag.nc"
 CELLS = "mesh.nc"
+BASINS = "basin_mask.nc"
+BASIN_NUMBERS = {
+    "global_land": 0,
+    "southern_ocean": 1,
+    "atlantic_ocean": 2,
+    "pacific_ocean": 3,
+    "arctic_ocean": 4,
+    "indian_ocean": 5,
+    "mediterranean_sea": 6,
+    "black_sea": 7,
+    "hudson_bay": 8,
+    "baltic_sea": 9,
+    "red_sea": 10,
+}
+"""The flags of ``basin`` in CMIP7's table (a test compares them)."""
 
 
 def cells(mesh: xr.Dataset, where: str) -> xr.Dataset:
@@ -60,8 +81,8 @@ def cells(mesh: xr.Dataset, where: str) -> xr.Dataset:
 
 
 def fields(diag: xr.Dataset, mesh: xr.Dataset, level: xr.Dataset, where: str) -> xr.Dataset:
-    """Canonical ``cell_area``, ``level_area``, ``level_thickness`` and ``cell_thickness`` from
-    the mesh's files; ``level`` is what ``levels`` gives for them."""
+    """The canonical fields that the mesh's two files give (see above); ``level`` is what
+    ``levels`` gives for them."""
     missing = [n for n, ds in (("cell_area", mesh), ("nod_area", diag)) if n not in ds]
     if missing:
         raise MipwrightError("model", f"{where}: no {', '.join(missing)}")
@@ -82,6 +103,10 @@ def fields(diag: xr.Dataset, mesh: xr.Dataset, level: xr.Dataset, where: str) ->
     area = {"units": "m2"}
     wet = nod_area[:-1] > 0
     thickness = interfaces[:, 1] - interfaces[:, 0]
+    deepest = wet.shape[0] - 1 - np.argmax(wet[::-1], axis=0)
+    some = wet.any(axis=0)
+    floor = np.where(some, interfaces[deepest, 1], np.nan)
+    percent = {"units": "%"}
     return xr.Dataset(
         {
             "cell_area": (canonical.CELL, mesh["cell_area"].values.astype("float64"), area),
@@ -96,8 +121,32 @@ def fields(diag: xr.Dataset, mesh: xr.Dataset, level: xr.Dataset, where: str) ->
                 np.where(wet, thickness[:, None], np.nan),
                 {"units": "m"},
             ),
+            "sea_floor_depth": (canonical.CELL, floor, {"units": "m"}),
+            "ice_shelf_share": (canonical.CELL, np.where(some & ~wet[0], 100.0, 0.0), percent),
+            "sea_area_share": (canonical.CELL, np.where(some, 100.0, 0.0), percent),
         }
     )
+
+
+def basins(mask: xr.Dataset, nodes: int, where: str) -> xr.DataArray:
+    """The ocean each node is in, with CMIP's numbers, from a mask that names its own."""
+    if "basin" not in mask or mask["basin"].shape != (nodes,):
+        shape = mask["basin"].shape if "basin" in mask else "none"
+        raise MipwrightError("model", f"{where}: expected basin for {nodes} nodes, found {shape}")
+    given = mask["basin"]
+    numbers = np.atleast_1d(given.attrs.get("flag_values", []))
+    names = str(given.attrs.get("flag_meanings", "")).split()
+    if len(numbers) != len(names) or not names:
+        raise MipwrightError("model", f"{where}: basin doesn't say what each of its numbers means")
+    out = np.full(nodes, -1, dtype="int32")
+    problems = [f"no basin {name!r} in CMIP's table" for name in names if name not in BASIN_NUMBERS]
+    for number, name in zip(numbers, names, strict=True):
+        out[given.values == number] = BASIN_NUMBERS.get(name, 0)
+    if unnamed := int(np.count_nonzero(out < 0)):
+        problems.append(f"{unnamed} node(s) with a number that has no name")
+    if problems:
+        raise MipwrightError("model", f"{where}: basin can't be read", tuple(problems))
+    return xr.DataArray(out, dims=canonical.CELL, attrs={"units": "1"})
 
 
 def levels(diag: xr.Dataset, where: str) -> xr.Dataset:
@@ -149,6 +198,10 @@ class FesomMesh:
             coords = xr.merge([level, cells(mesh, str(paths[CELLS]))])
             where = str(Path(grid.path))
             given = fields(diag, mesh, level, where) if grid.fields else xr.Dataset()
+        mask = Path(grid.path) / BASINS
+        if "basin" in grid.fields and mask.is_file():  # without it, only basin is refused
+            with xr.open_dataset(mask, decode_times=False, mask_and_scale=False) as raw:
+                given["basin"] = basins(raw, coords.sizes[canonical.CELL], str(mask))
         return Geometry(
             layout=grid.layout, coords=coords, fields=given.assign_coords(coords.coords)
         )

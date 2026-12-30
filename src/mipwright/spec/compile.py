@@ -91,10 +91,15 @@ def compile_entry(
     if region_problem:
         problems.append(region_problem)
 
+    flags, flag_problem = _flags(entry)
+    if flag_problem:
+        problems.append(flag_problem)
+
     if problems:
         n = len(problems)
         raise MipwrightError("spec", f"{name.text}: {n} problem{'s' * (n != 1)}", tuple(problems))
-    missing = entry.get("missing_value")
+    whole = entry.get("type") == "integer"
+    missing = entry.get("int_missing_value" if whole else "missing_value")
     return VariableSpec(
         name=name.text,
         out_name=out_name,
@@ -112,7 +117,25 @@ def compile_entry(
         realm=entry["modeling_realm"] or None,
         extreme_of_means=entry.get("extreme_of_means"),
         one_number=name.one_number,
+        whole_numbers=whole,
+        flags=flags,
     )
+
+
+def _flags(entry: Mapping[str, Any]) -> tuple[tuple[tuple[int, str], ...], str | None]:
+    """What each number of the variable means, and a problem if the table's two lists don't fit.
+
+    >>> _flags({"flag_values": "0 1", "flag_meanings": "land sea"})
+    (((0, 'land'), (1, 'sea')), None)
+    >>> _flags({"flag_values": "0 1", "flag_meanings": "land"})
+    ((), 'the table has 2 flag_values and 1 flag_meanings')
+    """
+    values = (entry.get("flag_values") or "").split()
+    meanings = (entry.get("flag_meanings") or "").split()
+    if len(values) != len(meanings):
+        n, m = len(values), len(meanings)
+        return (), f"the table has {n} flag_values and {m} flag_meanings"
+    return tuple((int(v), m) for v, m in zip(values, meanings, strict=True)), None
 
 
 def _resolve(tables: TableSet, name: str, levels: Mapping[str, str]) -> tuple[str, str | None]:

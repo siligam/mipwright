@@ -55,6 +55,14 @@ What is new:
 - For AWI-ESM3, 2 more monthly outputs with it: how much nitrogen (`limndiat`) and iron (`limfediat`) limit the growth of diatoms, in
   the upper 100 m and weighted by the diatoms' carbon. They are made from monthly means, so they are approximate. A run warns about
   that, and a note in the files says so.
+- For AWI-ESM3, 8 more fixed outputs. From FESOM's mesh: the depth of the sea floor (`deptho`), the share of sea (`sftof`) and of
+  floating ice shelves (`sftflf`), and the ocean each cell is in (`basin`), if the mesh has a `basin_mask.nc`. From OpenIFS: the height
+  of the surface (`orog`) and the share of land (`sftlf`); the run file says which files they are in (`input.grids`, `oifs_height` and
+  `oifs_land_share`). The cells' area for the rivers (`areacellr`) is that of the atmosphere's cells. And from LPJ-GUESS the thickness
+  of its 15 soil layers (`slthick`), which `tsl` and `mrsll` are on (`input.grids`, `lpj_guess_soil`). Notes in the files say
+  what isn't obvious, such as that `orog` isn't 0 over the ocean and that `basin` has the five oceans only.
+- An output whose numbers stand for something, such as `basin`, is written in whole numbers, with what each means in `flag_values` and
+  `flag_meanings`. A recipe that gives decimal numbers for it is refused.
 - A plugin's operation can ask for the bounds of the layers (`layer_bounds=True`).
 - A model description can have [notes](https://siligam.github.io/mipwright/plugin/model/#a-note-for-users-of-the-file) for its
   outputs. A note is added to the file's `comment`, after CMIP's description, and its reason goes into the run record. The first one

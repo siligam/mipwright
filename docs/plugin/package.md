@@ -90,7 +90,9 @@ xios = "awiesm3.reader:READER"                   # the reader the description na
 [project.entry-points."mipwright.grids"]
 fesom_mesh = "awiesm3.fesom_mesh:FESOM_MESH"     # builds FESOM's grid from its mesh files
 fesom_triangles = "awiesm3.fesom_triangles:FESOM_TRIANGLES"  # the triangles of the same mesh
+lpj_guess_soil = "awiesm3.lpj_guess_soil:LPJ_GUESS_SOIL"  # the vegetation model's soil layers
 openifs_cells = "awiesm3.openifs_cells:OPENIFS_CELLS"  # takes the cells from another file
+openifs_fixed = "awiesm3.openifs_fixed:OPENIFS_FIXED"  # a field that never changes
 openifs_levels = "awiesm3.openifs_levels:OPENIFS_LEVELS"  # model levels from their table
 ```
 
@@ -106,7 +108,9 @@ openifs_levels = "awiesm3.openifs_levels:OPENIFS_LEVELS"  # model levels from th
   grid with another label, so it has a provider of its own, `fesom_triangles`. LPJ-GUESS's files have
   only the centres of the cells with land. `openifs_cells` takes all cells, with their corners, from a
   file of the atmosphere. `openifs_levels` reads what the atmosphere's model levels are from a table of
-  the model's input.
+  the model's input. `openifs_fixed` takes a field that the atmosphere writes every month and never
+  changes, such as the height of the surface, for a fixed output. `lpj_guess_soil` takes the soil layers
+  from the header of one of LPJ-GUESS's tables, for the output with their thickness.
   A grid whose coordinates are in every file uses `in_file`, which comes with mipwright.
 
 ## Install it
@@ -120,7 +124,7 @@ $ uv run mipwright plugins
 mipwright.mips: cmip7
 mipwright.models: awiesm3-lr
 mipwright.readers: lpj_guess, xios
-mipwright.grids: fesom_mesh, fesom_triangles, in_file, openifs_cells, openifs_levels
+mipwright.grids: fesom_mesh, fesom_triangles, in_file, lpj_guess_soil, openifs_cells, openifs_fixed, openifs_levels
 mipwright.kinds: category, depth, formula_levels, pressure, regular_xy, scalar, time, unstructured_xy
 mipwright.operations: above_surface, at_depth, deaccumulate, global_mean, layer_mean, relative_humidity, scale, specific_humidity, surface_layer, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed
 ```

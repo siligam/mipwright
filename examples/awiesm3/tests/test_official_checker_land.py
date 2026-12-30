@@ -1,6 +1,6 @@
 """The official CMIP7 checker on the outputs for land, of LPJ-GUESS and of OpenIFS, and on the area
-of the atmosphere's cells, with as many cells as the real grids. Those from daily, 3-hourly and
-hourly files are in ``test_land_days_and_hours.py``."""
+and the share of land of the atmosphere's cells, with as many cells as the real grids. Those from
+daily, 3-hourly and hourly files are in ``test_land_days_and_hours.py``."""
 
 import awiesm3
 import pytest
@@ -8,7 +8,18 @@ from lpj_files import write_cells, write_lpj
 from test_land_days_and_hours import from_days_or_hours
 from test_official_checker import G235, KNOWN, findings
 from test_run import runfile
-from xios_files import MODEL, MONTHLY_NATIVE, write, write_native, write_soil_types
+from xios_files import (
+    CORE3,
+    CORE3_NODES,
+    MODEL,
+    MONTHLY_NATIVE,
+    mesh_diag,
+    write,
+    write_height,
+    write_land_share,
+    write_native,
+    write_soil_types,
+)
 
 from mipwright.mips.cmip7 import vocab
 from mipwright.run import run
@@ -21,7 +32,7 @@ LAND = [
     for b in sorted(awiesm3.recipes())
     if b.startswith(("land.", "landIce.")) and b not in DAYS_AND_HOURS
 ]
-AREAS = [b for b in sorted(awiesm3.recipes()) if b.startswith("atmos.areacella.")]
+AREAS = [b for b in sorted(awiesm3.recipes()) if b.startswith(("atmos.areacella.", "atmos.sftlf."))]
 
 
 @pytest.fixture(scope="module")
@@ -44,6 +55,10 @@ def written(tmp_path_factory):
         "years": [1850, 1850],
         "grids": {
             "lpj_guess": str(write_cells(base / "cells.nc", **G235)),
+            "core3": str(mesh_diag(base / "core3", interfaces=CORE3, nodes=CORE3_NODES)),
+            "lpj_guess_soil": str(base / "outdata"),
+            "oifs_height": str(write_height(base / "height.nc", 100.0, **G235)),
+            "oifs_land_share": str(write_land_share(base / "share.nc", 0.3, grid=(192, 400))),
             "oifs_regular_cells": str(write(base / "regular", "2t", "K", grid=(192, 400))),
         },
     }

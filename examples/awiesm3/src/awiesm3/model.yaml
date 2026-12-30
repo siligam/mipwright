@@ -45,12 +45,34 @@ grids:
     nominal_resolution: 100 km
     fields: [native_cell_area]
     description: OpenIFS TCO95 native reduced Gaussian grid (40320 cells)
+  lpj_guess_soil:  # the same cells, with LPJ-GUESS's soil layers. The run file says where the run's outdata is.
+    provider: lpj_guess_soil
+    layout: unstructured
+    label: g235
+    nominal_resolution: 100 km
+    fields: [soil_layer_thickness]
+    description: OpenIFS TCO95 native reduced Gaussian grid (40320 cells)
   oifs_regular_cells:  # the cells of oifs_remapped, for their areas. The run file says which file on
     provider: openifs_cells  # that grid to take them from.
     layout: regular
     label: g271
     nominal_resolution: 100 km
     fields: [regular_cell_area]
+    description: OpenIFS TCO95 interpolated by XIOS to 400 longitude x 192 latitude points
+  # What OpenIFS writes every month and never changes. The run file says which file to take it from.
+  oifs_height:  # the height of the surface, as the model has it
+    provider: openifs_fixed
+    layout: unstructured
+    label: g235
+    nominal_resolution: 100 km
+    fields: [orog]
+    description: OpenIFS TCO95 native reduced Gaussian grid (40320 cells)
+  oifs_land_share:  # the share of land in each cell
+    provider: openifs_fixed
+    layout: regular
+    label: g271
+    nominal_resolution: 100 km
+    fields: [lsm]
     description: OpenIFS TCO95 interpolated by XIOS to 400 longitude x 192 latitude points
   core3:  # FESOM2 output (REcoM): nodes with corners in the files, level bounds from the mesh.
     # Where the mesh is differs by machine: the run file says it (input.grids).
@@ -59,7 +81,8 @@ grids:
     label: g236
     nominal_resolution: 100 km
     levels: {olevel: depth_coord}
-    fields: [cell_area, level_area, level_thickness, cell_thickness]  # from the mesh, for fixed fields
+    # From the mesh, for fixed fields. basin is there only if the mesh has a basin_mask.nc.
+    fields: [cell_area, level_area, level_thickness, cell_thickness, sea_floor_depth, sea_area_share, ice_shelf_share, basin]
     masks:
       ice: {variable: m_ice_month, above: 0, changes: true}  # cells with ice at some time in the month
       snow_on_ice: {variable: m_snow, above: 0, changes: true}
@@ -1106,6 +1129,36 @@ variables:
     units: kg m-2 s-1
 # What users of an output should know and CMIP's description doesn't say. It goes into the file's comment (ADR 0077).
 notes:
+  landIce.sftflf.ti-u-hxy-u.fx.glb:
+    text: >-
+      These are the ocean's cells. Their area is in areacello on the same grid, not in areacella.
+    reason: >-
+      CMIP's vocabulary gives this output the cell measure areacella. The ice shelves are in the ocean's mesh
+      (g236), and the atmosphere's cells are on another grid
+  land.slthick.ti-sl-hxy-lnd.fx.glb:
+    text: >-
+      The soil layers of the vegetation model LPJ-GUESS, which tsl and mrsll are on. The atmosphere model has
+      another soil, with four layers down to 2.89 m.
+    reason: >-
+      The headers of LPJ-GUESS's tables, and what the outputs with soil layers are made from
+  land.orog.ti-u-hxy-u.fx.glb:
+    text: >-
+      The height that the atmosphere model calculates with. It is not 0 over the ocean: near high mountains it has
+      waves, up to several hundred metres above and below 0.
+    reason: >-
+      OpenIFS keeps the height of the surface as a sum of waves on the sphere, which can't end at a coast.
+      Compared with its land-sea mask on 2026-12-30
+  ocean.basin.ti-u-hxy-u.fx.glb:
+    text: >-
+      Only the five oceans are told apart. The Mediterranean, the Black Sea, the Baltic Sea and Hudson Bay count
+      as Atlantic Ocean, the Red Sea as Indian Ocean.
+    reason: >-
+      The mesh's basin_mask.nc has no other basins; the seas were looked up in it on 2026-12-30
+  ocean.sftof.ti-u-hxy-u.fx.glb:
+    text: >-
+      Also 100 % under the floating ice shelves, where the model has ocean. They are in sftflf.
+    reason: >-
+      FESOM's mesh has the cavities under the ice shelves (use_cavity in namelist.config)
   ocnBgchem.chl.tavg-op20bar-hxy-sea.day.glb:
     text: >-
       At a depth of 200 m, interpolated between 175 and 210 m.

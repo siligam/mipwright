@@ -563,6 +563,15 @@ def fesom(
 CELL_AREA = 1e8
 
 
+BASIN_FLAGS = {  # core3/basin_mask.nc (read on Levante 2026-12-30)
+    1: "atlantic_ocean",
+    2: "pacific_ocean",
+    3: "indian_ocean",
+    10: "southern_ocean",
+    11: "arctic_ocean",
+}
+
+
 def nod_area(interfaces, nodes):
     """FESOM's ``nod_area(nz, nod2)``: node n's cell area, 10% less per layer, on its wet layers
     and 0 elsewhere. Node n is wet from the top down to layer n % layers; node 1 is under an ice
@@ -610,6 +619,37 @@ def mesh_diag(directory, interfaces=INTERFACES, nodes=6, shift=0.0):
         },
     ).to_netcdf(directory / "mesh.nc")
     return directory
+
+
+def write_basins(directory, nodes=6, flags=BASIN_FLAGS):
+    """The mesh's ``basin_mask.nc``: the nodes take the basins in turn."""
+    attrs = {
+        "flag_values": np.array(list(flags), "int32"),
+        "flag_meanings": " ".join(flags.values()),
+        "units": "1",
+    }
+    basin = np.resize(np.array(list(flags), "int32"), nodes)
+    file = directory / "basin_mask.nc"
+    xr.Dataset({"basin": ("ncells", basin, attrs)}).to_netcdf(file)
+    return directory
+
+
+def write_height(path, height, **grid):
+    """OpenIFS's height of the surface, the same in all months; ``height``: one, or per cell."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    ds = native("orog", "m", monthly=True, operation="average", **grid)
+    ds["orog"][:] = np.asarray(height, "float32")
+    ds.to_netcdf(path, engine="netcdf4")
+    return path
+
+
+def write_land_share(path, share, **grid):
+    """OpenIFS's land-sea mask on the regular grid, the same in all months."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    ds = xios("lsm", "1", **grid)
+    ds["lsm"][:] = np.asarray(share, "float32")
+    ds.to_netcdf(path, engine="netcdf4")
+    return path
 
 
 def triangle_mesh(count=20, per_ring=3):

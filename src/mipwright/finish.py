@@ -31,6 +31,8 @@ from mipwright.spec import VariableSpec
 from mipwright.units import conversion
 
 DTYPE = "float32"
+WHOLE = "int32"
+"""The type of an output that the table wants in whole numbers, such as ``basin`` (ADR 0081)."""
 _AXIS_ORDER = {"T": 0, "Z": 2, "Y": 3, "X": 4}
 _NAMES, _LAST = 1, 5
 _TABLE_TYPES = {"double": "float64", "real": "float32", "integer": "int32", "character": "text"}
@@ -58,6 +60,12 @@ def finish(result: xr.Dataset, spec: VariableSpec, kinds: Mapping[str, AxisKind]
     (name,) = names
     _require_axes_for_dims(result[name], spec, kinds)
 
+    if spec.whole_numbers and result[name].dtype.kind not in "iu":
+        raise MipwrightError(
+            "finish",
+            f"{spec.name}: the table wants whole numbers, and the recipe gives "
+            f"{result[name].dtype}; they are not rounded",
+        )
     source_units = result[name].attrs["units"]
     convert = conversion(source_units, spec.units, layer="finish", what=spec.out_name)
     keep = [name, *canonical.support(result)]
@@ -80,7 +88,7 @@ def finish(result: xr.Dataset, spec: VariableSpec, kinds: Mapping[str, AxisKind]
 
     var = ds[spec.out_name]
     order = sorted(var.dims, key=lambda d: _rank(ds, str(d)))
-    var = var.transpose(*order).astype(DTYPE)
+    var = var.transpose(*order).astype(_dtype(spec))
     var.attrs = variable_attrs(spec)
     var.encoding = _encoding(ds, var, spec)
     fields = {}
@@ -105,12 +113,13 @@ def finish(result: xr.Dataset, spec: VariableSpec, kinds: Mapping[str, AxisKind]
     return Finished(ds, results)
 
 
-def variable_attrs(spec: VariableSpec) -> dict[str, str]:
+def variable_attrs(spec: VariableSpec) -> dict[str, str | np.ndarray]:
     """The output variable's attributes, all from the spec, in a fixed order.
 
     ``positive`` is not one of them: in CMIP's table it says which sign the values need, and CF
     has the attribute for vertical coordinates only (ADR 0066). A note of the model's people comes
-    after CMIP's description, which stays as it is (ADR 0077).
+    after CMIP's description, which stays as it is (ADR 0077). What the numbers of a variable with
+    flags mean is in CF's two attributes for it (ADR 0081).
     """
     note = f"Note: {spec.note}" if spec.note else None
     attrs = {
@@ -121,7 +130,11 @@ def variable_attrs(spec: VariableSpec) -> dict[str, str]:
         "cell_methods": spec.cell_methods,
         "cell_measures": spec.cell_measures,
     }
-    return {k: v for k, v in attrs.items() if v}
+    found: dict[str, str | np.ndarray] = {k: v for k, v in attrs.items() if v}
+    if spec.flags:
+        found["flag_values"] = np.array([value for value, _ in spec.flags], dtype=_dtype(spec))
+        found["flag_meanings"] = " ".join(meaning for _, meaning in spec.flags)
+    return found
 
 
 def check(
@@ -177,12 +190,18 @@ def _rank(ds: xr.Dataset, dim: str) -> int:
 
 def _encoding(ds: xr.Dataset, var: xr.DataArray, spec: VariableSpec) -> dict[str, object]:
     fill = _fill(spec)
-    encoding = {"dtype": DTYPE, "_FillValue": fill, "coordinates": _coordinates(ds, var)}
+    encoding = {"dtype": _dtype(spec), "_FillValue": fill, "coordinates": _coordinates(ds, var)}
     return encoding if fill is None else encoding | {"missing_value": fill}  # CMIP7 wants both
 
 
-def _fill(spec: VariableSpec) -> np.float32 | None:
-    return None if spec.missing_value is None else np.float32(spec.missing_value)
+def _dtype(spec: VariableSpec) -> str:
+    return WHOLE if spec.whole_numbers else DTYPE
+
+
+def _fill(spec: VariableSpec) -> np.generic | None:
+    if spec.missing_value is None:
+        return None
+    return np.dtype(_dtype(spec)).type(spec.missing_value)
 
 
 def _coordinates(ds: xr.Dataset, var: xr.DataArray) -> str | None:
@@ -201,17 +220,24 @@ def _variable(ds: xr.Dataset, spec: VariableSpec) -> CheckResult:
     var = ds[spec.out_name]
     found = []
     for key, want in variable_attrs(spec).items():
-        if var.attrs.get(key) != want:
+        if not _same(var.attrs.get(key), want):
             found.append(f"{key} is {var.attrs.get(key)!r}, expected {want!r}")
-    if var.dtype != np.dtype(DTYPE):
-        found.append(f"dtype {var.dtype}, expected {DTYPE}")
+    # whole numbers read back with a fill value are float64 in memory; the file's type counts
+    if (have := _stored_type(var)) != _dtype(spec):
+        found.append(f"dtype {have}, expected {_dtype(spec)}")
     for key in ("_FillValue", "missing_value"):
         fill = var.encoding.get(key, var.attrs.get(key))
-        if spec.missing_value is not None and (
-            fill is None or float(fill) != np.float32(spec.missing_value)
-        ):
+        if spec.missing_value is not None and (fill is None or float(fill) != _fill(spec)):
             found.append(f"{key} {fill!r}, expected {spec.missing_value:g}")
     return CheckResult.from_problems(name, found)
+
+
+def _same(have: object, want: str | np.ndarray) -> bool:
+    """Whether an attribute is as it should be; numbers in their type too."""
+    if isinstance(want, str):
+        return isinstance(have, str) and have == want
+    given = np.atleast_1d(np.asarray(have))
+    return given.dtype == want.dtype and np.array_equal(given, want)
 
 
 def _dimensions(ds: xr.Dataset, spec: VariableSpec, kinds: Mapping[str, AxisKind]) -> CheckResult:
