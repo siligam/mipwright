@@ -437,6 +437,8 @@ def test_nitrogen_in_plants_and_on_land_is_the_sum_of_its_parts(tmp_path):
         assert outcomes[branded].error is None
         with xr.open_dataset(outcomes[branded].path) as ds:
             np.testing.assert_allclose(ds[name].values[:, 9], each * np.arange(1, 13), rtol=1e-6)
+            # the parts have the store of grasses and crops twice, and the file says so
+            assert ("Note: The sum of nLeaf" in ds[name].comment) == (name == "nVeg")
 
 
 def test_nitrogen_lost_is_gas_and_leaching_only(tmp_path):

@@ -987,12 +987,14 @@ variables:
   cLand:  # vegetation, litter, soil and products
     streams: [lpj_mon]
     units: kg m-2
-  # Nitrogen. The model's tables nVeg and nLand aren't used: its nVeg is without the plants' store, and its nLand
+  # Nitrogen. The model's tables nVeg and nLand aren't used: its nVeg is without the store of the trees, and its nLand
   # adds nVeg and nOther, which both have the crops' harvest, stems and dead leaves. The recipes add up the parts.
+  # The parts have the store of grasses and crops twice, in nRoot and in nOther (see the note on nVeg). No table has
+  # the store on its own, so it can't be taken out.
   nLeaf:  # of the leaves that are out, and of dead leaves of crops
     streams: [lpj_mon]
     units: kg m-2
-  nRoot:  # of the roots, as far as the leaves are out
+  nRoot:  # of the roots, as far as the leaves are out; for all plants but trees with their store
     streams: [lpj_mon]
     units: kg m-2
   nStem:  # sapwood and heartwood, coarse roots too
@@ -1146,6 +1148,13 @@ notes:
       model LPJ-GUESS, which has a soil of its own, 1.5 m deep. They don't add up to this.
     reason: >-
       OpenIFS calculates the water in its soil, and LPJ-GUESS that in its own (the layers in the headers of its tables)
+  land.nVeg.tavg-u-hxy-lnd.mon.glb:
+    text: >-
+      The sum of nLeaf, nRoot, nStem and nOther. The nitrogen that grasses and crops store is in it twice, because
+      nRoot and nOther both have it. So the sum is somewhat too high where they grow. For trees it is right.
+    reason: >-
+      LPJ-GUESS counts the store as part of the roots for all plants but trees (Individual::nrootcont, guess.cpp),
+      and adds it to nOther for all plants (CMIPoutput.cpp). Its own nVeg has no store for trees
   land.slthick.ti-sl-hxy-lnd.fx.glb:
     text: >-
       The soil layers of the vegetation model LPJ-GUESS, which tsl and mrsll are on. The atmosphere model has

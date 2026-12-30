@@ -10,6 +10,14 @@ After any update, `mipwright status` and `mipwright run --missing` call the file
 out of date, because another version made them. Finish a set of outputs with the version you started
 it with, or write a new `output.version`.
 
+## Unreleased
+
+What is new:
+
+- For AWI-ESM3, a note in the files of the nitrogen in plants (`nVeg`): the nitrogen that grasses and crops store is in the sum
+  twice, so it is somewhat too high where they grow. The model's output doesn't have the store on its own, so it can't be
+  taken out. The values are the same as before.
+
 ## 0.9.0 (2026-12-30)
 
 What you may have to change:
