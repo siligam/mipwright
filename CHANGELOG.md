@@ -10,7 +10,7 @@ After any update, `mipwright status` and `mipwright run --missing` call the file
 out of date, because another version made them. Finish a set of outputs with the version you started
 it with, or write a new `output.version`.
 
-## Unreleased
+## 0.9.0 (2026-12-30)
 
 What you may have to change:
 
