@@ -53,6 +53,11 @@ What is new:
   the open water; the flux of heat and of fresh water every 3 hours (`hfds`, `wfo`); the daily salinity in each layer (`so`); and
   yearly the volume of each layer (`volcello`) and the sunlight that stays in it (`rsdoabsorb`).
 
+What is fixed:
+
+- A recipe with `weighted_depth_mean` down to another depth than the output's was accepted for an output such as `d300m`. It is
+  refused now, as with `depth_mean`. No recipe for AWI-ESM3 had this mistake.
+
 ## 0.9.1 (2026-12-30)
 
 Nothing you have to change.

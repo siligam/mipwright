@@ -256,6 +256,22 @@ def test_a_step_outside_that_may_count_is_refused(recipe, weight):
         planned(recipe, weight=weight)
 
 
+@pytest.mark.parametrize("derived", [{"flow": "runoff * 2"}, {"flow": "a * heat", "a": "runoff"}])
+@pytest.mark.parametrize("recipe", ["time_mean(flow + heat)", "weighted_time_mean(flow, weight)"])
+def test_a_derived_input_does_not_hide_a_mask_that_changes(recipe, derived):
+    given = describe(CHANGING, runoff=FROM_SNOW, weight=WEIGHT)
+    given["derived"] = {name: {"recipe": text} for name, text in derived.items()}
+    found = replace(Plugins.installed(), readers={"toy": Reader()})
+
+    def plan():
+        return needs({OUT: recipe}, ModelDescription.from_mapping(given), found, OUT)
+
+    with pytest.raises(MipwrightError, match=r"\(runoff: snow, in derived input flow\): one step"):
+        plan()
+    given["variables"]["runoff"] = {**FROM_SNOW, "outside": ZERO}
+    assert set(plan().derived) == {"flow"}
+
+
 def test_the_refusal_says_what_the_weight_has_to_be():
     with pytest.raises(MipwrightError, match="a variable with the same mask and the value 0"):
         planned("weighted_time_mean(runoff, heat)")

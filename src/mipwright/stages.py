@@ -41,7 +41,12 @@ from mipwright.model import (
 )
 from mipwright.recipe import Operation, Recipe, non_linear_uses, parse
 from mipwright.recipe.evaluate import derive_units, evaluate, steps_follow, time_periods
-from mipwright.recipe.operations import DEPTH_MEAN, can_apply_factor, depths_taken
+from mipwright.recipe.operations import (
+    DEPTH_MEAN,
+    WEIGHTED_DEPTH_MEAN,
+    can_apply_factor,
+    depths_taken,
+)
 from mipwright.recipe.timemean import Periods
 from mipwright.runfile import RunFile
 from mipwright.spec import AxisSpec, VariableSpec
@@ -341,21 +346,29 @@ def _check_changing_masks(need: Needs, found: Plugins) -> None:
     """An input whose mask changes goes with an operation over a period only if it has a value
     outside the mask (``outside``, ADR 0075): a missing step would make the whole period missing.
     Or if its steps outside don't count, because their weight is 0 (``_outside_has_no_weight``).
-    It doesn't go with one that takes the step before."""
+    It doesn't go with one that takes the step before. What a derived input is made from counts
+    too, also where it would have no weight: nothing says that its recipe keeps the mask."""
     changing = [v for v in need.variables if v.mask and need.grid.masks[v.mask].changes]
     no_weight = _outside_has_no_weight(need, found)
     missing = [v for v in changing if v.outside is None and v.name not in no_weight]
+    within = [
+        f"{v.name}: {v.mask}, in derived input {name}"
+        for name, made in need.derived.items()
+        for part in made.with_derived
+        for v in part.variables
+        if v.mask and part.grid.masks[v.mask].changes and v.outside is None
+    ]
     for op in need.recipe.operations:
         before = found.operations[op].step_before
         if before and changing:
             bad, hint = changing, "not possible yet"
-        elif found.operations[op].resamples_time and missing:
+        elif found.operations[op].resamples_time and (missing or within):
             bad = missing
             hint = (
                 "one step outside makes the whole period missing. If its value there is known, say "
                 "so in the model description (outside); or read a stream at the output's frequency"
             )
-            if found.operations[op].weighted:
+            if found.operations[op].weighted and missing:
                 hint = (
                     "a step outside may have a weight, which makes the whole period missing. The "
                     "weight has to be a variable with the same mask and the value 0 outside, said "
@@ -363,7 +376,7 @@ def _check_changing_masks(need: Needs, found: Plugins) -> None:
                 )
         else:
             continue
-        names = ", ".join(f"{v.name}: {v.mask}" for v in bad)
+        names = ", ".join([f"{v.name}: {v.mask}" for v in bad] + within)
         raise MipwrightError(
             "recipe",
             f"{need.branded}: {op} with an input whose mask changes in time ({names}): {hint}",
@@ -1451,8 +1464,8 @@ def compile_spec(found: Plugins, need: Needs) -> VariableSpec:
 def _check_depth(need: Needs, spec: VariableSpec) -> None:
     """A recipe takes values at the depth the output is at (``at_depth``, ADR 0078), and its means
     go down to the depth the output's do (``depth_mean``, ADR 0085). An output at a pressure
-    (``op20bar``) has no depth to compare with."""
-    taken = depths_taken(need.recipe)
+    (``op20bar``) has no depth to compare with. The recipes of derived inputs count too."""
+    taken = sorted({d for part in need.with_derived for d in depths_taken(part.recipe)})
     for axis in spec.axes:
         if axis.standard_name != "depth" or not isinstance(axis.value, float | int):
             continue
@@ -1469,18 +1482,22 @@ def _check_depth(need: Needs, spec: VariableSpec) -> None:
 
 
 def _check_layer(need: Needs, axis: AxisSpec) -> None:
-    """The output stands for the water down to a depth (``olayer300m``)."""
-    if DEPTH_MEAN.name not in need.recipe.operations:
-        return
+    """The output stands for the water down to a depth (``olayer300m``), and so do the means in its
+    recipe and in those of its derived inputs."""
     to_metres = conversion(axis.units or "m", "m", layer="recipe", what=f"{axis.out_name} bounds")
     end = to_metres.scale * max(axis.bounds_values or ()) + to_metres.offset
-    means = depths_taken(need.recipe, DEPTH_MEAN.name)
-    wrong = [f"{d:g} m" for d in means if not np.isclose(d, end, rtol=1e-6, atol=0)]
-    if wrong or not means:
+    wrong = []
+    for part in need.with_derived:
+        for op in (DEPTH_MEAN.name, WEIGHTED_DEPTH_MEAN.name):
+            if op in part.recipe.operations:
+                means = depths_taken(part.recipe, op)
+                wrong += [f"{d:g} m" for d in means if not np.isclose(d, end, rtol=1e-6, atol=0)]
+                wrong += [] if means else ["the sea floor"]
+    if wrong:
         raise MipwrightError(
             "recipe",
             f"{need.branded}: the output is a mean down to {end:g} m, and the recipe's goes to "
-            f"{', '.join(wrong) or 'the sea floor'}",
+            f"{', '.join(dict.fromkeys(wrong))}",
         )
 
 
