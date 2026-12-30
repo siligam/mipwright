@@ -66,7 +66,7 @@ from mipwright.write import (
     new_tracking_id,
     require_free,
     write,
-    years_in_name,
+    years_covered,
 )
 
 
@@ -527,7 +527,7 @@ def _prepare(
                 records / f"{target.stem}.json",
                 record,
                 partial(changed_attributes, target, spec, runfile.identity, grid_said),
-                partial(find_files, runfile, found, need, years_in_name(target)),
+                partial(find_files, runfile, found, need, years_covered(target, spec.frequency)),
             )
             kept[target] = OutputFile(
                 target, kept=True, summary=Summary.from_record(old.get("values"))

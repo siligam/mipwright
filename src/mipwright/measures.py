@@ -75,15 +75,15 @@ def _writers(
             if (variable := mip.parse(output).variable) not in variables:
                 continue
             need, spec = _asked(runfile, model, found, output)
+            path = mip.active().path(  # refuses a grid label that isn't in the vocabulary
+                spec,
+                runfile.identity,
+                grid_identity(need.grid, spec),
+                time_range=None,
+                version=runfile.version,
+            )
         except MipwrightError:
             continue
-        path = mip.active().path(
-            spec,
-            runfile.identity,
-            grid_identity(need.grid, spec),
-            time_range=None,
-            version=runfile.version,
-        )
         writers[variable, need.grid.label][output] = path.stem
     return writers
 
