@@ -1,5 +1,7 @@
 """Means over ten years: from FESOM's monthly means to one value for each decade (ADR 0084)."""
 
+from dataclasses import replace
+
 import awiesm3
 import numpy as np
 import pytest
@@ -11,6 +13,8 @@ from xios_files import FESOM_UNITS, mesh_diag, triangle_diag, variable, write_fe
 from mipwright.diagnose import diagnose
 from mipwright.run import run
 from mipwright.runfile import RunFile
+from mipwright.status import status
+from mipwright.write import time_covered, years_covered
 
 SELECT = sorted(b for b in awiesm3.recipes() if ".dec." in b)
 INPUTS = {"temp": "degC", "salt": FESOM_UNITS["salt"], "hnode": "m", "volo": "m3"}
@@ -80,3 +84,25 @@ def test_a_decade_that_isnt_complete_is_refused(base):
     assert "gap or partial dec): 1860-1869: steps from 1860-01-01" in str(outcome.error)
     d = diagnose(described(base, (1855, 1864), [volo]))  # ten years, but of two decades
     assert not d.ok and "1850-1859" in str(d) and "1860-1869" in str(d)
+
+
+@pytest.mark.parametrize("last", [1859, 1869])
+def test_status_knows_the_decades_of_a_file(base, tmp_path, last):
+    [volo] = [b for b in SELECT if ".volo." in b]
+    runs = replace(described(base, (1850, last), [volo]), output_root=tmp_path)
+    [outcome] = run(runs)
+    assert outcome.error is None and outcome.path is not None, outcome.error
+    assert years_covered(outcome.path, "dec") == (1850, last)
+    [one] = status(runs).outputs
+    assert (one.state, one.why) == ("done", ())
+    other = replace(runs, years=(1860, 1879))
+    [one] = status(other).outputs
+    assert one.state == ("out of date" if last == 1869 else "missing")
+
+
+def test_each_middle_a_decade_can_have():
+    for year in range(1850, 2200, 10):
+        middle = str(xr.date_range(f"{year}", periods=2, freq="10YS").to_series().mean().year)
+        name = f"thetao_{middle}-{middle}.nc"
+        assert time_covered(name, "dec") == (str(year), str(year + 9))
+        assert time_covered(name, "yr") == (middle, middle)

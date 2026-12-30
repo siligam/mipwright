@@ -331,26 +331,43 @@ def overlapping(target: Path) -> list[Path]:
     return found
 
 
-def time_ranges(unranged: Path) -> dict[Path, tuple[str, str]]:
-    """The files there are of one output, each with the time range in its name. ``unranged``: the
-    output's ``path`` with no ``time_range``."""
+def time_ranges(unranged: Path, frequency: str) -> dict[Path, tuple[str, str]]:
+    """The files there are of one output, each with the time it covers by its name
+    (``time_covered``). ``unranged``: the output's ``path`` with no ``time_range``."""
     if not unranged.parent.is_dir():
         return {}
     return {
-        file: (named["first"], named["last"])
+        file: covered
         for file in sorted(unranged.parent.iterdir())
         if (named := _FILE_RANGE.fullmatch(file.name)) and named["output"] == unranged.stem
+        if (covered := time_covered(file.name, frequency))
     }
 
 
-def years_in_name(file: Path) -> tuple[int, int] | None:
-    """The first and the last year in a file's name; None for a fixed field.
+def time_covered(name: str, frequency: str) -> tuple[str, str] | None:
+    """The first and the last time that a file covers, by its ``name`` and written like there; None
+    for a fixed field. The name for ``dec`` has the year in the middle of each decade (ADR 0084),
+    and the file covers all ten.
 
-    >>> years_in_name(Path("tas_tavg-h2m-hxy-u_mon_glb_g1_M_hist_r1i1p1f1_185001-185912.nc"))
+    >>> time_covered("tas_185001-185912.nc", "mon"), time_covered("thetao_1855-1864.nc", "dec")
+    (('185001', '185912'), ('1850', '1869'))
+    """
+    if (named := _FILE_RANGE.fullmatch(name)) is None:
+        return None
+    first, last = named["first"], named["last"]
+    if frequency == "dec":
+        return f"{int(first) // 10 * 10:04d}", f"{int(last) // 10 * 10 + 9:04d}"
+    return first, last
+
+
+def years_covered(file: Path, frequency: str) -> tuple[int, int] | None:
+    """The first and the last year that a file covers, by its name; None for a fixed field.
+
+    >>> years_covered(Path("tas_tavg-h2m-hxy-u_mon_glb_g1_M_hist_r1i1p1f1_185001-185912.nc"), "mon")
     (1850, 1859)
     """
-    named = _FILE_RANGE.fullmatch(file.name)
-    return (int(named["first"][:4]), int(named["last"][:4])) if named else None
+    covered = time_covered(file.name, frequency)
+    return (int(covered[0][:4]), int(covered[1][:4])) if covered else None
 
 
 def _overlaps(target: Path, found: Sequence[Path]) -> MipwrightError:

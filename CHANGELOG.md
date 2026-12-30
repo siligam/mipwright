@@ -53,6 +53,11 @@ What is new:
   the open water; the flux of heat and of fresh water every 3 hours (`hfds`, `wfo`); the daily salinity in each layer (`so`); and
   yearly the volume of each layer (`volcello`) and the sunlight that stays in it (`rsdoabsorb`).
 
+What is fixed:
+
+- `mipwright run` ended with an error, after it had written every output, if a recipe for the area or the volume of the cells was on a
+  grid whose label isn't in CMIP7's vocabulary.
+
 ## 0.9.1 (2026-12-30)
 
 Nothing you have to change.
