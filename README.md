@@ -21,8 +21,8 @@ Four things are kept apart, each owned by someone different:
   e.g. `phyn + phyd + phyc_cocco`. A direct variable is just its name.
 - **What CMIP asks for** (spec): compiled from the data request, the CMOR tables and the grid.
 - **How each kind of axis is finished and checked** (axis kinds): time, a regular lat/lon plane,
-  a cell index with vertices, pressure levels, model levels with their formula, depth in the ocean and
-  the soil.
+  a cell index with vertices, a latitude alone, pressure levels, model levels with their formula, depth in
+  the ocean and the soil, classes of density.
 
 Renaming, bounds, attributes and encodings follow from the spec, so nobody writes them by hand.
 

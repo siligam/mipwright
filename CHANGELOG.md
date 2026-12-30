@@ -10,9 +10,12 @@ After any update, `mipwright status` and `mipwright run --missing` call the file
 out of date, because another version made them. Finish a set of outputs with the version you started
 it with, or write a new `output.version`.
 
-## Not released yet
+## 0.10.0 (2026-12-30)
 
-Nothing you have to change.
+What you may have to change:
+
+- If you installed another release of the CMOR tables than the one that comes with mipwright, install it again. mipwright needs two
+  more files from it, for aerosol and atmospheric chemistry, and says so.
 
 What is new:
 
@@ -20,8 +23,8 @@ What is new:
   1860 to 1869 and so on, and has to be complete. For a run whose years don't end with a decade, write these outputs with a
   run file of their own. mipwright can describe 11 more outputs, 1369 of 1969.
 - The tables for aerosol and atmospheric chemistry, so all realms of the release come with mipwright. It can describe 252 more outputs,
-  1621 of 1969. No plugin has recipes for them yet. If you installed another release of the tables, mipwright asks you to install it
-  again, because it needs these two files from it.
+  1621 of 1969. No plugin has recipes for them yet.
+- An axis kind for a latitude without a longitude, and the basins as a list of names. mipwright can describe 67 more outputs, 1688 of 1969.
 - For AWI-ESM3, nine ocean outputs every ten years: temperature, salinity, thickness, volume and mass in each layer
   (`thetao`, `so`, `thkcello`, `volcello`, `masscello`), the stress on the ocean (`tauuo`, `tauvo`), and its whole volume and mass
   (`volo`, `masso`).
@@ -48,7 +51,6 @@ What is new:
   (ADR 0090). A grid provider can say where the basins are open to each other and where its cells are. mipwright can describe 2 more
   outputs, 1690 of 1969.
 - For AWI-ESM3, `msftm` and `msftmmpa` on density, monthly. The folder of the nodes' mesh needs its `basin_mask.nc` for them.
-- An axis kind for a latitude without a longitude, and the basins as a list of names. mipwright can describe 67 more outputs, 1688 of 1969.
 - For AWI-ESM3, 7 more outputs of the ocean: the monthly mean temperature and salinity of the whole surface (`tos`, `sos`), weighted by
   the open water; the flux of heat and of fresh water every 3 hours (`hfds`, `wfo`); the daily salinity in each layer (`so`); and
   yearly the volume of each layer (`volcello`) and the sunlight that stays in it (`rsdoabsorb`).

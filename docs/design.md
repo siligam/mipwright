@@ -62,7 +62,8 @@ One expression per output over the model's variables: names, numbers, `+ - * /` 
 registered operations (`deaccumulate`, `scale`, `time_mean`, `weighted_time_mean`, `time_max`, `time_min`, `time_change`,
 `surface_layer`, `deepest_layer`, `layer_mean`, `at_depth`, `depth_mean`, `depth_integral`, `weighted_depth_mean`, `above_surface`, `global_mean`, `across_latitudes`, `overturning`, `overturning_by_density`, `through_openings`, `wind_speed`, `relative_humidity`, `specific_humidity`). A name is a quantity, not a
 set of files: the run reads it from its only stream, or the one at the output's frequency, or
-the one the recipe names (`` `NPPn@fesom_day` ``; ADR 0020). Units are never written:
+the one the recipe names (`` `NPPn@fesom_day` ``; ADR 0020). It can also be an input that the model
+description makes by a recipe of its own (`derived`; ADR 0089). Units are never written:
 they follow from the inputs through each operation, and finishing converts to the spec's units
 or refuses. Recipes don't see the spec.
 
