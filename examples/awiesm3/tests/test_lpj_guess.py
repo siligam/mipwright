@@ -462,6 +462,42 @@ def test_nitrogen_lost_is_gas_and_leaching_only(tmp_path):
             np.testing.assert_allclose(ds[name].values[:, 9], each * np.arange(1, 13), rtol=1e-6)
 
 
+def test_water_from_the_soil_is_what_leaves_and_transpiration_leave_over(tmp_path):
+    """There is no daily table for the soil alone. The monthly one is the model's own."""
+    daily = {"evspsbl_lpj": 9e-6, "ec": 2e-6, "tran@lpj_day": 4e-6, "evspsblpot@lpj_day": 2e-5}
+    months = {"evspsblveg": 1e-6, "evspsblsoi": 5e-6, "tran@lpj_mon": 7e-6}
+    for name, amount in (daily | months).items():
+        value = lambda y, m, c, amount=amount: amount * m  # noqa: E731
+        write_lpj(tmp_path / "outdata", name, LAND, value, places=12)
+    given = {
+        "directory": "outdata",
+        "years": [1851, 1851],
+        "grids": {"lpj_guess": str(write_cells(tmp_path / "cells.nc"))},
+    }
+    want = {
+        "land.evspsblveg.tavg-u-hxy-u.day.glb": 2e-6,
+        "land.evspsblsoi.tavg-u-hxy-u.day.glb": 3e-6,
+        "land.evspsblpot.tavg-u-hxy-lnd.day.glb": 2e-5,
+        "land.evspsblveg.tavg-u-hxy-lnd.mon.glb": 1e-6,
+        "land.prveg.tavg-u-hxy-lnd.mon.glb": 1e-6,
+        "land.evspsblsoi.tavg-u-hxy-lnd.mon.glb": 5e-6,
+        "land.tran.tavg-u-hxy-lnd.mon.glb": 7e-6,
+    }
+    outcomes = {
+        o.branded: o for o in run(RunFile.load(runfile(tmp_path, select=list(want), input=given)))
+    }
+    for branded, each in want.items():
+        assert outcomes[branded].error is None
+        name = branded.split(".")[1]
+        with xr.open_dataset(outcomes[branded].path) as ds:
+            steps = np.arange(1, ds.sizes["time"] + 1)
+            np.testing.assert_allclose(ds[name].values[:, 9], each * steps, rtol=1e-5)
+            assert np.isnan(np.delete(ds[name].values, LAND, axis=1)).all()
+            assert ("Note: From the vegetation model" in ds[name].comment) == (
+                name not in ("prveg", "evspsblpot")
+            )
+
+
 def test_tiny_fluxes_stay_as_they_are(tmp_path):
     """Nitrogen deposition is below 1e-10 kg m-2 s-1 everywhere: nothing may take that for 0."""
     fluxes = {3: 4e-14, 9: 5.6e-11, 30: 0.0}

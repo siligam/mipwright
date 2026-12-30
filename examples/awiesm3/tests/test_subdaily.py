@@ -37,16 +37,17 @@ MODEL = awiesm3.model()
 SUBDAILY = [k for k in awiesm3.recipes() if k.split(".")[3] in ("1hr", "3hr", "6hr")]
 FIELDS = MODEL.grid_fields()
 OPERATIONS = Plugins.installed().operations
+MODEL_LEVEL_GRIDS = ("oifs_levels", "oifs_edges")
 
 
 def from_hours(branded: str, text: str) -> bool:
     """Whether the recipe reads a file with steps of 1, 3 or 6 hours. Not those for land only,
-    which are in ``test_land_days_and_hours.py``, or at the edges between the model levels, which
-    have a value for each level and are in ``test_model_levels.py``."""
+    which are in ``test_land_days_and_hours.py``, or on the model levels and the edges between
+    them, which have a value for each level and are in ``test_model_levels.py``."""
     names = parse(text, MODEL.inputs(), OPERATIONS, FIELDS).inputs
     names = [n for n in names if n not in FIELDS and n not in MODEL.derived]
     read = [MODEL.resolve(n, branded.split(".")[3]) for n in names]
-    steps = {v.frequency for v in read if v.mask is None and v.grid != "oifs_edges"}
+    steps = {v.frequency for v in read if v.mask is None and v.grid not in MODEL_LEVEL_GRIDS}
     return bool(steps & {"1hr", "3hr", "6hr"})
 
 
@@ -80,6 +81,8 @@ def write_small(base: Path, select: list[str]) -> dict[str, Path]:
     for name, v in MODEL.readable().items():
         if v.grid in ("core3", "core3_triangles") and v.frequency == "3hr":
             write_fesom(base / "outdata", name, FESOM_UNITS[v.in_file], value=7.0, days=31)
+        elif v.grid in MODEL_LEVEL_GRIDS:
+            continue
         elif v.frequency in ("1hr", "3hr", "6hr") and v.mask is None:
             options = subdaily(v.stream)
             value = SMALL.get(v.in_file, 7.0)

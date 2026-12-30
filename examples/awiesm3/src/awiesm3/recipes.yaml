@@ -96,6 +96,14 @@ atmos.cli.tavg-al-hxy-u.mon.glb: cli
 atmos.clw.tavg-al-hxy-u.mon.glb: clw
 atmos.hus.tavg-al-hxy-u.mon.glb: hus_ml
 atmos.ta.tavg-al-hxy-u.mon.glb: ta_ml
+atmos.cl.tavg-al-hxy-u.day.glb: cl
+atmos.pfull.tavg-al-hxy-u.day.glb: pfull
+# Snapshots every 6 hours, with the surface pressure of the same instant.
+atmos.ta.tpt-al-hxy-u.6hr.glb: ta_ml
+atmos.hus.tpt-al-hxy-u.6hr.glb: hus_ml
+atmos.ua.tpt-al-hxy-u.6hr.glb: ua_ml
+atmos.va.tpt-al-hxy-u.6hr.glb: va_ml
+atmos.zg.tpt-al-hxy-u.6hr.glb: zg_ml
 # At the edges between the levels, which OpenIFS doesn't write: from its coefficients and the surface
 # pressure. The pressure there is linear in it, so the mean of one gives the mean of the other.
 atmos.phalf.tavg-alh-hxy-u.mon.glb: edge_ap + edge_b * time_mean(`sp@oifs_1h_edges`)
@@ -483,6 +491,9 @@ land.cLitter.tavg-u-hxy-lnd.mon.glb: cLitter - cLitterCwd  # litter is without c
 land.cLitterSurf.tavg-u-hxy-lnd.mon.glb: cLitterSurf - cLitterCwd
 land.cLitterSubSurf.tavg-u-hxy-lnd.mon.glb: cLitterSubSurf
 land.cLitterCwd.tavg-u-hxy-lnd.mon.glb: cLitterCwd
+land.cLeaf.tavg-u-hxy-lnd.mon.glb: cLeaf
+land.cRoot.tavg-u-hxy-lnd.mon.glb: cRoot
+land.cStem.tavg-u-hxy-lnd.mon.glb: cStem
 land.lai.tavg-u-hxy-lnd.mon.glb: time_mean(lai)
 land.lai.tavg-u-hxy-lnd.day.glb: lai
 land.cProduct.tavg-u-hxy-lnd.mon.glb: cProduct
@@ -526,6 +537,18 @@ land.ra.tavg-u-hxy-lnd.mon.glb: ra
 land.npp.tavg-u-hxy-lnd.mon.glb: npp
 land.nep.tavg-u-hxy-lnd.mon.glb: nep
 land.nbp.tavg-u-hxy-lnd.mon.glb: nbp
+# Water from the vegetation model's leaves and soil.
+land.evspsblveg.tavg-u-hxy-lnd.mon.glb: evspsblveg
+land.evspsblveg.tavg-u-hxy-u.day.glb: ec
+land.prveg.tavg-u-hxy-lnd.mon.glb: evspsblveg  # what the leaves catch evaporates on the same day
+land.evspsblsoi.tavg-u-hxy-lnd.mon.glb: evspsblsoi
+land.evspsblsoi.tavg-u-hxy-u.day.glb: evspsbl_lpj - ec - tran
+land.tran.tavg-u-hxy-lnd.mon.glb: tran
+land.evspsblpot.tavg-u-hxy-lnd.mon.glb: evspsblpot
+land.evspsblpot.tavg-u-hxy-lnd.day.glb: evspsblpot
+land.wetlandCH4.tavg-u-hxy-lnd.mon.glb: wetlandCH4
+land.wetlandCH4prod.tavg-u-hxy-lnd.mon.glb: wetlandCH4prod
+land.wetlandCH4cons.tavg-u-hxy-lnd.mon.glb: wetlandCH4cons
 # For each land use type; 0 where a type has no area.
 land.fracLut.tpt-u-hxy-u.mon.glb: fracLut  # the areas themselves
 land.gppLut.tavg-u-hxy-multi.mon.glb: gppLut

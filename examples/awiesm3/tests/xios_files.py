@@ -318,15 +318,23 @@ MODEL_LEVELS = {  # in the files on model levels (read on Levante, 2026-12-27)
     "hus_ml": "kg*kg-1",
     "ta_ml": "K",
 }
+MODEL_LEVELS_DAILY_OR_6H = {  # read on Levante, 2026-12-31
+    "pfull": "Pa",
+    "hus_ml@oifs_6h_ml": "kg*kg-1",
+    "ta_ml@oifs_6h_ml": "K",
+    "ua_ml": "m s-1",
+    "va_ml": "m s-1",
+    "zg_ml": "m",
+}
 
 
 def model_levels(name: str, count: int) -> dict:
     """``native``'s options for a file on ``count`` model levels: their numbers, from the top."""
-    return {
-        "levels": ("model_levels", list(range(1, count + 1))),
-        "operation": "average",
-        "monthly": variable(name).frequency == "mon",
-    }
+    levels = ("model_levels", list(range(1, count + 1)))
+    if variable(name).stream == "oifs_6h_ml":
+        return {"levels": levels, "operation": "instant", "hours": 6, "month": None}
+    monthly = variable(name).frequency == "mon"
+    return {"levels": levels, "operation": "average", "monthly": monthly}
 
 
 def write_vtable(path, a, b):

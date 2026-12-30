@@ -10,6 +10,14 @@ After any update, `mipwright status` and `mipwright run --missing` call the file
 out of date, because another version made them. Finish a set of outputs with the version you started
 it with, or write a new `output.version`.
 
+## Unreleased
+
+What is new:
+
+- For AWI-ESM3, 21 more outputs. On model levels: temperature, humidity, wind and height every 6 hours, cloud cover and pressure
+  daily. From LPJ-GUESS: carbon in leaves, roots and stems, the water that evaporates from leaves and soil and that plants
+  transpire, the potential evaporation, and methane from wetlands.
+
 ## 0.10.0 (2026-12-30)
 
 What you may have to change:
