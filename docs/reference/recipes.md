@@ -131,7 +131,8 @@ missing in one step makes its whole period missing.
 | units of the result | those of `x` |
 | refuses | instantaneous data; an output that isn't a mean; a gap or a partial period; a step that reaches into the next period; accumulated data that isn't deaccumulated first |
 
-Every input of the recipe must be inside `time_mean`, and never inside two.
+Every variable of the model must be inside `time_mean`, and never inside two. The [fields of the grid](model-description.md#grids),
+such as the area of the cells, have no time axis and may stand outside.
 
 For the monthly mean of daily maxima or minima (`tmaxavg`, `tminavg`), `x` holds daily maxima or minima.
 Steps of any other length are refused.

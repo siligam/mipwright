@@ -50,7 +50,7 @@ def test_the_package_registers_its_model_and_reader():
 
 def test_every_recipe_parses_against_the_model():
     for text in awiesm3.recipes().values():
-        parse(text, MODEL.inputs(), OPS)
+        parse(text, MODEL.inputs(), OPS, MODEL.grid_fields())
 
 
 # one file to canonical form
@@ -204,7 +204,7 @@ def test_files_to_checked_output(tmp_path, branded):
             files.append(write(tmp_path, name, units, year=year, **kwargs))
     # rsut from the fields on the regular grid; AWI-ESM3's own recipe reads it from one file
     recipes = {**awiesm3.recipes(), "atmos.rsut.tavg-u-hxy-u.mon.glb": "deaccumulate(tisr - tsr)"}
-    recipe = parse(recipes[branded], MODEL.inputs(), OPS)
+    recipe = parse(recipes[branded], MODEL.inputs(), OPS, MODEL.grid_fields())
     data = READER.read(files, resolved(branded, recipe), None)
     assert data.sizes["time"] == 24
     out_name = branded.split(".")[1]
@@ -237,7 +237,7 @@ def test_a_variable_no_file_has(tmp_path):
 def test_native_files_to_checked_output(tmp_path, branded, name, units):
     out_name = branded.split(".")[1]
     files = [write_native(tmp_path, name, units, year=y) for y in (1850, 1851)]
-    recipe = parse(awiesm3.recipes()[branded], MODEL.inputs(), OPS)
+    recipe = parse(awiesm3.recipes()[branded], MODEL.inputs(), OPS, MODEL.grid_fields())
     data = READER.read(files, resolved(branded, recipe), None)
     result = evaluate(recipe, data, OPS, out_name)
     spec = compile_variable(branded, horizontal="unstructured_xy", kinds=CLAIMS)
@@ -469,7 +469,7 @@ def test_recom_files_to_checked_output(tmp_path, branded):
         files.append(write_fesom(tmp_path, name, fix.found, value=value))
     grid = MODEL.grids["core3"]
     geometry = FESOM_MESH.geometry(core3(mesh_diag(tmp_path / "core3")), None)
-    recipe = parse(awiesm3.recipes()[branded], MODEL.inputs(), OPS)
+    recipe = parse(awiesm3.recipes()[branded], MODEL.inputs(), OPS, MODEL.grid_fields())
     data = READER.read(files, resolved(branded, recipe), geometry)
     out_name = branded.split(".")[1]
     spec = compile_variable(branded, horizontal="unstructured_xy", kinds=CLAIMS, levels=grid.levels)
@@ -520,7 +520,7 @@ def test_a_mesh_with_other_nodes_is_refused(tmp_path):
     ],
 )
 def test_corrected_recom_units_convert_like_awis_output(branded, scale):
-    recipe = parse(awiesm3.recipes()[branded], MODEL.inputs(), OPS)
+    recipe = parse(awiesm3.recipes()[branded], MODEL.inputs(), OPS, MODEL.grid_fields())
     units = {v.name: cast(Correction, v.units_correction).units for v in resolved(branded, recipe)}
     spec = compile_variable(
         branded, horizontal="unstructured_xy", kinds=CLAIMS, levels=MODEL.grids["core3"].levels

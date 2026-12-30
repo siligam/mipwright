@@ -28,7 +28,7 @@ FULL_SIZE = True  # the official checker counts the cells (conftest.py)
 JANUARY = {"directory": "outdata", "years": [1850, 1850], "months": [1, 1]}
 SEA = slice(0, 28000)
 OPERATIONS = Plugins.installed().operations
-FIELDS = {f for grid in MODEL.grids.values() for f in grid.fields}
+FIELDS = MODEL.grid_fields()
 
 INPUTS = {
     "evspsbl_land": 1e-5,
@@ -73,7 +73,7 @@ WANT = {
 def from_days_or_hours(branded: str) -> bool:
     """Whether the recipe reads something for land only, or for land and sea in the files for land,
     from OpenIFS's daily, 3-hourly or hourly files."""
-    names = parse(awiesm3.recipes()[branded], MODEL.inputs(), OPERATIONS).inputs
+    names = parse(awiesm3.recipes()[branded], MODEL.inputs(), OPERATIONS, FIELDS).inputs
     read = [MODEL.resolve(n, branded.split(".")[3]) for n in names if n not in FIELDS]
     own = [v for v in read if v.grid == "oifs_native" and v.frequency != "mon"]
     return any(v.mask or v.in_file == "srfrad" for v in own)

@@ -171,6 +171,15 @@ def test_every_input_inside_one_time_mean(text, message):
         parse(text, {"x", "y"}, OPS)
 
 
+def test_a_field_of_the_grid_may_stand_beside_a_time_mean():
+    """It has no time axis to be mixed up with that of the mean (ADR 0083)."""
+    recipe = parse("time_mean(x) * area", {"x", "y", "area"}, OPS, {"area"})
+    assert recipe.inputs == ("area", "x")
+    with pytest.raises(MipwrightError, match="1 problem") as err:
+        parse("time_mean(x) * area + y", {"x", "y", "area"}, OPS, {"area"})
+    assert err.value.problems[0].startswith("y: outside time_mean")
+
+
 def test_inputs_inside_time_means_are_fine():
     data = daily()
     data["y"] = data["x"] * 2

@@ -58,7 +58,8 @@ Usually a wrong variable. Units come from the inputs and each operation
   - NPPd: outside time_mean, on the input's time axis; put every input inside time_mean
 ```
 
-Write `time_mean(NPPn + NPPd)` ([ADR 0017](../adr/0017-time-mean-in-recipes.md)).
+Write `time_mean(NPPn + NPPd)` ([ADR 0017](../adr/0017-time-mean-in-recipes.md)). Only fields of the grid, which have no time axis,
+may stand outside ([ADR 0083](../adr/0083-a-grids-fields-beside-a-mean.md)).
 
 ### No stream to read from
 

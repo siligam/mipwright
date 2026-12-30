@@ -19,6 +19,7 @@ What is new:
   names the coordinate in its grid's `levels`, and its reader marks the data with `level_at: edges`. AWI-ESM3's files have none.
 - For AWI-ESM3, the pressure at these edges (`phalf`), daily and monthly, made from the surface pressure and OpenIFS's
   coefficients. The run file has to say where their table is once more, as `oifs_edges` in `input.grids`.
+- In a recipe, a field of the grid, such as the area of the cells, may stand outside `time_mean`: `cell_area * time_mean(x)`.
 - For AWI-ESM3, a note in the files of the nitrogen in plants (`nVeg`): the nitrogen that grasses and crops store is in the sum
   twice, so it is somewhat too high where they grow. The model's output doesn't have the store on its own, so it can't be
   taken out. The values are the same as before.
