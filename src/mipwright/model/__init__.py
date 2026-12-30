@@ -380,12 +380,15 @@ class ModelDescription:
         """The grid that has field ``name``, if one has."""
         return next((g for g in self.grids.values() if name in g.fields), None)
 
+    def grid_fields(self) -> list[str]:
+        """The names of the fields that the grids have, sorted. They have no time axis."""
+        return sorted({f for g in self.grids.values() for f in g.fields})
+
     def inputs(self) -> list[str]:
         """Every name a recipe may use: the variables, ``variable@stream`` for each stream a
         variable is in, and the grids' fields."""
         named = (f"{v.name}@{s}" for v in self.variables.values() for s in v.streams)
-        fields = (f for g in self.grids.values() for f in g.fields)
-        return sorted({*self.variables, *named, *fields})
+        return sorted({*self.variables, *named, *self.grid_fields()})
 
     def choose_stream(
         self, name: str, frequency: str | None, whose: str = "the output"

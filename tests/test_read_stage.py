@@ -190,6 +190,18 @@ def test_a_field_on_other_levels_is_refused(field):
         _levels([2.55, 7.7, 15.5], field)
 
 
+def test_a_field_with_a_time_axis_is_refused():
+    """A recipe may have it beside a mean over time, where nothing would show two time axes."""
+    data = canonical_data()
+    fields = xr.Dataset({"area": data["x"]})
+    geometry = Geometry(layout="regular", coords=xr.Dataset(), fields=fields)
+    grid = SimpleNamespace(name="g")
+    need = cast(Needs, SimpleNamespace(branded="out", fields=("area",), grid=grid))
+    with pytest.raises(MipwrightError) as err:
+        _with_fields(data, geometry, need)
+    assert err.value.problems == ("area: has a time axis; a field of the grid has none",)
+
+
 def test_a_missing_reader_and_grid_provider_are_reported_together():
     found = replace(Plugins.installed(), readers={}, grids={})
     with pytest.raises(MipwrightError) as err:

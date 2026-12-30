@@ -66,7 +66,7 @@ operation: `x * 1000`. [When you need a factor](#when-you-need-a-factor) says wh
 day for `day`, six hours from midnight for `6hr`. The period comes from the branded name, so the recipe doesn't
 say it. It is only for outputs that are means ([Time methods](../concepts/time-methods.md) says
 why). Steps are weighted by their length. A gap or a partial month is refused, not averaged
-over. Every input must be inside the `time_mean`: `time_mean(NPPn) + NPPd` would add a monthly
+over. Every variable must be inside the `time_mean`: `time_mean(NPPn) + NPPd` would add a monthly
 axis to a daily one, so it is refused.
 
 **`weighted_time_mean(x, weight)`** is the mean of something that isn't always there, such as the speed of the ice.

@@ -237,7 +237,7 @@ def _own_needs(
 ) -> Needs:
     """What the output's own recipe needs, without the terms of its levels. ``of_input``: the
     frequency to choose streams by instead of the output's, for a mask that changes."""
-    recipe = parse(recipes[branded], model.inputs(), found.operations)
+    recipe = parse(recipes[branded], model.inputs(), found.operations, model.grid_fields())
     fields = tuple(n for n in recipe.inputs if model.field_grid(n))
     frequency, whose = _frequency(branded), "the output"
     if of_input not in (None, frequency):
@@ -696,6 +696,9 @@ def _with_fields(data: xr.Dataset, geometry: Geometry, need: Needs) -> xr.Datase
     fields = {}
     for name in need.fields:
         given = geometry.fields[name]
+        if canonical.TIME in given.dims:  # a recipe may have it beside a mean over time (ADR 0083)
+            problems.append(f"{name}: has a time axis; a field of the grid has none")
+            continue
         for dim in map(str, given.dims):
             if dim not in data.dims:
                 continue

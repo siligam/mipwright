@@ -97,12 +97,19 @@ class Recipe:
     operations: tuple[str, ...]
 
 
-def parse(text: str, inputs: Collection[str], operations: Mapping[str, Any]) -> Recipe:
+def parse(
+    text: str,
+    inputs: Collection[str],
+    operations: Mapping[str, Any],
+    fields: Collection[str] = (),
+) -> Recipe:
     """Parse and check a recipe against the model's variables and the known operations.
 
     Every unknown name, unknown operation and unsupported piece of syntax is reported at once.
     Allowed: names, numbers, ``+ - * /``, unary minus, parentheses, calls of operations with
     positional names or expressions and keyword numbers or strings.
+    ``fields``: the inputs that are the grid's own and have no time axis. Only they may stand beside
+    an operation over time (ADR 0083).
     """
     names: dict[str, str] = {}
 
@@ -119,7 +126,7 @@ def parse(text: str, inputs: Collection[str], operations: Mapping[str, Any]) -> 
     used_inputs: set[str] = set()
     used_ops: set[str] = set()
     _walk(tree.body, names, inputs, operations, used_inputs, used_ops, problems)
-    problems += _one_time_axis(tree.body, names, operations)
+    problems += _one_time_axis(tree.body, names, operations, fields)
     if problems:
         unique = list(dict.fromkeys(problems))
         n = len(unique)
@@ -214,12 +221,16 @@ def _call(name: str, op: Any, args: int, keywords: list[str | None]) -> list[str
 
 
 def _one_time_axis(
-    node: ast.expr, names: Mapping[str, str], operations: Mapping[str, Any]
+    node: ast.expr,
+    names: Mapping[str, str],
+    operations: Mapping[str, Any],
+    fields: Collection[str] = (),
 ) -> list[str]:
-    """With an operation that resamples time (``time_mean``), every input must be inside one,
-    and none inside another: arithmetic on a resampled and a raw time axis would line up
-    unequal axes and lose data without a word. An operation that needs the ``step_before``
-    (``time_change``) goes with none of these, and not inside itself.
+    """With an operation that resamples time (``time_mean``), every input with a time axis must be
+    inside one, and none inside another: arithmetic on a resampled and a raw time axis would line up
+    unequal axes and lose data without a word. The grid's ``fields`` have no time axis (ADR 0083).
+    An operation that needs the ``step_before`` (``time_change``) goes with none of these, and not
+    inside itself.
 
     >>> from mipwright.recipe.operations import BUILTIN
     >>> parse("time_mean(a) + b", {"a", "b"}, BUILTIN)
@@ -227,6 +238,8 @@ def _one_time_axis(
     ...
     mipwright.errors.MipwrightError: [recipe] 'time_mean(a) + b': 1 problem
       - b: outside time_mean, on the input's time axis; put every input inside time_mean
+    >>> parse("time_mean(a) + b", {"a", "b"}, BUILTIN, fields={"b"}).inputs
+    ('a', 'b')
     """
 
     def called(call: ast.AST, what: str) -> str | None:
@@ -268,7 +281,7 @@ def _one_time_axis(
         op = found[0]
         problems += [
             f"{name}: outside {op}, on the input's time axis; put every input inside {op}"
-            for name in sorted(set(outside))
+            for name in sorted(set(outside) - set(fields))
         ]
     return problems
 

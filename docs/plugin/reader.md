@@ -107,7 +107,7 @@ the numbers, and refuses a table with another number of levels.
 
 OpenIFS writes nothing at the edges between these levels, but CMIP asks for the pressure there (`phalf`). The provider
 `openifs_edges` gives the two coefficients as fields of its grid, `edge_ap` and `edge_b`, and the recipe makes the pressure:
-``time_mean(edge_ap + edge_b * `sp@oifs_1h_edges`)``.
+``edge_ap + edge_b * time_mean(`sp@oifs_1h_edges`)``.
 
 Some of these files have a column for each land use type, `psl crp pst urb`, or for each soil pool. The reader gets the stream's
 [`categories`](model.md#streams) in `variable.categories`, finds each column by its name in the header, and gives CMIP's names

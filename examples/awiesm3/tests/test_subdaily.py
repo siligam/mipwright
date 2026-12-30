@@ -34,7 +34,7 @@ from mipwright.stages import Plugins
 
 MODEL = awiesm3.model()
 SUBDAILY = [k for k in awiesm3.recipes() if k.split(".")[3] in ("1hr", "3hr", "6hr")]
-FIELDS = {f for grid in MODEL.grids.values() for f in grid.fields}
+FIELDS = MODEL.grid_fields()
 OPERATIONS = Plugins.installed().operations
 
 
@@ -42,7 +42,7 @@ def from_hours(branded: str, text: str) -> bool:
     """Whether the recipe reads a file with steps of 1, 3 or 6 hours. Not those for land only,
     which are in ``test_land_days_and_hours.py``, or at the edges between the model levels, which
     have a value for each level and are in ``test_model_levels.py``."""
-    names = [n for n in parse(text, MODEL.inputs(), OPERATIONS).inputs if n not in FIELDS]
+    names = [n for n in parse(text, MODEL.inputs(), OPERATIONS, FIELDS).inputs if n not in FIELDS]
     read = [MODEL.resolve(n, branded.split(".")[3]) for n in names]
     steps = {v.frequency for v in read if v.mask is None and v.grid != "oifs_edges"}
     return bool(steps & {"1hr", "3hr", "6hr"})
@@ -121,7 +121,7 @@ def test_every_other_recipe_that_is_not_linear_runs_here_and_so_without_a_warnin
     used = {
         branded
         for branded, text in awiesm3.recipes().items()
-        if non_linear_uses(parse(text, MODEL.inputs(), OPERATIONS), OPERATIONS)
+        if non_linear_uses(parse(text, MODEL.inputs(), OPERATIONS, FIELDS), OPERATIONS)
     }
     assert used >= FROM_MONTHLY_MEANS
     used -= FROM_MONTHLY_MEANS
