@@ -15,7 +15,7 @@ knows one sort of axis, and how to write and check it:
 
 <figure class="mw-figure">
 --8<-- "i8-axis-kinds.svg"
-<figcaption>The nine kinds that come with mipwright. An axis
+<figcaption>The ten kinds that come with mipwright. An axis
 must be claimed by exactly one kind. If none takes it, the output is refused.</figcaption>
 </figure>
 
@@ -37,6 +37,10 @@ never moved there.
 
 A latitude without a longitude is an axis of its own, and the kind `latitude` takes it. The transports of the ocean have one:
 a value for each latitude and basin. The basins are a list of names, like the land use types.
+
+The overturning is also wanted for classes of density in place of depths (`rho`). The kind `density` works like `depth`: it keeps the
+model's own classes, with the bounds that come with the data. The table wants the potential density referenced to 2000 dbar, and models
+write it as sigma-2, which is 1000 kg m-3 less.
 
 ## Two outputs, side by side
 

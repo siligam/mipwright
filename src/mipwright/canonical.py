@@ -78,7 +78,20 @@ PATH_PARTS = {
     "path_closed": (PATH_LATITUDE, PATH_BASIN),
 }
 """The variables that paths are made of, with their dimensions (ADR 0086)."""
-PATH_DIMS = frozenset(d for dims in PATH_PARTS.values() for d in dims)
+OPENING_PIECE = "opening_piece"
+OPENING_PARTS = {
+    "opening_cell": (OPENING_PIECE,),
+    "opening_row": (OPENING_PIECE,),
+    "opening_basin": (OPENING_PIECE,),
+    "opening_eastward": (OPENING_PIECE,),
+    "opening_northward": (OPENING_PIECE,),
+}
+"""The variables that the openings of the basins to each other are made of (ADR 0090)."""
+CELL_PARTS = {"cell_row": (CELL,), "cell_in": (CELL, PATH_BASIN)}
+"""Where each cell is: north of which latitudes, and in which basins (ADR 0090)."""
+ACROSS = (PATH_PARTS, OPENING_PARTS, CELL_PARTS)
+"""What a grid provider can say about latitudes and basins. Each is there as a whole or not."""
+PATH_DIMS = frozenset(d for parts in ACROSS for dims in parts.values() for d in dims) - {CELL}
 DIMS = frozenset({TIME, LAT, LON, CELL, VERTEX, LEVEL, CATEGORY, BOUND})
 """The dimensions a reader can use. Those of paths come from a grid provider only."""
 LAYOUT_DIMS = {"regular": (LAT, LON), "unstructured": (CELL,)}
@@ -89,7 +102,7 @@ HORIZONTAL = frozenset(d for dims in LAYOUT_DIMS.values() for d in dims)
 TIME_BOUNDS = "time_bounds"
 LEVEL_BOUNDS = "level_bounds"
 VERTICES = ("lat_vertices", "lon_vertices")
-LEVEL_KINDS = ("pressure", "depth", "height", "model")
+LEVEL_KINDS = ("pressure", "depth", "height", "model", "sigma2")
 LEVEL_AT = "level_at"
 EDGES = "edges"
 """``level_at: edges`` on the level coordinate: the values are at the edges of the layers."""
@@ -100,7 +113,7 @@ LEVEL_TERM = "level_term_"
 LEVEL_TERM_BOUNDS = "level_term_bounds_"
 ACCUMULATED = "accumulated"
 
-SUPPORT = (TIME_BOUNDS, LEVEL_BOUNDS, *VERTICES, *PATH_PARTS)
+SUPPORT = (TIME_BOUNDS, LEVEL_BOUNDS, *VERTICES, *(n for parts in ACROSS for n in parts))
 """Variables that describe a coordinate or the grid (bounds, cell corners, paths), not model data.
 Recipes and finishing carry them along for the kinds (ADR 0009). The terms of a level's formula are
 support variables too; their names depend on the formula (``support``)."""
@@ -383,20 +396,27 @@ def _categories(ds: xr.Dataset) -> list[str]:
 
 
 def _paths(ds: xr.Dataset) -> list[str]:
-    if not any(n in ds.variables for n in PATH_PARTS):
+    given = {
+        what: parts
+        for what, parts in zip(("paths", "openings", "cells"), ACROSS, strict=True)
+        if any(n in ds.variables for n in parts)
+    }
+    if not given:
         return []
-    found = [f"paths without {n}" for n in PATH_PARTS if n not in ds.variables]
-    found += [
-        f"{n} has dimensions {ds[n].dims}, expected ({', '.join(dims)})"
-        for n, dims in PATH_PARTS.items()
-        if n in ds.variables and ds[n].dims != dims
-    ]
+    found = []
+    for what, parts in given.items():
+        found += [f"{what} without {n}" for n in parts if n not in ds.variables]
+        found += [
+            f"{n} has dimensions {ds[n].dims}, expected ({', '.join(dims)})"
+            for n, dims in parts.items()
+            if n in ds.variables and ds[n].dims != dims
+        ]
     found += [
         f"dimension {d!r} has no coordinate"
         for d in (PATH_LATITUDE, PATH_BASIN)
         if d in ds.dims and d not in ds.coords
     ]
-    for name in ("path_eastward", "path_northward"):
+    for name in ("path_eastward", "path_northward", "opening_eastward", "opening_northward"):
         if name in ds.variables and ds[name].attrs.get("units") != "m":
             found.append(f"{name} needs units m, has {ds[name].attrs.get('units')!r}")
     return found
@@ -409,7 +429,8 @@ def _variables(ds: xr.Dataset) -> list[str]:
         da = ds[name]
         if not da.attrs.get("units"):
             found.append(f"{name}: no units")
-        extra = sorted(str(d) for d in da.dims if d not in DIMS)
+        # a derived input can be on latitudes and basins, beside data with a ``lat`` for each cell
+        extra = sorted(str(d) for d in da.dims if d not in DIMS | {PATH_LATITUDE, PATH_BASIN})
         if extra:
             found.append(f"{name}: dimensions {', '.join(extra)} are not canonical")
     return found

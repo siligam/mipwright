@@ -127,6 +127,7 @@ def test_an_operation_is_taken_for_linear_until_it_says_otherwise():
     assert [n for n, op in sorted(FOUND.operations.items()) if not op.linear] == [
         "relative_humidity",
         "specific_humidity",
+        "through_openings",
         "weighted_depth_mean",
         "wind_speed",
     ]

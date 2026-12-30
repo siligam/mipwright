@@ -8,14 +8,35 @@ import awiesm3
 import numpy as np
 import pytest
 import xarray as xr
-from awiesm3.fesom_mesh import BASIN_NUMBERS, on_sphere
-from awiesm3.fesom_paths import LATITUDES, OCEANS, RADIUS, corners, paths
+from awiesm3.fesom_paths import (
+    BASIN_NUMBERS,
+    LATITUDES,
+    OCEANS,
+    RADIUS,
+    corners,
+    on_sphere,
+    paths,
+    places,
+)
 from awiesm3.fesom_triangles import FESOM_TRIANGLES
 from test_run import runfile
-from xios_files import CORE3, triangle_diag, triangle_mesh, write_fesom
+from xios_files import (
+    CLASSES,
+    CORE3,
+    mesh_diag,
+    nodes_on_sphere,
+    triangle_diag,
+    triangle_mesh,
+    write_basins,
+    write_fesom,
+)
 
 from mipwright.errors import MipwrightError
-from mipwright.recipe.operations import across_latitudes
+from mipwright.recipe.operations import (
+    across_latitudes,
+    overturning_by_density,
+    through_openings,
+)
 from mipwright.run import run
 from mipwright.runfile import RunFile
 
@@ -23,6 +44,8 @@ HEAT = "ocean.hfbasin.tavg-u-hyb-sea.mon.glb"
 SALT = "ocean.sltbasin.tavg-u-hyb-sea.mon.glb"
 OVERTURNING = "ocean.msftm.tavg-ol-hyb-sea.mon.glb"
 EDDIES = "ocean.msftmmpa.tavg-ol-hyb-sea.mon.glb"
+BY_DENSITY = "ocean.msftm.tavg-rho-hyb-sea.mon.glb"
+EDDIES_BY_DENSITY = "ocean.msftmmpa.tavg-rho-hyb-sea.mon.glb"
 ATLANTIC, PACIFIC = BASIN_NUMBERS["atlantic_ocean"], BASIN_NUMBERS["pacific_ocean"]
 
 
@@ -134,6 +157,46 @@ def test_every_basin_of_the_table_and_no_other():
     np.testing.assert_allclose(np.linalg.norm(on_sphere(LATITUDES, LATITUDES), axis=-1), 1)
 
 
+def flow_into(lat, lon, nodes, flow):
+    """What a flow (triangle, 2) brings to each node: through the lines from the middle of a
+    triangle to the middles of its sides, each between two nodes."""
+    at = corners(lat, lon, nodes)
+    into = np.zeros(lat.size)
+    for one, two in ((0, 1), (1, 2), (2, 0)):
+        x, y = np.moveaxis((at[:, one] + at[:, two]) / 2, -1, 0)
+        through = flow[:, 0] * y - flow[:, 1] * x  # to the right of the line
+        dx, dy = np.moveaxis(at[:, one] - at[:, two], -1, 0)
+        through = through * np.sign(y * dx - x * dy)  # to node one
+        np.add.at(into, nodes[:, one], through)
+        np.add.at(into, nodes[:, two], -through)
+    return into
+
+
+def test_the_cells_and_the_openings_say_the_same_as_the_paths():
+    """The Atlantic and the Pacific touch north of 60 N only, as at the Bering Strait. Any flow at
+    all, also one with divergence: what flows into the cells north of a latitude came across it, or
+    through the opening."""
+    lat, lon, nodes = strip()
+    ocean = np.where(lon < 0, ATLANTIC, PACIFIC)
+    both = (ocean[nodes] == ATLANTIC).any(axis=1) & (ocean[nodes] == PACIFIC).any(axis=1)
+    nodes = nodes[~(both & (lat[nodes] < 60).any(axis=1))]
+    flow = np.random.default_rng(1).normal(size=(len(nodes), 2))
+    across = paths(lat, lon, nodes, ocean)
+    assert across["path_closed"].values.T[:, (LATITUDES > -80) & (LATITUDES < 56)].all()
+    share = np.array([0.2, 0.5, 0.3])
+    level = xr.DataArray([0.0, 30.0, 40.0], dims="level", attrs={"level_kind": "sigma2"})
+    split = xr.DataArray(share[:, None], dims=("level", "cell"), coords={"level": level})
+    east, north = (xr.DataArray(flow[:, k], dims="cell") for k in (0, 1))
+    openings = through_openings(east, north, split.isel(cell=np.zeros(len(nodes), int)), across)
+    assert np.nanmax(np.abs(openings.isel(path_basin=2))) == 0  # all oceans have no opening
+    assert np.nanmin(np.abs(openings.isel(path_basin=0, path_latitude=90))) > 0
+    into = split.isel(cell=np.zeros(lat.size, int)) * flow_into(lat, lon, nodes, flow)
+    got = overturning_by_density(into, openings, places(lat, ocean))
+    want = -crossing(flow, across)
+    np.testing.assert_allclose(got.isel(level=0).values, want, rtol=1e-9, atol=1e-6)
+    np.testing.assert_allclose(got.isel(level=1).values, want * (0.3 + 0.5), atol=1e-6)
+
+
 UPPER, LOWER = np.abs(CORE3)[:-1], np.abs(CORE3)[1:]
 FIRST = np.where(np.arange(20) == 7, 3, 1)  # one triangle under an ice shelf
 LAST = np.where(np.arange(20) == 4, 5, 47)  # and one in shallow water
@@ -163,7 +226,7 @@ def outdata(base, ocean="atlantic_ocean"):
 
 
 def outcomes(tmp_path, select=(HEAT, SALT)):
-    grids = {"core3_triangles": str(tmp_path / "mesh")}
+    grids = {"core3_triangles": str(tmp_path / "mesh"), "core3": str(tmp_path / "nodes")}
     given = {"directory": "outdata", "years": [1850, 1850], "grids": grids}
     loaded = RunFile.load(runfile(tmp_path, input=given, select=list(select)))
     return {o.branded: o for o in run(loaded)}
@@ -224,6 +287,35 @@ def test_the_overturning_with_and_without_the_flow_that_is_resolved(tmp_path):
             np.testing.assert_allclose(ds["lev_bnds"].values, np.stack([UPPER, LOWER], axis=1))
             np.testing.assert_allclose(ds[name].values, want * month, rtol=1e-4, atol=1)
             assert np.isfinite(ds[name].values[:, 0]).sum() == 12 * 47 * 160
+
+
+def test_the_overturning_in_classes_of_density(tmp_path):
+    outdata(tmp_path)
+    write_basins(mesh_diag(tmp_path / "nodes", CORE3), flags={1: "atlantic_ocean"})
+    lat = nodes_on_sphere(6)[0]
+    base = np.arange(6)[:, None] + 10.0 * np.arange(6)  # node by class
+    month = np.arange(1.0, 13.0)[:, None, None]
+    for name, factor in (("std_dens_DIV", 1.0), ("std_dens_DIVbolus", 0.1)):
+        write_fesom(tmp_path / "outdata", name, "m3 s-1", value=factor * base * month)
+    write_fesom(tmp_path / "outdata", "std_dens_H", "m", value=10.0)
+    found = outcomes(tmp_path, (BY_DENSITY, EDDIES_BY_DENSITY))
+    assert [o.error for o in found.values()] == [None, None]
+    assert all("through_openings is not linear" in w for o in found.values() for w in o.warnings)
+    edges = 1000 + np.array([0, 15, 30.27778, 32.77778, 36, 38.5, 40])
+    rho = 1000 + np.array(CLASSES)
+    want = -np.einsum("kj,nj,nl->kl", np.triu(np.ones((6, 6))), base, lat[:, None] > LATITUDES)
+    for branded, name, factor in ((BY_DENSITY, "msftm", 1.1), (EDDIES_BY_DENSITY, "msftmmpa", 0.1)):
+        with xr.open_dataset(found[branded].path) as ds:
+            assert ds.attrs["grid_label"] == "g262"
+            assert ds[name].dims == ("time", "basin", "rho", "lat")
+            assert ds[name].attrs["units"] == "kg s-1"
+            assert "Bering Strait" in ds[name].attrs["comment"]
+            np.testing.assert_allclose(ds["rho"].values, rho)
+            np.testing.assert_allclose(ds["rho_bnds"].values[:, 1], edges[1:], atol=1e-6)
+            there = np.isfinite(ds[name].values[0, 2, 0])
+            assert there.sum() == 160  # where the triangles go
+            got = ds[name].values[:, 2][..., there]
+            np.testing.assert_allclose(got, 1030 * factor * want[:, there] * month, rtol=1e-4)
 
 
 def test_without_a_mask_of_the_basins_it_says_so(tmp_path):

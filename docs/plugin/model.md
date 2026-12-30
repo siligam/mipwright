@@ -193,7 +193,7 @@ The other facts are for what the files get wrong or leave out:
   `units` may name the scale (`%`, `g kg-1`, or `1` for a plain fraction).
 - `units_correction`: units that are wrong or not CF. It names what the file says (`found`),
   the right units, and why.
-- `level_kind`: what the levels are (`pressure`, `depth`, `height`, `model`).
+- `level_kind`: what the levels are (`pressure`, `depth`, `height`, `model`, or `sigma2` for classes of density).
 - `mask`: where the values are valid, if the files have numbers elsewhere too ([below](#a-mask-for-land-or-sea)).
 - `missing_means`: what a missing value stands for, and why.
 - `missing_at_floor`: why the value at the sea floor isn't one ([below](#facts-found-the-hard-way)).

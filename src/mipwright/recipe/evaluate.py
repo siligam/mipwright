@@ -306,14 +306,18 @@ def _layer_bounds(data: xr.Dataset, text: str) -> xr.DataArray:
 
 
 def _paths(data: xr.Dataset, text: str) -> xr.Dataset:
-    """The paths of the grid that ``data`` is on, for an operation that follows them."""
-    if any(n not in data for n in canonical.PATH_PARTS):
+    """What the grid of ``data`` says about latitudes and basins: its paths, the openings between
+    the basins, the place of its cells. The operation refuses what it needs and doesn't get."""
+    given = [n for parts in canonical.ACROSS for n in parts if n in data]
+    if not given:
         raise MipwrightError(
             "recipe",
             f"{text}: the data comes without paths across the latitudes; a grid provider makes "
             "them (Geometry.paths)",
         )
-    return data[list(canonical.PATH_PARTS)].reset_coords(drop=True)
+    # by name: a selection has only its own dimensions' coordinates, and cells have no latitudes
+    names = {n: data[n].variable for n in (canonical.PATH_LATITUDE, canonical.PATH_BASIN)}
+    return data[given].reset_coords(drop=True).assign_coords(names)
 
 
 def _divide(a: xr.DataArray | float, b: xr.DataArray | float) -> xr.DataArray | float:

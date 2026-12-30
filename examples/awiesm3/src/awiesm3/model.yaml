@@ -870,6 +870,17 @@ variables:
   bolus_v:  # northward
     streams: [fesom_tri_mon]
     level_kind: depth
+  # The overturning in classes of density. In every time step FESOM shares the water of each cell out between
+  # 89 values of sigma-2 (diag_densMOC in gen_modules_diag.F90).
+  std_dens_DIV:  # what flows into each cell, without the part for the eddies
+    streams: [fesom_mon]
+    level_kind: sigma2
+  std_dens_DIVbolus:  # the part for the eddies
+    streams: [fesom_mon]
+    level_kind: sigma2
+  std_dens_H:  # how thick the water of each class is, on the triangles
+    streams: [fesom_tri_mon]
+    level_kind: sigma2
   # What the water carries, summed up in every time step on the triangles: the velocity, with the part
   # that stands for the eddies (GM), times the mean of the three nodes (gen_modules_diag.F90). FESOM
   # turns these back from its rotated grid too.
@@ -1185,6 +1196,15 @@ variables:
   rhLut:
     streams: [lpj_mon_landuse]
     units: kg m-2 s-1
+# Inputs that are made by a recipe of their own (ADR 0089): what flows through the openings between the basins, which
+# is the Bering Strait, in classes of density. The velocity is on the triangles, the overturning on the nodes.
+derived:
+  column_u: {recipe: "depth_integral(u_sea, triangle_thickness)"}
+  column_v: {recipe: "depth_integral(v_sea, triangle_thickness)"}
+  strait_flow: {recipe: "through_openings(column_u, column_v, std_dens_H)"}
+  column_bolus_u: {recipe: "depth_integral(bolus_u, triangle_thickness)"}
+  column_bolus_v: {recipe: "depth_integral(bolus_v, triangle_thickness)"}
+  strait_eddies: {recipe: "through_openings(column_bolus_u, column_bolus_v, std_dens_H)"}
 # What users of an output should know and CMIP's description doesn't say. It goes into the file's comment (ADR 0077).
 notes:
   landIce.sftflf.ti-u-hxy-u.fx.glb:
@@ -1201,6 +1221,23 @@ notes:
       FESOM's utemp, vtemp, usalt and vsalt are a velocity times the tracer (gen_modules_diag.F90), and the
       model has no output of what its diffusion (Redi) carries sideways
   ocean.sltbasin.tavg-u-hyb-sea.mon.glb: *along_density
+  ocean.msftm.tavg-rho-hyb-sea.mon.glb:
+    text: >-
+      The model sorts the water by its density in every time step, into classes that begin at the values of rho.
+      The number at a density is for its class and all denser ones. The part of the eddies is in it. The flow
+      through the Bering Strait is shared out between the densities by the monthly mean velocity and the monthly
+      mean thickness of each density.
+    reason: >-
+      FESOM's std_dens_DIV and std_dens_DIVbolus are summed up in every time step (gen_modules_diag.F90). They are
+      at the nodes and say nothing about the border between two basins
+  ocean.msftmmpa.tavg-rho-hyb-sea.mon.glb:
+    text: >-
+      The model sorts the water by its density in every time step, into classes that begin at the values of rho.
+      The number at a density is for its class and all denser ones. In the Bering Strait the part of the eddies is
+      taken as 0 at every density.
+    reason: >-
+      FESOM's std_dens_DIVbolus is summed up in every time step (gen_modules_diag.F90). The part of the eddies adds
+      up to 0 over the depth, and its split between the densities in the strait isn't in the files
   land.mrsll.tavg-sl-hxy-lnd.mon.glb:
     text: >-
       From the soil of the vegetation model LPJ-GUESS, with 15 layers down to 1.5 m, as in slthick. mrso and mrsol

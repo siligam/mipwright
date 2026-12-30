@@ -13,8 +13,8 @@ area that FESOM calculates with. ``triangle_thickness`` is the thickness of each
 where the triangle has no water: above the first of its layers (``ulevels``, under an ice shelf) and
 below the last (``nlevels``, the edge at the sea floor).
 
-It also makes the paths across the latitudes, for transports (``fesom_paths``). They need the ocean
-that each node is in, from ``basin_mask.nc``.
+It also makes the paths across the latitudes and the openings between the basins, for transports
+(``fesom_paths``). They need the ocean that each node is in, from ``basin_mask.nc``.
 """
 
 from functools import partial
@@ -23,8 +23,8 @@ from pathlib import Path
 import numpy as np
 import xarray as xr
 
-from awiesm3.fesom_mesh import BASINS, DIAG, basins, levels, on_sphere
-from awiesm3.fesom_paths import paths
+from awiesm3.fesom_mesh import BASINS, DIAG, levels, ocean_of_nodes
+from awiesm3.fesom_paths import on_sphere, paths
 from mipwright import canonical
 from mipwright.errors import MipwrightError
 from mipwright.model import Geometry, Grid
@@ -112,18 +112,11 @@ def thickness(diag: xr.Dataset, level: xr.Dataset, where: str) -> xr.Dataset:
 
 
 def across(path: Path) -> xr.Dataset:
-    """The paths across the latitudes in the mesh whose ``fesom.mesh.diag.nc`` is ``path``."""
-    mask = path.with_name(BASINS)
-    if not mask.is_file():
-        raise MipwrightError(
-            "model", f"no {BASINS} in {path.parent}; transports need the ocean that each node is in"
-        )
-    with (
-        xr.open_dataset(path, decode_times=False) as diag,
-        xr.open_dataset(mask, decode_times=False, mask_and_scale=False) as raw,
-    ):
+    """The paths across the latitudes in the mesh whose ``fesom.mesh.diag.nc`` is ``path``, and the
+    openings between its basins."""
+    with xr.open_dataset(path, decode_times=False) as diag:
         lat, lon = (np.asarray(diag[v].values, dtype="float64") for v in ("lat", "lon"))
-        ocean = basins(raw, lat.size, str(mask)).values
+        ocean = ocean_of_nodes(path.with_name(BASINS), lat.size)
         return paths(lat, lon, corner_nodes(diag, str(path)), ocean)
 
 

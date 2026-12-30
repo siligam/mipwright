@@ -74,7 +74,8 @@ def from_days_or_hours(branded: str) -> bool:
     """Whether the recipe reads something for land only, or for land and sea in the files for land,
     from OpenIFS's daily, 3-hourly or hourly files."""
     names = parse(awiesm3.recipes()[branded], MODEL.inputs(), OPERATIONS, FIELDS).inputs
-    read = [MODEL.resolve(n, branded.split(".")[3]) for n in names if n not in FIELDS]
+    names = [n for n in names if n not in FIELDS and n not in MODEL.derived]
+    read = [MODEL.resolve(n, branded.split(".")[3]) for n in names]
     own = [v for v in read if v.grid == "oifs_native" and v.frequency != "mon"]
     return any(v.mask or v.in_file == "srfrad" for v in own)
 
