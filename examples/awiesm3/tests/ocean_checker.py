@@ -34,7 +34,8 @@ def outputs(realm: str) -> list[str]:
 
     Daily outputs on all 47 levels are left out: one January of one input is 1.3 GB (zooc reads
     three). The daily surface and 2D ones are in. The 3-hourly ones are left out too: a
-    January is 0.4 GB, and test_subdaily_full_size.py has other 3-hourly means."""
+    January is 0.4 GB, and test_subdaily_full_size.py has other 3-hourly means. Those for ten years
+    need all ten of them: test_ten_years.py."""
     return sorted(
         k
         for k in awiesm3.recipes()
@@ -43,6 +44,7 @@ def outputs(realm: str) -> list[str]:
         and ".rsds." not in k
         and not ("-ol-" in k and ".day." in k)
         and ".3hr." not in k
+        and ".dec." not in k
         and "-hm-" not in k  # one number: test_one_number.py
     )
 

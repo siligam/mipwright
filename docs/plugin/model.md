@@ -119,7 +119,7 @@ streams:
 - `files`: the pattern, relative to the run's input directory. `{year}` is the year and
   `{variable}` the variable's name in the files. For a pattern this can't express, see
   [finding a year's files](reader.md#finding-a-years-files).
-- `frequency`: `1hr`, `3hr`, `6hr`, `day`, `mon` or `yr`. The run checks it against the time
+- `frequency`: `1hr`, `3hr`, `6hr`, `day`, `mon`, `yr` or `dec`. The run checks it against the time
   steps it actually reads.
 - `accumulated`: the period over which a field is summed. OpenIFS's radiation fields are summed
   over each one-hour model step. That is a fact about how these files were written, so it sits

@@ -228,7 +228,7 @@ def test_status_counts():
     assert f"has {len(outputs)} outputs. For {found['']} of them" in status
     describe = status.split("## What it can describe")[1]
     rows = [int(n) for n in re.findall(r"^\| (\d+) \| \*\*", describe, flags=re.MULTILINE)]
-    parts = [found[k] for k in ("table", "axis or region", "frequency")]
+    parts = [n for k in ("table", "axis or region", "frequency") if (n := found[k])]
     assert rows == parts
     picture = (PAGES.parent / "assets" / "i17-coverage.svg").read_text(encoding="utf-8")
     drawn = re.findall(r'<text class="h"[^>]*>(\d+)</text>', picture)

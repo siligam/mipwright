@@ -424,6 +424,17 @@ seaIce.sbl.tavg-u-hxy-si.mon.glb: sisn_sbl
 ocean.thetao.tavg-u-hm-sea.mon.glb: thetaoga
 ocean.so.tavg-u-hm-sea.mon.glb: soga
 ocean.volo.tavg-u-hm-sea.mon.glb: volo
+ocean.masso.tavg-u-hm-sea.mon.glb: scale(volo, factor=1030, units="kg m-3")  # as for masscello
+# Ten years, from the monthly means: 1850 to 1859 and so on. The run file needs whole decades.
+ocean.thetao.tavg-ol-hxy-sea.dec.glb: time_mean(temp)
+ocean.so.tavg-ol-hxy-sea.dec.glb: time_mean(salt)
+ocean.thkcello.tavg-ol-hxy-sea.dec.glb: time_mean(hnode)
+ocean.masscello.tavg-ol-hxy-sea.dec.glb: scale(time_mean(hnode), factor=1030, units="kg m-3")
+ocean.volcello.tavg-ol-hxy-sea.dec.glb: level_area * time_mean(hnode)
+ocean.tauuo.tavg-u-hxy-sea.dec.glb: time_mean(`tx_sur@fesom_tri_mon`)
+ocean.tauvo.tavg-u-hxy-sea.dec.glb: time_mean(`ty_sur@fesom_tri_mon`)
+ocean.volo.tavg-u-hm-sea.dec.glb: time_mean(volo)
+ocean.masso.tavg-u-hm-sea.dec.glb: scale(time_mean(volo), factor=1030, units="kg m-3")
 seaIce.siarea.tavg-u-hm-u.mon.nh: siarean
 seaIce.siarea.tavg-u-hm-u.mon.sh: siareas
 seaIce.siextent.tavg-u-hm-u.mon.nh: siextentn

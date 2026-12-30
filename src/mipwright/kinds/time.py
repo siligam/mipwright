@@ -70,7 +70,10 @@ STEP_DAYS = {
     "3hr": (0.125, 0.125),
     "1hr": (1 / 24, 1 / 24),
     "yr": (365.0, 366.0),
+    "dec": (3650.0, 3653.0),
 }
+
+_DAYS_OF_360 = {"mon": 30.0, "yr": 360.0, "dec": 3600.0}
 
 
 def step_days(frequency: str, calendar: str | None) -> tuple[float, float]:
@@ -79,8 +82,8 @@ def step_days(frequency: str, calendar: str | None) -> tuple[float, float]:
     >>> step_days("yr", "360_day"), step_days("yr", "noleap")
     ((360.0, 360.0), (365.0, 366.0))
     """
-    if str(calendar).lower() == "360_day" and frequency in ("mon", "yr"):
-        return (30.0, 30.0) if frequency == "mon" else (360.0, 360.0)
+    if str(calendar).lower() == "360_day" and frequency in _DAYS_OF_360:
+        return (_DAYS_OF_360[frequency], _DAYS_OF_360[frequency])
     return STEP_DAYS[frequency]
 
 

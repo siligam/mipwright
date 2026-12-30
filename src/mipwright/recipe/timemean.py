@@ -15,7 +15,8 @@ Two parts, so correctness is settled before any data is computed:
   weight is 0 the step doesn't count, whether ``x`` has a value there or not.
 
 Output bounds are [period start, next period start), in the model's calendar; the time stamp
-is in the middle. Weights are the steps' lengths, so steps of different lengths average right.
+is in the middle. A decade starts in a year that ends in 0 (ADR 0084). Weights are the steps'
+lengths, so steps of different lengths average right.
 
 >>> import cftime, numpy as np, xarray as xr
 >>> days = [cftime.DatetimeNoLeap(1850, 1, 1) + np.timedelta64(d, "D").item() for d in range(60)]
@@ -42,7 +43,7 @@ import xarray as xr
 from mipwright import canonical
 from mipwright.errors import MipwrightError
 
-FREQUENCIES = ("3hr", "6hr", "day", "mon", "yr")
+FREQUENCIES = ("3hr", "6hr", "day", "mon", "yr", "dec")
 """Output frequencies an operation over time can make."""
 HOURS = {"3hr": 3, "6hr": 6}
 """The periods of these start at midnight and every so many hours after it."""
@@ -272,7 +273,8 @@ def _floor(t: Any, frequency: str) -> Any:
         return t.replace(**_MIDNIGHT)
     if frequency == "mon":
         return t.replace(day=1, **_MIDNIGHT)
-    return t.replace(month=1, day=1, **_MIDNIGHT)
+    year = t.year - t.year % 10 if frequency == "dec" else t.year
+    return t.replace(year=year, month=1, day=1, **_MIDNIGHT)
 
 
 def _next(start: Any, frequency: str) -> Any:
@@ -285,12 +287,14 @@ def _next(start: Any, frequency: str) -> Any:
         if start.month == 12:
             return start.replace(year=start.year + 1, month=1)
         return start.replace(month=start.month + 1)
-    return start.replace(year=start.year + 1)
+    return start.replace(year=start.year + (10 if frequency == "dec" else 1))
 
 
 def _label(start: Any, frequency: str) -> str:
     if frequency == "yr":
         return f"{start.year:04d}"
+    if frequency == "dec":
+        return f"{start.year:04d}-{start.year + 9:04d}"
     if frequency == "mon":
         return f"{start.year:04d}-{start.month:02d}"
     day = f"{start.year:04d}-{start.month:02d}-{start.day:02d}"
