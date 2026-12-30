@@ -62,6 +62,9 @@ data, under the names in the formula:
 gives the numbers. A field such as `ps` it leaves out: mipwright adds it, from the stream's
 [`level_terms`](model-description.md#streams).
 
+Values at the edges between these levels, such as a flux from one level to the next, have `level_at: edges`. Then `level` and
+the terms have one value for each edge, and there are no bounds of either.
+
 ## Data variables
 
 Each has the name the recipe uses, in the model's units. Its attributes:

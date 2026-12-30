@@ -1,24 +1,20 @@
-<svg class="mw" viewBox="0 0 1000 236" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="i17-title i17-desc">
+<svg class="mw" viewBox="0 0 1000 192" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="i17-title i17-desc">
 <title id="i17-title">The 1969 outputs of the CMIP7 data request</title>
-<desc id="i17-desc">can be written: 1329; table not included: 282; another axis or region: 307; edges of model levels: 40; frequency without a file name: 11.</desc>
-<g><title>can be written: 1329 of 1969 outputs (67 %)</title><rect x="20" y="8" width="920" height="40" fill="transparent"/>
+<desc id="i17-desc">can be written: 1358; table not included: 282; another axis or region: 318; frequency without a file name: 11.</desc>
+<g><title>can be written: 1358 of 1969 outputs (69 %)</title><rect x="20" y="8" width="920" height="40" fill="transparent"/>
 <text x="246" y="33" text-anchor="end">can be written</text>
 <path class="bar-ok" d="M260,14 h676.2 a4,4 0 0 1 4,4 v20 a4,4 0 0 1 -4,4 h-676.2 z"/>
-<text class="h" x="950.2" y="33">1329</text></g>
+<text class="h" x="950.2" y="33">1358</text></g>
 <g><title>table not included: 282 of 1969 outputs (14 %)</title><rect x="20" y="52" width="920" height="40" fill="transparent"/>
 <text x="246" y="77" text-anchor="end">table not included</text>
-<path class="bar-run" d="M260,58 h140.3 a4,4 0 0 1 4,4 v20 a4,4 0 0 1 -4,4 h-140.3 z"/>
-<text class="h" x="414.3" y="77">282</text></g>
-<g><title>another axis or region: 307 of 1969 outputs (16 %)</title><rect x="20" y="96" width="920" height="40" fill="transparent"/>
+<path class="bar-run" d="M260,58 h137.2 a4,4 0 0 1 4,4 v20 a4,4 0 0 1 -4,4 h-137.2 z"/>
+<text class="h" x="411.2" y="77">282</text></g>
+<g><title>another axis or region: 318 of 1969 outputs (16 %)</title><rect x="20" y="96" width="920" height="40" fill="transparent"/>
 <text x="246" y="121" text-anchor="end">another axis or region</text>
-<path class="bar-run" d="M260,102 h153.1 a4,4 0 0 1 4,4 v20 a4,4 0 0 1 -4,4 h-153.1 z"/>
-<text class="h" x="427.1" y="121">307</text></g>
-<g><title>edges of model levels: 40 of 1969 outputs (2 %)</title><rect x="20" y="140" width="920" height="40" fill="transparent"/>
-<text x="246" y="165" text-anchor="end">edges of model levels</text>
-<path class="bar-run" d="M260,146 h16.5 a4,4 0 0 1 4,4 v20 a4,4 0 0 1 -4,4 h-16.5 z"/>
-<text class="h" x="290.5" y="165">40</text></g>
-<g><title>frequency without a file name: 11 of 1969 outputs (1 %)</title><rect x="20" y="184" width="920" height="40" fill="transparent"/>
-<text x="246" y="209" text-anchor="end">frequency without a file name</text>
-<path class="bar-run" d="M260,190 h1.6 a4,4 0 0 1 4,4 v20 a4,4 0 0 1 -4,4 h-1.6 z"/>
-<text class="h" x="275.6" y="209">11</text></g>
-<path class="line" d="M260,6 V226"/></svg>
+<path class="bar-run" d="M260,102 h155.3 a4,4 0 0 1 4,4 v20 a4,4 0 0 1 -4,4 h-155.3 z"/>
+<text class="h" x="429.3" y="121">318</text></g>
+<g><title>frequency without a file name: 11 of 1969 outputs (1 %)</title><rect x="20" y="140" width="920" height="40" fill="transparent"/>
+<text x="246" y="165" text-anchor="end">frequency without a file name</text>
+<path class="bar-run" d="M260,146 h1.5 a4,4 0 0 1 4,4 v20 a4,4 0 0 1 -4,4 h-1.5 z"/>
+<text class="h" x="275.5" y="165">11</text></g>
+<path class="line" d="M260,6 V182"/></svg>

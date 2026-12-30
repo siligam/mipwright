@@ -202,18 +202,26 @@ def axis_entry(name: str) -> Entry:
     return entries[name]
 
 
-def formula_term(name: str) -> Entry:
-    """One term of a vertical coordinate's formula, or its bounds.
+def formula_term(name: str, on: str = "") -> Entry:
+    """One term of a vertical coordinate's formula, or its bounds. ``on``: the generic level the
+    coordinate is for. At the edges (``alevhalf``) some terms have an entry of their own, with the
+    same name in the file, but the coordinates name the one in the levels.
 
     >>> formula_term("ap")["units"], formula_term("ps")["standard_name"]
     ('Pa', 'surface_air_pressure')
+    >>> formula_term("ap", "alevhalf")["long_name"]
+    'vertical coordinate formula term: ap(k)'
     """
     entries = _table("formula_terms")["formula_entry"]
     if name not in entries:
         raise MipwrightError(
             "spec", f"no term {name!r} in the table of formula terms; {_close(name, entries)}"
         )
-    return entries[name]
+    found = entries[name]
+    if not on or found["dimensions"] == on:
+        return found
+    there = [e for _, e in sorted(entries.items()) if e["dimensions"] == on]
+    return next((e for e in there if e["out_name"] == found["out_name"]), found)
 
 
 def generic_level(name: str) -> tuple[str, ...]:

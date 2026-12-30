@@ -1,5 +1,5 @@
 """Kind ``formula_levels``: the atmosphere's model levels, whose pressure or height follows from a
-formula (``alevel``, written as ``lev``).
+formula, and the edges between them (``alevel`` and ``alevhalf``, both written as ``lev``).
 
 The CMIP7 tables have several such coordinates, and the grid says which one a model has (``levels``,
 ADR 0010). They differ in their formula (``p = ap + b*ps``, ``z = a + b*orog``) and so in its terms.
@@ -9,6 +9,9 @@ The canonical data has the nominal value of each level in ``level`` and each ter
 ``level_term_<name>``, unless the term is the level itself. Finishing gives them the tables' names
 and units and turns the levels to the direction the table asks for, with everything on them. A term
 or bounds that nobody gave are never made up.
+
+At the edges (``level_at: edges``) everything is the same, except that the tables ask for no bounds
+(ADR 0082). Values in the levels are never written as values at the edges, nor the other way round.
 """
 
 from collections.abc import Mapping, Sequence
@@ -33,6 +36,7 @@ from mipwright.spec import AxisSpec, TermSpec, VariableSpec
 from mipwright.units import conversion
 
 GENERIC = "alevel"
+GENERIC_EDGES = "alevhalf"
 
 
 def level_attrs(axis: AxisSpec) -> dict[str, str]:
@@ -71,7 +75,8 @@ class FormulaLevels:
     canonical_dims = (canonical.LEVEL,)
 
     def claims(self, name: str, entry: Mapping[str, Any]) -> bool:
-        return entry.get("generic_level_name") == GENERIC and bool(entry.get("formula"))
+        generic = entry.get("generic_level_name")
+        return generic in (GENERIC, GENERIC_EDGES) and bool(entry.get("formula"))
 
     def finish(self, ds: xr.Dataset, spec: VariableSpec, axis: AxisSpec) -> xr.Dataset:
         """Canonical ``level`` with its terms to the output's levels with theirs."""
@@ -138,6 +143,12 @@ def _problems(ds: xr.Dataset, axis: AxisSpec) -> list[str]:
     found = []
     if (kind := level.attrs.get("level_kind")) != "model":
         found.append(f"the data's level_kind is {kind!r}, not 'model'")
+    wants_edges = axis.attrs["generic_level_name"] == GENERIC_EDGES
+    if canonical.on_edges(ds) != wants_edges:
+        places = ("in the levels", "at the edges between the levels")
+        want_at, have_at = places[wants_edges], places[not wants_edges]
+        # the rest would only say what follows from it: bounds that edges don't have
+        return [*found, f"the data is {have_at}; {axis.table_axis} is for values {want_at}"]
     if (up := level.attrs.get("positive")) != (want := axis.attrs.get("positive")):
         found.append(f"level: positive is {up!r}; {axis.table_axis} is positive {want!r}")
     steps = np.diff(np.asarray(level.values, dtype="float64"))
