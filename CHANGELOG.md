@@ -10,7 +10,9 @@ After any update, `mipwright status` and `mipwright run --missing` call the file
 out of date, because another version made them. Finish a set of outputs with the version you started
 it with, or write a new `output.version`.
 
-## Unreleased
+## 0.9.1 (2026-12-30)
+
+Nothing you have to change.
 
 What is new:
 
@@ -18,7 +20,8 @@ What is new:
   radiation between the levels. mipwright can describe 29 more outputs, 1358 of 1969. A model that has such output
   names the coordinate in its grid's `levels`, and its reader marks the data with `level_at: edges`. AWI-ESM3's files have none.
 - For AWI-ESM3, the pressure at these edges (`phalf`), daily and monthly, made from the surface pressure and OpenIFS's
-  coefficients. The run file has to say where their table is once more, as `oifs_edges` in `input.grids`.
+  coefficients. Only these two outputs need a new line in the run file: where the table of the coefficients is, once more, as
+  `oifs_edges` in `input.grids`.
 - In a recipe, a field of the grid, such as the area of the cells, may stand outside `time_mean`: `cell_area * time_mean(x)`.
 - For AWI-ESM3, a note in the files of the nitrogen in plants (`nVeg`): the nitrogen that grasses and crops store is in the sum
   twice, so it is somewhat too high where they grow. The model's output doesn't have the store on its own, so it can't be

@@ -15,7 +15,7 @@ Everything else in the package is internal. If your plugin needs something that 
 
 While the version starts with 0, these can change too, but only in a new minor version (0.9 to 0.10), and
 the [changelog](https://github.com/siligam/mipwright/blob/main/CHANGELOG.md) says what you have to do. A
-patch version (0.9.0 to 0.9.1) never asks you to change anything.
+patch version (0.9.1 to 0.9.2) never asks you to change anything.
 
 ## Your plugin's own version
 
@@ -32,7 +32,7 @@ A plugin asks for one version of mipwright, so nothing changes until you decide 
 
 ```toml title="pyproject.toml"
 [tool.uv.sources]
-mipwright = { git = "https://github.com/siligam/mipwright", tag = "v0.9.0" }
+mipwright = { git = "https://github.com/siligam/mipwright", tag = "v0.9.1" }
 ```
 
 1. Finish the outputs you are writing. Files made by another version count as
