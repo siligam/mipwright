@@ -306,6 +306,16 @@ ocean.thkcello.ti-ol-hxy-sea.fx.glb: cell_thickness
 # thickness (the table's rule). 1030 kg m-3 is FESOM's density_0 (default; the run's
 # namelists don't set it). AWI's published masscello is the same (checked 2026-12-21).
 ocean.masscello.ti-ol-hxy-sea.fx.glb: scale(cell_thickness, factor=1030, units="kg m-3")
+# The sea floor is the lower edge of the deepest layer, not its middle.
+ocean.deptho.ti-u-hxy-sea.fx.glb: sea_floor_depth
+ocean.sftof.ti-u-hxy-u.fx.glb: sea_area_share
+landIce.sftflf.ti-u-hxy-u.fx.glb: ice_shelf_share
+ocean.basin.ti-u-hxy-u.fx.glb: basin
+# The model has no grid for rivers: runoff is on the atmosphere's cells.
+land.areacellr.ti-u-hxy-u.fx.glb: native_cell_area
+land.orog.ti-u-hxy-u.fx.glb: orog
+land.slthick.ti-sl-hxy-lnd.fx.glb: soil_layer_thickness  # LPJ-GUESS's 15 layers, as in tsl
+atmos.sftlf.ti-u-hxy-u.fx.glb: lsm
 # Monthly: FESOM's own layer thickness. Constant in the historical run (linfs, no partial
 # cells; = cell_thickness, checked 2026-12-21), but it would follow the free surface under zstar.
 ocean.thkcello.tavg-ol-hxy-sea.mon.glb: hnode

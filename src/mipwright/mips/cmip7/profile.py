@@ -89,6 +89,7 @@ class Cmip7:
                 "cell_measures": found["cell_measures"] or vocab.cell_measures(key),
                 "modeling_realm": found["modeling_realm"] or name.group,
                 "missing_value": tables.header(name.group).get("missing_value"),
+                "int_missing_value": tables.header(name.group).get("int_missing_value"),
                 "extreme_of_means": EXTREMES_OF_MEANS.get(key),
             }
         )

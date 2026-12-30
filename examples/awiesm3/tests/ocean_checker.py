@@ -18,6 +18,7 @@ from xios_files import (
     FESOM_UNITS,
     mesh_diag,
     triangle_diag,
+    write_basins,
     write_fesom,
 )
 
@@ -76,7 +77,7 @@ def written_and_checked(base, select: list[str]) -> tuple[dict[str, Findings], d
                 months=1,
                 per_ring=640,
             )
-    mesh_diag(base / "core3", interfaces=CORE3, nodes=CORE3_NODES)
+    write_basins(mesh_diag(base / "core3", interfaces=CORE3, nodes=CORE3_NODES), CORE3_NODES)
     triangle_diag(base / "triangles", CORE3_TRIANGLES, per_ring=640)
     one_month = {
         "directory": "outdata",

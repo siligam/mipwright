@@ -121,6 +121,8 @@ class VariableSpec:
     branded name's last part (``glb``, ``30S-90S``; ``mipwright.region``). ``realm`` is every
     realm the variable belongs to, its table's first (``atmos land``), as the ``realm``
     global attribute lists them.
+    ``flags``: for an output whose numbers stand for something (``basin``), what each number means,
+    in the table's order; its values are whole numbers (ADR 0081).
     ``extreme_of_means``: for a maximum of means, how long each of them is (``1h``, ADR 0057).
     """
 
@@ -142,6 +144,8 @@ class VariableSpec:
     extreme_of_means: str | None = None
     one_number: bool = False
     note: str | None = None
+    whole_numbers: bool = False
+    flags: tuple[tuple[int, str], ...] = ()
 
     @property
     def dimension_axes(self) -> tuple[AxisSpec, ...]:

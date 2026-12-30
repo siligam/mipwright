@@ -273,3 +273,35 @@ def test_a_layers_bounds_get_no_fill_value():
     out = finish(result(units="degC"), spec("ocean.thetao.tavg-d300m-hxy-sea.mon.glb"), KINDS)
     assert out.dataset["depth_bnds"].encoding == {"_FillValue": None, "coordinates": None}
     assert out.dataset["thetao"].encoding["coordinates"] == "depth"
+
+
+BASIN = "ocean.basin.ti-u-hxy-u.fx.glb"
+
+
+def basins(dtype):
+    ds = result("1").isel(time=0, drop=True)
+    ds = ds.drop_vars([v for v in ds.variables if str(v).startswith("time")])
+    ds["x"] = xr.full_like(ds["x"], 3, dtype=dtype)
+    return ds
+
+
+def test_an_output_of_numbers_with_a_meaning():
+    out = finish(basins("int64"), spec(BASIN), KINDS).dataset["basin"]
+    assert out.dtype == np.int32 and out.encoding["dtype"] == "int32"
+    assert out.encoding["_FillValue"] == out.encoding["missing_value"] == -999
+    assert out.attrs["flag_values"].tolist() == list(range(11))
+    assert out.attrs["flag_values"].dtype == np.int32
+    assert out.attrs["flag_meanings"].split()[3] == "pacific_ocean"
+
+
+def test_whole_numbers_are_not_made_by_rounding():
+    with pytest.raises(MipwrightError, match="the table wants whole numbers, and the recipe gives"):
+        finish(basins("float32"), spec(BASIN), KINDS)
+
+
+def test_other_flags_in_the_file_are_found():
+    wanted = spec(BASIN)
+    ds = finish(basins("int32"), wanted, KINDS).dataset
+    ds["basin"].attrs["flag_values"] = np.arange(1, 12, dtype="int32")
+    [failed] = [r for r in check(ds, wanted, KINDS) if r.status == "fail"]
+    assert failed.name == "variable.attrs" and "flag_values" in failed.messages[0]
