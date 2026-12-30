@@ -426,6 +426,8 @@ FESOM_UNITS = {
     "pCO2s": "uatm",
     "dpCO2s": "uatm",
     "dpO2s": "Pa",
+    "limNd": "1",
+    "limFed": "1",
     "w_sea": "m s-1",
     "N2": "s-2",
     "sf6": "mol m-3",

@@ -49,6 +49,7 @@ def test_the_builtins_are_registered():
         "time_max",
         "time_mean",
         "time_min",
+        "weighted_depth_mean",
         "weighted_time_mean",
         "wind_speed",
     ]
@@ -371,6 +372,131 @@ def test_at_depth_needs_depth_levels_and_a_number():
         run("at_depth(x, 100)", on_edges())
     with pytest.raises(MipwrightError, match="needs depth="):
         run("at_depth(x)", on_edges())
+
+
+# weighted_depth_mean
+
+DEPTH_MEAN = "weighted_depth_mean(x, w, h, depth={})"
+
+
+def upper_ocean(x=(1.0, 4.0, 9.0), w=(3.0, 1.0, 5.0), h=(10.0, 10.0, 20.0)):
+    """Three layers down to 40 m, with the same values in every cell and step."""
+    ds = ocean()
+    for name, values, units in (("x", x, "1"), ("w", w, "mmol m-3"), ("h", h, "m")):
+        profile = xr.DataArray(np.array(values, "float32"), dims="level")
+        ds[name] = (ds["x"] * 0 + profile).transpose(*ds["x"].dims).assign_attrs(units=units)
+    return ds
+
+
+def depth_mean(ds, depth=20):
+    out = run(DEPTH_MEAN.format(depth), ds)
+    values = np.unique(out["out"].values)  # the same in every cell and step
+    assert values.size == 1
+    return values.item()
+
+
+def test_a_weighted_mean_down_to_an_edge():
+    assert depth_mean(upper_ocean()) == (1 * 3 + 4 * 1) / 4
+    assert depth_mean(upper_ocean(), 10) == 1.0
+    assert depth_mean(upper_ocean(), 40) == (1 * 30 + 4 * 10 + 9 * 100) / 140
+    out = run(DEPTH_MEAN.format(20), upper_ocean())
+    assert out["out"].dims == ("time", "lat", "lon")
+    assert out["out"].attrs == {"units": "1"}
+    assert "level" not in out.variables and "level_bounds" not in out.variables
+
+
+def test_a_thicker_layer_counts_more():
+    assert depth_mean(upper_ocean(w=(1, 1, 1), h=(10, 30, 20))) == (1 * 10 + 4 * 30) / 40
+
+
+def test_a_weight_below_0_counts_as_0():
+    assert depth_mean(upper_ocean(w=(3, -2, 5))) == 1.0
+    assert depth_mean(upper_ocean(w=(-3, 2, 5))) == 4.0
+
+
+@pytest.mark.parametrize("w", [(0, 0, 5), (-1, 0, 5), (-1, -2, 5)])
+def test_a_column_without_any_weight_is_missing(w):
+    assert np.isnan(depth_mean(upper_ocean(w=w)))
+
+
+def test_a_column_that_ends_above_the_depth_has_the_mean_of_its_water():
+    nan = np.nan
+    assert depth_mean(upper_ocean((1, 4, nan), (3, 1, nan), (10, 10, nan)), 40) == 7 / 4
+    assert depth_mean(upper_ocean((1, 4, 9), (3, 1, 5), (10, 10, 0)), 40) == 7 / 4
+    assert np.isnan(depth_mean(upper_ocean((nan,) * 3, (nan,) * 3, (nan,) * 3)))
+
+
+@pytest.mark.parametrize("name", ["x", "w", "h"])
+def test_one_input_missing_in_the_water_makes_the_column_missing(name):
+    ds = upper_ocean()
+    ds[name] = ds[name].where(ds["level"] != 15)
+    assert np.isnan(depth_mean(ds))
+    assert depth_mean(ds, 10) == 1.0  # not needed there
+
+
+def test_a_weighted_depth_mean_whichever_way_the_levels_are_stored():
+    ds = upper_ocean()
+    assert depth_mean(ds.isel(level=slice(None, None, -1))) == 7 / 4
+    up = ds.assign_coords(level=-ds["level"])
+    up["level"].attrs = ds["level"].attrs | {"positive": "up"}
+    up["level_bounds"] = -ds["level_bounds"].drop_vars("level")
+    assert depth_mean(up) == 7 / 4
+
+
+def test_a_weighted_depth_mean_reads_float32_bounds_and_other_units():
+    ds = upper_ocean()
+    ds["level_bounds"] = (ds["level_bounds"] / 1000).astype("float32")
+    ds["level"].attrs["units"] = "km"
+    assert depth_mean(ds) == 7 / 4
+
+
+def test_a_weighted_depth_mean_takes_one_thickness_for_all_and_stays_lazy():
+    ds = upper_ocean()
+    ds["h"] = ds["h"].isel(time=0, lat=0, lon=0, drop=True)
+    assert depth_mean(ds) == 7 / 4
+    assert run(DEPTH_MEAN.format(20), ds.chunk(time=1))["out"].chunks is not None
+
+
+def test_no_layer_is_cut_in_two():
+    with pytest.raises(MipwrightError, match="nearest edges are at 20 and 40 m"):
+        depth_mean(upper_ocean(), 30)
+    with pytest.raises(MipwrightError, match="100 m is not an edge"):
+        depth_mean(upper_ocean(), 100)
+    with pytest.raises(MipwrightError, match="begin at 10 m, not at the surface"):
+        depth_mean(upper_ocean().isel(level=[1, 2]), 20)
+
+
+def test_a_weighted_depth_mean_needs_layers_with_bounds():
+    with pytest.raises(MipwrightError, match="has no level_bounds"):
+        depth_mean(upper_ocean().drop_vars("level_bounds"))
+    edges = on_edges()
+    edges["h"] = edges["x"].assign_attrs(units="m")
+    with pytest.raises(MipwrightError, match="at the edges of the layers, not in them"):
+        run("weighted_depth_mean(x, x, h, depth=20)", edges)
+    pressure = upper_ocean()
+    pressure["level"].attrs |= {"units": "hPa", "level_kind": "pressure"}
+    with pytest.raises(MipwrightError, match="level_kind is 'pressure'"):
+        depth_mean(pressure)
+    flat = upper_ocean()
+    flat["w"] = flat["w"].isel(level=0, drop=True)
+    with pytest.raises(MipwrightError, match="the weight has no levels"):
+        depth_mean(flat)
+
+
+def test_a_weighted_depth_mean_refuses_a_forgotten_or_wrong_input():
+    ds = upper_ocean()
+    with pytest.raises(MipwrightError, match="takes 3 inputs, got 2"):
+        run("weighted_depth_mean(x, w, depth=20)", ds)
+    with pytest.raises(MipwrightError, match="needs depth="):
+        run("weighted_depth_mean(x, w, h)", ds)
+    with pytest.raises(MipwrightError, match="in 'mmol m-3', not a length"):
+        run("weighted_depth_mean(x, h, w, depth=20)", ds)
+    with pytest.raises(MipwrightError, match="depth is a number of metres"):
+        run('weighted_depth_mean(x, w, h, depth="20 m")', ds)
+    one = upper_ocean()
+    one["x"] = one["x"].isel(time=0, drop=True)
+    with pytest.raises(MipwrightError, match="the weight has a dimension the field doesn't: time"):
+        run(DEPTH_MEAN.format(20), one)
 
 
 def test_edges_and_layers_are_not_combined():

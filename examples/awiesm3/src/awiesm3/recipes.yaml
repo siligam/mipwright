@@ -229,6 +229,10 @@ ocnBgchem.no3.tavg-ol-hxy-sea.mon.glb: DIN
 ocnBgchem.po4.tavg-ol-hxy-sea.mon.glb: DIN / 16
 ocnBgchem.o2sat.tavg-ol-hxy-sea.mon.glb: O2sat
 ocnBgchem.graz.tavg-ol-hxy-sea.mon.glb: graz
+# How much nitrogen and iron limit the growth of diatoms (1: not at all), in the upper 100 m and weighted by the diatoms'
+# carbon, as Orr et al. (2017) ask (table 11, footnote f). The model has both once a month only.
+ocnBgchem.limndiat.tavg-u-hxy-sea.mon.glb: weighted_depth_mean(limNd, DiaC, hnode, depth=100)
+ocnBgchem.limfediat.tavg-u-hxy-sea.mon.glb: weighted_depth_mean(limFed, DiaC, hnode, depth=100)
 # What sinks through the water. The model has it at the edges between its layers.
 ocnBgchem.expc.tavg-ol-hxy-sea.mon.glb: layer_mean(expC)
 ocnBgchem.expc.tavg-d100m-hxy-sea.mon.glb: at_depth(expC, depth=100)

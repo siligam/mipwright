@@ -50,6 +50,12 @@ What is new:
   (`expc`, `expcalc`) in each layer, at 100 m and at 1000 m, and nitrogen and silica (`epn`, `epsi`) at 100 m. Daily at 20.2 bar, which is
   at a depth of 200 m: `chl`, `co3`, `co3satarag`, `o2`, `ph` and `phyc`. REcoM writes 0 for what sinks at the sea floor, so `expc` and
   `expcalc` are missing in the deepest layer. Notes in the files say so.
+- A new operation, `weighted_depth_mean(x, weight, thickness, depth=100)`, takes the mean from the surface down to a depth, where each
+  layer counts by a weight times its thickness.
+- For AWI-ESM3, 2 more monthly outputs with it: how much nitrogen (`limndiat`) and iron (`limfediat`) limit the growth of diatoms, in
+  the upper 100 m and weighted by the diatoms' carbon. They are made from monthly means, so they are approximate. A run warns about
+  that, and a note in the files says so.
+- A plugin's operation can ask for the bounds of the layers (`layer_bounds=True`).
 - A model description can have [notes](https://siligam.github.io/mipwright/plugin/model/#a-note-for-users-of-the-file) for its
   outputs. A note is added to the file's `comment`, after CMIP's description, and its reason goes into the run record. The first one
   explains the signs of `snm` and `sbl` over sea ice.
