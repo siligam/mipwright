@@ -10,6 +10,20 @@ After any update, `mipwright status` and `mipwright run --missing` call the file
 out of date, because another version made them. Finish a set of outputs with the version you started
 it with, or write a new `output.version`.
 
+## Not released yet
+
+Nothing you have to change.
+
+What is new:
+
+- Means over ten years. `time_mean`, `time_max` and `time_min` also make outputs with the frequency `dec`. A decade is 1850 to 1859,
+  1860 to 1869 and so on, and has to be complete. For a run whose years don't end with a decade, write these outputs with a
+  run file of their own. mipwright can describe 11 more outputs, 1369 of 1969.
+- For AWI-ESM3, nine ocean outputs every ten years: temperature, salinity, thickness, volume and mass in each layer
+  (`thetao`, `so`, `thkcello`, `volcello`, `masscello`), the stress on the ocean (`tauuo`, `tauvo`), and its whole volume and mass
+  (`volo`, `masso`).
+- For AWI-ESM3, the monthly mass of the whole ocean (`masso`).
+
 ## 0.9.1 (2026-12-30)
 
 Nothing you have to change.

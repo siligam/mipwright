@@ -28,7 +28,7 @@ Five parts, joined by dots: `realm.variable.branding.frequency.region`.
 `30S-90S` is the only band so far ([ADR 0021](../adr/0021-regions.md)). An output that is one number (`hm` in the
 branding) can also be for `nh`, `sh`, `ata` or `grl`, if the model wrote that number itself
 ([`one_number_for`](model-description.md#variables)). Outputs can be `1hr`,
-`3hr`, `6hr`, `day`, `mon`, `yr` or `fx` (fixed).
+`3hr`, `6hr`, `day`, `mon`, `yr`, `dec` (ten years) or `fx` (fixed).
 
 ### One output on several grids
 
@@ -127,7 +127,7 @@ missing in one step makes its whole period missing.
 | Part | Meaning |
 |---|---|
 | `x` | a field with time bounds, at a finer frequency |
-| to | `3hr`, `6hr`, `day`, `mon` or `yr`, from the branded name |
+| to | `3hr`, `6hr`, `day`, `mon`, `yr` or `dec`, from the branded name |
 | units of the result | those of `x` |
 | refuses | instantaneous data; an output that isn't a mean; a gap or a partial period; a step that reaches into the next period; accumulated data that isn't deaccumulated first |
 

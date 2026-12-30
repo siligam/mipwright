@@ -50,7 +50,7 @@ from mipwright.errors import MipwrightError
 from mipwright.units import Correction, parse, same, seconds
 
 LAYOUTS = ("regular", "unstructured")
-FREQUENCIES = ("1hr", "3hr", "6hr", "day", "mon", "yr")
+FREQUENCIES = ("1hr", "3hr", "6hr", "day", "mon", "yr", "dec")
 # Facts about a set of files, and facts about a quantity in every file it is in (ADR 0020).
 STREAM_FACTS = (
     "grid",

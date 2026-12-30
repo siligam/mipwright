@@ -54,6 +54,7 @@ _DATES = xr.coders.CFDatetimeCoder(time_unit="us")
 _NO_HARD_LINKS = {errno.EPERM, errno.ENOTSUP, errno.EOPNOTSUPP, errno.ENOSYS}
 _MINUTE = "{:04d}{:02d}{:02d}{:02d}{:02d}"
 _TIME_RANGE = {
+    "dec": "{:04d}",
     "yr": "{:04d}",
     "mon": "{:04d}{:02d}",
     "day": "{:04d}{:02d}{:02d}",
@@ -70,6 +71,7 @@ compare as text."""
 
 def time_range(ds: xr.Dataset, frequency: str) -> str | None:
     """``185001-185112`` for monthly data, ``18500101-18500131`` daily, ``1850-1851`` yearly,
+    ``1855-1864`` for the decades from 1850 and from 1860 (the year each middle is in, ADR 0084),
     ``185001010030-185001312330`` for 1hr, 3hr and 6hr: the first and last time stamp, to the
     nearest minute. None for fixed fields (``fx``, no time), whose file names have no time range."""
     if "time" not in ds.dims:

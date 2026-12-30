@@ -64,7 +64,8 @@ operation: `x * 1000`. [When you need a factor](#when-you-need-a-factor) says wh
 
 **`time_mean(x)`** averages over each period of the output's frequency: a month for `mon`, a
 day for `day`, six hours from midnight for `6hr`. The period comes from the branded name, so the recipe doesn't
-say it. It is only for outputs that are means ([Time methods](../concepts/time-methods.md) says
+say it. For `dec` it is ten years, 1850 to 1859 and so on, and the run file needs whole decades
+([ADR 0084](../adr/0084-ten-year-means.md)). It is only for outputs that are means ([Time methods](../concepts/time-methods.md) says
 why). Steps are weighted by their length. A gap or a partial month is refused, not averaged
 over. Every variable must be inside the `time_mean`: `time_mean(NPPn) + NPPd` would add a monthly
 axis to a daily one, so it is refused.

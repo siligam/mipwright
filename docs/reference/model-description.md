@@ -77,7 +77,7 @@ A stream is a set of files.
 |---|---|---|
 | `grid` | yes | One of `grids`. |
 | `files` | yes | The file pattern, relative to the run's `input.directory`. `{variable}` is the variable's name in the files, `{year}` the year. |
-| `frequency` | yes | `1hr`, `3hr`, `6hr`, `day`, `mon` or `yr`. Checked against the time steps read. |
+| `frequency` | yes | `1hr`, `3hr`, `6hr`, `day`, `mon`, `yr` or `dec`. Checked against the time steps read. |
 | `time_method` | no | `mean`, `point`, `maximum`, `minimum` or `sum`, when the files don't say. If neither says, `mean` is assumed and noted. If the two differ, that is an error. |
 | `accumulated` | no | The period a field is summed over: `1h`, `30min`, `3600s` or `1d`. |
 | `time_step` | no | The time step of the part of the model that wrote these files, like `1h` or `15min`, from its namelist. Means over exactly one step can make a maximum or minimum, and don't count as averages for `wind_speed` and the like ([ADR 0058](../adr/0058-the-models-time-step.md)). |

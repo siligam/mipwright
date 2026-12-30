@@ -126,7 +126,7 @@ def test_streams_are_checked():
         "variables": {"chl": {"streams": ["mon", "week"]}, "no3": {"streams": []}},
     }
     assert problems(bad) == (
-        "streams.mon.frequency: 'monthly', one of 1hr, 3hr, 6hr, day, mon, yr",
+        "streams.mon.frequency: 'monthly', one of 1hr, 3hr, 6hr, day, mon, yr, dec",
         "streams.mon.time_method: 'avg', one of mean, point, maximum, minimum, sum",
         "streams.mon.grid: 'core3' is not in grids (grids: core2)",
         "variables.chl.streams: 'week' not in streams (streams: mon)",

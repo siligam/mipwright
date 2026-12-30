@@ -19,6 +19,7 @@ NUMBERS = {
     "ocean.thetao.tavg-u-hm-sea.mon.glb": ("thetaoga", "degC", 3.5, 3.5, "g010"),
     "ocean.so.tavg-u-hm-sea.mon.glb": ("soga", "psu", 34.7, 34.7, "g010"),
     "ocean.volo.tavg-u-hm-sea.mon.glb": ("volo", "m3", 1.3e18, 1.3e18, "g010"),
+    "ocean.masso.tavg-u-hm-sea.mon.glb": ("volo", "m3", 1.3e18, 1.339e21, "g010"),
     # 1e12 m2 is 1e6 km2, and 1e9 m3 is 1 km3
     "seaIce.siarea.tavg-u-hm-u.mon.nh": ("siarean", "1e12 m2", 11.0, 11.0, "g011"),
     "seaIce.siarea.tavg-u-hm-u.mon.sh": ("siareas", "1e12 m2", 9.0, 9.0, "g012"),
@@ -30,7 +31,9 @@ NUMBERS = {
 
 
 def test_every_such_recipe_is_here():
-    assert sorted(NUMBERS) == sorted(b for b in awiesm3.recipes() if "-hm-" in b)
+    assert sorted(NUMBERS) == sorted(
+        b for b in awiesm3.recipes() if "-hm-" in b and ".dec." not in b
+    )  # ten years: test_ten_years.py
 
 
 @pytest.fixture(scope="module")
