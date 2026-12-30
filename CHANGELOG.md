@@ -23,6 +23,11 @@ What is new:
   (`thetao`, `so`, `thkcello`, `volcello`, `masscello`), the stress on the ocean (`tauuo`, `tauvo`), and its whole volume and mass
   (`volo`, `masso`).
 - For AWI-ESM3, the monthly mass of the whole ocean (`masso`).
+- Three operations for the depth of the ocean: `deepest_layer` for the value next to the sea floor, `depth_mean` for the mean over the
+  whole depth or down to a depth that may be inside a layer, and `depth_integral` for the sum (ADR 0085). An output down to a depth
+  (`d300m`) refuses a recipe with another one.
+- For AWI-ESM3, 10 more outputs of the ocean: `tob`, `sob`, `thetaot`, `thetao` over the upper 300, 700 and 2000 m, `opottempmint`,
+  `somint`, `difvho` and `difvso`.
 - For AWI-ESM3, 7 more outputs of the ocean: the monthly mean temperature and salinity of the whole surface (`tos`, `sos`), weighted by
   the open water; the flux of heat and of fresh water every 3 hours (`hfds`, `wfo`); the daily salinity in each layer (`so`); and
   yearly the volume of each layer (`volcello`) and the sunlight that stays in it (`rsdoabsorb`).

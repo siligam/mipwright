@@ -39,6 +39,9 @@ def test_the_builtins_are_registered():
         "above_surface",
         "at_depth",
         "deaccumulate",
+        "deepest_layer",
+        "depth_integral",
+        "depth_mean",
         "global_mean",
         "layer_mean",
         "relative_humidity",
@@ -372,6 +375,138 @@ def test_at_depth_needs_depth_levels_and_a_number():
         run("at_depth(x, 100)", on_edges())
     with pytest.raises(MipwrightError, match="needs depth="):
         run("at_depth(x)", on_edges())
+
+
+# deepest_layer, depth_mean, depth_integral
+
+
+def water(x=(1.0, 4.0, 9.0), h=(10.0, 10.0, 20.0)):
+    """Three layers down to 40 m, with the same values in every cell and step."""
+    ds = ocean()
+    for name, values, units in (("x", x, "degC"), ("h", h, "m")):
+        profile = xr.DataArray(np.array(values, "float32"), dims="level")
+        ds[name] = (ds["x"] * 0 + profile).transpose(*ds["x"].dims).assign_attrs(units=units)
+    return ds
+
+
+def one(text, ds):
+    """The value that ``text`` gives in every cell and step."""
+    values = np.unique(run(text, ds)["out"].values)
+    assert values.size == 1
+    return values.item()
+
+
+def upside_down(ds):
+    """The same water with its levels as heights below 0."""
+    up = ds.assign_coords(level=-ds["level"])
+    up["level"].attrs = ds["level"].attrs | {"positive": "up"}
+    up["level_bounds"] = -ds["level_bounds"].drop_vars("level")
+    return up
+
+
+def test_the_deepest_layer_is_the_one_above_the_sea_floor_of_each_cell():
+    ds = water()
+    ds["x"][{"lat": 0, "lon": 0, "level": 2}] = np.nan
+    ds["x"][{"lat": 0, "lon": 1, "level": slice(1, None)}] = np.nan
+    ds["x"][{"lat": 1, "lon": 0}] = np.nan  # land
+    ds["x"][{"lat": 1, "lon": 1, "level": 0}] = np.nan  # under an ice shelf
+    for data in (ds, ds.isel(level=slice(None, None, -1)), upside_down(ds)):
+        out = run("deepest_layer(x)", data)["out"]
+        assert out.dims == ("time", "lat", "lon") and out.attrs == {"units": "degC"}
+        got = [out[0, 0, 0], out[0, 0, 1], out[0, 1, 0], out[0, 1, 1]]
+        np.testing.assert_array_equal(got, [4, 1, np.nan, 9])
+        assert out.dtype == "float32"
+    assert run("deepest_layer(x)", ds.chunk(time=1))["out"].chunks is not None
+
+
+def test_a_mean_over_the_depth_counts_each_layer_by_its_thickness():
+    assert one("depth_mean(x, h)", water()) == (1 * 10 + 4 * 10 + 9 * 20) / 40
+    assert one("depth_mean(x, h, depth=40)", water()) == (1 * 10 + 4 * 10 + 9 * 20) / 40
+    assert one("depth_mean(x, h, depth=20)", water()) == (1 * 10 + 4 * 10) / 20
+
+
+def test_a_layer_that_the_depth_cuts_counts_by_its_part_above():
+    assert one("depth_mean(x, h, depth=25)", water()) == (1 * 10 + 4 * 10 + 9 * 5) / 25
+    assert one("depth_mean(x, h, depth=5)", water()) == 1
+    # a layer from 20 to 40 m that is 10 m thick now: a quarter of it is above 25 m
+    thin = water(h=(10, 10, 10))
+    assert one("depth_mean(x, h, depth=25)", thin) == (1 * 10 + 4 * 10 + 9 * 2.5) / 22.5
+
+
+def test_the_sum_over_the_depth_has_the_units_of_the_product():
+    out = run("depth_integral(x, h)", water())
+    assert out["out"].attrs == {"units": "degC m"} and out["out"].dims == ("time", "lat", "lon")
+    assert one("depth_integral(x, h)", water()) == 1 * 10 + 4 * 10 + 9 * 20
+
+
+@pytest.mark.parametrize("dry", [(10, 10, 0), (10, 10, np.nan)])
+def test_a_column_that_ends_earlier_has_the_water_it_has(dry):
+    ds = water((1, 4, np.nan), dry)
+    assert one("depth_mean(x, h)", ds) == one("depth_mean(x, h, depth=30)", ds) == 2.5
+    assert one("depth_integral(x, h)", ds) == 50
+
+
+@pytest.mark.parametrize("name", ["x", "h"])
+@pytest.mark.parametrize("text", ["depth_mean(x, h)", "depth_integral(x, h)"])
+def test_a_layer_with_only_one_of_the_two_makes_the_column_missing(name, text):
+    ds = water()
+    ds[name] = ds[name].where(ds["level"] != 30)
+    assert np.isnan(one(text, ds))
+    assert one("depth_mean(x, h, depth=20)", ds) == 2.5  # not needed there
+
+
+def test_a_column_without_water_or_with_a_thickness_below_0_is_missing():
+    nothing = water((np.nan,) * 3, (np.nan,) * 3)
+    for text in ("depth_mean(x, h)", "depth_integral(x, h)", "deepest_layer(x)"):
+        assert np.isnan(one(text, nothing))
+    assert np.isnan(one("depth_integral(x, h)", water(h=(10, -1, 20))))
+
+
+def test_over_the_depth_whichever_way_the_levels_are_stored():
+    for ds in (water().isel(level=slice(None, None, -1)), upside_down(water())):
+        assert one("depth_mean(x, h, depth=25)", ds) == (1 * 10 + 4 * 10 + 9 * 5) / 25
+        assert one("depth_integral(x, h)", ds) == 230
+
+
+def test_over_the_depth_reads_float32_bounds_in_other_units_and_stays_lazy():
+    ds = water()
+    ds["level_bounds"] = (ds["level_bounds"] / 1000).astype("float32")
+    ds["level"].attrs["units"] = "km"
+    assert one("depth_mean(x, h, depth=20)", ds) == 2.5
+    ds["h"] = ds["h"].isel(time=0, lat=0, lon=0, drop=True)  # one thickness for all
+    for text in ("depth_mean(x, h, depth=20)", "depth_integral(x, h)"):
+        assert run(text, ds.chunk(time=1))["out"].chunks is not None
+
+
+def test_over_the_depth_refuses_what_it_cannot_do():
+    for text, message in {
+        "depth_mean(x, h, depth=50)": "go from 0 to 40 m, not to 50",
+        "depth_mean(x, h, depth=0)": "go from 0 to 40 m, not to 0",
+        'depth_mean(x, h, depth="20 m")': "depth is a number of metres",
+        "depth_mean(x, x)": "in 'degC', not a length",
+        "depth_integral(x, x)": "in 'degC', not a length",
+        "depth_mean(x)": "takes 2 inputs, got 1",
+        "depth_integral(x, h, depth=20)": "no 'depth'",
+    }.items():
+        with pytest.raises(MipwrightError, match=message):
+            run(text, water())
+    edges = on_edges()
+    edges["h"] = edges["x"].assign_attrs(units="m")
+    flat = water()
+    flat["h"] = flat["h"].isel(level=0, drop=True)
+    pressure = canonical_data(levels=[1000, 500])
+    pressure["h"] = pressure["x"].assign_attrs(units="m")
+    for text in ("deepest_layer(x)", "depth_integral(x, h)"):
+        with pytest.raises(MipwrightError, match="at the edges of the layers, not in them"):
+            run(text, edges)
+        with pytest.raises(MipwrightError, match="level_kind is 'pressure'"):
+            run(text, pressure)
+    with pytest.raises(MipwrightError, match="has no levels"):
+        run("deepest_layer(x)", canonical_data())
+    with pytest.raises(MipwrightError, match="the thickness has no levels"):
+        run("depth_integral(x, h)", flat)
+    with pytest.raises(MipwrightError, match="begin at 10 m, not at the surface"):
+        run("depth_mean(x, h, depth=20)", water().isel(level=[1, 2]))
 
 
 # weighted_depth_mean
