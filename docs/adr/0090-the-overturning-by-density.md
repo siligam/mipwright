@@ -1,6 +1,6 @@
 # 90. The overturning in classes of density
 
-Status: proposed, 2026-12-30.
+Status: accepted, 2026-12-30.
 
 Context: CMIP7 asks for the overturning (`msftm`, `msftmmpa`) on depth and also on density: the axis `rho`, the potential density
 referenced to 2000 dbar. ADR 87 made the one on depth and left this one open. It can't be made from monthly means: the water has to be
