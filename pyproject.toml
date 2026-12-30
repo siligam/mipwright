@@ -28,11 +28,13 @@ dev = [
     "awiesm3",  # the example model package: its tests run with the core's
     "cc-plugin-wcrp>=2.4.0",
     "cf-xarray",  # with pint-xarray and matplotlib: the examples in docs/using/python.md
+    "hypothesis>=6.179.0",
     "matplotlib",
     "pint-xarray>=0.6.1",
     "pre-commit>=4.7.0",
     "pytest>=9.2",
     "pytest-cov>=7",
+    "pytest-timeout>=2.4.0",
     "pytest-xdist>=3.8",
     "ruff>=0.17",
     "textual>=8.2.8",  # the tui extra, for the tests of watch
@@ -100,6 +102,9 @@ pythonpath = ["tests", "examples/awiesm3/tests"]
 addopts = ["--strict-markers", "--import-mode=importlib", "--doctest-modules"]
 doctest_optionflags = ["ELLIPSIS"]
 filterwarnings = ["error"]
+# Seconds for one test with its setup, so that a hanging test is named. The slowest takes 140 s on
+# eight workers.
+timeout = 600
 # A full run writes 4 GB, and pytest would keep the last three runs: enough to fill /tmp.
 tmp_path_retention_policy = "failed"
 

@@ -1,4 +1,5 @@
 from datetime import timedelta
+from itertools import pairwise
 from typing import cast
 
 import cftime
@@ -8,6 +9,9 @@ import pandas as pd
 import pytest
 import xarray as xr
 from helpers import native_data
+from hypothesis import given, settings
+from hypothesis import strategies as st
+from hypothesis.extra.numpy import arrays
 
 from mipwright import plugins
 from mipwright.errors import MipwrightError
@@ -462,3 +466,92 @@ def test_what_a_weighted_mean_refuses():
     data["a"].attrs["accumulated"] = "1h"
     with pytest.raises(MipwrightError, match="deaccumulate it first"):
         run("weighted_time_mean(u, a)", data)
+
+
+# Rules that hold for any input. Hypothesis makes up the data.
+
+ANY_INPUT = settings(max_examples=50, deadline=None)  # no deadline: other workers slow a test down
+
+
+def numbers(low, high):
+    return st.floats(low, high, width=32, allow_subnormal=False)
+
+
+@st.composite
+def uneven_steps(draw):
+    """A field ``x`` and a weight ``a`` over one to three days or months, each cut into two to five
+    steps of any length, and the frequency of these periods. In either calendar."""
+    frequency = draw(st.sampled_from(["day", "mon"]))
+    count = draw(st.integers(1, 3))
+    year, month = draw(st.integers(1850, 1852)), draw(st.integers(1, 12))
+    calendar = draw(st.sampled_from(["standard", "noleap"]))
+    if frequency == "day":
+        first = cftime.datetime(year, month, 1, calendar=calendar)
+        starts = [first + timedelta(days=d) for d in range(count + 1)]
+    else:
+        months = [year * 12 + month - 1 + m for m in range(count + 1)]
+        starts = [cftime.datetime(m // 12, m % 12 + 1, 1, calendar=calendar) for m in months]
+    edges = []
+    for start, end in pairwise(starts):
+        hours = (end - start) // timedelta(hours=1)
+        cuts = draw(st.sets(st.integers(1, hours - 1), min_size=1, max_size=4))
+        edges += [start, *(start + timedelta(hours=h) for h in sorted(cuts))]
+    edges = np.array([*edges, starts[-1]], dtype=object)
+    if calendar == "standard":
+        edges = np.array([t.isoformat() for t in edges], dtype="datetime64[ns]")
+    shape = (len(edges) - 1, 2)
+    ds = native_data(cells=2, days=shape[0])
+    ds = ds.assign_coords(time=edges[:-1] + (edges[1:] - edges[:-1]) / 2)
+    ds["time_bounds"] = (("time", "bound"), np.stack([edges[:-1], edges[1:]], axis=1))
+    ds["time"].encoding = {"calendar": calendar}
+    ds["x"] = ds["x"].copy(data=draw(arrays("float32", shape, elements=numbers(-1e6, 1e6))))
+    weight = draw(arrays("float32", shape, elements=st.just(0.0) | numbers(0.0009765625, 1)))
+    ds["a"] = ds["x"].copy(data=weight).assign_attrs(units="1")
+    return ds, frequency
+
+
+@ANY_INPUT
+@given(uneven_steps())
+def test_a_mean_lies_between_the_lowest_and_the_highest_value(made):
+    data, frequency = made
+    out = run("time_mean(x)", data, frequency)["out"].values
+    low = run("time_min(x)", data, frequency)["out"].values
+    high = run("time_max(x)", data, frequency)["out"].values
+    rounding = 1e-6 * np.maximum(abs(low), abs(high))
+    assert (low - rounding <= out).all() and (out <= high + rounding).all()
+
+
+@ANY_INPUT
+@given(uneven_steps())
+def test_a_weighted_mean_lies_between_the_values_that_count(made):
+    """Those where the weight isn't 0. Without any, the period is missing."""
+    data, frequency = made
+    out = run("weighted_time_mean(x, a)", data, frequency)["out"].values
+    x, a = data["x"].values.astype("float64"), data["a"].values
+    found = periods(data["time_bounds"], frequency, "x")
+    for period, steps in enumerate(found.steps):
+        for cell in range(2):
+            counts = x[steps, cell][a[steps, cell] > 0]
+            if not counts.size:
+                assert np.isnan(out[period, cell])
+                continue
+            rounding = 1e-6 * abs(counts).max()
+            assert counts.min() - rounding <= out[period, cell] <= counts.max() + rounding
+
+
+@pytest.mark.parametrize(
+    "text", ["time_mean(x)", "weighted_time_mean(x, a)", "time_max(x)", "time_min(x)"]
+)
+@ANY_INPUT
+@given(made=uneven_steps(), draw=st.data())
+def test_chunks_dont_change_the_result(text, made, draw):
+    data, frequency = made
+    steps = data.sizes["time"]
+    cuts = draw.draw(st.sets(st.integers(1, steps - 1)), label="chunks start at")
+    chunks = tuple(int(n) for n in np.diff([0, *sorted(cuts), steps]))
+    whole = run(text, data, frequency)
+    chunked = run(text, data.chunk({"time": chunks}), frequency)
+    assert isinstance(chunked["out"].data, dask.array.Array)
+    rounding = 1e-6 * float(abs(data["x"]).max())  # a sum in another order
+    np.testing.assert_allclose(chunked["out"].values, whole["out"].values, rtol=0, atol=rounding)
+    xr.testing.assert_identical(chunked["time_bounds"], whole["time_bounds"])
