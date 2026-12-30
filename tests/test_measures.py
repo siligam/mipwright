@@ -49,6 +49,13 @@ def test_a_recipe_that_does_not_work_writes_no_area(tmp_path, found):
     assert note.endswith("(no recipe writes it)")
 
 
+def test_a_recipe_on_a_grid_without_a_known_label_writes_no_area(tmp_path, found):
+    grids = {**MODEL.grids, "faces": replace(MODEL.grids["faces"], label="g99999")}
+    found = replace(found, models={"m": replace(MODEL, grids=grids)})
+    [note] = missing_measures(run_file(tmp_path, WITH_TOS), [Outcome(TOS)], found)
+    assert note == f"1 {NOTE} yet (written by {AREA})"
+
+
 def test_the_run_command_says_it(tmp_path, found, monkeypatch, capsys):
     monkeypatch.setattr("mipwright.stages.Plugins.installed", lambda: found)
     monkeypatch.setattr(cli, "run_outputs", lambda *_, **__: [Outcome(TOS)])

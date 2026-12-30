@@ -32,13 +32,13 @@ from mipwright.stages import Plugins, chosen_model, compile_spec, find_files, gr
 from mipwright.write import (
     changed_attributes,
     cut_as_one_run,
+    time_covered,
     time_ranges,
-    years_in_name,
+    years_covered,
 )
 
 State = Literal["done", "running", "out of date", "failed", "missing"]
 STATES: tuple[State, ...] = get_args(State)
-_FILE_TIME = re.compile(r"_(\d+)-(\d+)\.nc$")
 _MOMENT = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
 
 
@@ -418,7 +418,7 @@ def _one(
                 records_folder(runfile) / f"{file.stem}.json",
                 planned,
                 partial(changed_attributes, file, spec, runfile.identity, grid),
-                partial(find_files, runfile, found, need, years_in_name(file)),
+                partial(find_files, runfile, found, need, years_covered(file, spec.frequency)),
                 planned=True,
             )
         except Exception as err:
@@ -451,12 +451,13 @@ def _files(
     it only of their own, so their files are the output's if one run would cut them the same."""
     if frequency == "fx":
         return ((unranged,) if unranged.is_file() else ()), [], []
-    times = {f: t for f, t in time_ranges(unranged).items() if _overlaps(runfile, *t)}
+    ranges = time_ranges(unranged, frequency)
+    times = {f: t for f, t in ranges.items() if _overlaps(runfile, *t)}
     there = [*times]
     for file in there:
         listed = _output_files(records_folder(runfile) / f"{file.stem}.json") or [file.name]
-        start, end = (_FILE_TIME.findall(n) for n in (listed[0], listed[-1]))
-        if start and end and _is_span(runfile, start[0][0], end[0][1]):
+        start, end = (time_covered(n, frequency) for n in (listed[0], listed[-1]))
+        if start and end and _is_span(runfile, start[0], end[1]):
             files = tuple(f for f in there if f.name in listed)
             absent = [n for n in listed if not (unranged.parent / n).is_file()]
             return files, absent, [f for f in there if f.name not in listed]
@@ -471,7 +472,7 @@ def _files(
 
 
 def _without_gap(runfile: RunFile, times: list[tuple[str, str]]) -> bool:
-    """Whether files with these ``times`` in their names cover the run's, each from the start of
+    """Whether files that cover these ``times`` cover the run's, each from the start of
     a year to the end of one, apart from the run's own start and end."""
     if not times or not _is_span(runfile, times[0][0], times[-1][1]):
         return False
@@ -482,7 +483,7 @@ def _without_gap(runfile: RunFile, times: list[tuple[str, str]]) -> bool:
 
 
 def _is_span(runfile: RunFile, start: str, end: str) -> bool:
-    """Whether a file name's time is the run's. Yearly names have only the years, and the finer
+    """Whether the time a file covers is the run's. Yearly names have only the years, and the finer
     ones more than the month."""
     first, last = _span(runfile)
     n = min(len(start), len(first))
