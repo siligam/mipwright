@@ -69,9 +69,9 @@ class Operation:
     as the last positional argument, ``level`` by ``bound``; a recipe is refused without them
     (ADR 0080).
 
-    One that ``follows_paths`` (``across_latitudes``) gets the grid's paths as the last positional
-    argument, a dataset with the variables in ``canonical.PATH_PARTS``. Its result is on the paths'
-    latitudes and basins, not on the grid (ADR 0086).
+    One that ``follows_paths`` (``across_latitudes``, ``overturning``) gets the grid's paths as the
+    last positional argument, a dataset with the variables in ``canonical.PATH_PARTS``. Its result
+    is on the paths' latitudes and basins, not on the grid (ADR 0086).
 
     An operation that is not ``linear`` (``wind_speed``) gives something else on means than the
     mean of what it gives on single steps, so averaging comes last. A run warns where a recipe or

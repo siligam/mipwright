@@ -77,7 +77,7 @@ def written_and_checked(base, select: list[str]) -> tuple[dict[str, Findings], d
             write_fesom(
                 base / "outdata",
                 name,
-                correction.found if correction else FESOM_UNITS[variable.in_file],
+                correction.found if correction else FESOM_UNITS[source],
                 nodes=CORE3_TRIANGLES,
                 months=1,
                 per_ring=640,

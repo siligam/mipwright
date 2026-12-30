@@ -100,6 +100,7 @@ grids:
     layout: unstructured
     label: g238
     nominal_resolution: 100 km  # 82.5 km across, weighted by area: triangles far from land are large
+    levels: {olevel: depth_coord}
     fields: [triangle_area, triangle_thickness]
     description: FESOM2 CORE3 unstructured mesh, on its triangles (426403 triangles)
 streams:
@@ -850,6 +851,22 @@ variables:
     streams: [fesom_tri_mon, fesom_tri_3h]
   ty_sur:  # northward
     streams: [fesom_tri_mon, fesom_tri_3h]
+  # The velocity in the layers, on the triangles, turned back from FESOM's rotated grid like the stress. u and v are
+  # the atmosphere's. Without the part that stands for the eddies (GM), which is in bolus_u and bolus_v
+  u_sea:  # eastward
+    streams: [fesom_tri_mon]
+    variable: u
+    level_kind: depth
+  v_sea:  # northward
+    streams: [fesom_tri_mon]
+    variable: v
+    level_kind: depth
+  bolus_u:  # the part for the eddies, eastward
+    streams: [fesom_tri_mon]
+    level_kind: depth
+  bolus_v:  # northward
+    streams: [fesom_tri_mon]
+    level_kind: depth
   # What the water carries, summed up in every time step on the triangles: the velocity, with the part
   # that stands for the eddies (GM), times the mean of the three nodes (gen_modules_diag.F90). FESOM
   # turns these back from its rotated grid too.

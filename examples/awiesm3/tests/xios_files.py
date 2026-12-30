@@ -440,6 +440,7 @@ FESOM_UNITS = {
     "utemp": "m s-1 degC",
     "vtemp": "m s-1 degC",
     "ty_sur": "N m-2",
+    **dict.fromkeys(("u_sea", "v_sea", "bolus_u", "bolus_v"), "m s-1"),
     # Sea ice (headers read on Levante, 2026-12-29)
     "a_ice": "1",
     **dict.fromkeys(("h_ice", "h_snow", "m_ice", "m_ice_month", "m_snow"), "m"),

@@ -127,7 +127,7 @@ mipwright.models: awiesm3-lr
 mipwright.readers: lpj_guess, xios
 mipwright.grids: fesom_mesh, fesom_triangles, in_file, lpj_guess_soil, openifs_cells, openifs_edges, openifs_fixed, openifs_levels
 mipwright.kinds: category, depth, formula_levels, latitude, pressure, regular_xy, scalar, time, unstructured_xy
-mipwright.operations: above_surface, across_latitudes, at_depth, deaccumulate, deepest_layer, depth_integral, depth_mean, global_mean, layer_mean, relative_humidity, scale, specific_humidity, surface_layer, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed
+mipwright.operations: above_surface, across_latitudes, at_depth, deaccumulate, deepest_layer, depth_integral, depth_mean, global_mean, layer_mean, overturning, relative_humidity, scale, specific_humidity, surface_layer, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed
 ```
 
 The first group and the last two are mipwright's own: the MIP era it writes, the axis kinds it knows and
