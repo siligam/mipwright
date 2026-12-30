@@ -1,6 +1,6 @@
 # 89. An input made by a recipe of its own
 
-Status: proposed, 2026-12-30.
+Status: accepted, 2026-12-30.
 
 Context: all inputs of a recipe have to be on one grid, because cells of different grids can't be added or multiplied. Some
 outputs need one small thing from another grid. The overturning of the ocean on classes of density is an example. FESOM writes how
