@@ -689,6 +689,15 @@ variables:
     streams: [fesom_mon]
   dpO2s:  # partial pressure of oxygen in the surface water, less that of the air; missing in cavities
     streams: [fesom_mon]
+  # How much a nutrient limits the growth of diatoms, from 0 to 1 (no limitation)
+  limNd:  # nitrogen
+    streams: [fesom_mon]
+    units: "1"  # a plain fraction: values 0 to 1.0 in 1990
+    level_kind: depth
+  limFed:  # iron
+    streams: [fesom_mon]
+    units: "1"  # as for limNd
+    level_kind: depth
   # What sinks through the edges between the layers
   expC:  # organic carbon
     streams: [fesom_mon]
@@ -1211,6 +1220,20 @@ notes:
     reason: >-
       The standard name is about sedimentation, which CF describes as the sinking of particles to the floor. No
       burial: recom_sms.F90
+  ocnBgchem.limfediat.tavg-u-hxy-sea.mon.glb:
+    text: >-
+      The mean over the upper 100 m, weighted by the carbon of the diatoms in each layer. 1 is no limitation. Made
+      from monthly means of the limitation and the carbon, so it is approximate.
+    reason: >-
+      Orr et al. (2017), doi:10.5194/gmd-10-2169-2017, table 11, footnote f, asks for this mean. REcoM's factor
+      is Fe / (k + Fe) (recom_sms.F90)
+  ocnBgchem.limndiat.tavg-u-hxy-sea.mon.glb:
+    text: >-
+      The mean over the upper 100 m, weighted by the carbon of the diatoms in each layer. 1 is no limitation. Made
+      from monthly means of the limitation and the carbon, so it is approximate.
+    reason: >-
+      Orr et al. (2017), doi:10.5194/gmd-10-2169-2017, table 11, footnote f, asks for this mean. REcoM's factor
+      is that of the diatoms' N:C ratio (recom_sms.F90)
   ocnBgchem.o2.tavg-op20bar-hxy-sea.day.glb:
     text: >-
       At a depth of 200 m, interpolated between 175 and 210 m.

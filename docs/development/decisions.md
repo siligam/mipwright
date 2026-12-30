@@ -78,6 +78,7 @@ accepted, so an early one may describe something a later one extends.
 | [77](../adr/0077-a-note-after-the-description.md) | The model description can add a note to CMIP's description of an output |
 | [78](../adr/0078-a-value-at-a-depth.md) | A recipe can take the value at a depth, between the level above and the one below |
 | [79](../adr/0079-no-value-at-the-sea-floor.md) | A model's value at the sea floor can be set to missing, where it isn't one |
+| [80](../adr/0080-a-weighted-mean-over-depth.md) | A mean from the surface down to a depth, weighted by something in the water |
 | [61](../adr/0061-the-mip-profile.md) | What one MIP era decides, such as names and paths, is in its profile |
 | [28](../adr/0028-bounds-of-a-layer.md) | A value that stands for a layer is written with its bounds |
 | [29](../adr/0029-outputs-side-by-side.md) | Outputs run side by side, a process each |

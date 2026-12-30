@@ -280,8 +280,27 @@ def _value(
                 values.append(value)
             if op.resamples_time:
                 values.append(found)
+            if op.layer_bounds:
+                values.append(_layer_bounds(data, _text(node, recipe)))
             return op.function(*values, **_keywords(node))
     raise MipwrightError("recipe", f"not allowed in a recipe: {_text(node, recipe)!r}")
+
+
+def _layer_bounds(data: xr.Dataset, text: str) -> xr.DataArray:
+    """Where the layers of ``data`` begin and end, for an operation that needs it."""
+    if canonical.on_edges(data):
+        raise MipwrightError(
+            "recipe",
+            f"{text}: the input is at the edges of the layers, not in them; layer_mean gives a "
+            "value for each layer",
+        )
+    if canonical.LEVEL_BOUNDS not in data:
+        raise MipwrightError(
+            "recipe",
+            f"{text}: the input has no {canonical.LEVEL_BOUNDS}, so where its layers begin and end "
+            "is unknown",
+        )
+    return data[canonical.LEVEL_BOUNDS]
 
 
 def _divide(a: xr.DataArray | float, b: xr.DataArray | float) -> xr.DataArray | float:

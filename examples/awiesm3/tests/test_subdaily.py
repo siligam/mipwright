@@ -108,13 +108,22 @@ def test_every_pressure_level_output_leaves_out_what_is_below_the_ground():
     assert all(r.startswith("above_surface(") for r in recipes.values())
 
 
-def test_every_recipe_that_is_not_linear_runs_here_and_so_without_a_warning():
-    """``write_small`` sees no warning about averaging order; no other recipe can give one."""
+# Made from monthly means, which is all the model writes: these two do warn (ADR 0080)
+FROM_MONTHLY_MEANS = {
+    "ocnBgchem.limfediat.tavg-u-hxy-sea.mon.glb",
+    "ocnBgchem.limndiat.tavg-u-hxy-sea.mon.glb",
+}
+
+
+def test_every_other_recipe_that_is_not_linear_runs_here_and_so_without_a_warning():
+    """``write_small`` sees no warning about averaging order. Only two other recipes give one."""
     used = {
         branded
         for branded, text in awiesm3.recipes().items()
         if non_linear_uses(parse(text, MODEL.inputs(), OPERATIONS), OPERATIONS)
     }
+    assert used >= FROM_MONTHLY_MEANS
+    used -= FROM_MONTHLY_MEANS
     assert len(used) == 20 and used <= set(FROM_HOURS)
 
 

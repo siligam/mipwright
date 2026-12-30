@@ -176,3 +176,24 @@ def test_a_value_at_a_depth_worked_out_by_hand(branded, depths, inputs, want):
     out = evaluate(recipe, data, OPS, "out")["out"]
     got = conversion(out.attrs["units"], spec.units, layer="finish").apply(out)
     assert got.values.tolist() == pytest.approx([want], rel=1e-12)
+
+
+@pytest.mark.parametrize(("output", "name"), [("limndiat", "limNd"), ("limfediat", "limFed")])
+def test_the_limitation_of_diatoms_worked_out_by_hand(output, name):
+    """Down to 100 m: 60 m with 2 mmol of carbon and 40 m with 0.5; the layer below isn't in it."""
+    attrs = {"units": "m", "positive": "down", "level_kind": "depth"}
+    data = xr.Dataset(
+        {"level_bounds": (("level", "bound"), [[0.0, 60.0], [60.0, 100.0], [100.0, 200.0]])},
+        coords={
+            "lat": ("cell", [0.0]),
+            "lon": ("cell", [0.0]),
+            "level": ("level", [30.0, 80.0, 150.0], attrs),
+        },
+    )
+    inputs = {name: [0.2, 0.9, 1.0], "DiaC": [2, 0.5, 9], "hnode": [60, 40, 100]}
+    for v, values in inputs.items():
+        data[v] = (("cell", "level"), np.array([values], "float64"), {"units": units(v)})
+    recipe = parse(RECIPES[f"ocnBgchem.{output}.tavg-u-hxy-sea.mon.glb"], set(inputs), OPS)
+    out = evaluate(recipe, data, OPS, "out")["out"]
+    assert out.values.tolist() == pytest.approx([(0.2 * 120 + 0.9 * 20) / 140], rel=1e-12)
+    assert out.attrs["units"] == "1"

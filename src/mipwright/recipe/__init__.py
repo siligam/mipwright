@@ -65,6 +65,10 @@ class Operation:
     step of the first. A step of weight 0 doesn't count, also if the first has no value there, so
     the first can be missing outside a mask that changes (ADR 0076).
 
+    One that needs the ``layer_bounds`` (``weighted_depth_mean``) gets those of the input's levels
+    as the last positional argument, ``level`` by ``bound``; a recipe is refused without them
+    (ADR 0080).
+
     An operation that is not ``linear`` (``wind_speed``) gives something else on means than the
     mean of what it gives on single steps, so averaging comes last. A run warns where a recipe or
     its inputs do it the other way round (``non_linear_uses``, ADR 0030)."""
@@ -78,6 +82,7 @@ class Operation:
     linear: bool = True
     time_method: str = "mean"
     weighted: bool = False
+    layer_bounds: bool = False
 
 
 @dataclass(frozen=True)
@@ -183,8 +188,8 @@ def _call(name: str, op: Any, args: int, keywords: list[str | None]) -> list[str
     anything = any(p.kind is p.VAR_KEYWORD for p in parameters)
     named = [p for p in parameters if p.kind not in (p.VAR_POSITIONAL, p.VAR_KEYWORD)]
     positional = [p for p in named if p.kind is not p.KEYWORD_ONLY]
-    if op.resamples_time:  # evaluate gives the periods
-        positional = positional[:-1]
+    if given := op.resamples_time + op.layer_bounds:  # evaluate gives the periods and the bounds
+        positional = positional[:-given]
         named = [p for p in named if p in positional or p.kind is p.KEYWORD_ONLY]
     problems = []
     options = [p.name for p in named if p.kind is not p.POSITIONAL_ONLY]

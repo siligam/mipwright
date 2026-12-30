@@ -23,6 +23,10 @@
 - ``at_depth(x, depth=100)``: the value at a depth in metres, linear in depth between the level
   above and the one below, in the layers or at their edges (ADR 0078). Missing if a level it needs
   is, refused outside the levels. The level dimension goes. Units unchanged.
+- ``weighted_depth_mean(x, weight, thickness, depth=100)``: the mean from the surface down to a
+  depth in metres, each layer weighted by ``weight`` times its thickness; a weight below 0 counts
+  as 0 (ADR 0080). The depth is an edge between two layers. The level dimension goes. Units
+  unchanged.
 - ``above_surface(x, surface_pressure)``: pressure-level data where there is air; missing where
   the level's pressure is higher than the surface pressure, so below the ground (ADR 0025).
   Units unchanged.
@@ -284,6 +288,79 @@ def depths_taken(recipe: Recipe) -> tuple[float, ...]:
     return tuple(sorted(found))
 
 
+def weighted_depth_mean(
+    x: xr.DataArray,
+    weight: xr.DataArray,
+    thickness: xr.DataArray,
+    bounds: xr.DataArray,
+    *,
+    depth: float,
+) -> xr.DataArray:
+    """The mean of ``x`` from the surface down to ``depth`` metres, without the level dimension.
+    Each layer counts by ``weight`` times ``thickness``; ``bounds`` (evaluate passes them) say which
+    layers are above ``depth``, which has to be an edge between two (ADR 0080).
+
+    A weight below 0 counts as 0, and a column without any above 0 is missing. A layer where all
+    three are missing, or of thickness 0, has no water and is left out. One where only some are
+    missing makes the column missing, so it is noticed."""
+    names = ", ".join(str(part.name or "expression") for part in (x, weight, thickness))
+    what = f"weighted_depth_mean({names}, depth={depth:g})"
+    for part, role in ((x, "field"), (weight, "weight"), (thickness, "thickness")):
+        if canonical.LEVEL not in part.dims:
+            raise MipwrightError("recipe", f"{what}: the {role} has no levels")
+        if extra := [str(d) for d in part.dims if d not in x.dims]:
+            raise MipwrightError(
+                "recipe",
+                f"{what}: the {role} has a dimension the field doesn't: {', '.join(extra)}",
+            )
+    above = _layers_above(x[canonical.LEVEL], bounds, depth, what)
+    x, weight, thickness = (part.isel({canonical.LEVEL: above}) for part in (x, weight, thickness))
+    water = (x.notnull() | weight.notnull() | thickness.notnull()) & (thickness != 0)
+    # float32 products of small concentrations lose digits; a missing weight stays missing
+    size = weight.astype("float64").clip(min=0) * thickness.astype("float64").where(thickness >= 0)
+    total = (x * size).where(water, 0.0).sum(canonical.LEVEL, skipna=False)
+    covered = size.where(water, 0.0).sum(canonical.LEVEL, skipna=False)
+    out = total / covered.where(covered != 0)
+    out.attrs = dict(x.attrs)
+    return out.rename(x.name)
+
+
+def _layers_above(level: xr.DataArray, bounds: xr.DataArray, depth: float, what: str) -> np.ndarray:
+    """The places of the layers between the surface and ``depth`` metres. Reads the levels' bounds
+    only, whichever way they are stored."""
+    kind = level.attrs.get("level_kind")
+    if kind != "depth":
+        raise MipwrightError(
+            "recipe", f"{what}: needs depth levels; the input's level_kind is {kind!r}"
+        )
+    to_metres = conversion(str(level.attrs["units"]), "m", layer="recipe", what=f"{what}: level")
+    down = 1.0 if level.attrs.get("positive") == "down" else -1.0
+    edges = down * to_metres.apply(bounds.copy(data=canonical.as_float64(bounds.values))).values
+    upper, lower = edges.min(axis=1), edges.max(axis=1)
+    if not np.isclose(upper.min(), 0.0, atol=1e-6):
+        raise MipwrightError(
+            "recipe", f"{what}: the input's layers begin at {upper.min():g} m, not at the surface"
+        )
+    if not np.isclose(lower, depth, rtol=1e-6, atol=0).any():
+        near = sorted(lower, key=lambda edge: abs(edge - depth))[:2]
+        raise MipwrightError(
+            "recipe",
+            f"{what}: {depth:g} m is not an edge between two layers, and no layer is cut in two; "
+            f"the nearest edges are at {' and '.join(f'{e:g}' for e in sorted(near))} m",
+        )
+    return np.flatnonzero(lower <= depth * (1 + 1e-6))
+
+
+def _weighted_depth_mean_units(x: Unit, weight: Unit, thickness: Unit, *, depth: object) -> Unit:
+    if isinstance(depth, str):
+        raise MipwrightError("recipe", f"depth is a number of metres, not {depth!r}")
+    if thickness.dimensionality != parse("m", layer="recipe").dimensionality:
+        raise MipwrightError(
+            "recipe", f"the thickness of the layers is in {to_cf(thickness)!r}, not a length"
+        )
+    return x
+
+
 def above_surface(x: xr.DataArray, surface_pressure: xr.DataArray) -> xr.DataArray:
     """``x`` where its level is at or above the surface, missing below it and where the surface
     pressure itself is missing. Compares cell by cell and step by step: both need the same
@@ -416,6 +493,15 @@ AT_DEPTH = Operation(
     "the value at a depth in metres, linear between the levels above and below",
 )
 
+WEIGHTED_DEPTH_MEAN = Operation(
+    "weighted_depth_mean",
+    weighted_depth_mean,
+    _weighted_depth_mean_units,
+    "mean from the surface to a depth in metres, by a weight times the thickness of each layer",
+    linear=False,
+    layer_bounds=True,
+)
+
 ABOVE_SURFACE = Operation(
     "above_surface",
     above_surface,
@@ -443,6 +529,7 @@ BUILTIN = {
         SURFACE_LAYER,
         LAYER_MEAN,
         AT_DEPTH,
+        WEIGHTED_DEPTH_MEAN,
         ABOVE_SURFACE,
         GLOBAL_MEAN,
         WIND_SPEED,

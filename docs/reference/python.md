@@ -83,6 +83,7 @@ From `mipwright.recipe`. A function recipes can call.
 | `resamples_time` | true only for an operation that makes a new time axis, like `time_mean`. Default false. |
 | `step_before` | true only for an operation that takes each time step together with the one before it, like `time_change`. The run then reads one step more at its start and leaves it out of the result. Default false. |
 | `weighted` | true only for an operation whose second argument is a weight for each time step, like `weighted_time_mean`. A step of weight 0 must not count, also if the first argument is missing there. Default false. |
+| `layer_bounds` | true only for an operation that has to know where each layer begins and ends, like `weighted_depth_mean`. It then gets the bounds of the levels as its last positional argument. Default false. |
 | `time_method` | what such an operation makes of each period: `mean`, `maximum` or `minimum`. The output has to be the same. Default `mean`. |
 | `linear` | false if the operation on means isn't the mean of its results, like `wind_speed`. A run then [warns about averages](recipes.md#operations-that-are-not-linear). Default true. |
 

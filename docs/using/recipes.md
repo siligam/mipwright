@@ -43,7 +43,7 @@ when there is one:
 [recipe] 'NPPn + NNPd': 1 problem
   - no input 'NNPd'; did you mean 'NPPd'?
 [recipe] 'max(`2t`)': 1 problem
-  - no operation 'max'; operations: above_surface, at_depth, deaccumulate, global_mean, layer_mean, relative_humidity, scale, specific_humidity, surface_layer, time_change, time_max, time_mean, time_min, weighted_time_mean, wind_speed
+  - no operation 'max'; operations: above_surface, at_depth, deaccumulate, global_mean, layer_mean, relative_humidity, scale, specific_humidity, surface_layer, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed
 [recipe] 'NPPn ** 2': 1 problem
   - not allowed in a recipe: 'NPPn ** 2'
 ```
@@ -102,6 +102,12 @@ value is on a straight line between the level above and the one below. Where one
 shallower, the result is missing too. `at_depth(expC, depth=100)` is the carbon that sinks through 100 m. For an output at 100 m,
 any other `depth` is refused. Six daily outputs are at a pressure of 20.2 bar (`op20bar`), which is at a depth of 200 m, so their
 recipes say `depth=200` ([ADR 0078](../adr/0078-a-value-at-a-depth.md)).
+
+**`weighted_depth_mean(x, weight, thickness, depth=100)`** is for outputs that are one value for the upper ocean, where some layers
+count more than others. `weighted_depth_mean(limNd, DiaC, hnode, depth=100)` is how much nitrogen limits the growth of diatoms in the
+upper 100 m: a layer counts by the carbon of its diatoms (`DiaC`) times its thickness (`hnode`). A model's transport can make a
+concentration slightly negative; as a weight that counts as 0. The depth has to be an edge between two of the model's layers
+([ADR 0080](../adr/0080-a-weighted-mean-over-depth.md)).
 
 **`above_surface(x, surface_pressure)`** leaves out what is below the ground. On pressure levels,
 CMIP7 asks for values where there is air, but many models fill the levels inside mountains with
@@ -249,7 +255,7 @@ ocnBgchem.intpp.tavg-u-hxy-sea.mon.glb: time_mean(`NPPn@fesom_day` + `NPPd@fesom
 
 ### Average last
 
-`wind_speed` and the two humidities are not linear: on means they don't give the mean of what they
+`wind_speed`, the two humidities and `weighted_depth_mean` are not linear: on means they don't give the mean of what they
 give on each step. Take a wind of 5 m/s that turns round every day. The mean of its speed is 5 m/s,
 and the speed of its monthly mean is close to zero. So `time_mean` goes around the operation, not
 inside it:

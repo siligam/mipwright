@@ -224,6 +224,24 @@ A level at that depth is taken as it is. Otherwise the value is linear in depth 
 below, and missing where one of the two is. For values in the layers, the depth of a level is its mid-point.
 Explained in [ADR 0078](../adr/0078-a-value-at-a-depth.md).
 
+### `weighted_depth_mean(x, weight, thickness, depth)`
+
+One value for the upper ocean: the mean from the surface down to a depth. Each layer counts by `weight` times its thickness.
+
+| Part | Meaning |
+|---|---|
+| `x` | a field in the ocean's layers |
+| `weight` | how much each layer counts, such as the carbon of the diatoms; below 0 counts as 0 |
+| `thickness` | the thickness of each layer |
+| `depth` | the depth in metres, always written; an edge between two layers |
+| units of the result | those of `x` |
+| refuses | a field without levels, at the edges of the layers, or on levels that aren't depths; layers without bounds, or that don't begin at the surface; a depth inside a layer; a thickness that isn't a length |
+| warns | when the inputs are averages: [not linear](#operations-that-are-not-linear) |
+
+Where the sea is shallower than the depth, the mean is over the water there is. It is missing where no layer has a weight
+above 0, and where one of the three inputs is missing in a layer that another one has a value in.
+Explained in [ADR 0080](../adr/0080-a-weighted-mean-over-depth.md).
+
 ### `above_surface(x, surface_pressure)`
 
 Pressure-level data where there is air. A value is missing where its level's pressure is higher
@@ -300,7 +318,7 @@ The formulas are in [ADR 0026](../adr/0026-wind-speed-and-humidity.md).
 
 ## Operations that are not linear
 
-`wind_speed`, `relative_humidity` and `specific_humidity`, and those of a plugin that say so. The
+`wind_speed`, `relative_humidity`, `specific_humidity` and `weighted_depth_mean`, and those of a plugin that say so. The
 average comes last: `time_mean(wind_speed(u, v))`. The time stage warns, and the output is still
 written, when one of them has
 
