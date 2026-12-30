@@ -21,13 +21,13 @@ repository:
 
 ```sh
 uv venv --python 3.14
-uv pip install "mipwright @ git+https://github.com/siligam/mipwright@v0.9.0" \
-  "awiesm3 @ git+https://github.com/siligam/mipwright@v0.9.0#subdirectory=examples/awiesm3"
+uv pip install "mipwright @ git+https://github.com/siligam/mipwright@v0.9.1" \
+  "awiesm3 @ git+https://github.com/siligam/mipwright@v0.9.1#subdirectory=examples/awiesm3"
 source .venv/bin/activate
 mipwright --version
 ```
 
-`v0.9.0` is the version. Keep to one version for a set of outputs: files made by another one count as
+`v0.9.1` is the version. Keep to one version for a set of outputs: files made by another one count as
 [out of date](running.md#after-a-failure).
 
 The CMOR tables mipwright is tested with are part of the package. Two things are not: the CMIP7
@@ -59,7 +59,7 @@ uv sync
 ```
 
 The plugin is in `examples/awiesm3`, and what you change there counts at once. The clone is the newest state, and so is
-this website. For the state of a release, run `git checkout v0.9.0` before `uv sync`.
+this website. For the state of a release, run `git checkout v0.9.1` before `uv sync`.
 
 ## The two files
 
