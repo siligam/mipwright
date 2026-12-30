@@ -14,7 +14,7 @@ doesn't pass them on.
 >>> axis_entry("plev19")["out_name"]
 'plev'
 >>> realms()
-('atmos', 'land', 'landIce', 'ocean', 'ocnBgchem', 'seaIce')
+('aerosol', 'atmos', 'atmosChem', 'land', 'landIce', 'ocean', 'ocnBgchem', 'seaIce')
 >>> generic_level("olevel")
 ('depth_coord', 'ocean_sigma', 'ocean_sigma_z')
 >>> description("ocnBgchem.pp.tavg-ol-hxy-sea.mon.glb")
@@ -71,7 +71,7 @@ def table_files() -> tuple[str, ...]:
     """The tables' file names, sorted. The package decides which realms mipwright reads.
 
     >>> table_files()[:2]
-    ('CMIP7_atmos.json', 'CMIP7_coordinate.json')
+    ('CMIP7_aerosol.json', 'CMIP7_atmos.json')
     """
     names = (p.name for p in PACKAGED.iterdir())
     return tuple(sorted(n for n in names if n.startswith("CMIP7_") and n.endswith(".json")))
