@@ -55,6 +55,8 @@ What is new:
 
 What is fixed:
 
+- A recipe with `weighted_depth_mean` down to another depth than the output's was accepted for an output such as `d300m`. It is
+  refused now, as with `depth_mean`. No recipe for AWI-ESM3 had this mistake.
 - `mipwright run` ended with an error, after it had written every output, if a recipe for the area or the volume of the cells was on a
   grid whose label isn't in CMIP7's vocabulary.
 

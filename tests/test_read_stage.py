@@ -116,9 +116,10 @@ def test_missing_at_floor_is_for_the_edges_of_layers():
         at_edges(WithGaps(), **FLOOR)
 
 
-def planned(branded, recipe):
+def planned(branded, recipe, **derived):
     found = replace(Plugins.installed(), readers={"gaps": AtEdges()})
-    return compile_spec(found, needs({branded: recipe}, model(**FLOOR), found, branded))
+    described = replace(model(**FLOOR), derived=derived)
+    return compile_spec(found, needs({branded: recipe}, described, found, branded))
 
 
 def test_the_depth_of_the_recipe_is_that_of_the_output():
@@ -141,6 +142,22 @@ def test_a_mean_over_the_upper_ocean_goes_as_deep_as_the_output():
             MipwrightError, match=f"mean down to 300 m, and the recipe's goes to {end}"
         ):
             planned(upper, recipe)
+
+
+@pytest.mark.parametrize("recipe", ["weighted_depth_mean(x, x, x, depth={})", "x * upper"])
+def test_so_do_a_weighted_mean_and_one_in_a_derived_input(recipe):
+    upper = "ocean.thetao.tavg-d300m-hxy-sea.mon.glb"
+    made = "depth_mean(x, x, depth={})"
+    planned(upper, recipe.format(300), upper=made.format(300))
+    with pytest.raises(MipwrightError, match=r"down to 300 m, and the recipe's goes to 100 m$"):
+        planned(upper, recipe.format(100), upper=made.format(100))
+
+
+def test_the_value_at_a_depth_in_a_derived_input_is_that_of_the_output_too():
+    at_100 = "ocnBgchem.expc.tavg-d100m-hxy-sea.mon.glb"
+    planned(at_100, "x * there", there="at_depth(x, depth=100)")
+    with pytest.raises(MipwrightError, match="the recipe takes the value at 1000 m"):
+        planned(at_100, "x * there", there="at_depth(x, depth=1000)")
 
 
 def test_an_output_at_a_pressure_has_no_depth_to_compare():
