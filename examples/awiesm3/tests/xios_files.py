@@ -431,6 +431,7 @@ FESOM_UNITS = {
     "w_sea": "m s-1",
     "N2": "s-2",
     "sf6": "mol m-3",
+    "rsdoabsorb": "W m-2",
     "fh": "W m-2",
     "fw": "m s-1",
     "runoff": "m s-1",
