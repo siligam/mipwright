@@ -86,6 +86,18 @@ Take the variable for the right region. If the message says `a field; no operati
 the model has to write that number itself: `global_mean` is only for the globe
 ([ADR 0052](../adr/0052-numbers-the-model-has-made.md)).
 
+### A derived input that doesn't fit
+
+A [derived input](../reference/model-description.md#derived) is made by a recipe of its own, maybe from files on another grid. It has to fit the
+other inputs:
+
+```text
+[model] derived input offset: ocean.tos.tavg-u-hxy-sea.mon.glb: doesn't fit the other inputs
+  - it has the cells of grid other, the recipe is on g; only an input without cells can come from another grid
+```
+
+Take the mean or the sum over the cells in its recipe, or use inputs from one grid. The same message comes for other time steps or levels.
+
 ### An output's name that says another grid
 
 The name after the `@` of an [output on several grids](../reference/recipes.md#one-output-on-several-grids) has to be the

@@ -50,7 +50,7 @@ def day(freq, method="mean"):
 def timing(want, data, time_step=None, text="time_max(x)"):
     variable = ModelVariable("x", "g", "x.nc", stream="s", time_step=time_step)
     recipe = parse(text, {"x"}, FOUND.operations)
-    need = SimpleNamespace(branded=want.name, recipe=recipe, variables=(variable,))
+    need = SimpleNamespace(branded=want.name, recipe=recipe, derived={}, variables=(variable,))
     return check_time(FOUND, cast(Needs, need), data, want)
 
 

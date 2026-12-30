@@ -9,7 +9,7 @@ description says them.
 """
 
 import textwrap
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from mipwright import mip
@@ -40,7 +40,8 @@ class ModelSide:
     """What a run file has for an output: its recipe, None if there is none yet, and all that the
     model writes. ``others`` are the recipes for the same output on other grids, by their names with
     ``@``. ``fields`` are the fields of each grid, usable in recipes like variables. ``note`` is
-    what the model description adds to CMIP's text, with its reason."""
+    what the model description adds to CMIP's text, with its reason. ``derived`` are the recipes of
+    the derived inputs, by name."""
 
     run_file: str
     model: str
@@ -49,6 +50,7 @@ class ModelSide:
     streams: tuple[StreamVariables, ...]
     fields: dict[str, tuple[str, ...]]
     note: Note | None = None
+    derived: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -137,6 +139,7 @@ def _model_side(branded: str, runfile: RunFile) -> ModelSide:
         streams=_streams(model),
         fields={name: tuple(sorted(g.fields)) for name, g in sorted(model.grids.items())},
         note=model.notes.get(branded),
+        derived=dict(sorted(model.derived.items())),
     )
 
 
@@ -188,6 +191,8 @@ def _model_lines(side: ModelSide) -> list[str]:
     for grid, fields in side.fields.items():
         if fields:
             lines += _entry(f"{grid:<{width}}grid", ", ".join(fields), width + 5)
+    for name, recipe in side.derived.items():
+        lines += _entry(f"{name:<{width}}made", recipe, width + 5)
     return lines
 
 

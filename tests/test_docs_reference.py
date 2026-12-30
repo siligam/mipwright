@@ -101,6 +101,7 @@ def test_run_file_example_loads(tmp_path):
 def test_model_description_keys():
     text = page("model-description")
     taken = {"name", "calendar", "reader", "grids", "streams", "variables", "notes"}
+    taken |= {"derived", "recipe"}
     taken |= (names(Grid) - {"name"}) | {*model.STREAM_FACTS, *model.VARIABLE_FACTS}
     assert keys(text) == taken | names(Correction) | names(Fill) | names(Mask) | names(Note)
     values = {*model.LAYOUTS, *model.FREQUENCIES, *timemethod.METHODS, *canonical.LEVEL_KINDS}

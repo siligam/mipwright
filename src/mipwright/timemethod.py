@@ -38,7 +38,7 @@ _WITHIN_DAYS = re.compile(r"\btime: (\w+) within days time: \w+ over days")
 @dataclass(frozen=True)
 class Method:
     """A variable's time method and where it came from: ``file``, ``declared`` (the model
-    description) or ``assumed``."""
+    description), ``assumed``, or ``derived`` (from what the input is made from)."""
 
     method: str
     source: str

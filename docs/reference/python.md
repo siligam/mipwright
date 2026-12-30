@@ -182,6 +182,7 @@ couldn't run on everything, because a read failed for example. Its message says 
 | `grid_providers_registered` | every grid's provider is, under its own name |
 | `recipes` | every recipe parses and fits the CMIP7 tables |
 | `notes` | every note in the model description is for an output with a recipe |
+| `derived` | some recipe uses each derived input of the model description |
 
 `check_reader` checks:
 
@@ -222,8 +223,8 @@ folders of grids that are built from files of their own, like `input.grids` in a
 
 | Name | Meaning |
 |---|---|
-| `read(branded, files=())` | the inputs of the output's recipe from these files, in the [canonical form](canonical-form.md). An output made from the grid alone needs no files. Not yet possible for inputs with a [mask](model-description.md#masks) or on the atmosphere's model levels. |
-| `make(branded, data)` | the recipe's result: a dataset with one variable, still canonical. Not yet possible for inputs with a mask either. |
+| `read(branded, files=())` | the inputs of the output's recipe from these files, in the [canonical form](canonical-form.md). An output made from the grid alone needs no files. Not yet possible for [derived inputs](model-description.md#derived), inputs with a [mask](model-description.md#masks) or on the atmosphere's model levels. |
+| `make(branded, data)` | the recipe's result: a dataset with one variable, still canonical. Not yet possible for derived inputs or inputs with a mask either. |
 | `recipes` | the recipes. Add or change one at any time. |
 | `model` | the `ModelDescription` |
 

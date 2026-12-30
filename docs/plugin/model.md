@@ -297,6 +297,18 @@ snow. OpenIFS has five layers of snow and writes the temperature of the uppermos
 
 Every key: [`masks`](../reference/model-description.md#masks).
 
+### An input from another grid
+
+All inputs of a recipe are on one grid. Now and then an output needs one number for each time step from another grid. The description
+can have a recipe for it, and other recipes use it by its name:
+
+```yaml title="model.yaml"
+derived:
+  mean_pressure: {recipe: "global_mean(psl, atmos_area)"}
+```
+
+That works because the mean has no cells any more. Every key and what has to fit: [`derived`](../reference/model-description.md#derived).
+
 ### In the wrong place
 
 Put a fact in the wrong place and loading stops, saying where it belongs:

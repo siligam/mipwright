@@ -137,7 +137,8 @@ class Needs:
     the term's name (ADR 0056). ``masks``: what each mask of its inputs is made from needs, by the
     mask's name (ADR 0060). ``step_before``: the recipe takes each time step together with the one
     before it (``time_change``), so one from before the run is read as well (ADR 0072).
-    ``note``: what the model description adds to CMIP's text (ADR 0077)."""
+    ``derived``: what each input that is made by a recipe of its own needs, by the input's name
+    (ADR 0089). ``note``: what the model description adds to CMIP's text (ADR 0077)."""
 
     branded: str
     recipe: Recipe
@@ -149,12 +150,18 @@ class Needs:
     masks: Mapping[str, Needs] = field(default_factory=dict)
     step_before: bool = False
     note: Note | None = None
+    derived: Mapping[str, Needs] = field(default_factory=dict)
+
+    @property
+    def with_derived(self) -> tuple[Needs, ...]:
+        """These needs, then those of its derived inputs, each followed by its own."""
+        return (self, *(n for d in self.derived.values() for n in d.with_derived))
 
     @property
     def written(self) -> tuple[Needs, ...]:
         """What the values in the file are made from: the output's own needs, then those of its
-        levels' terms."""
-        return (self, *self.terms.values())
+        levels' terms, each with its derived inputs."""
+        return tuple(n for p in (self, *self.terms.values()) for n in p.with_derived)
 
     @property
     def parts(self) -> tuple[Needs, ...]:
@@ -235,9 +242,11 @@ def _own_needs(
     found: Plugins,
     branded: str,
     of_input: str | None = None,
+    within: tuple[str, ...] = (),
 ) -> Needs:
     """What the output's own recipe needs, without the terms of its levels. ``of_input``: the
-    frequency to choose streams by instead of the output's, for a mask that changes."""
+    frequency to choose streams by instead of the output's, for a mask that changes. ``within``: the
+    derived inputs that this one is for, so that none is made from itself."""
     recipe = parse(recipes[branded], model.inputs(), found.operations, model.grid_fields())
     fields = tuple(n for n in recipe.inputs if model.field_grid(n))
     frequency, whose = _frequency(branded), "the output"
@@ -246,7 +255,7 @@ def _own_needs(
     chosen: dict[str, tuple[str, str]] = {}
     unchosen: list[str] = []
     for n in recipe.inputs:
-        if n not in fields:
+        if n not in fields and n not in model.derived:
             try:
                 chosen[n] = model.choose_stream(n, frequency, whose)
             except MipwrightError as err:
@@ -255,7 +264,14 @@ def _own_needs(
         raise MipwrightError("recipe", f"{branded}: no stream for an input", tuple(unchosen))
     variables = tuple(model.resolve(n, frequency) for n in chosen)
     _check_region(branded, variables, fields)
+    derived = _derived_needs(branded, recipe, model, found, within)
     on = {v.grid for v in variables} | {g.name for f in fields if (g := model.field_grid(f))}
+    if derived and not on:
+        raise MipwrightError(
+            "recipe",
+            f"{branded}: made from derived inputs only ({', '.join(derived)}), so nothing says "
+            "which grid it is on; write out the recipe of one of them",
+        )
     if len(on) != 1:
         raise MipwrightError(
             "model", f"{branded}: inputs on {len(on)} grids ({', '.join(sorted(on))})"
@@ -270,7 +286,14 @@ def _own_needs(
         {n: f"{s} ({why})" for n, (s, why) in chosen.items()},
         masks=_mask_needs(branded, model, found, variables, grid),
         step_before=any(found.operations[op].step_before for op in recipe.operations),
+        derived=derived,
     )
+    if derived and need.step_before:
+        raise MipwrightError(
+            "recipe",
+            f"{branded}: a recipe that takes the step before can't have a derived input "
+            f"({', '.join(derived)}) yet",
+        )
     _check_changing_masks(need, found)
     if len(need.readers) > 1:
         raise MipwrightError(
@@ -288,6 +311,30 @@ def _own_needs(
     if absent:
         raise MipwrightError("plugin", "; ".join(absent))
     return need
+
+
+def _derived_needs(
+    branded: str, recipe: Recipe, model: ModelDescription, found: Plugins, within: tuple[str, ...]
+) -> dict[str, Needs]:
+    """What the derived inputs of ``recipe`` need, each through the same stage as the output's own
+    (ADR 0089). They keep the time steps of what they are made from."""
+    made = {}
+    for name in sorted(set(recipe.inputs) & model.derived.keys()):
+        if name in within:
+            circle = " -> ".join((*within[within.index(name) :], name))
+            raise MipwrightError("model", f"derived input {name} is made from itself: {circle}")
+        with _about(f"derived input {name}"):
+            made[name] = part = _own_needs(
+                {branded: model.derived[name]}, model, found, branded, within=(*within, name)
+            )
+            over_time = _over_time(found, part)
+            if over_time or part.step_before:
+                raise MipwrightError(
+                    "model",
+                    f"{part.recipe.text}: a derived input keeps its time steps; take the time "
+                    "mean, the extreme or the change in the output's recipe",
+                )
+    return made
 
 
 def _check_changing_masks(need: Needs, found: Plugins) -> None:
@@ -498,7 +545,8 @@ def read_inputs(
     names (``check_categories``), and the grid must have as many cells as
     its label is registered with (``check_cells``). For a recipe
     that follows the grid's paths, they come along (ADR 0086). Last, a variable with a ``mask`` is
-    set to missing outside it, or to its value there (``masked``)."""
+    set to missing outside it, or to its value there (``masked``), and the derived inputs are put
+    beside them (``with_derived_inputs``)."""
     geometry = found.grids[need.grid.provider].geometry(need.grid, None)
     absent = [f for f in need.fields if f not in geometry.fields]
     if absent:
@@ -539,7 +587,8 @@ def read_inputs(
     check_categories(need, data)
     if canonical.layout(data) is not None:
         check_cells(need, data)
-    return masked(model, found, need, by_variable, data)
+    data = masked(model, found, need, by_variable, data)
+    return with_derived_inputs(model, found, need, by_variable, data)
 
 
 def _without_floor(x: xr.DataArray, reason: str) -> xr.DataArray:
@@ -606,14 +655,137 @@ def masked(
     return data
 
 
-def _other_steps(source: xr.Dataset, data: xr.Dataset) -> list[str]:
-    """How the time steps of a mask that changes differ from those of the data: their stamps, and
-    their bounds."""
+DERIVED = "derived"
+"""The attribute of a derived input that has its ``Derived``."""
+
+
+@dataclass(frozen=True)
+class Derived:
+    """How a derived input was made, for the stages after reading and for the run record: its
+    ``recipe``; what the time stage found in what it is made from (``methods``, ``steps``,
+    ``warnings``); the scales that are only assumed (``assumed``); the attributes of its ``inputs``,
+    by name; and their size in memory, in bytes (``nbytes``)."""
+
+    recipe: str
+    methods: Mapping[str, timemethod.Method]
+    steps: Mapping[str, str]
+    warnings: tuple[str, ...]
+    assumed: tuple[str, ...]
+    inputs: Mapping[str, Mapping[str, Any]]
+    nbytes: int
+
+
+def derived_in(data: xr.Dataset) -> dict[str, Derived]:
+    """The derived inputs in ``data``, by name, sorted."""
+    return {str(n): v.attrs[DERIVED] for n, v in sorted(data.items()) if DERIVED in v.attrs}
+
+
+def with_derived_inputs(
+    model: ModelDescription,
+    found: Plugins,
+    need: Needs,
+    by_variable: Mapping[str, list[Path]],
+    data: xr.Dataset,
+) -> xr.Dataset:
+    """``data`` with the derived inputs of the recipe, lazily: each is read and evaluated by itself.
+    It has the recipe's grid or no cells at all, and the data's time steps and levels, if it has any
+    (ADR 0089)."""
+    made = {}
+    for name, part in need.derived.items():
+        with _about(f"derived input {name}"):
+            source = read_inputs(model, found, part, by_variable)
+            x = _derived_input(found, part, source, name)
+            problems = _unfit(need, part, x, data)
+            if problems:
+                raise MipwrightError(
+                    "model", f"{need.branded}: doesn't fit the other inputs", tuple(problems)
+                )
+        ours = [c for c in x.coords if c in data.coords]
+        made[name] = x[name].drop_vars(ours, errors="ignore")
+    return data.assign(made)
+
+
+def _derived_input(found: Plugins, part: Needs, source: xr.Dataset, name: str) -> xr.Dataset:
+    """The value of a derived input, with its units, its time method and how it was made."""
+    steps = check_steps(part, source)
+    methods = _methods(part, source)
+    inner = derived_in(source)
+    ways = sorted({m.method for m in methods.values()})
+    if len(ways) > 1:
+        raise MipwrightError(
+            "model",
+            f"{part.recipe.text}: inputs of different time methods ({', '.join(ways)})",
+            tuple(f"{n}: {m.method} ({m.source})" for n, m in sorted(methods.items())),
+        )
+    units = {n: source[n].attrs["units"] for n in part.recipe.inputs}
+    unsure = [
+        said
+        for n, u in sorted(units.items())
+        if (said := scale_assumption(n, u, source[n].attrs.get("units_source")))
+    ]
+    of_steps = {v.name: v.time_step for v in part.variables if v.time_step and v.name in methods}
+    warned = averaging_order(found, part, source, methods, of_steps)
+    how = Derived(
+        part.recipe.text,
+        methods | {n: m for d in inner.values() for n, m in d.methods.items()},
+        steps | {n: s for d in inner.values() for n, s in d.steps.items()},
+        (*warned, *(w for d in inner.values() for w in d.warnings)),
+        (*unsure, *(a for d in inner.values() for a in d.assumed)),
+        {v.name: dict(source[v.name].attrs) for v in part.variables}
+        | {n: a for d in inner.values() for n, a in d.inputs.items()},
+        sum(source[v.name].nbytes for v in part.variables) + sum(d.nbytes for d in inner.values()),
+    )
+    value = evaluate(part.recipe, source, found.operations, name)
+    value[name].attrs[DERIVED] = how
+    if canonical.TIME in value[name].dims and ways:
+        value[name].attrs[timemethod.ATTR] = ways[0]
+    return value
+
+
+def _unfit(need: Needs, part: Needs, x: xr.Dataset, data: xr.Dataset) -> list[str]:
+    """Why a derived input ``x`` can't stand beside ``data`` in a recipe."""
+    over = [d for d in map(str, x.dims) if d in canonical.HORIZONTAL]
+    if over and part.grid.name != need.grid.name:
+        return [
+            f"it has the cells of grid {part.grid.name}, the recipe is on {need.grid.name}; only "
+            "an input without cells can come from another grid"
+        ]
+    if canonical.TIME in x.dims:
+        if canonical.TIME not in data.dims:
+            return ["it has time steps, the other inputs have none"]
+        if problems := _other_steps(x, data, "derived input"):
+            return problems
+    problems = []
+    for dim in map(str, x.dims):
+        if dim in (canonical.TIME, canonical.BOUND) or dim not in data.dims:
+            continue
+        if x.sizes[dim] != data.sizes[dim]:
+            problems.append(f"{x.sizes[dim]} on {dim}, the other inputs {data.sizes[dim]}")
+        elif dim in x.coords and dim in data.coords:
+            have, want = (np.asarray(d[dim].values) for d in (x, data))
+            numbers = have.dtype.kind in "fiu" and want.dtype.kind in "fiu"
+            same = np.allclose(have, want, rtol=1e-6, atol=1e-6) if numbers else (have == want)
+            if not np.all(same):
+                problems.append(f"its {dim} values are not those of the other inputs")
+    if canonical.LEVEL in x.dims and canonical.LEVEL in data.dims and not problems:
+        for key in ("level_kind", canonical.LEVEL_AT, "units", "positive"):
+            its, own = (d[canonical.LEVEL].attrs.get(key) for d in (x, data))
+            if its != own:
+                problems.append(f"its levels have {key} {its!r}, those of the other inputs {own!r}")
+    return problems
+
+
+def _other_steps(source: xr.Dataset, data: xr.Dataset, what: str = "mask") -> list[str]:
+    """How the time steps of a mask that changes, or of a derived input (``what``), differ from
+    those of the data: their stamps, and their bounds."""
     if canonical.TIME not in source.dims:
         return ["it has no time steps, so it can't change"]
+    its, own = source.sizes[canonical.TIME], data.sizes.get(canonical.TIME, 0)
+    if its != own:
+        return [f"{its} time steps, where the data has {own}"]
     for name in (canonical.TIME, canonical.TIME_BOUNDS):
         if (name in source) != (name in data):
-            has, not_ = ("mask", "data") if name in source else ("data", "mask")
+            has, not_ = (what, "data") if name in source else ("data", what)
             return [f"the {has} has {name}, the {not_} hasn't: means against snapshots?"]
         if name in source and (off := source[name].values != data[name].values).any():
             first = int(np.argwhere(off)[0][0])
@@ -902,11 +1074,8 @@ def check_time(found: Plugins, need: Needs, data: xr.Dataset, spec: VariableSpec
     For one with ``time_change``, the steps follow each other without a gap (``steps_follow``).
     Last, a warning where an operation that is not linear gets averages (``averaging_order``)."""
     steps = check_steps(need, data)
-    methods = {
-        v.name: timemethod.resolve(v.name, data[v.name].attrs.get(timemethod.ATTR), v.time_method)
-        for v in need.variables
-        if canonical.TIME in data[v.name].dims
-    }
+    methods = _methods(need, data)
+    derived = derived_in(data).values()
     if canonical.TIME_BOUNDS in data and any(m.method == "point" for m in methods.values()):
         raise MipwrightError(
             "model",
@@ -922,7 +1091,25 @@ def check_time(found: Plugins, need: Needs, data: xr.Dataset, spec: VariableSpec
     periods = time_periods(need.recipe, data, found.operations, spec.frequency)
     step = {v.name: v.time_step for v in need.variables if v.time_step and v.name in methods}
     warnings = averaging_order(found, need, data, methods, step)
+    for d in derived:  # what it is made from is told as well
+        methods |= d.methods
+        steps |= d.steps
+        warnings += d.warnings
     return Timing(methods, periods, steps, warnings, from_means)
+
+
+def _methods(need: Needs, data: xr.Dataset) -> dict[str, timemethod.Method]:
+    """How each input with a time axis was sampled. A derived one is like what it is made from."""
+    methods = {
+        v.name: timemethod.resolve(v.name, data[v.name].attrs.get(timemethod.ATTR), v.time_method)
+        for v in need.variables
+        if canonical.TIME in data[v.name].dims
+    }
+    return methods | {
+        n: timemethod.Method(data[n].attrs[timemethod.ATTR], DERIVED)
+        for n in need.derived
+        if timemethod.ATTR in data[n].attrs
+    }
 
 
 LONGEST_SINGLE_STEP = 3600.0
@@ -1324,7 +1511,7 @@ def check_units(
         note
         for n in inputs
         if (note := scale_assumption(n, data[n].attrs["units"], data[n].attrs.get("units_source")))
-    ]
+    ] + [note for d in derived_in(data).values() for note in d.assumed]
     convert = conversion(to_cf(units), spec.units, layer="recipe", what=spec.out_name)
     _same_fraction(need.recipe, {n: data[n].attrs["units"] for n in inputs}, spec)
     return units, convert, assumed
