@@ -1,5 +1,6 @@
-"""Transports of the ocean across latitudes: the paths through FESOM's triangles, with flows whose
-transport is known, and a run from the model's files to checked output."""
+"""Transports of the ocean across latitudes, and its overturning: the paths through FESOM's
+triangles, with flows whose transport is known, and a run from the model's files to checked
+output."""
 
 from dataclasses import replace
 
@@ -20,6 +21,8 @@ from mipwright.runfile import RunFile
 
 HEAT = "ocean.hfbasin.tavg-u-hyb-sea.mon.glb"
 SALT = "ocean.sltbasin.tavg-u-hyb-sea.mon.glb"
+OVERTURNING = "ocean.msftm.tavg-ol-hyb-sea.mon.glb"
+EDDIES = "ocean.msftmmpa.tavg-ol-hyb-sea.mon.glb"
 ATLANTIC, PACIFIC = BASIN_NUMBERS["atlantic_ocean"], BASIN_NUMBERS["pacific_ocean"]
 
 
@@ -136,6 +139,7 @@ FIRST = np.where(np.arange(20) == 7, 3, 1)  # one triangle under an ice shelf
 LAST = np.where(np.arange(20) == 4, 5, 47)  # and one in shallow water
 WATER = (np.arange(1, 48) >= FIRST[:, None]) & (np.arange(1, 48) <= LAST[:, None])
 DEPTH = (WATER * (LOWER - UPPER)).sum(axis=1)
+SHEAR = np.where(UPPER < 1000, 0.05, -0.02)  # north in the upper ocean, south below
 
 
 def outdata(base, ocean="atlantic_ocean"):
@@ -149,15 +153,19 @@ def outdata(base, ocean="atlantic_ocean"):
         ("vtemp", "m s-1 degC", 0.2),
         ("usalt", "m s-1 psu", 1.0),
         ("vsalt", "m s-1 psu", 3.0),
+        ("u_sea", "m s-1", 0.1),
+        ("v_sea", "m s-1", SHEAR),
+        ("bolus_u", "m s-1", 0.01),
+        ("bolus_v", "m s-1", -SHEAR / 10),
     ):
         field = np.where(WATER, value, np.nan)[None] * month
         write_fesom(base / "outdata", name, units, interfaces=CORE3, value=field)
 
 
-def outcomes(tmp_path):
+def outcomes(tmp_path, select=(HEAT, SALT)):
     grids = {"core3_triangles": str(tmp_path / "mesh")}
     given = {"directory": "outdata", "years": [1850, 1850], "grids": grids}
-    loaded = RunFile.load(runfile(tmp_path, input=given, select=[HEAT, SALT]))
+    loaded = RunFile.load(runfile(tmp_path, input=given, select=list(select)))
     return {o.branded: o for o in run(loaded)}
 
 
@@ -186,6 +194,36 @@ def test_from_the_files_to_checked_output(tmp_path):
             np.testing.assert_allclose(ds["lat_bnds"].values[[0, -1]], [[-90, -89], [89, 90]])
             np.testing.assert_allclose(ds[name].values, want, rtol=1e-5)
             assert np.isfinite(ds[name].values[:, 0]).sum() == 12 * 160
+
+
+def test_the_overturning_with_and_without_the_flow_that_is_resolved(tmp_path):
+    outdata(tmp_path)
+    found = outcomes(tmp_path, (OVERTURNING, EDDIES))
+    assert {b: (o.error, o.warnings) for b, o in found.items()} == {
+        OVERTURNING: (None, ()),
+        EDDIES: (None, ()),
+    }
+    lat, lon, nodes = triangle_mesh()
+    across = paths(lat, lon, nodes, np.full(12, ATLANTIC))
+    size = WATER * (LOWER - UPPER)
+    share = np.tril(np.ones((47, 47)), -1).T + np.eye(47) / 2  # what is below the middle of a layer
+    month = np.arange(1.0, 13.0)[:, None, None, None]
+    for branded, name, east, north in (
+        (OVERTURNING, "msftm", 0.11, 0.9 * SHEAR),
+        (EDDIES, "msftmmpa", 0.01, -SHEAR / 10),
+    ):
+        each = [
+            crossing(np.stack([(size * v) @ share[k] for v in (east, north)], axis=-1), across)
+            for k in range(47)
+        ]
+        want = -1030 * np.stack(each, axis=1)
+        with xr.open_dataset(found[branded].path) as ds:
+            assert ds.attrs["grid_label"] == "g262"
+            assert ds[name].dims == ("time", "basin", "lev", "lat")
+            assert ds[name].attrs["units"] == "kg s-1"
+            np.testing.assert_allclose(ds["lev_bnds"].values, np.stack([UPPER, LOWER], axis=1))
+            np.testing.assert_allclose(ds[name].values, want * month, rtol=1e-4, atol=1)
+            assert np.isfinite(ds[name].values[:, 0]).sum() == 12 * 47 * 160
 
 
 def test_without_a_mask_of_the_basins_it_says_so(tmp_path):

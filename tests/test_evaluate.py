@@ -45,6 +45,7 @@ def test_the_builtins_are_registered():
         "depth_mean",
         "global_mean",
         "layer_mean",
+        "overturning",
         "relative_humidity",
         "scale",
         "specific_humidity",

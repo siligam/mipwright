@@ -35,6 +35,8 @@
 - ``across_latitudes(eastward, northward)``: how much a flow carries northward across each latitude
   of the grid's paths, in each ocean basin (ADR 0086). It takes a flow summed over the depth, in
   geographic directions. The cells go, latitudes and basins come. Units gain ``m``.
+- ``overturning(eastward, northward, thickness)``: minus what flows northward across each latitude
+  between the sea floor and each level, in each ocean basin (ADR 0087). Units gain ``m`` twice.
 - ``wind_speed``, ``relative_humidity``, ``specific_humidity``: see ``recipe.air`` (ADR 0026).
 
 >>> import xarray as xr
@@ -70,6 +72,8 @@
 """
 
 import ast
+from collections.abc import Sequence
+from dataclasses import dataclass
 
 import numpy as np
 import xarray as xr
@@ -566,18 +570,80 @@ def across_latitudes(
     names = ", ".join(str(part.name or "expression") for part in (eastward, northward))
     what = f"across_latitudes({names})"
     for part, role in ((eastward, "eastward"), (northward, "northward")):
-        if canonical.CELL not in part.dims:
-            raise MipwrightError("recipe", f"{what}: the {role} flow has no cells")
         if canonical.LEVEL in part.dims:
             raise MipwrightError(
                 "recipe",
-                f"{what}: the {role} flow has levels; depth_integral sums them up first",
+                f"{what}: the {role} flow has levels; depth_integral sums them up first, and "
+                "overturning keeps the depth",
             )
-    if set(eastward.dims) != set(northward.dims) or eastward.sizes != northward.sizes:
-        have = " and ".join(str(dict(part.sizes)) for part in (eastward, northward))
-        raise MipwrightError("recipe", f"{what}: the two flows differ in shape: {have}")
+    _same_cells(eastward, northward, what)
+    along = _along(paths, eastward.sizes[canonical.CELL], what)
+
+    def crossing(u: np.ndarray, v: np.ndarray) -> np.ndarray:
+        out = np.empty((*u.shape[:-1], *along.shape))
+        for step in np.ndindex(u.shape[:-1]):  # one at a time: the pieces are many
+            out[step] = along.crossing(u[step], v[step])
+        return out
+
+    out = xr.apply_ufunc(
+        crossing,
+        *_whole((eastward, northward), (canonical.CELL,)),
+        input_core_dims=[[canonical.CELL]] * 2,
+        output_core_dims=[[canonical.CATEGORY, canonical.LAT]],
+        dask="parallelized",
+        output_dtypes=["float64"],
+        dask_gufunc_kwargs={"output_sizes": along.sizes},
+    )
+    return along.placed(out).rename(eastward.name)
+
+
+@dataclass(frozen=True)
+class _Along:
+    """A grid's paths as arrays: what each piece takes from its cell, and where it is summed."""
+
+    paths: xr.Dataset
+    cell: np.ndarray
+    row: np.ndarray
+    east: np.ndarray
+    north: np.ndarray
+    basins: tuple[np.ndarray, ...]
+    """The pieces in each basin."""
+    rows: int
+
+    @property
+    def shape(self) -> tuple[int, int]:
+        return len(self.basins), self.rows
+
+    @property
+    def sizes(self) -> dict[str, int]:
+        return dict(zip((canonical.CATEGORY, canonical.LAT), self.shape, strict=True))
+
+    def total(self, pieces: np.ndarray) -> np.ndarray:
+        """The sum of a value for each piece, by basin and latitude."""
+        return np.stack(
+            [np.bincount(self.row[i], pieces[i], minlength=self.rows) for i in self.basins]
+        )
+
+    def crossing(self, u: np.ndarray, v: np.ndarray) -> np.ndarray:
+        """What crosses each path of a flow with one value for each cell."""
+        return self.total(u[self.cell] * self.east + v[self.cell] * self.north)
+
+    def placed(self, out: xr.DataArray) -> xr.DataArray:
+        """``out`` with the names of the basins and the latitudes, missing on an open path."""
+        out = out.assign_coords(
+            {
+                canonical.CATEGORY: self.paths[canonical.PATH_BASIN].values.astype(object),
+                canonical.LAT: self.paths[canonical.PATH_LATITUDE].values,
+            }
+        )
+        closed = self.paths["path_closed"].values.T
+        return out.where(xr.DataArray(closed, dims=(canonical.CATEGORY, canonical.LAT)))
+
+
+def _along(paths: xr.Dataset, cells: int, what: str) -> _Along:
+    """The ``paths``, refused if they don't fit a flow in so many ``cells``."""
     cell, row = (paths[n].values.astype("int64") for n in ("path_cell", "path_row"))
-    rows, cells = paths.sizes[canonical.PATH_LATITUDE], eastward.sizes[canonical.CELL]
+    rows = paths.sizes[canonical.PATH_LATITUDE]
     for number, count, of in ((cell, cells, "cells"), (row, rows, "latitudes")):
         if number.size and not 0 <= number.min() <= number.max() < count:
             raise MipwrightError(
@@ -586,41 +652,77 @@ def across_latitudes(
                 f"are {count}",
             )
     east, north = (paths[n].values.astype("float64") for n in ("path_eastward", "path_northward"))
-    basins = [np.flatnonzero(inside) for inside in paths["path_in"].values.T]
+    basins = tuple(np.flatnonzero(inside) for inside in paths["path_in"].values.T)
+    return _Along(paths, cell, row, east, north, basins, rows)
 
-    def crossing(u: np.ndarray, v: np.ndarray) -> np.ndarray:
-        out = np.empty((*u.shape[:-1], len(basins), rows))
-        for step in np.ndindex(u.shape[:-1]):  # one at a time: the pieces are many
-            flow = u[step][cell] * east + v[step][cell] * north
-            for number, inside in enumerate(basins):
-                out[(*step, number)] = np.bincount(row[inside], flow[inside], minlength=rows)
+
+def _same_cells(eastward: xr.DataArray, northward: xr.DataArray, what: str) -> None:
+    """Refuse a flow without cells, or with two parts that don't belong together."""
+    for part, role in ((eastward, "eastward"), (northward, "northward")):
+        if canonical.CELL not in part.dims:
+            raise MipwrightError("recipe", f"{what}: the {role} flow has no cells")
+    if set(eastward.dims) != set(northward.dims) or eastward.sizes != northward.sizes:
+        have = " and ".join(str(dict(part.sizes)) for part in (eastward, northward))
+        raise MipwrightError("recipe", f"{what}: the two flows differ in shape: {have}")
+
+
+def _whole(parts: Sequence[xr.DataArray], dims: Sequence[str]) -> list[xr.DataArray]:
+    """Each of ``parts`` in one chunk along ``dims``, without the coordinates of its cells."""
+    out = []
+    for part in parts:
+        if part.chunks:
+            part = part.chunk({d: -1 for d in dims if d in part.dims})
+        out.append(part.drop_vars([n for n, c in part.coords.items() if canonical.CELL in c.dims]))
+    return out
+
+
+def overturning(
+    eastward: xr.DataArray, northward: xr.DataArray, thickness: xr.DataArray, paths: xr.Dataset
+) -> xr.DataArray:
+    """Minus the flow that crosses each path from south to north between the sea floor and the
+    middle of each layer, for each latitude and basin (evaluate passes the ``paths``; ADR 0087).
+
+    Below the sea floor nothing flows. Missing are a depth where the path has no water, a path
+    without an end at a coast, and the layers from a cell upward that has water but no value."""
+    names = ", ".join(str(p.name or "expression") for p in (eastward, northward, thickness))
+    what = f"overturning({names})"
+    _same_cells(eastward, northward, what)
+    along = _along(paths, eastward.sizes[canonical.CELL], what)
+    size, wet_east = _water(eastward, thickness, what)
+    _, wet_north = _water(northward, thickness, what)
+    level = eastward[canonical.LEVEL]
+    down = 1.0 if level.attrs.get("positive") == "down" else -1.0
+    upward = np.argsort(-down * canonical.as_float64(level.values))  # the deepest layer first
+    column = [canonical.LEVEL, canonical.CELL]
+
+    def streamfunction(
+        u: np.ndarray, v: np.ndarray, size: np.ndarray, water: np.ndarray
+    ) -> np.ndarray:
+        out = np.empty((*u.shape[:-2], u.shape[-2], *along.shape))
+        for step in np.ndindex(u.shape[:-2]):
+            below = np.zeros(along.shape)
+            for k in upward:  # a layer at a time, so that no column is in memory twice
+                there = water[step][k]
+                part = np.where(there, size[step][k], 0.0)
+                flow = (np.where(there, x[step][k], 0.0) * part for x in (u, v))
+                layer = along.crossing(*flow)
+                some = along.total(there[along.cell].astype("float64")) > 0
+                out[(*step, k)] = np.where(some, -(below + layer / 2), np.nan)
+                below = below + layer
         return out
 
-    whole = [
-        part.chunk({canonical.CELL: -1}) if part.chunks else part for part in (eastward, northward)
-    ]
+    size, water = (x.broadcast_like(eastward) for x in (size, wet_east | wet_north))
     out = xr.apply_ufunc(
-        crossing,
-        *(
-            part.drop_vars([n for n, c in part.coords.items() if canonical.CELL in c.dims])
-            for part in whole
-        ),
-        input_core_dims=[[canonical.CELL]] * 2,
-        output_core_dims=[[canonical.CATEGORY, canonical.LAT]],
+        streamfunction,
+        *_whole((eastward, northward, size, water), column),
+        input_core_dims=[column] * 4,
+        output_core_dims=[[canonical.LEVEL, canonical.CATEGORY, canonical.LAT]],
         dask="parallelized",
         output_dtypes=["float64"],
-        dask_gufunc_kwargs={"output_sizes": {canonical.CATEGORY: len(basins), canonical.LAT: rows}},
+        dask_gufunc_kwargs={"output_sizes": along.sizes},
     )
-    out = out.assign_coords(
-        {
-            canonical.CATEGORY: paths[canonical.PATH_BASIN].values.astype(object),
-            canonical.LAT: paths[canonical.PATH_LATITUDE].values,
-        }
-    )
-    closed = paths["path_closed"].values.T
-    return out.where(xr.DataArray(closed, dims=(canonical.CATEGORY, canonical.LAT))).rename(
-        eastward.name
-    )
+    out = out.assign_coords({canonical.LEVEL: level.variable})
+    return along.placed(out).rename(eastward.name)
 
 
 def _across_latitudes_units(eastward: Unit, northward: Unit) -> Unit:
@@ -630,6 +732,11 @@ def _across_latitudes_units(eastward: Unit, northward: Unit) -> Unit:
             f"the eastward flow is in {to_cf(eastward)!r}, the northward in {to_cf(northward)!r}",
         )
     return eastward * parse("m", layer="recipe")
+
+
+def _overturning_units(eastward: Unit, northward: Unit, thickness: Unit) -> Unit:
+    _length(thickness)
+    return _across_latitudes_units(eastward, northward) * thickness
 
 
 DEACCUMULATE = Operation(
@@ -753,6 +860,14 @@ ACROSS_LATITUDES = Operation(
     follows_paths=True,
 )
 
+OVERTURNING = Operation(
+    "overturning",
+    overturning,
+    _overturning_units,
+    "minus what a flow carries northward across each latitude, from the sea floor to each level",
+    follows_paths=True,
+)
+
 BUILTIN = {
     op.name: op
     for op in (
@@ -773,6 +888,7 @@ BUILTIN = {
         ABOVE_SURFACE,
         GLOBAL_MEAN,
         ACROSS_LATITUDES,
+        OVERTURNING,
         WIND_SPEED,
         RELATIVE_HUMIDITY,
         SPECIFIC_HUMIDITY,

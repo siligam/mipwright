@@ -326,7 +326,7 @@ How much a flow carries northward across each latitude, in each ocean basin: the
 | `eastward`, `northward` | the two parts of the flow at the same cells and times, summed over the depth (`depth_integral`). They are in geographic directions, not those of a rotated grid |
 | gives | one value for each time step, basin and latitude |
 | units of the result | those of the flow, times `m` |
-| refuses | a grid whose provider makes no [paths](canonical-form.md#paths); a flow with levels or without cells; two parts that differ in units or shape |
+| refuses | a grid whose provider makes no [paths](canonical-form.md#paths); a flow without cells, or with levels ([`overturning`](#overturningeastward-northward-thickness) takes those); two parts that differ in units or shape |
 
 The sum is along the sides of the model's own cells, so that the water that crosses adds up. A basin has a value only where
 its path runs from coast to coast: in the Southern Ocean the basins are open to each other, and the value is missing. A cell
@@ -344,6 +344,32 @@ wrong. Check it once: across every latitude, the water itself has to add up to n
 
 The file has the grid label `g262`, "basin by latitude", and not the one of the model's grid. Explained in
 [ADR 0086](../adr/0086-transports-across-latitudes.md).
+
+### `overturning(eastward, northward, thickness)`
+
+The meridional overturning: minus what flows northward across each latitude between the sea floor and each level, in each ocean
+basin. Water that goes north near the surface and comes back south below it gives a positive value.
+
+| Part | Meaning |
+|---|---|
+| `eastward`, `northward` | the two parts of the velocity in the ocean's layers, at the same cells and times, in geographic directions |
+| `thickness` | the thickness of each layer |
+| gives | one value for each time step, level, basin and latitude, at the middle of the layer |
+| units of the result | those of the velocity, times `m` and those of the thickness: `m3 s-1` |
+| refuses | a grid whose provider makes no [paths](canonical-form.md#paths); a flow without levels, at the edges of the layers, or on levels that aren't depths; two parts that differ in units or shape; a thickness that isn't a length |
+
+```yaml
+ocean.msftm.tavg-ol-hyb-sea.mon.glb: scale(overturning(u_sea + bolus_u, v_sea + bolus_v, triangle_thickness), factor=1030, units="kg m-3")
+```
+
+`msftm` is all of the flow, with the part that stands for the eddies. Some models, like FESOM, write that part on its own, and
+the recipe adds it. `msftmmpa` is that part alone.
+
+A cell that ends above a level adds nothing there. Missing are the depths where the path has no water, and the basins whose
+path has an open end. A cell with water but no value makes its layer and all above it missing.
+
+The uppermost value isn't 0: it is nearly minus the net flow across the latitude, and water flows through the Bering Strait. The
+grid label is `g262`, as for `across_latitudes`. Explained in [ADR 0087](../adr/0087-the-overturning.md).
 
 ### `wind_speed(u, v)`
 
