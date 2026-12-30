@@ -345,6 +345,7 @@ ocean.mlotst.tavg-u-hxy-sea.mon.glb: time_mean(-MLD4)
 ocean.mlotstsq.tavg-u-hxy-sea.mon.glb: time_mean(MLD4 * MLD4)
 ocean.thetao.tavg-ol-hxy-sea.mon.glb: temp
 ocean.so.tavg-ol-hxy-sea.mon.glb: salt
+ocean.so.tavg-ol-hxy-sea.day.glb: salt
 ocean.uo.tavg-ol-hxy-sea.mon.glb: unod
 ocean.vo.tavg-ol-hxy-sea.mon.glb: vnod
 # FESOM has the vertical velocity at the edges of the layers. Between them it is linear (ADR 0062).
@@ -353,9 +354,13 @@ ocean.wo.tavg-ol-hxy-sea.day.glb: layer_mean(w_sea)
 ocean.obvfsq.tavg-ol-hxy-sea.mon.glb: layer_mean(N2)
 ocean.sf6.tavg-ol-hxy-sea.mon.glb: sf6
 ocean.volcello.tavg-ol-hxy-sea.mon.glb: level_area * hnode
+ocean.volcello.tavg-ol-hxy-sea.yr.glb: level_area * time_mean(hnode)
+ocean.rsdoabsorb.tavg-ol-hxy-sea.yr.glb: time_mean(rsdoabsorb)
 # Fluxes into the ocean. Each factor is the density FESOM divided by (model.yaml).
 ocean.hfds.tavg-u-hxy-sea.mon.glb: -fh
+ocean.hfds.tavg-u-hxy-sea.3hr.glb: -fh
 ocean.wfo.tavg-u-hxy-sea.mon.glb: scale(-fw, factor=1025, units="kg m-3")
+ocean.wfo.tavg-u-hxy-sea.3hr.glb: scale(-fw, factor=1025, units="kg m-3")
 ocean.friver.tavg-u-hxy-sea.mon.glb: scale(runoff, factor=1000, units="kg m-3")
 # Salinity is changed in the ocean itself, so its reference density, as for masscello.
 ocean.vsf.tavg-u-hxy-sea.mon.glb: scale(virtsalt, factor=1030, units="kg m-3")
@@ -424,10 +429,14 @@ seaIce.sbl.tavg-u-hxy-si.mon.glb: sisn_sbl
 ocean.thetao.tavg-u-hm-sea.mon.glb: thetaoga
 ocean.so.tavg-u-hm-sea.mon.glb: soga
 ocean.volo.tavg-u-hm-sea.mon.glb: volo
+# FESOM has no mean of its own for the surface. The weight is the open water of each cell: at the
+# edge of an ice shelf that is less than the cell.
+ocean.tos.tavg-u-hm-sea.mon.glb: time_mean(global_mean(sst, surface_layer(level_area)))
+ocean.sos.tavg-u-hm-sea.mon.glb: time_mean(global_mean(sss, surface_layer(level_area)))
 ocean.masso.tavg-u-hm-sea.mon.glb: scale(volo, factor=1030, units="kg m-3")  # as for masscello
 # Ten years, from the monthly means: 1850 to 1859 and so on. The run file needs whole decades.
 ocean.thetao.tavg-ol-hxy-sea.dec.glb: time_mean(temp)
-ocean.so.tavg-ol-hxy-sea.dec.glb: time_mean(salt)
+ocean.so.tavg-ol-hxy-sea.dec.glb: time_mean(`salt@fesom_mon`)
 ocean.thkcello.tavg-ol-hxy-sea.dec.glb: time_mean(hnode)
 ocean.masscello.tavg-ol-hxy-sea.dec.glb: scale(time_mean(hnode), factor=1030, units="kg m-3")
 ocean.volcello.tavg-ol-hxy-sea.dec.glb: level_area * time_mean(hnode)

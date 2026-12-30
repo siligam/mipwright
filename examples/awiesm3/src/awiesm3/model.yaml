@@ -258,10 +258,14 @@ streams:
     grid: core3
     files: fesom/{variable}.fesom.{year}.nc
     frequency: mon
-  fesom_day:  # daily means of REcoM and of the vertical velocity, on the full levels (XIOS average, interval_write 1 d)
+  fesom_day:  # daily means of REcoM, salinity and the vertical velocity, on the full levels (XIOS average, interval_write 1 d)
     grid: core3
     files: fesom/{variable}_day.fesom.{year}.nc
     frequency: day
+  fesom_3h:  # 3-hourly means at the surface; the variable has the same name inside
+    grid: core3
+    files: fesom/{variable}_3h.fesom.{year}.nc
+    frequency: 3hr
   fesom_day_sfc:  # REcoM daily means of the uppermost layer only (nz_sfc, dropped by the reader)
     grid: core3
     files: fesom/{variable}_sfc.fesom.{year}.nc
@@ -799,7 +803,7 @@ variables:
     streams: [fesom_mon]
     level_kind: depth
   salt:
-    streams: [fesom_mon]
+    streams: [fesom_mon, fesom_day]
     level_kind: depth
   unod:  # velocity at the nodes, eastward (FESOM turns it back from its rotated grid)
     streams: [fesom_mon]
@@ -818,14 +822,17 @@ variables:
   N2:  # square of the buoyancy frequency, at the edges too. FESOM copies the value next to it to the
     streams: [fesom_mon]  # uppermost and the lowest edge (oce_ale_pressure_bv.F90)
     level_kind: depth
+  rsdoabsorb:  # sunlight that stays in each layer
+    streams: [fesom_mon]
+    level_kind: depth
   sf6:
     streams: [fesom_mon]
     level_kind: depth
   # Fluxes at the surface. fh and fw are positive out of the ocean, and go on under the ice shelves.
   fh:  # heat
-    streams: [fesom_mon]
+    streams: [fesom_mon, fesom_3h]
   fw:  # fresh water in all: rain, snow, evaporation, rivers, ice, icebergs. A mass divided by the
-    streams: [fesom_mon]  # ice model's density of water, 1025 kg m-3 (rhowat), the rivers' too
+    streams: [fesom_mon, fesom_3h]  # ice model's density of water, 1025 kg m-3 (rhowat), the rivers' too
   runoff:  # rivers, positive into the ocean, in m of fresh water (1000 kg m-3); missing in cavities
     streams: [fesom_mon]
   virtsalt:  # salinity times fw, less its global mean: positive where the ocean gets saltier

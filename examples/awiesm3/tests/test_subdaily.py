@@ -18,6 +18,7 @@ from test_run import runfile
 from xios_files import (
     FESOM_UNITS,
     SUBDAILY_UNITS,
+    mesh_diag,
     subdaily,
     triangle_diag,
     write_fesom,
@@ -62,20 +63,31 @@ SEA_LEVEL = 101325.0  # Pa
 
 
 # No level is below the ground; saturated air at 20 degC. Every other input is 7.0.
+OCEAN = {"hfds": -7.0, "wfo": -7175.0}  # out of the ocean in the files; 1025 kg m-3
 SMALL = {"sp": SEA_LEVEL, "2t": 293.15, "2d": 293.15}
-WANT = {"ps": SEA_LEVEL, "tas": 293.15, "hurs": 100.0, "sfcWind": 7 * 2**0.5, "huss": 0.01446}
+WANT = {
+    "ps": SEA_LEVEL,
+    "tas": 293.15,
+    "hurs": 100.0,
+    "sfcWind": 7 * 2**0.5,
+    "huss": 0.01446,
+} | OCEAN
 
 
 def write_small(base: Path, select: list[str]) -> dict[str, Path]:
     """The files of the outputs in ``select``, from one January on a small grid."""
     for name, v in MODEL.readable().items():
-        if v.grid == "core3_triangles" and v.frequency == "3hr":
+        if v.grid in ("core3", "core3_triangles") and v.frequency == "3hr":
             write_fesom(base / "outdata", name, FESOM_UNITS[v.in_file], value=7.0, days=31)
         elif v.frequency in ("1hr", "3hr", "6hr") and v.mask is None:
             options = subdaily(v.stream)
             value = SMALL.get(v.in_file, 7.0)
             write_native(base / "outdata", name, SUBDAILY_UNITS[v.in_file], value=value, **options)
-    given = {**JANUARY, "grids": {"core3_triangles": str(triangle_diag(base / "mesh"))}}
+    grids = {
+        "core3": str(mesh_diag(base / "core3")),
+        "core3_triangles": str(triangle_diag(base / "mesh")),
+    }
+    given = {**JANUARY, "grids": grids}
     outcomes = run(RunFile.load(runfile(base, input=given, select=select)))
     assert {o.branded: o.error for o in outcomes} == dict.fromkeys(select)
     assert not any(o.warnings for o in outcomes)

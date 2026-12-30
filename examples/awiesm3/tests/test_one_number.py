@@ -32,8 +32,12 @@ NUMBERS = {
 
 def test_every_such_recipe_is_here():
     assert sorted(NUMBERS) == sorted(
-        b for b in awiesm3.recipes() if "-hm-" in b and ".dec." not in b
-    )  # ten years: test_ten_years.py
+        branded
+        for branded, recipe in awiesm3.recipes().items()
+        if "-hm-" in branded
+        and ".dec." not in branded  # ten years: test_ten_years.py
+        and "global_mean" not in recipe  # not FESOM's own: test_ocean_means.py
+    )
 
 
 @pytest.fixture(scope="module")
