@@ -359,8 +359,9 @@ def by_file_name(variables: Sequence[ModelVariable]) -> dict[str, ModelVariable]
 class ModelDescription:
     """A model as mipwright sees it: its calendar, its reader's name (for every stream that names
     none of its own), its grids, the streams of files it writes and the variables in them.
-    ``notes`` are for single outputs, by their names in the recipes. ``from_yaml`` loads one from a
-    plugin's file."""
+    ``notes`` are for single outputs, by their names in the recipes. ``derived`` has the recipe of
+    each input that is made from others before a recipe uses it, by its name (ADR 0089).
+    ``from_yaml`` loads one from a plugin's file."""
 
     name: str
     calendar: str
@@ -369,6 +370,7 @@ class ModelDescription:
     streams: Mapping[str, Stream] = field(default_factory=lambda: MappingProxyType({}))
     variables: Mapping[str, Quantity] = field(default_factory=lambda: MappingProxyType({}))
     notes: Mapping[str, Note] = field(default_factory=lambda: MappingProxyType({}))
+    derived: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
 
     @property
     def readers(self) -> tuple[str, ...]:
@@ -386,9 +388,9 @@ class ModelDescription:
 
     def inputs(self) -> list[str]:
         """Every name a recipe may use: the variables, ``variable@stream`` for each stream a
-        variable is in, and the grids' fields."""
+        variable is in, the grids' fields and the derived inputs."""
         named = (f"{v.name}@{s}" for v in self.variables.values() for s in v.streams)
-        return sorted({*self.variables, *named, *self.grid_fields()})
+        return sorted({*self.variables, *named, *self.grid_fields(), *self.derived})
 
     def choose_stream(
         self, name: str, frequency: str | None, whose: str = "the output"
@@ -505,7 +507,7 @@ class ModelDescription:
     @classmethod
     def _build(cls, data: Mapping[str, Any], problems: list[str]) -> ModelDescription:
         """Build from plain data; ``problems`` are those already found in its file."""
-        sections = ("grids", "streams", "variables", "notes")
+        sections = ("grids", "streams", "variables", "derived", "notes")
         top = _fields(data, "", ("name", "calendar", "reader"), sections, problems)
         _text(top, "", ("name", "calendar", "reader"), problems)
         grids_declared = _section(data, "grids", problems)
@@ -678,6 +680,19 @@ class ModelDescription:
             for f, gs in sorted(owners.items())
             if f in variables
         ]
+        derived = {}
+        for dname, said in sorted(_section(data, "derived", problems).items()):
+            got = _fields(said, f"derived.{dname}.", ("recipe",), (), problems)
+            _text(got, f"derived.{dname}.", ("recipe",), problems)
+            if "recipe" in got:
+                derived[dname] = got["recipe"]
+            if "@" in dname:
+                problems.append(f"derived.{dname}: an @ is for the stream of a variable")
+            if dname in variables or dname in owners:
+                problems.append(
+                    f"derived.{dname}: also a variable or a field of a grid; recipes can't tell "
+                    "which"
+                )
         notes = {}
         for output, said in sorted(_section(data, "notes", problems).items()):
             if (note := _note(said, f"notes.{output}", problems)) is not None:
@@ -696,6 +711,7 @@ class ModelDescription:
             streams=MappingProxyType(streams),
             variables=MappingProxyType(variables),
             notes=MappingProxyType(notes),
+            derived=MappingProxyType(derived),
         )
 
 

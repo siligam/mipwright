@@ -55,12 +55,14 @@ written files or their names, where the grid label tells them apart
 | variable | `NPPn` | a key of `variables` in the [model description](model-description.md) |
 | variable from one stream | `` `NPPn@fesom_day` `` | always in backticks; needed only for a variable in several streams |
 | grid field | `cell_area` | one of the grid's `fields`, usable alone or with variables on that grid |
+| derived input | `strait_flow` | a key of [`derived`](model-description.md#derived) in the model description |
 | name that isn't a plain word | `` `2t` `` | in backticks |
 | number | `12.01`, `1e-3` | has no units |
 | arithmetic | `+` `-` `*` `/`, `-x`, `( )` | nothing else: no `**`, no comparisons |
 | operation | `scale(x, factor=12.011)` | expressions by position; keyword values are numbers or text |
 
-All inputs of one recipe must be on one grid. The result must be a field: a bare number is
+All inputs of one recipe must be on one grid. Something from another grid can go in as a
+[derived input](model-description.md#derived), if it has no cells any more. The result must be a field: a bare number is
 refused.
 
 For example, `NPPn * cell_area` weights each value of `NPPn` by its cell's area.

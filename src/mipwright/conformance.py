@@ -87,8 +87,8 @@ def failures(results: Iterable[CheckResult]) -> list[str]:
 def check_model(
     model: ModelDescription, recipes: Mapping[str, str], found: Plugins | None = None
 ) -> list[CheckResult]:
-    """The description's plugins are registered, every recipe parses and compiles, and every note
-    is for an output with a recipe."""
+    """The description's plugins are registered, every recipe parses and compiles, every note is
+    for an output with a recipe, and some recipe uses each derived input."""
     found = found or Plugins.installed()
     reader_problems = [
         problem
@@ -101,9 +101,12 @@ def check_model(
         for problem in _registered("grid provider", g.provider, found.grids, GridProvider)
     ]
     recipe_problems = []
+    used: set[str] = set()
     for branded in sorted(recipes):
         try:
-            compile_spec(found, needs(recipes, model, found, branded))
+            need = needs(recipes, model, found, branded)
+            used |= {name for part in need.parts for name in part.derived}
+            compile_spec(found, need)
         except MipwrightError as err:
             recipe_problems.append(_line(branded, err))
     return [
@@ -112,6 +115,9 @@ def check_model(
         CheckResult.from_problems("recipes", recipe_problems),
         CheckResult.from_problems(
             "notes", [f"{n}: no recipe for it" for n in sorted(model.notes) if n not in recipes]
+        ),
+        CheckResult.from_problems(
+            "derived", [f"{n}: no recipe uses it" for n in sorted(model.derived.keys() - used)]
         ),
     ]
 
@@ -177,34 +183,39 @@ def definition_review(
 ) -> list[str]:
     """Every output's recipe beside CMIP's long name and description, one block of lines per
     variable, sorted. Outputs of a variable with the same words and the same recipe share an
-    entry. The model description's note is there too. One without a description stays in and says
-    so; recipes that don't compile are left out (``check_model`` reports them)."""
+    entry. The model description's note is there too, and the recipes of its derived inputs. One
+    without a description stays in and says so; recipes that don't compile are left out
+    (``check_model`` reports them)."""
     found = found or Plugins.installed()
-    # variable -> (CMIP's words, the note, recipe) -> the outputs they hold for
-    variables: dict[str, dict[tuple[str, str, str], list[str]]] = {}
+    # variable -> (CMIP's words, the note, recipe, derived inputs) -> the outputs they hold for
+    variables: dict[str, dict[tuple[str, str, str, tuple[str, ...]], list[str]]] = {}
     for branded in sorted(recipes):
         try:
-            spec = compile_spec(found, needs(recipes, model, found, branded))
+            need = needs(recipes, model, found, branded)
+            spec = compile_spec(found, need)
         except MipwrightError:
             continue
+        made = {n: d.recipe.text for p in need.written for n, d in p.derived.items()}
+        derived = tuple(f"{n}: {text}" for n, text in sorted(made.items()))
         parsed = mip.parse(branded)
         realm, name = parsed.group, parsed.variable
         output = branded.removeprefix(f"{realm}.{name}.")
         words = f"{spec.long_name or name}: {spec.comment or '(CMIP has no description)'}"
         words = " ".join(words.split())  # the same text is spaced differently here and there
         entries = variables.setdefault(f"{realm}.{name}", {})
-        entries.setdefault((words, spec.note or "", recipes[branded]), []).append(output)
+        entries.setdefault((words, spec.note or "", recipes[branded], derived), []).append(output)
     return [
         "\n".join(
             [variable]
             + [
                 line
-                for (words, note, recipe), outputs in entries.items()
+                for (words, note, recipe, derived), outputs in entries.items()
                 for line in (
                     *_wrapped("  ", ", ".join(outputs)),
                     *_wrapped("    CMIP    ", words),
                     *_wrapped("    note    ", note),
                     *_wrapped("    recipe  ", recipe),
+                    *(line for text in derived for line in _wrapped("    made    ", text)),
                 )
             ]
         )
@@ -301,9 +312,9 @@ def _review(
             need = needs(recipes, model, found, branded)
         except MipwrightError:
             continue
-        keys = [(v.name, v.stream) for v in sorted(need.variables, key=lambda v: v.name)]
-        inputs[branded] = keys
-        read |= {(v.name, v.stream): v for v in need.variables}
+        used = {(v.name, v.stream): v for p in need.with_derived for v in p.variables}
+        inputs[branded] = sorted(used, key=lambda key: (key[0], key[1] or ""))
+        read |= used
     readers = _readers(model, found)
     notes: dict[tuple[str, str | None], str] = {}
     for key, variable in sorted(read.items(), key=lambda kv: (kv[0][0], kv[0][1] or "")):

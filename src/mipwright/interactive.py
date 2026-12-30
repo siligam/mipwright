@@ -157,7 +157,7 @@ class Workbench:
                 f"{branded}: its levels need {', '.join(need.terms)} as well, which has time steps "
                 "of its own; Workbench can't do that yet, mipwright run can",
             )
-        _refuse_masks(need)
+        _refuse_parts(need)
         paths = [Path(f) for f in files]
         if need.variables and not paths:
             raise MipwrightError("model", f"{branded}: no files given")
@@ -169,7 +169,7 @@ class Workbench:
         """The recipe's result on ``data``, one variable, still canonical and lazy. Before that, the
         time and units stages; what ``run`` would warn about is a Python warning."""
         need = self._needs(branded)
-        _refuse_masks(need)
+        _refuse_parts(need)
         absent = sorted(set(need.recipe.inputs) - {str(n) for n in data.variables})
         if absent:
             raise MipwrightError(
@@ -191,9 +191,15 @@ class Workbench:
         return needs(self.recipes, self.model, self._found, branded)
 
 
-def _refuse_masks(need: Needs) -> None:
+def _refuse_parts(need: Needs) -> None:
     """Refuse an output whose inputs have a mask: nothing here applies it, so what the model wrote
-    outside it would pass as data."""
+    outside it would pass as data. And one with a derived input, which has files of its own."""
+    if need.derived:
+        raise MipwrightError(
+            "recipe",
+            f"{need.branded}: {', '.join(need.derived)} is made by a recipe of its own, from files "
+            "of its own; Workbench can't do that yet, mipwright run can",
+        )
     if need.masks:
         raise MipwrightError(
             "recipe",

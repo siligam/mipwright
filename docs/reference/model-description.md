@@ -35,6 +35,7 @@ wrong place, or a name that is there twice. Explained in [Describing the model](
 | `grids` | no | Grids by name: [below](#grids). |
 | `streams` | no | Streams by name: [below](#streams). |
 | `variables` | no | Variables by name: [below](#variables). |
+| `derived` | no | Inputs that a recipe of their own makes, by name: [below](#derived). |
 | `notes` | no | Notes for users of the files, by output: [below](#notes). |
 
 ## `grids`
@@ -138,6 +139,25 @@ that before you use it. It can't be combined with `missing_means`
 | `reason` | yes | How you know. It goes into the run record. |
 
 A cell inside the mask without a value stays missing ([ADR 0075](../adr/0075-a-value-outside-a-mask.md)).
+
+## `derived`
+
+An input that is made from others before an output's recipe uses it, by its name.
+
+| Key | Required | Value |
+|---|---|---|
+| `recipe` | yes | What it is made from, in the [language of the recipes](recipes.md#the-language). |
+
+```yaml
+derived:
+  mean_pressure: {recipe: "global_mean(psl, atmos_area)"}
+```
+
+A recipe for the ocean's grid can use `mean_pressure`, although `psl` is on the grid of the atmosphere: a mean over all cells has none
+left. A derived input with cells has to be on the grid of the recipe that uses it. Its time steps have to be those of the
+other inputs, and so do its levels if both have some. It can't take a mean, an extreme or a change over time; the output's recipe does that.
+It can be made from another derived input. The run record has its recipe
+([ADR 0089](../adr/0089-an-input-made-by-a-recipe.md)).
 
 ## `notes`
 

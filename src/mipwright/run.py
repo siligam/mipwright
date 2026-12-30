@@ -36,6 +36,7 @@ from mipwright.stages import (
     check_years,
     chosen_model,
     compile_spec,
+    derived_in,
     find_files,
     finish_output,
     grid_identity,
@@ -476,7 +477,10 @@ def _prepare(
     warned = (*timing.warnings, *(w for t in terms.values() for w in t.timing.warnings))
     read_as = {str(n): v for t in terms.values() for n, v in t.data.variables.items()}
     read_as |= {str(n): v for n, v in data.variables.items()}
-    said_of = {n: v.attrs for n, v in read_as.items()}  # a mask is read, but its variable not kept
+    datasets = (data, *(t.data for t in terms.values()))
+    derived = [d for ds in datasets for d in derived_in(ds).values()]
+    said_of: dict[str, Any] = {n: a for d in derived for n, a in d.inputs.items()}
+    said_of |= {n: v.attrs for n, v in read_as.items()}  # a mask is read, its variable not kept
     assumed_start = start_assumption(runfile, need, data)
     no_before = no_step_before(runfile, found, need, data)
     assumed_time = [a for n, m in methods.items() if (a := timemethod.assumption(n, m))]
@@ -531,7 +535,8 @@ def _prepare(
         else:
             require_free(target)
     json.dumps(record)  # an output must not be there without its record: fail before writing it
-    read = sum(read_as[v.name].nbytes for p in need.written for v in p.variables)
+    names = {v.name for p in (need, *need.terms.values()) for v in p.variables}
+    read = sum(read_as[n].nbytes for n in names) + sum(d.nbytes for d in derived)
     sizes = {target: piece[spec.out_name].nbytes for target, piece in pieces.items()}
     whole = sum(sizes.values()) or 1
     return Prepared(

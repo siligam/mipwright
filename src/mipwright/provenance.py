@@ -266,7 +266,7 @@ def _as_shorter_run(then: Mapping[str, Any], now: Mapping[str, Any]) -> dict[str
 
 _PLANNED = (
     *("mipwright", "cmip", "code", "model_facts", "model", "branded", "grid", "recipe"),
-    *("level_terms", "note", "grid_path", "input_files"),
+    *("level_terms", "derived_inputs", "note", "grid_path", "input_files"),
 )
 
 _PLANNED_INPUT = ("stream", "files", "grid", "path")
@@ -296,6 +296,7 @@ def planned_record(
     follows from it and from what is in the files (ADR 0036)."""
     grid = need.grid
     terms = {name: part.recipe.text for name, part in need.terms.items()}
+    derived = {name: part.recipe.text for p in need.written for name, part in p.derived.items()}
     return {
         "mipwright": __version__,
         "cmip": cmip_versions(),
@@ -309,6 +310,7 @@ def planned_record(
         "grid": need.grid.name,
         "recipe": need.recipe.text,
         **({"level_terms": terms} if terms else {}),
+        **({"derived_inputs": derived} if derived else {}),
         **({"note": asdict(need.note)} if need.note else {}),
         "inputs": {
             **{

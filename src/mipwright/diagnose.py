@@ -292,6 +292,12 @@ def _stages(
                 for name, why in sorted(part.streams.items())
             ),
             *(
+                f"derived input {name}, {part.recipe.text}: {of}: stream {why}"
+                for p in n.written
+                for name, part in p.derived.items()
+                for of, why in sorted(part.streams.items())
+            ),
+            *(
                 f"mask {mask}, {p.grid.masks[mask].rule}: {name}: stream {why}"
                 for p in n.parts
                 for mask, part in p.masks.items()
