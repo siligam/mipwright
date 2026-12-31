@@ -575,6 +575,8 @@ land.rhLut.tavg-u-hxy-multi.mon.glb: rhLut
 # In each layer of LPJ-GUESS's soil.
 land.tsl.tavg-sl-hxy-lnd.mon.glb: tsl
 land.mrsll.tavg-sl-hxy-lnd.mon.glb: mrsll
+land.tsl.tavg-sl-hxy-lnd.day.glb: tsl
+land.mrsll.tavg-sl-hxy-lnd.day.glb: mrsll
 # OpenIFS's own land, on the native grid; missing over the sea.
 land.mrro.tavg-u-hxy-lnd.mon.glb: mrro
 land.mrros.tavg-u-hxy-lnd.mon.glb: mrros

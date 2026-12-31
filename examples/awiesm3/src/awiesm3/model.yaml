@@ -1052,12 +1052,13 @@ variables:
     units: kg m-2
   # In 15 layers of soil, 10 cm each; the file's header says where they end. These are LPJ-GUESS's own soil:
   # OpenIFS has another one, with four layers.
+  # The monthly tables are the means of the daily ones (compared for 1990).
   tsl:  # soil temperature
-    streams: [lpj_mon]
+    streams: [lpj_mon, lpj_day]
     units: K
     level_kind: depth
   mrsll:  # liquid water
-    streams: [lpj_mon]
+    streams: [lpj_mon, lpj_day]
     units: kg m-2
     level_kind: depth
   cLitter:  # with the coarse woody debris, which CMIP doesn't count as litter
@@ -1299,12 +1300,13 @@ notes:
     reason: >-
       FESOM's std_dens_DIVbolus is summed up in every time step (gen_modules_diag.F90). The part of the eddies adds
       up to 0 over the depth, and its split between the densities in the strait isn't in the files
-  land.mrsll.tavg-sl-hxy-lnd.mon.glb:
+  land.mrsll.tavg-sl-hxy-lnd.day.glb: &layers_of_lpj_guess
     text: >-
       From the soil of the vegetation model LPJ-GUESS, with 15 layers down to 1.5 m, as in slthick. mrso and mrsol
       come from the atmosphere model, which has a soil of its own, 2.89 m deep.
     reason: >-
       The headers of LPJ-GUESS's tables, and what the outputs of the soil are made from
+  land.mrsll.tavg-sl-hxy-lnd.mon.glb: *layers_of_lpj_guess
   land.mrso.tavg-u-hxy-lnd.day.glb:
     text: >-
       From the soil of the atmosphere model, with four layers down to 2.89 m. mrsll and tsl come from the vegetation
@@ -1348,12 +1350,8 @@ notes:
     reason: >-
       OpenIFS keeps the height of the surface as a sum of waves on the sphere, which can't end at a coast.
       Compared with its land-sea mask on 2026-12-30
-  land.tsl.tavg-sl-hxy-lnd.mon.glb:
-    text: >-
-      From the soil of the vegetation model LPJ-GUESS, with 15 layers down to 1.5 m, as in slthick. mrso and mrsol
-      come from the atmosphere model, which has a soil of its own, 2.89 m deep.
-    reason: >-
-      The headers of LPJ-GUESS's tables, and what the outputs of the soil are made from
+  land.tsl.tavg-sl-hxy-lnd.day.glb: *layers_of_lpj_guess
+  land.tsl.tavg-sl-hxy-lnd.mon.glb: *layers_of_lpj_guess
   ocean.basin.ti-u-hxy-u.fx.glb:
     text: >-
       Only the five oceans are told apart. The Mediterranean, the Black Sea, the Baltic Sea and Hudson Bay count

@@ -13,7 +13,8 @@ What LPJ-GUESS writes in AWI-ESM3 and what this reader does with it:
   where each layer ends. The next one starts there, the first one at the surface. A variable with
   ``level_kind: depth`` is read this way, and gets the layers from the header.
 - in a stream with ``frequency: day``, a row for each point and day: ``Lon Lat Year Day Total``, the
-  days counted from 1. Only one value a day is read: categories and soil layers are refused there.
+  days counted from 1; for a variable with soil layers a column for each, as in the monthly files.
+  Categories are refused there.
 - another layout is refused.
 - the rows are in no order that holds through the file, so each is placed by its own numbers.
 - only points with land are written. Each is the centre of a cell of OpenIFS's native grid, which
@@ -25,10 +26,11 @@ What LPJ-GUESS writes in AWI-ESM3 and what this reader does with it:
 - there are no units and no time method in the files. The model description says both.
 
 A table has to be read whole to know what is in it: five years are 8 to 14 MB of text, with land use
-types 72 MB, with soil layers 115 MB, with daily values 890 MB. So each file is read twice: when it
-is opened, one file after the other, to check it and to learn its years, and again when its values
-are needed. In between only the years are kept, so a long run needs little more memory than a short
-one. Daily values are read in pieces, and are put on all cells of the grid one day at a time.
+types 72 MB, with soil layers 115 MB, with daily values 890 MB, with daily values in soil layers
+3.5 GB. So each file is read twice: when it is opened, one file after the other, to check it and to
+learn its years, and again when its values are needed. In between only the years are kept, so a long
+run needs little more memory than a short one. Daily values are read in pieces, and are put on all
+cells of the grid one day at a time.
 """
 
 import re
@@ -52,7 +54,7 @@ from mipwright.units import resolve
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 MONTHLY = ("Lon", "Lat", "Year", *MONTHS)
 BY_MONTH = ("Lon", "Lat", "Year", "Mth")  # then a column for each category or soil layer
-DAILY = ("Lon", "Lat", "Year", "Day", "Total")
+BY_DAY = ("Lon", "Lat", "Year", "Day")  # then Total, or a column for each soil layer
 ROWS = 2_000_000  # of a daily file at a time
 LAYER = re.compile(r"Depth(\d+(?:\.\d+)?)")
 PERIOD = "{period}"
@@ -169,86 +171,100 @@ def days_in(year: int) -> int:
     return (cftime.DatetimeGregorian(year + 1, 1, 1) - cftime.DatetimeGregorian(year, 1, 1)).days
 
 
-def daily(path: Path, geometry: xr.Dataset) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """The years in the file, the cells that have a point, and the values by day and these cells."""
-    pieces = []
+def daily(
+    path: Path, geometry: xr.Dataset, columns: Sequence[str] = ()
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """The years in the file, the cells that have a point, and the values by day and these cells;
+    by day, column and cell if there are ``columns`` (soil layers), in their order."""
+    layout = (*BY_DAY, *(columns or ("Total",)))
+    places, pieces = [], []
     try:
         with path.open(encoding="ascii") as file:
             header = tuple(file.readline().split())
-            if header != DAILY:
+            if header[:4] != BY_DAY or sorted(header) != sorted(layout):
                 raise MipwrightError(
                     "model",
                     f"{path}: its columns are {' '.join(header) or 'missing'}; this reader knows "
-                    f"{' '.join(DAILY)}",
+                    f"{' '.join(layout)}",
                 )
-            types: dict[Hashable, str] = {
-                0: "float64",
-                1: "float64",
-                2: "int64",
-                3: "int64",
-                4: "float64",
-            }
+            order = [header.index(c) for c in layout[4:]]
+            types: dict[Hashable, str] = dict.fromkeys(range(len(header)), "float64")
+            types |= {2: "int64", 3: "int64"}
             for rows in pd.read_csv(file, sep=r"\s+", header=None, dtype=types, chunksize=ROWS):
-                if rows.shape[1] != len(DAILY):
+                if rows.shape[1] != len(header):
                     raise MipwrightError(
                         "model",
-                        f"{path}: {rows.shape[1]} numbers in a row, the header has {len(DAILY)}",
+                        f"{path}: {rows.shape[1]} numbers in a row, the header has {len(header)}",
                     )
-                lon, lat, year, day, value = (rows[c].to_numpy() for c in rows)
-                if not all(np.isfinite(v).all() for v in (lon, lat, value)):
+                lon, lat, year, day = (rows[c].to_numpy() for c in range(4))
+                block = rows[order].to_numpy()
+                if not all(np.isfinite(v).all() for v in (lon, lat, block)):
                     raise MipwrightError("model", f"{path}: has values that aren't numbers")
                 points, point = np.unique(lon + 1j * lat, return_inverse=True)
                 cell = cells_of(np.column_stack([points.real, points.imag]), geometry, path)
-                small = (cell[point], year, day)
-                pieces.append((*(v.astype("int32") for v in small), value))
+                places.append([v.astype("int32") for v in (cell[point], year, day)])
+                pieces.append(block)
     except pd.errors.EmptyDataError as err:
         raise MipwrightError("model", f"{path}: has no rows") from err
     except (OSError, ValueError) as err:
         raise MipwrightError("model", f"can't read {path}: {err}") from err
-    cell, year, day, value = (np.concatenate(column) for column in zip(*pieces, strict=True))
-    del pieces
+    cell, year, day = (np.concatenate(column) for column in zip(*places, strict=True))
     years, which = np.unique(year, return_inverse=True)
     lengths = np.array([days_in(y) for y in years.tolist()])
     cells, place = np.unique(cell, return_inverse=True)
     time = (np.cumsum(lengths) - lengths)[which] + day - 1
-    shape = (int(lengths.sum()), cells.size)
+    shape = (int(lengths.sum()), len(order), cells.size)
+    count = shape[0] * cells.size
     if (
         (day < 1).any()
         or (day > lengths[which]).any()
-        or value.size != shape[0] * shape[1]
-        or (np.bincount(time * cells.size + place, minlength=value.size) != 1).any()
+        or day.size != count
+        or (np.bincount(time * cells.size + place, minlength=count) != 1).any()
     ):
         raise MipwrightError("model", f"{path}: a point doesn't have each day of a year once")
     values = np.empty(shape)
-    values[time, place] = value
-    return years, cells, values
+    end = day.size
+    while pieces:  # from the last one, and each is let go: together they are as large as the result
+        block = pieces.pop()
+        here = slice(end - len(block), end)
+        values[time[here], :, place[here]] = block
+        end = here.start
+    return years, cells, values if columns else values[:, 0]
 
 
 def days_again(
-    path: Path, geometry: xr.Dataset, years: np.ndarray, cells: np.ndarray
+    path: Path,
+    geometry: xr.Dataset,
+    columns: Sequence[str],
+    years: np.ndarray,
+    cells: np.ndarray,
 ) -> np.ndarray:
     """The values of a daily file that was checked before (``daily``), when they are needed."""
-    now, here, values = daily(path, geometry)
+    now, here, values = daily(path, geometry, columns)
     if not (np.array_equal(now, years) and np.array_equal(here, cells)):
         raise MipwrightError("model", f"{path}: has other years or points than when it was opened")
     return values
 
 
 def on_cells(values: np.ndarray, cells: np.ndarray, size: int) -> np.ndarray:
-    """``values`` by time and ``cells`` on all ``size`` cells of the grid, missing in the others."""
-    whole = np.full((len(values), size), np.nan)
-    whole[:, cells] = values
+    """``values``, whose last dimension is ``cells``, on all ``size`` cells of the grid, missing in
+    the others."""
+    whole = np.full((*values.shape[:-1], size), np.nan)
+    whole[..., cells] = values
     return whole
 
 
-def opened_days(path: Path, geometry: xr.Dataset) -> tuple[np.ndarray, dask.array.Array]:
+def opened_days(
+    path: Path, geometry: xr.Dataset, columns: Sequence[str]
+) -> tuple[np.ndarray, dask.array.Array]:
     """The years in a daily file, and its values as a dask array with a chunk for each day. The
     file is read once for all of them, when they are needed."""
-    years, cells, values = daily(path, geometry)
-    later = dask.delayed(partial(days_again, path, geometry, years, cells), pure=False)()
+    years, cells, values = daily(path, geometry, columns)
+    again = partial(days_again, path, geometry, columns, years, cells)
+    later = dask.delayed(again, pure=False)()
     days = dask.array.from_delayed(later, values.shape, values.dtype).rechunk({0: 1})
     size = geometry.sizes[canonical.CELL]
-    chunks = (days.chunks[0], (size,))
+    chunks = (*days.chunks[:-1], (size,))
     return years, days.map_blocks(on_cells, cells, size, chunks=chunks, dtype=values.dtype)
 
 
@@ -324,17 +340,15 @@ def read_variable(
 ) -> xr.Dataset:
     """One variable from its files, in canonical form, without the cells."""
     each_day = variable.frequency == "day"
-    if each_day and (variable.categories or variable.level_kind):
-        raise MipwrightError(
-            "model", f"{variable.name}: this reader takes one value a day, no categories or layers"
-        )
+    if each_day and variable.categories:
+        raise MipwrightError("model", f"{variable.name}: this reader takes no categories by day")
     ends = layers(paths) if variable.level_kind == "depth" else {}
     if ends and variable.categories:
         raise MipwrightError(
             "model", f"{variable.name}: this reader takes categories or soil layers, not both"
         )
     if each_day:
-        found = [opened_days(path, geometry) for path in paths]
+        found = [opened_days(path, geometry, tuple(ends)) for path in paths]
     else:
         found = [opened(path, geometry, tuple(ends or variable.categories)) for path in paths]
     years = np.concatenate([y for y, _ in found])
