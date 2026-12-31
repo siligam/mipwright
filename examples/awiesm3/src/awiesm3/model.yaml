@@ -1244,6 +1244,19 @@ variables:
     # A cell is all land or no land in the model, so the four add up to 100 percent in each land cell, also at the coast.
     streams: [lpj_mon_landuse_area]
     units: "%"
+  # Shares of the cell that stay the same all year.
+  cropFrac:  # the area of the crops, the same as crp in fracLut, whether something grows on it or not
+    streams: [lpj_mon]
+    units: "%"
+  cropFracC3:
+    streams: [lpj_mon]
+    units: "%"
+  cropFracC4:
+    streams: [lpj_mon]
+    units: "%"
+  wetlandFrac:  # the model's land cover type for peatland, which stands for all wetlands. It is prescribed
+    streams: [lpj_mon]
+    units: "%"
   # For each land use type. Where a type has no area, the model writes 0, and so do we: it can't be told
   # from a real 0 without the areas (fracLut). Weighted with these, the four add up to gpp, ra, npp and rh.
   gppLut:

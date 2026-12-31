@@ -570,6 +570,38 @@ def test_a_run_writes_the_areas_without_time_bounds(tmp_path):
         np.testing.assert_allclose(ds["fracLut"].values[:, :, 9], want, rtol=1e-6)
 
 
+def test_a_run_writes_shares_of_the_cell_with_their_area_type(tmp_path):
+    types = {
+        "cropFrac": "crops",
+        "cropFracC3": "crops_of_c3_plant_functional_types",
+        "cropFracC4": "crops_of_c4_plant_functional_types",
+        "wetlandFrac": "wetland",
+    }
+    for i, name in enumerate(types):  # the same all year, another one in the next
+        value = lambda y, m, c, i=i: 10 * i + (y - 1850) + c / 100  # noqa: E731
+        write_lpj(tmp_path / "outdata", name, LAND, value)
+    given = {
+        "directory": "outdata",
+        "years": [1851, 1852],
+        "grids": {"lpj_guess": str(write_cells(tmp_path / "cells.nc"))},
+    }
+    names = [f"land.{n}.tavg-u-hxy-u.mon.glb" for n in types]
+    outcomes = {
+        o.branded: o for o in run(RunFile.load(runfile(tmp_path, select=names, input=given)))
+    }
+    for i, (branded, (name, area_type)) in enumerate(zip(names, types.items(), strict=True)):
+        assert outcomes[branded].error is None
+        with xr.open_dataset(outcomes[branded].path) as ds:
+            assert ds[name].attrs["units"] == "%"
+            assert ds[name].attrs["cell_methods"] == "area: time: mean"
+            [kind] = [c for c in ds.coords.values() if c.attrs.get("standard_name") == "area_type"]
+            text = kind.values.item()
+            assert (text.decode() if isinstance(text, bytes) else text) == area_type
+            want = np.repeat([10 * i + 1.09, 10 * i + 2.09], 12)
+            np.testing.assert_allclose(ds[name].values[:, 9], want, rtol=1e-6)
+            assert np.isnan(ds[name].values[:, 0]).all()  # no land
+
+
 def test_a_run_writes_the_soil_pools_with_the_model_s_names(tmp_path):
     pools = {"Fast": 0.1, "Medium": 2.0, "Slow": 8.0}
 
