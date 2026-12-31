@@ -79,6 +79,7 @@ overturning = "mipwright.recipe.operations:OVERTURNING"
 overturning_by_density = "mipwright.recipe.operations:OVERTURNING_BY_DENSITY"
 through_openings = "mipwright.recipe.operations:THROUGH_OPENINGS"
 wind_speed = "mipwright.recipe.air:WIND_SPEED"
+zonal_mean = "mipwright.recipe.operations:ZONAL_MEAN"
 relative_humidity = "mipwright.recipe.air:RELATIVE_HUMIDITY"
 specific_humidity = "mipwright.recipe.air:SPECIFIC_HUMIDITY"
 

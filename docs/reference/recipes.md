@@ -347,6 +347,20 @@ has the grid label `g010`, CMIP7's label for a single cell around the globe, and
 ([ADR 0050](../adr/0050-the-label-of-one-number.md)). If the model has written that number itself, the recipe is just its
 name, as in `ocean.volo.tavg-u-hm-sea.mon.glb: volo`.
 
+### `zonal_mean(x)`
+
+The mean around each circle of latitude ([ADR 0093](../adr/0093-means-around-a-latitude.md)).
+
+| Part | Meaning |
+|---|---|
+| `x` | a field on a regular grid, whose longitudes go once around the globe in equal steps |
+| gives | one value for each latitude and time step, and for each level if `x` has levels |
+| units of the result | those of `x` |
+| refuses | a list of cells; a region; longitudes with unequal steps, or with the first column there twice |
+
+Missing values are left out, such as those below the ground, and a row without any value is missing. The file keeps the grid label of the grid
+that the mean is made from.
+
 ### `region_sum(x, area)`
 
 The sum over the cells of the output's region, each times its area.

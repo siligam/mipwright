@@ -43,14 +43,14 @@ when there is one:
 [recipe] 'NPPn + NNPd': 1 problem
   - no input 'NNPd'; did you mean 'NPPd'?
 [recipe] 'max(`2t`)': 1 problem
-  - no operation 'max'; operations: above_surface, across_latitudes, at_depth, at_least, at_pressure, deaccumulate, deepest_layer, depth_integral, depth_mean, global_mean, layer_mean, overturning, overturning_by_density, region_sum, relative_humidity, scale, specific_humidity, surface_layer, take_snapshots, through_openings, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed
+  - no operation 'max'; operations: above_surface, across_latitudes, at_depth, at_least, at_pressure, deaccumulate, deepest_layer, depth_integral, depth_mean, global_mean, layer_mean, overturning, overturning_by_density, region_sum, relative_humidity, scale, specific_humidity, surface_layer, take_snapshots, through_openings, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed, zonal_mean
 [recipe] 'NPPn ** 2': 1 problem
   - not allowed in a recipe: 'NPPn ** 2'
 ```
 
-## Eleven operations
+## The operations
 
-mipwright comes with eleven. A plugin can add more (they are registered under
+These are the ones most recipes need. The [reference](../reference/recipes.md) has all that mipwright comes with. A plugin can add more (they are registered under
 `mipwright.operations`, like the built-in ones).
 
 **`deaccumulate(x)`** turns a field summed over each model step into a rate per second. The
@@ -174,6 +174,17 @@ ocean.zos.tavg-u-hxy-sea.mon.glb: ssh - global_mean(ssh, cell_area)
 `cell_area` is a field of the model's grid, or any variable with the areas. For a band like `30S-90S` the
 recipe is the same, and what goes is still the mean of the whole ocean, because the band is cut
 afterwards ([ADR 0038](../adr/0038-the-global-mean.md)).
+
+**`zonal_mean(x)`** is the mean around each circle of latitude, for the outputs with `hy` in their name. It needs a regular grid
+that goes once around the globe. CMIP7 wants most of these outputs on 39 pressure levels:
+
+```yaml title="recipes.yaml"
+atmos.ta.tavg-p39-hy-air.mon.glb: zonal_mean(t)
+```
+
+A flux by the eddies is the mean of the product less the product of the means: `zonal_mean(v * t) - zonal_mean(v) * zonal_mean(t)`.
+Products are only right on the time steps themselves, so put `time_mean` around the whole
+([ADR 0093](../adr/0093-means-around-a-latitude.md)).
 
 **`wind_speed(u, v)`**, **`relative_humidity(temperature, dewpoint)`** and
 **`specific_humidity(dewpoint, pressure)`** work out what a model doesn't write. For a mean, put

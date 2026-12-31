@@ -401,6 +401,10 @@ notes:
 
 The text comes after CMIP's description, which stays as it is. The reason goes into the run record.
 
+A note also says what a file lacks. CMIP wants falling snow in the cloud ice if the model's radiation sees it. OpenIFS's radiation
+does, but AWI-ESM3's output doesn't have the snow, so the notes of `cli`, `clivi` and `clwvi` say that it is missing. A recipe can't
+bring it back. Once a run writes the snow (`tcsw` in the column), the recipe of `clivi` becomes `tciw + tcsw` and its note goes.
+
 A note doesn't make a value right that isn't what CMIP asks for. If you think the description is wrong, find out first where it
 comes from, and ask someone who knows the model. If it is still open, follow CMIP, because users compare models by it, and write a note
 ([ADR 0077](../adr/0077-a-note-after-the-description.md)).

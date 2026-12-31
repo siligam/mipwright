@@ -63,6 +63,7 @@ def test_the_builtins_are_registered():
         "weighted_depth_mean",
         "weighted_time_mean",
         "wind_speed",
+        "zonal_mean",
     ]
 
 

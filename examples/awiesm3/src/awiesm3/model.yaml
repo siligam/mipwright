@@ -1282,6 +1282,24 @@ derived:
   strait_eddies: {recipe: "through_openings(column_bolus_u, column_bolus_v, std_dens_H)"}
 # What users of an output should know and CMIP's description doesn't say. It goes into the file's comment (ADR 0077).
 notes:
+  atmos.cli.tavg-al-hxy-u.mon.glb: &without_snow
+    text: >-
+      Cloud ice only, without the falling snow. The model's radiation sees both, so by the description the snow
+      belongs in here, but the model output doesn't have it.
+    reason: >-
+      OpenIFS gives its radiation the sum of cloud ice and snow (radiation_scheme.F90). The snow (cswc on the levels,
+      tcsw in the column) isn't among the variables that were written
+  atmos.clivi.tavg-u-hxy-u.day.glb: *without_snow
+  atmos.clivi.tavg-u-hxy-u.mon.glb: *without_snow
+  atmos.clwvi.tavg-u-hxy-u.day.glb: &water_without_snow
+    text: >-
+      Cloud water and cloud ice only, without the falling snow. The model's radiation sees the snow too, so by the
+      description it belongs in here, but the model output doesn't have it. Rain is left out because the radiation
+      doesn't take its mass.
+    reason: >-
+      OpenIFS gives its radiation the sum of cloud ice and snow, and the cloud water without the rain
+      (radiation_scheme.F90). The snow in the column (tcsw) isn't among the variables that were written
+  atmos.clwvi.tavg-u-hxy-u.mon.glb: *water_without_snow
   landIce.sftflf.ti-u-hxy-u.fx.glb:
     text: >-
       These are the ocean's cells. Their area is in areacello on the same grid, not in areacella.
