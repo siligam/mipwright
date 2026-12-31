@@ -32,6 +32,8 @@ What is new:
   a recipe can make them now if the model writes the 39 pressure levels that most of them need.
 - `take_snapshots(x)` takes the 3- or 6-hourly snapshots from more frequent ones. For AWI-ESM3, 2 more outputs use it: the wind at
   10 m every 6 hours.
+- For AWI-ESM3, 8 more outputs at one pressure. Daily: temperature at 850 hPa, height at 10, 500 and 1000 hPa, and the eastward wind
+  at 10 hPa. Every 6 hours: height at 500, 700 and 925 hPa.
 
 ## 0.11.0 (2026-12-31)
 

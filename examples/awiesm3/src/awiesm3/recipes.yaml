@@ -67,6 +67,11 @@ atmos.hus.tavg-p19-hxy-u.day.glb: q
 atmos.wap.tavg-p19-hxy-u.day.glb: w
 atmos.ta.tavg-700hPa-hxy-air.day.glb: at_pressure(above_surface(t, sp), pressure=70000)
 atmos.wap.tavg-500hPa-hxy-air.day.glb: at_pressure(above_surface(w, sp), pressure=50000)
+atmos.ta.tavg-850hPa-hxy-air.day.glb: at_pressure(above_surface(t, sp), pressure=85000)
+atmos.zg.tavg-500hPa-hxy-air.day.glb: scale(at_pressure(above_surface(z, sp), pressure=50000), factor=0.10197162129779283, units="s2 m-1")
+atmos.zg.tavg-1000hPa-hxy-air.day.glb: scale(at_pressure(above_surface(z, sp), pressure=100000), factor=0.10197162129779283, units="s2 m-1")
+aerosol.zg.tavg-10hPa-hxy-air.day.glb: scale(at_pressure(above_surface(z, sp), pressure=1000), factor=0.10197162129779283, units="s2 m-1")
+aerosol.ua.tavg-10hPa-hxy-air.day.glb: at_pressure(above_surface(u, sp), pressure=1000)
 # The native grid.
 atmos.prw.tavg-u-hxy-u.day.glb: prw
 atmos.clivi.tavg-u-hxy-u.day.glb: clivi
@@ -182,6 +187,10 @@ atmos.ua.tpt-p7h-hxy-air.6hr.glb: above_surface(ua, sp)
 atmos.va.tpt-p7h-hxy-air.6hr.glb: above_surface(va, sp)
 atmos.hus.tpt-p7h-hxy-air.6hr.glb: above_surface(hus, sp)
 atmos.zg.tpt-p7h-hxy-air.6hr.glb: above_surface(zg, sp)
+atmos.zg.tpt-500hPa-hxy-air.6hr.glb: at_pressure(above_surface(zg, sp), pressure=50000)
+# CMIP7 asks for these two everywhere, below the ground too.
+atmos.zg.tpt-700hPa-hxy-u.6hr.glb: at_pressure(zg, pressure=70000)
+atmos.zg.tpt-925hPa-hxy-u.6hr.glb: at_pressure(zg, pressure=92500)
 atmos.tas.tavg-h2m-hxy-u.6hr.glb: "time_mean(`2t@oifs_1h`)"
 atmos.ts.tavg-u-hxy-u.6hr.glb: "time_mean(`ts@oifs_1h_own`)"
 atmos.ps.tavg-u-hxy-u.6hr.glb: "time_mean(`sp@oifs_1h`)"

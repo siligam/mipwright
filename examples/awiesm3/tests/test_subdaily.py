@@ -121,8 +121,8 @@ def test_every_recipe(small, branded):
 
 def test_every_pressure_level_output_leaves_out_what_is_below_the_ground():
     recipes = {k: r for k, r in awiesm3.recipes().items() if k in SUBDAILY and "-air." in k}
-    assert len(recipes) == 13
-    assert all(r.startswith("above_surface(") for r in recipes.values())
+    assert len(recipes) == 14
+    assert all("above_surface(" in r for r in recipes.values())
 
 
 # Made from monthly means, which is all the model writes: these two do warn (ADR 0080)
