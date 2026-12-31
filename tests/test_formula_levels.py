@@ -507,7 +507,9 @@ class HeightGrid:
         return Geometry(grid.layout, xr.Dataset(coords=coords))
 
 
-def heights(terms: Any = None, entry: str = "hybrid_height") -> ModelDescription:
+def heights(
+    terms: Any = None, entry: str = "hybrid_height", terrain_in: str = "fixed"
+) -> ModelDescription:
     grid = {"layout": "regular", "label": "gn", "nominal_resolution": "100 km"}
     stream = {"frequency": "mon", "files": "{variable}"}
     terms = {"orog": "terrain"} if terms is None else terms
@@ -525,7 +527,7 @@ def heights(terms: Any = None, entry: str = "hybrid_height") -> ModelDescription
                 "ml": {**stream, "grid": "levels", **({"level_terms": terms} if terms else {})},
             },
             "variables": {
-                "terrain": {"streams": ["fixed"]},
+                "terrain": {"streams": [terrain_in]},
                 "cloud": {"streams": ["ml"], "level_kind": "model"},
             },
         }
@@ -542,16 +544,21 @@ def plugins(model: ModelDescription, reader: HeightReader) -> Plugins:
     )
 
 
-def made(tmp_path, reader: HeightReader) -> xr.Dataset:
-    model = heights()
+def made(
+    tmp_path,
+    reader: HeightReader,
+    model: ModelDescription | None = None,
+    branded: str = CL,
+    recipe: str = "cloud",
+) -> xr.Dataset:
+    model = model or heights()
     found = plugins(model, reader)
     for name in ("cloud", "terrain"):
         (tmp_path / name).touch()
     runs = cast(Any, SimpleNamespace(years=(1850, 1850), months=(1, 12), input_directory=tmp_path))
-    need = needs({CL: "cloud"}, model, found, CL)
+    need = needs({branded: recipe}, model, found, branded)
     asked = compile_spec(found, need)
     files = find_files(runs, found, need)
-    assert sorted(files) == ["cloud", "terrain"]
     data = read_inputs(model, found, need, files)
     timing = check_time(found, need, data, asked)
     terms = level_terms(runs, model, found, need, files, asked)
@@ -572,6 +579,57 @@ def test_a_model_on_height_levels_needs_nothing_new_in_the_core(tmp_path, any_ce
     assert done["lev"].attrs["positive"] == "up"
     assert done["orog"].dims == ("lat", "lon")  # no time
     assert done["cl"].isel(time=0, lat=0, lon=0).values.tolist() == [0.0, 1.0, 2.0]
+
+
+CLT = "atmos.clt.tavg-u-hxy-u.mon.glb"
+
+
+class FlatCloud(HeightReader):
+    """Also has the cloud cover of the whole column, beside the variables on levels."""
+
+    def read(self, files, variables, geometry):
+        [v] = variables
+        if v.name != "terrain":
+            return super().read(files, variables, geometry)
+        self.read_files.append([f.name for f in files])
+        ds = canonical_data(months=12)
+        return ds.assign(x=ds["x"].assign_attrs(units="%")).rename(x=v.name).chunk()
+
+
+def test_the_field_may_be_in_the_same_stream(tmp_path, any_cells):
+    reader = HeightReader()
+    done = made(tmp_path, reader, heights(terrain_in="ml"))
+    assert reader.read_files == [["cloud"], ["terrain"]]
+    xr.testing.assert_identical(done, made(tmp_path, HeightReader()))
+
+
+def test_an_output_without_levels_leaves_the_terms_of_its_stream_alone(tmp_path, any_cells):
+    reader = FlatCloud()
+    model = heights({"orog": "nobody"}, terrain_in="ml")  # not even looked at
+    done = made(tmp_path, reader, model, CLT, "terrain")
+    assert reader.read_files == [["terrain"]]
+    assert done["clt"].dims == ("time", "lat", "lon")
+    assert "lev" not in done.variables and "orog" not in done.variables
+
+
+def test_a_variable_on_levels_doesnt_become_an_output_without(tmp_path, any_cells):
+    with pytest.raises(MipwrightError, match="level"):
+        made(tmp_path, HeightReader(), branded=CLT)
+
+
+def test_a_field_with_levels_is_refused_also_if_the_model_doesnt_say_so(tmp_path, any_cells):
+    class Deep(HeightReader):
+        def read(self, files, variables, geometry):
+            ds = super().read(files, variables, geometry)
+            if "terrain" in ds:
+                ds["terrain"] = ds["terrain"].expand_dims(level=3)
+                names = [n for n in canonical.support(geometry.coords) if n.startswith("level_")]
+                both = {n: geometry.coords[n].variable for n in ("level", *names)}
+                ds = ds.assign_coords(level=both.pop("level")).assign(both)
+            return ds
+
+    with pytest.raises(MipwrightError, match="level term orog: terrain: has levels itself"):
+        made(tmp_path, Deep(), heights(terrain_in="ml"))
 
 
 def test_a_field_on_other_cells_is_refused(tmp_path, any_cells):

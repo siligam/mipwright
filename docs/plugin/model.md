@@ -159,7 +159,8 @@ streams:
     ```
 
     The files on model levels are monthly, and the surface pressure is there every hour, so it is averaged. mipwright reads
-    it by itself and checks that it ends up on the same months and cells. A pressure without time steps is refused. `ap` and `b` don't belong here: they are
+    it by itself and checks that it ends up on the same months and cells. If the surface pressure is in the same files, it can be in the same
+    stream: `{ps: sp}`. Outputs without model levels can come from that stream too, and don't use `level_terms`. A pressure without time steps is refused. `ap` and `b` don't belong here: they are
     numbers, and come from the [grid provider](reader.md#grids-from-mesh-files).
 
 A field sampled differently from the rest of its stream doesn't belong in that stream. Give it

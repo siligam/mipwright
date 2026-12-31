@@ -442,10 +442,11 @@ def _mask_needs(
 
 
 def _term_needs(need: Needs, model: ModelDescription, found: Plugins) -> dict[str, Needs]:
-    """What the fields in the formula of the inputs' levels need: each has a recipe on the inputs'
-    stream (``level_terms``), and goes through the same stage as the output's own."""
+    """What the fields in the formula of the output's levels need: each has a recipe on the inputs'
+    stream (``level_terms``), and goes through the same stage as the output's own. An output
+    without such levels needs none, whatever its stream says (ADR 0095)."""
     said = {v.stream: dict(v.level_terms) for v in need.variables if v.level_terms}
-    if not said:
+    if not said or not _has_term_fields(need, found):
         return {}
     recipes, *others = said.values()
     if any(other != recipes for other in others):
@@ -458,11 +459,20 @@ def _term_needs(need: Needs, model: ModelDescription, found: Plugins) -> dict[st
     for name, text in sorted(recipes.items()):
         with _about(f"level term {name}"):
             made[name] = _own_needs({need.branded: text}, model, found, need.branded)
-            if any(v.level_terms for v in made[name].variables):
+            if any(v.level_terms and v.level_kind for v in made[name].variables):
                 raise MipwrightError("model", f"{text}: is on levels with a formula itself")
             if made[name].step_before:
                 raise MipwrightError("model", f"{text}: a level term can't take the step before")
     return made
+
+
+def _has_term_fields(need: Needs, found: Plugins) -> bool:
+    """Whether CMIP asks for the output on levels whose formula has a field. True for an output that
+    can't be described: the spec stage says why."""
+    try:
+        return bool(spec_on(found, need.branded, need.grid.layout, need.grid.levels).term_fields)
+    except MipwrightError:
+        return True
 
 
 @contextmanager
@@ -1465,7 +1475,7 @@ def over_time_summary(periods: Periods | None) -> dict[str, dict[str, Any]]:
 def compile_spec(found: Plugins, need: Needs) -> VariableSpec:
     """Stage spec: what CMIP asks for the output, with the horizontal kind of the grid's layout
     (as the model description declares it, so no file is read), and the model description's note.
-    The streams give the fields that the formula of its levels has, and no others."""
+    If its levels have a formula with fields, the streams give these, and no others."""
     spec = spec_on(found, need.branded, need.grid.layout, need.grid.levels)
     asked = {t.name for t in spec.term_fields}
     problems = [
@@ -1628,6 +1638,8 @@ def level_terms(
                 spec.frequency,
                 timing.periods,
             )
+            if canonical.LEVEL in value[canonical.LEVEL_TERM + name].dims:
+                raise MipwrightError("model", f"{part.recipe.text}: has levels itself")
             made[name] = LevelTerm(data, timing, value)
     return made
 
