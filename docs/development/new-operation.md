@@ -94,5 +94,5 @@ The tests of `surface_layer` are in `tests/test_evaluate.py`. They ask:
 
 A built-in operation needs a section on the [recipes reference page](../reference/recipes.md) with
 its arguments, its units and what it refuses. `tests/test_docs_reference.py` fails until it is
-there. If the choice behind it could be questioned, write a decision record.
+there. If the choice behind it could be questioned, write a [decision record](index.md#when-to-write-a-decision-record).
 [ADR 0018](../adr/0018-ocean-surface-layer.md) is the one for `surface_layer`.

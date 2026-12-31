@@ -2,8 +2,9 @@
 
 mipwright: CMORization where a model plugs in as data (model description + reader) and every output
 is checked against the spec. Read docs/design.md before changing a layer's interface, and add an
-ADR in docs/adr/ when you do. ADRs are kept as they were accepted: a later one can extend or replace
-part of an earlier one (`time_mean`: 8, then 17), so where two differ, the later one holds.
+ADR in docs/adr/ when you do, listed in docs/development/decisions.md under the topic it is about.
+ADRs are kept as they were accepted: a later one can extend or replace part of an earlier one
+(`time_mean`: 8, then 17), so where two differ, the later one holds.
 
 ## Where to look
 

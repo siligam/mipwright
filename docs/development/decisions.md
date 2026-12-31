@@ -3,6 +3,8 @@
 Each record says what was decided, what was turned down and why. They are kept as they were
 accepted, so an early one may describe something a later one extends.
 
+They are sorted by what they are about, and by number within a topic.
+
 ## Structure
 
 | Record | Decision |

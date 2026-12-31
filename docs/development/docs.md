@@ -19,6 +19,7 @@ version. So a pull request that changes what people see also changes every page 
 | a message | [When mipwright says no](../using/refusals.md), and every page that shows it: search for its words |
 | what mipwright can or can't do | [Status](../status.md), and [Why mipwright](../why.md) if it is a reason to use it |
 | what one layer expects from another | a [decision record](index.md#when-to-write-a-decision-record) |
+| a new decision record | [Decisions](decisions.md), under its topic |
 | the version of the vocabulary or the tables that mipwright is tested with | nothing by hand: `scripts/move_versions.py` changes the data, the checksums and every number ([how](tests.md#newer-tables-and-vocabularies)). Then read [Tables and vocabulary versions](../using/run-file.md#tables-and-vocabulary-versions), whose example also names other versions |
 | what a word means, or a new word readers may not know | `includes/glossary.md`, for the tooltips |
 | anything a user notices | `CHANGELOG.md` |
@@ -28,7 +29,10 @@ Change that too.
 
 ## What the tests find
 
-`tests/test_docs_reference.py` compares the reference pages with the code. `tests/test_docs_in_step.py` fails if
+`tests/test_docs_reference.py` compares the reference pages with the code. It also fails if a decision
+record is missing from [Decisions](decisions.md), is there twice or is out of order, but it can't tell whether the topic is right.
+
+`tests/test_docs_in_step.py` fails if
 
 - a command is missing from the guide or from `README.md`;
 - a module is missing from [Design](../design.md) or `AGENTS.md`;

@@ -34,7 +34,7 @@ later model adds another `if`.
 
 **Imports go one way.** Each layer may import only the ones listed for it in
 `tests/test_layers.py`. When that test fails, move the code. Adding to the list is a design change
-and needs a decision record.
+and needs a [decision record](#when-to-write-a-decision-record).
 
 **Every error says who can fix it, and lists everything wrong.** Raise `MipwrightError` with the
 layer at fault. A run on a cluster can wait hours for a job, so one error per try is expensive.
@@ -67,7 +67,10 @@ what.
 
 When you change what one layer expects from another, or turn down an option someone will suggest
 again. Copy the shape of an existing one: context, decision, what was rejected, consequences. Half
-a page is normal. [Decisions](decisions.md) lists them.
+a page is normal.
+
+Then add it to [Decisions](decisions.md), under the topic it is about, in the order of the numbers. If
+none fits, add a topic.
 
 ## Releases
 

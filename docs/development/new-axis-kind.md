@@ -98,7 +98,7 @@ Then write one file and run the official checker on it.
 Some axes need something readers can't express yet. Hybrid model levels, for example, came with
 coefficients that had no place in it ([ADR 0056](../adr/0056-levels-with-a-formula.md)). Then the canonical form grows first: a new entry in `canonical.py`, a check for it
 there and in the conformance kit, a row on its [reference page](../reference/canonical-form.md),
-and a decision record.
+and a [decision record](index.md#when-to-write-a-decision-record).
 
 That has happened before. The first native grid needed small edits to three modules
 ([ADR 0009](../adr/0009-support-variables-and-coordinates.md)). The test for a good edit is that it

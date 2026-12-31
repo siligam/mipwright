@@ -253,8 +253,10 @@ def test_status_evidence_adds_up():
     assert counted == [described, written]
 
 
-def test_every_decision_is_listed():
-    listed = re.findall(
-        r"\.\./adr/([\w-]+\.md)", (PAGES.parent / "development" / "decisions.md").read_text()
-    )
+def test_every_decision_is_listed_in_order():
+    page = (PAGES.parent / "development" / "decisions.md").read_text(encoding="utf-8")
+    listed = re.findall(r"\.\./adr/([\w-]+\.md)", page)
     assert sorted(listed) == sorted(p.name for p in (PAGES.parent / "adr").glob("*.md"))
+    for topic in page.split("\n## ")[1:]:
+        records = re.findall(r"\.\./adr/([\w-]+\.md)", topic)
+        assert records == sorted(records), f"not in order under {topic.splitlines()[0]}"
