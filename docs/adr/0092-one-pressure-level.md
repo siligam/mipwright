@@ -1,6 +1,6 @@
 # 92. One pressure level
 
-Status: proposed, 2026-12-31
+Status: accepted, 2026-12-31
 
 Context: CMIP7 asks for some fields at a single pressure, such as the daily temperature at 700 hPa and the daily vertical velocity at
 500 hPa. In the file, the pressure is one number and not a dimension. AWI-ESM3 writes these fields on 19 levels, with 700 and 500 hPa
