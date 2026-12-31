@@ -356,6 +356,7 @@ ocean.mlotstsq.tavg-u-hxy-sea.mon.glb: time_mean(MLD4 * MLD4)
 ocean.thetao.tavg-ol-hxy-sea.mon.glb: temp
 ocean.so.tavg-ol-hxy-sea.mon.glb: salt
 ocean.so.tavg-ol-hxy-sea.day.glb: salt
+ocean.thetao.tavg-op20bar-hxy-sea.day.glb: "at_depth(`temp@fesom_day_200`, depth=200)"
 ocean.uo.tavg-ol-hxy-sea.mon.glb: unod
 ocean.vo.tavg-ol-hxy-sea.mon.glb: vnod
 # FESOM has the vertical velocity at the edges of the layers. Between them it is linear (ADR 0062).
@@ -375,7 +376,7 @@ ocean.thetao.tavg-d300m-hxy-sea.mon.glb: depth_mean(temp, hnode, depth=300)
 ocean.thetao.tavg-d700m-hxy-sea.mon.glb: depth_mean(temp, hnode, depth=700)
 ocean.thetao.tavg-d2000m-hxy-sea.mon.glb: depth_mean(temp, hnode, depth=2000)
 ocean.thetaot.tavg-u-hxy-sea.mon.glb: depth_mean(temp, hnode)
-ocean.opottempmint.tavg-u-hxy-sea.yr.glb: scale(time_mean(depth_integral(temp, hnode)), factor=1030, units="kg m-3")
+ocean.opottempmint.tavg-u-hxy-sea.yr.glb: scale(time_mean(depth_integral(`temp@fesom_mon`, hnode)), factor=1030, units="kg m-3")
 ocean.somint.tavg-u-hxy-sea.yr.glb: scale(time_mean(depth_integral(`salt@fesom_mon`, hnode)), factor=1030, units="kg m-3")
 ocean.volcello.tavg-ol-hxy-sea.mon.glb: level_area * hnode
 ocean.volcello.tavg-ol-hxy-sea.yr.glb: level_area * time_mean(hnode)
@@ -469,7 +470,7 @@ ocean.tos.tavg-u-hm-sea.mon.glb: time_mean(global_mean(sst, surface_layer(level_
 ocean.sos.tavg-u-hm-sea.mon.glb: time_mean(global_mean(sss, surface_layer(level_area)))
 ocean.masso.tavg-u-hm-sea.mon.glb: scale(volo, factor=1030, units="kg m-3")  # as for masscello
 # Ten years, from the monthly means: 1850 to 1859 and so on. The run file needs whole decades.
-ocean.thetao.tavg-ol-hxy-sea.dec.glb: time_mean(temp)
+ocean.thetao.tavg-ol-hxy-sea.dec.glb: time_mean(`temp@fesom_mon`)
 ocean.so.tavg-ol-hxy-sea.dec.glb: time_mean(`salt@fesom_mon`)
 ocean.thkcello.tavg-ol-hxy-sea.dec.glb: time_mean(hnode)
 ocean.masscello.tavg-ol-hxy-sea.dec.glb: scale(time_mean(hnode), factor=1030, units="kg m-3")
@@ -577,6 +578,8 @@ land.rhLut.tavg-u-hxy-multi.mon.glb: rhLut
 # In each layer of LPJ-GUESS's soil.
 land.tsl.tavg-sl-hxy-lnd.mon.glb: tsl
 land.mrsll.tavg-sl-hxy-lnd.mon.glb: mrsll
+land.tsl.tavg-sl-hxy-lnd.day.glb: tsl
+land.mrsll.tavg-sl-hxy-lnd.day.glb: mrsll
 # OpenIFS's own land, on the native grid; missing over the sea.
 land.mrro.tavg-u-hxy-lnd.mon.glb: mrro
 land.mrros.tavg-u-hxy-lnd.mon.glb: mrros

@@ -15,11 +15,15 @@ it with, or write a new `output.version`.
 What you may have to change:
 
 - A plugin with its own operation called `at_pressure`: rename it. mipwright has it now.
+- A yearly or ten-year recipe of your own that reads AWI-ESM3's `temp`, `tsl` or `mrsll`: name the monthly stream, as in `` `temp@fesom_mon` ``. They
+  are also in a daily stream now, and mipwright refuses to choose.
 
 What is new:
 
 - `at_pressure(x, pressure=70000)` takes one pressure level, for outputs such as the temperature at 700 hPa. For AWI-ESM3, 2 more
   daily outputs use it: temperature at 700 hPa and vertical velocity at 500 hPa.
+- For AWI-ESM3, 3 more daily outputs: temperature and liquid water in LPJ-GUESS's 15 soil layers, and the temperature of the ocean at
+  20 bar, which is at 200 m.
 
 ## 0.11.0 (2026-12-31)
 

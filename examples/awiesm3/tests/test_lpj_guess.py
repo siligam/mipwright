@@ -22,6 +22,7 @@ GPP = "land.gpp.tavg-u-hxy-lnd.mon.glb"
 CSOILPOOLS = "land.cSoilPools.tavg-u-hxy-lnd.mon.glb"
 FRACLUT = "land.fracLut.tpt-u-hxy-u.mon.glb"
 TSL = "land.tsl.tavg-sl-hxy-lnd.mon.glb"
+TSL_DAY = "tsl@lpj_day"
 GPPLUT = "land.gppLut.tavg-u-hxy-multi.mon.glb"
 LANDUSE = {"psl": 0.1, "crp": 0.2, "pst": 0.3, "urb": 0.4}  # in the order of the files
 
@@ -364,11 +365,11 @@ def test_a_daily_file_that_changes_after_it_was_opened_is_refused(tmp_path):
         ds["lai"].load()
 
 
-def test_daily_categories_or_layers_are_refused(tmp_path):
+def test_daily_categories_are_refused(tmp_path):
     path = write_lpj(tmp_path, "lai", LAND, day_number, period=(1850, 1850))
-    for more in ({"level_kind": "depth"}, {"categories": {"Total": "crops"}}):
-        with pytest.raises(MipwrightError, match="one value a day, no categories or layers"):
-            READER.read([path], [replace(variable("lai"), **more)], cells(tmp_path))
+    crops = replace(variable("lai"), categories={"Total": "crops"})
+    with pytest.raises(MipwrightError, match="this reader takes no categories by day"):
+        READER.read([path], [crops], cells(tmp_path))
 
 
 def test_a_run_writes_the_leaf_area_of_days_and_months(tmp_path):
@@ -614,6 +615,47 @@ def test_each_soil_layer_is_found_by_its_name(tmp_path):
     xr.testing.assert_identical(read(tmp_path, path, name="tsl"), ds)
 
 
+def day_by_layer(year, day, cell, name):
+    return day_number(year, day, cell) + float(name.removeprefix("Depth")) / 1000
+
+
+def test_each_soil_layer_of_each_day_is_found_by_its_name(tmp_path, monkeypatch):
+    path = write_lpj(tmp_path, TSL_DAY, LAND, day_by_layer, period=(1851, 1852))
+    ds = read(tmp_path, path, name=TSL_DAY)
+    assert ds[TSL_DAY].dims == ("time", "level", "cell") and ds[TSL_DAY].shape == (731, 15, 32)
+    assert ds[TSL_DAY].data.chunksize == (1, 15, 32)
+    assert ds["level_bounds"].values[[0, 14]].tolist() == [[0.0, 0.1], [1.4, 1.5]]
+    days = [(y, d) for y in (1851, 1852) for d in range(1, 367 if y == 1852 else 366)]
+    for n, name in enumerate(LAYERS):
+        want = [[day_by_layer(y, d, c, name) for c in LAND] for y, d in days]
+        np.testing.assert_allclose(ds[TSL_DAY].values[:, n][:, LAND], want, atol=1e-4)
+    assert np.isnan(np.delete(ds[TSL_DAY].values, LAND, axis=2)).all()
+    # The same table read in pieces, and with its layers from the bottom up.
+    ds.load()
+    monkeypatch.setattr(lpj_guess, "ROWS", 1000)
+    xr.testing.assert_identical(read(tmp_path, path, name=TSL_DAY).load(), ds)
+    rows = [line.split() for line in path.read_text().splitlines()]
+    path.write_text("\n".join(" ".join([*r[:4], *r[:3:-1]]) for r in rows) + "\n")
+    xr.testing.assert_identical(read(tmp_path, path, name=TSL_DAY).load(), ds)
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "said"),
+    [
+        ("Depth0.3", "Height.3", "its columns are not soil layers"),
+        ("  Day", "  Mth", "its columns are Lon Lat Year Mth Depth0.1"),
+        (" 1850   60", " 1850   61", "a point doesn't have each day of a year once"),
+        ("   60.0901", "      nan", "values that aren't numbers"),
+    ],
+)
+def test_another_daily_table_of_layers_is_refused(tmp_path, old, new, said):
+    path = write_lpj(tmp_path, TSL_DAY, LAND, day_by_layer, period=(1850, 1850))
+    text = path.read_text()
+    assert old in text
+    path.write_text(text.replace(old, new, 1))
+    assert said in refused(tmp_path, path, name=TSL_DAY)
+
+
 @pytest.mark.parametrize(
     ("old", "new", "said"),
     [
@@ -669,3 +711,27 @@ def test_a_run_writes_the_soil_layers_with_their_bounds(tmp_path):
         assert ds["depth_bnds"].values[[0, 14]].tolist() == [[0.0, 0.1], [1.4, 1.5]]
         want = [[value(1851, m, 9, n) for n in LAYERS] for m in range(1, 13)]
         np.testing.assert_allclose(ds["tsl"].values[:, :, 9], want, rtol=1e-6)
+
+
+def test_a_run_writes_the_soil_layers_of_each_day(tmp_path):
+    def value(year, day, cell, name):
+        return 250 + day / 10 + float(name.removeprefix("Depth"))
+
+    names = ["tsl", "mrsll"]
+    for name in names:
+        write_lpj(tmp_path / "outdata", f"{name}@lpj_day", LAND, value, period=(1850, 1851))
+    given = {
+        "directory": "outdata",
+        "years": [1851, 1851],
+        "grids": {"lpj_guess": str(write_cells(tmp_path / "cells.nc"))},
+    }
+    select = [f"land.{n}.tavg-sl-hxy-lnd.day.glb" for n in names]
+    outcomes = run(RunFile.load(runfile(tmp_path, select=select, input=given)))
+    assert [o.error for o in outcomes] == [None, None]
+    for outcome in outcomes:
+        name = outcome.branded.split(".")[1]
+        with xr.open_dataset(outcome.path) as ds:
+            assert ds[name].sizes["time"] == 365 and ds[name].sizes["depth"] == 15
+            assert "15 layers down to 1.5 m" in ds[name].comment
+            want = [[value(1851, d, 9, n) for n in LAYERS] for d in range(1, 366)]
+            np.testing.assert_allclose(ds[name].values[:, :, 9], want, rtol=1e-6)
