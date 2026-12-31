@@ -253,6 +253,11 @@ streams:
     files: oifs/atmos_day_ml_{variable}_{year}-{year}.nc
     frequency: day
     level_terms: {ps: time_mean(`sp@oifs_1h`)}
+  oifs_6h_ml:  # snapshots, with the surface pressure of the same instant
+    grid: oifs_levels
+    files: oifs/atmos_6h_ml_{variable}_{year}-{year}.nc
+    frequency: 6hr
+    level_terms: {ps: "`sp@oifs_6h_pt`"}
   # FESOM2 + REcoM, one file per variable and year. Below-bottom and cavity cells are already
   # missing in the files (checked against the mesh, 2026-12-20).
   fesom_mon:  # monthly means
@@ -395,14 +400,29 @@ variables:
     streams: [oifs_mon_ml]
     units: "1"  # as for cli
     level_kind: model
+  pfull:  # the pressure in the levels, only daily
+    streams: [oifs_day_ml]
+    level_kind: model
   hus_ml:
-    streams: [oifs_mon_ml]
+    streams: [oifs_mon_ml, oifs_6h_ml]
     variable: hus
     units: "1"  # as for hus
     level_kind: model
   ta_ml:
-    streams: [oifs_mon_ml]
+    streams: [oifs_mon_ml, oifs_6h_ml]
     variable: ta
+    level_kind: model
+  ua_ml:
+    streams: [oifs_6h_ml]
+    variable: ua
+    level_kind: model
+  va_ml:
+    streams: [oifs_6h_ml]
+    variable: va
+    level_kind: model
+  zg_ml:
+    streams: [oifs_6h_ml]
+    variable: zg
     level_kind: model
   tasmax:  # daily maximum of the hourly 2 m temperature
     streams: [oifs_day_minmax]
@@ -1061,6 +1081,47 @@ variables:
   cLand:  # vegetation, litter, soil and products
     streams: [lpj_mon]
     units: kg m-2
+  # The parts of the plants' carbon. The table cOther isn't used: it also holds what the plants have taken up since
+  # January and not yet put into leaves, roots and stems, which is below zero in places.
+  cLeaf:  # of the leaves that are out
+    streams: [lpj_mon]
+    units: kg m-2
+  cRoot:  # of the fine roots, as far as the leaves are out
+    streams: [lpj_mon]
+    units: kg m-2
+  cStem:  # sapwood and heartwood, coarse roots too
+    streams: [lpj_mon]
+    units: kg m-2
+  # Water from the land to the air, of LPJ-GUESS's own soil and plants. OpenIFS has another evaporation (evspsbl).
+  evspsblveg:  # what the leaves catch of the rain; all of it evaporates on the same day
+    streams: [lpj_mon]
+    units: kg m-2 s-1
+  evspsblsoi:
+    streams: [lpj_mon]
+    units: kg m-2 s-1
+  tran:
+    streams: [lpj_mon, lpj_day]
+    units: kg m-2 s-1
+  evspsblpot:
+    streams: [lpj_mon, lpj_day]
+    units: kg m-2 s-1
+  ec:  # evspsblveg, daily
+    streams: [lpj_day]
+    units: kg m-2 s-1
+  evspsbl_lpj:  # from leaves, soil and transpiration; there is no daily table for the soil alone
+    streams: [lpj_day]
+    variable: evspsbl
+    units: kg m-2 s-1
+  # Methane from peatland, in kg of methane.
+  wetlandCH4:  # production less consumption, as far as it has left the soil
+    streams: [lpj_mon]
+    units: kg m-2 s-1
+  wetlandCH4prod:
+    streams: [lpj_mon]
+    units: kg m-2 s-1
+  wetlandCH4cons:  # only north of the latitude where the model has layers of peat, 0 elsewhere
+    streams: [lpj_mon]
+    units: kg m-2 s-1
   # Nitrogen. The model's tables nVeg and nLand aren't used: its nVeg is without the store of the trees, and its nLand
   # adds nVeg and nOther, which both have the crops' harvest, stems and dead leaves. The recipes add up the parts.
   # The parts have the store of grasses and crops twice, in nRoot and in nOther (see the note on nVeg). No table has
@@ -1256,6 +1317,17 @@ notes:
       model LPJ-GUESS, which has a soil of its own, 1.5 m deep. They don't add up to this.
     reason: >-
       OpenIFS calculates the water in its soil, and LPJ-GUESS that in its own (the layers in the headers of its tables)
+  land.evspsblveg.tavg-u-hxy-lnd.mon.glb: &own_water
+    text: >-
+      From the vegetation model LPJ-GUESS, which has a soil and leaves of its own. evspsbl comes from the atmosphere
+      model. They don't add up to it.
+    reason: >-
+      LPJ-GUESS calculates its water from the rain it is given (canexch.cpp, soil.cpp), and OpenIFS its own
+      evaporation in its own soil
+  land.evspsblveg.tavg-u-hxy-u.day.glb: *own_water
+  land.evspsblsoi.tavg-u-hxy-lnd.mon.glb: *own_water
+  land.evspsblsoi.tavg-u-hxy-u.day.glb: *own_water
+  land.tran.tavg-u-hxy-lnd.mon.glb: *own_water
   land.nVeg.tavg-u-hxy-lnd.mon.glb:
     text: >-
       The sum of nLeaf, nRoot, nStem and nOther. The nitrogen that grasses and crops store is in it twice, because

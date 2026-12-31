@@ -11,6 +11,7 @@ from xios_files import (
     DAILY_REMAPPED,
     FESOM_UNITS,
     MODEL_LEVELS,
+    MODEL_LEVELS_DAILY_OR_6H,
     MONTHLY_NATIVE,
     MONTHLY_REMAPPED,
     PLEV19,
@@ -71,8 +72,10 @@ def test_reader_conforms_for_every_variable(tmp_path):
                     write_lpj(tmp_path, name, [3, 9, 30], lambda *_: 1.5)
             elif variable.in_file == "a_ice":  # as written: daily, a bare 1, ice-free nodes missing
                 write_fesom(tmp_path, name, "1", year=year, daily=True, missing=[2])
-            elif name in MODEL_LEVELS:
-                write_native(tmp_path, name, MODEL_LEVELS[name], year=year, **model_levels(name, 2))
+            elif variable.grid == "oifs_levels":
+                units = {**MODEL_LEVELS, **MODEL_LEVELS_DAILY_OR_6H}
+                units = units.get(name) or units[source]
+                write_native(tmp_path, name, units, year=year, **model_levels(name, 2))
             elif variable.grid in ("core3", "core3_triangles"):
                 correction = variable.units_correction
                 units = correction.found if correction else FESOM_UNITS.get(source, "mol m-3")

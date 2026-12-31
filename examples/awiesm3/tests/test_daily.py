@@ -120,7 +120,7 @@ def test_every_output_from_these_files_is_here():
     here.remove("ci@oifs_1d")  # test_sea_ice.py
     assert set(INPUTS) == here  # those for land are in test_land_days_and_hours.py
     plain = {k for k in awiesm3.recipes() if k.startswith("atmos.") and ".day." in k}
-    plain = {k for k in plain if "-lnd." not in k}
+    plain = {k for k in plain if "-lnd." not in k and "-al-" not in k}  # test_model_levels.py
     others = {k for k in plain if "time_mean" in awiesm3.recipes()[k] or ".tm" in k}
     assert {branded(e) for e in WANT} == plain - others
 

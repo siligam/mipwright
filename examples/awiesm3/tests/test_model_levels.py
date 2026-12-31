@@ -11,7 +11,14 @@ from awiesm3.openifs_levels import OPENIFS_EDGES, OPENIFS_LEVELS
 from awiesm3.reader import READER
 from test_official_checker import findings
 from test_run import runfile
-from xios_files import MODEL_LEVELS, model_levels, native, variable, write_vtable
+from xios_files import (
+    MODEL_LEVELS,
+    MODEL_LEVELS_DAILY_OR_6H,
+    model_levels,
+    native,
+    variable,
+    write_vtable,
+)
 
 from mipwright import canonical
 from mipwright.diagnose import diagnose
@@ -83,6 +90,49 @@ def test_the_surface_pressure_is_the_mean_of_each_month(written):
         january = 31 * 24
         assert ds["ps"][0, 0] == pytest.approx(90000 + (january - 1) / 2)
         assert ds["ps"][1, 0] == pytest.approx(90000 + january + (28 * 24 - 1) / 2)
+
+
+SIX_HOURLY = {"hus_ml@oifs_6h_ml": "hus", "ta_ml@oifs_6h_ml": "ta", "ua_ml": "ua", "va_ml": "va"}
+SIX_HOURLY |= {"zg_ml": "zg"}
+
+
+def test_snapshots_have_the_surface_pressure_of_the_same_instant(tmp_path):
+    out = tmp_path / "outdata"
+    for name in SIX_HOURLY:
+        units = MODEL_LEVELS_DAILY_OR_6H[name]
+        put(out, name, units, [1.0, 2.0, 3.0], **model_levels(name, 3))
+    snapshots = {"hours": 6, "month": None, "operation": "instant"}
+    put(out, "sp@oifs_6h_pt", "Pa", lambda t: 90000.0 + t, **snapshots)
+    # the hourly means are there too, with other numbers: they must not be taken
+    hourly = {"hours": 1, "month": None, "operation": "average"}
+    put(out, "sp@oifs_1h", "Pa", lambda t: 50000.0 + t, **hourly)
+    names = [f"atmos.{name}.tpt-al-hxy-u.6hr.glb" for name in SIX_HOURLY.values()]
+    given = {"directory": "outdata", "years": [1850, 1850], "months": [1, 1]}
+    given["grids"] = {"oifs_levels": str(write_vtable(tmp_path / "vtable_L3", A, B))}
+    outcomes = run(RunFile.load(runfile(tmp_path, input=given, select=names)))
+    assert {o.branded: o.error for o in outcomes} == dict.fromkeys(names)
+    for o in outcomes:
+        with xr.open_dataset(o.path) as ds:
+            assert "time_bnds" not in ds.variables
+            np.testing.assert_array_equal(ds[o.branded.split(".")[1]][0, :, 0], [3.0, 2.0, 1.0])
+            assert str(ds["time"].values[0])[:16] == "1850-01-01T06:00"
+            np.testing.assert_array_equal(ds["ps"][:, 0], 90000.0 + np.arange(ds.sizes["time"]))
+
+
+def test_daily_levels_have_the_surface_pressure_of_their_day(tmp_path):
+    table = write_inputs(tmp_path, ["cl"])
+    put(tmp_path / "outdata", "pfull", "Pa", [1e4, 5e4, 9e4], **model_levels("pfull", 3))
+    names = [f"atmos.{name}.tavg-al-hxy-u.day.glb" for name in ("cl", "pfull")]
+    given = {"directory": "outdata", "years": [1850, 1850], "grids": {"oifs_levels": str(table)}}
+    outcomes = run(RunFile.load(runfile(tmp_path, input=given, select=names)))
+    assert {o.branded: o.error for o in outcomes} == dict.fromkeys(names)
+    want = {"cl": [3.0, 2.0, 1.0], "pfull": [9e4, 5e4, 1e4]}
+    for o in outcomes:
+        name = o.branded.split(".")[1]
+        with xr.open_dataset(o.path) as ds:
+            assert ds.sizes["time"] == 365
+            np.testing.assert_allclose(ds[name][1, :, 0], want[name])
+            assert ds["ps"][1, 0] == pytest.approx(90000 + 24 + 23 / 2)
 
 
 def test_the_record_has_the_surface_pressure_among_the_inputs(written):
@@ -162,13 +212,13 @@ def test_a_table_of_another_resolution_is_refused(tmp_path):
     put(tmp_path, "ta_ml", "K", [1.0, 2.0], **model_levels("ta_ml", 2))
     files = sorted(tmp_path.rglob("*.nc"))
     with pytest.raises(MipwrightError, match="levels are 2, numbered 1 to 2; the grid has 3"):
-        READER.read(files, [MODEL.readable()["ta_ml"]], grid)
+        READER.read(files, [variable("ta_ml")], grid)
 
 
 def test_the_canonical_data_has_the_terms(tmp_path):
     grid = geometry(write_vtable(tmp_path / "vtable", A, B))
     put(tmp_path, "ta_ml", "K", [1.0, 2.0, 3.0], **model_levels("ta_ml", 3))
-    data = READER.read(sorted(tmp_path.rglob("*.nc")), [MODEL.readable()["ta_ml"]], grid)
+    data = READER.read(sorted(tmp_path.rglob("*.nc")), [variable("ta_ml")], grid)
     assert canonical.problems(data) == []
     assert canonical.level_terms(data) == ["ap", "b"]
     assert data["level"].attrs["positive"] == "down"
