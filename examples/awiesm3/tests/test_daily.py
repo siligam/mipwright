@@ -65,6 +65,11 @@ WANT = {
     "zg_tavg-p19-hxy-air": 1500.0,
     "ta_tavg-700hPa-hxy-air": 250.0,
     "wap_tavg-500hPa-hxy-air": 0.03,
+    "ta_tavg-850hPa-hxy-air": 250.0,
+    "zg_tavg-500hPa-hxy-air": 1500.0,
+    "zg_tavg-1000hPa-hxy-air": 1500.0,
+    "zg_tavg-10hPa-hxy-air": 1500.0,
+    "ua_tavg-10hPa-hxy-air": 11.0,
     "hus_tavg-p19-hxy-u": 0.004,
     "wap_tavg-p19-hxy-u": 0.03,
     "prw_tavg-u-hxy-u": 25.0,
@@ -86,13 +91,14 @@ WANT = {
 # One of each sort for the official checker, which is slow: a year on 19 levels is 2 GB
 CHECKED = [
     *("tas_tavg-h2m-hxy-u", "ps_tavg-u-hxy-u", "ta_tavg-p19-hxy-air", "wap_tavg-p19-hxy-u"),
-    "ta_tavg-700hPa-hxy-air",
+    *("ta_tavg-700hPa-hxy-air", "zg_tavg-1000hPa-hxy-air", "ua_tavg-10hPa-hxy-air"),
     *("clwvi_tavg-u-hxy-u", "rls_tavg-u-hxy-u", "rlut_tavg-u-hxy-u"),
 ]
 
 
 def branded(entry: str) -> str:
-    return f"atmos.{entry.replace('_', '.')}.day.glb"
+    realm = "aerosol" if "-10hPa-" in entry else "atmos"  # where CMIP7 has them
+    return f"{realm}.{entry.replace('_', '.')}.day.glb"
 
 
 def results(base: Path, entries, inputs) -> dict[str, Path]:
@@ -122,7 +128,7 @@ def test_every_output_from_these_files_is_here():
     here = {n for n, v in MODEL.readable().items() if v.stream in streams and v.mask is None}
     here.remove("ci@oifs_1d")  # test_sea_ice.py
     assert set(INPUTS) == here  # those for land are in test_land_days_and_hours.py
-    plain = {k for k in awiesm3.recipes() if k.startswith("atmos.") and ".day." in k}
+    plain = {k for k in awiesm3.recipes() if k.startswith(("atmos.", "aerosol.")) and ".day." in k}
     plain = {k for k in plain if "-lnd." not in k and "-al-" not in k}  # test_model_levels.py
     others = {k for k in plain if "time_mean" in awiesm3.recipes()[k] or ".tm" in k}
     assert {branded(e) for e in WANT} == plain - others

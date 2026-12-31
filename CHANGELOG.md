@@ -26,6 +26,8 @@ What is new:
   20 bar, which is at 200 m.
 - For AWI-ESM3, 5 more monthly outputs from LPJ-GUESS: the share of the cell that is crops, in all and of C3 and C4 plants, the share
   that is wetland, and the nitrogen in products.
+- For AWI-ESM3, 8 more outputs at one pressure. Daily: temperature at 850 hPa, height at 10, 500 and 1000 hPa, and the eastward wind
+  at 10 hPa. Every 6 hours: height at 500, 700 and 925 hPa.
 
 ## 0.11.0 (2026-12-31)
 
