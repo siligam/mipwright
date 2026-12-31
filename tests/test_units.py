@@ -1,3 +1,7 @@
+import json
+from importlib import resources
+
+import cf_units
 import numpy as np
 import pytest
 import xarray as xr
@@ -27,6 +31,14 @@ from mipwright.units import Correction, conversion, parse, resolve, scale_assump
         ("1e-3 kg m-2", "1E-03 kg m-2"),
         ("1E-09", "1E-09"),
         ("2.5 m", "2.5 m"),
+        ("W.m-2", "W m-2"),
+        ("kg.m-2.s-1", "kg m-2 s-1"),
+        ("1.e-3 kg.m-2", "1E-03 kg m-2"),
+        ("m1.5", "m1.5"),
+        ("micron", "um"),
+        ("kg m-2 year-1", "kg m-2 yr-1"),
+        ("sverdrup", "sverdrup"),
+        ("degree", "degree"),
     ],
 )
 def test_cf_strings_round_trip(text, cf):
@@ -50,6 +62,54 @@ def test_salinity_in_grams_per_kilogram_is_1e_03():
 def test_mole_fraction_to_ppm():
     assert conversion("mol mol-1", "1E-06", layer="finish").scale == 1e6
     assert conversion("ppm", "1E-06", layer="finish").is_identity
+
+
+@pytest.mark.parametrize(
+    ("text", "worth"),
+    [("ppmv", "1E-06"), ("ppb", "1E-09"), ("ppbv", "1E-09"), ("pptv", "1E-12")],
+)
+def test_parts_per_billion_and_by_volume(text, worth):
+    assert conversion(text, worth, layer="finish").is_identity
+    assert conversion(to_cf(parse(text, layer="model")), worth, layer="finish").is_identity
+
+
+@pytest.mark.parametrize("text", ["ppt", "1E-03 ppt", "ppt m-2"])
+def test_ppt_has_two_meanings_and_is_refused(text):
+    """It was read as a picopint, a volume."""
+    with pytest.raises(MipwrightError, match=r"so: units .* parts per thousand for salinity"):
+        parse(text, layer="model", what="so")
+
+
+def table_units() -> list[str]:
+    """Every units string in the CMIP7 tables that says a unit CMIP can ask for."""
+    found = set()
+
+    def collect(entry):
+        if isinstance(entry, dict):
+            if isinstance(units := entry.get("units"), str):
+                found.add(units)
+            for value in entry.values():
+                collect(value)
+
+    for file in resources.files("mipwright.mips.cmip7").joinpath("data").iterdir():
+        if file.name.endswith(".json"):
+            collect(json.loads(file.read_text()))
+    # no unit, a date, and a logarithmic unit, which is refused
+    return sorted(found - {"", "days since ?", "dBZ"})
+
+
+@pytest.mark.parametrize("text", table_units())
+def test_the_tables_units_are_what_udunits_says(text):
+    """CF means UDUNITS, and mipwright reads units with pint. UDUNITS has to read the same in the
+    text that ``to_cf`` writes, and a unit has to be worth what UDUNITS says it is in SI."""
+    theirs = cf_units.Unit(text)
+    assert cf_units.Unit(to_cf(parse(text, layer="spec"))) == theirs
+    if "degC" in text:  # another zero than K: test_products_with_a_temperature_...
+        return
+    # a year has 365.25 days in pint and 365.2422 in UDUNITS
+    close = 3e-5 if text == "yr" else 1e-12
+    in_si = conversion(text, theirs.definition, layer="spec")
+    assert in_si.scale == pytest.approx(1.0, rel=close)
 
 
 def test_a_factor_goes_through_recipe_arithmetic():

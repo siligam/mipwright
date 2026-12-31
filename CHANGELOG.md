@@ -33,6 +33,10 @@ What is fixed:
   without values, between them.
 - `ds.mip.check` gives a report, and not an error, for model levels whose formula isn't complete.
 - A grid that only says where its cells are gives a clear message in `across_latitudes`, and not a `KeyError`.
+- An input in `micron` works. mipwright took it for an atomic mass and refused it.
+- Units are read more like CF does: `W.m-2` is `W m-2`, and `ppb`, `ppbv`, `ppmv` and `pptv` are known. `ppt` is refused with the reason:
+  it is parts per trillion in CF, and often parts per thousand for salinity.
+- The run record and the messages write a year as `yr` and a degree as `degree`, which CF knows, and not as `a` and `deg`.
 
 ## 0.12.0 (2026-12-31)
 

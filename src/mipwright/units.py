@@ -35,6 +35,11 @@ _REGISTRY.define("degrees_east = degree = degrees_east = degree_east = degree_E 
 # Other spellings of degC that udunits, and so CF, takes.
 _REGISTRY.define("@alias degree_Celsius = degree_C = degrees_C = degreeC = degreesC = Celsius")
 
+# Parts per billion, and parts by volume, as in UDUNITS. ``ppt`` is refused in ``parse``.
+_REGISTRY.define("@alias ppm = ppmv")
+_REGISTRY.define("ppb = 1e-9 = ppb = ppbv")
+_REGISTRY.define("pptv = 1e-12")
+
 Unit = pint.Unit
 
 # A number in front of the units, like "1E-09", "0.001" or "1e-3 kg".
@@ -44,6 +49,9 @@ _FACTOR = "cf_factor_"
 # A name directly followed by a signed integer exponent: "m-2" -> "m**-2", "m2" -> "m**2".
 _EXPONENT = re.compile(r"\b([A-Za-z_]+)\^?(-?\d+)\b")
 _SPACES = re.compile(r"(?<=[\w)])\s+(?=[\w(])")
+# CF's other way to write a product: "W.m-2". A dot in a number has a digit after it.
+_DOT = re.compile(r"(?<=[\w)])\.(?=[A-Za-z(])")
+_PPT = re.compile(r"\bppt(?![A-Za-z_])")
 _DURATION = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*(s|min|h|d)\s*$")
 _SECONDS = {"s": 1.0, "min": 60.0, "h": 3600.0, "d": 86400.0}
 
@@ -86,7 +94,13 @@ def parse(text: str, *, layer: Layer, what: str = "") -> Unit:
         factor, rest = float(number.group(1)), rest[number.end() :]
         if factor <= 0:
             raise MipwrightError(layer, f"{where}units {text!r}: a scaling factor must be positive")
-    expression = _SPACES.sub("*", _EXPONENT.sub(r"\1**\2", rest))
+    if _PPT.search(rest):
+        raise MipwrightError(
+            layer,
+            f"{where}units {text!r}: ppt is parts per trillion in CF, and often parts per thousand "
+            "for salinity; write a units_correction with 1E-12 or 1E-03",
+        )
+    expression = _SPACES.sub("*", _EXPONENT.sub(r"\1**\2", _DOT.sub(" ", rest)))
     try:
         parsed = _REGISTRY.parse_units(expression or "1")
     except (pint.errors.PintError, AttributeError, TypeError, ValueError) as err:
@@ -114,6 +128,8 @@ def _format_factor(factor: float) -> str:
 
 
 _MICRO = ("\u03bc", "\u00b5")  # Greek mu, and the micro sign
+# Units whose symbol in pint is another unit in CF, or none: ``u`` is an atomic mass, ``a`` an area.
+_CF_SYMBOLS = {"micron": "um", "year": "yr", "degree": "degree", "sverdrup": "sverdrup"}
 
 
 def to_cf(unit: Unit) -> str:
@@ -125,6 +141,8 @@ def to_cf(unit: Unit) -> str:
     'W m-2'
     >>> to_cf(parse("umol m-3", layer="spec"))  # pint's symbol is the micro sign; CF writes u
     'umol m-3'
+    >>> to_cf(parse("kg m-2 year-1", layer="spec"))
+    'kg m-2 yr-1'
     >>> to_cf(parse("1E-03", layer="spec") ** 2)
     '1E-06'
     """
@@ -142,7 +160,7 @@ def to_cf(unit: Unit) -> str:
     if not terms:
         return out[0] if out else "1"
     for name, power in terms:
-        symbol = _REGISTRY.get_symbol(name.removeprefix("delta_"))
+        symbol = _CF_SYMBOLS.get(name) or _REGISTRY.get_symbol(name.removeprefix("delta_"))
         symbol = symbol.replace("°", "deg")  # CF writes degC, pint °C, and Δ°C in a product
         if symbol[:1] in _MICRO:
             symbol = "u" + symbol[1:]
