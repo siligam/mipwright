@@ -1,6 +1,6 @@
 # 94. Snapshots from more frequent ones
 
-Status: proposed, 2026-12-31
+Status: accepted, 2026-12-31
 
 Context: CMIP7 asks for snapshots every 3 or 6 hours. A model that writes them every hour has all of these already, but a recipe couldn't take
 them: input that comes more often than the output is refused, and the operations over time make means, maxima and minima. AWI-ESM3 writes the
