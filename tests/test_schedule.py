@@ -1,5 +1,6 @@
 """The lanes, the order of the work (ADR 0044) and the memory it may use (ADR 0045)."""
 
+import mmap
 import os
 import signal
 import time
@@ -178,9 +179,12 @@ def test_after_the_last_round_no_process_is_left_even_in_a_lane_without_a_task()
 
 @pytest.mark.skipif(peak_memory() is None, reason="only Linux says it")
 def test_the_peak_is_measured_anew():
-    block = bytearray(200_000_000)
-    high = peak_memory()
-    del block
+    # Straight from the system: a bytearray may get memory that earlier tests have freed but the
+    # process still holds, and then it uses no more with the block than without it.
+    with mmap.mmap(-1, 200_000_000) as block:
+        for start in range(0, len(block), mmap.PAGESIZE):
+            block[start] = 1
+        high = peak_memory()
     forget_peak()
     low = peak_memory()
     assert high is not None and low is not None and high - low > 100_000_000
