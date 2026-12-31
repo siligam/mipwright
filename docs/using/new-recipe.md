@@ -157,6 +157,9 @@ recipe:
   from, or why this variable and not the other one. What users of the file should know as well goes into a
   [note](../plugin/model.md#a-note-for-users-of-the-file).
 
+If a question is still open, such as the sign of a flux, leave the output out of `recipes.yaml` until it is answered.
+`run` writes it like any other, and a comment that says "check this first" doesn't stop that.
+
 ## A flux: `rsut`
 
 `atmos.rsut.tavg-u-hxy-u.mon.glb` is the sunlight that goes back to space, in `W m-2`, and its table entry
