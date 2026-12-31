@@ -32,7 +32,7 @@ Change `depth` in `at_depth`, or the name of the output.
 
 ```text
 [recipe] 'max(`2t`)': 1 problem
-  - no operation 'max'; operations: above_surface, across_latitudes, at_depth, deaccumulate, deepest_layer, depth_integral, depth_mean, global_mean, layer_mean, overturning, overturning_by_density, relative_humidity, scale, specific_humidity, surface_layer, through_openings, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed
+  - no operation 'max'; operations: above_surface, across_latitudes, at_depth, at_least, deaccumulate, deepest_layer, depth_integral, depth_mean, global_mean, layer_mean, overturning, overturning_by_density, region_sum, relative_humidity, scale, specific_humidity, surface_layer, through_openings, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed
 [recipe] 'NPPn ** 2': 1 problem
   - not allowed in a recipe: 'NPPn ** 2'
 ```
@@ -82,8 +82,10 @@ Some models write their own mean or sum over a region. The model description say
     siarean: the model's number for nh, the output is for sh
 ```
 
-Take the variable for the right region. If the message says `a field; no operation makes one number for nh from it yet`,
-the model has to write that number itself: `global_mean` is only for the globe
+Take the variable for the right region. If the message says `outside region_sum, the only operation that keeps to the region
+(nh)`, the recipe would mix in cells of the other hemisphere: put the field inside
+[`region_sum`](../reference/recipes.md#region_sumx-area). For Antarctica (`ata`) and Greenland (`grl`) it says `a field; no
+operation makes one number for ata from it yet`. Then the model has to write that number itself
 ([ADR 0052](../adr/0052-numbers-the-model-has-made.md)).
 
 ### A derived input that doesn't fit

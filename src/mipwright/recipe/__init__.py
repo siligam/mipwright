@@ -75,6 +75,10 @@ class Operation:
     basins are open to each other (``OPENING_PARTS``) and where its cells are (``CELL_PARTS``); they
     are in the same dataset, for ``through_openings`` and ``overturning_by_density`` (ADR 0090).
 
+    One that works ``over_region`` (``region_sum``) gets the cells of the output's region as the
+    last positional argument: true or false for each, on the horizontal dimension of their
+    latitude (ADR 0091).
+
     An operation that is not ``linear`` (``wind_speed``) gives something else on means than the
     mean of what it gives on single steps, so averaging comes last. A run warns where a recipe or
     its inputs do it the other way round (``non_linear_uses``, ADR 0030)."""
@@ -90,6 +94,7 @@ class Operation:
     weighted: bool = False
     layer_bounds: bool = False
     follows_paths: bool = False
+    over_region: bool = False
 
 
 @dataclass(frozen=True)
@@ -202,8 +207,8 @@ def _call(name: str, op: Any, args: int, keywords: list[str | None]) -> list[str
     anything = any(p.kind is p.VAR_KEYWORD for p in parameters)
     named = [p for p in parameters if p.kind not in (p.VAR_POSITIONAL, p.VAR_KEYWORD)]
     positional = [p for p in named if p.kind is not p.KEYWORD_ONLY]
-    # what evaluate gives is not an input: the periods, the bounds, the paths
-    if given := op.resamples_time + op.layer_bounds + op.follows_paths:
+    # what evaluate gives is not an input: the periods, the bounds, the paths, the region's cells
+    if given := op.resamples_time + op.layer_bounds + op.follows_paths + op.over_region:
         positional = positional[:-given]
         named = [p for p in named if p in positional or p.kind is p.KEYWORD_ONLY]
     problems = []
@@ -292,6 +297,35 @@ def _one_time_axis(
             for name in sorted(set(outside) - set(fields))
         ]
     return problems
+
+
+def outside_region_sums(recipe: Recipe, operations: Mapping[str, Any]) -> tuple[str, ...]:
+    """The inputs that are used outside an operation ``over_region``, sorted: their cells are not
+    those of the output's region.
+
+    >>> from mipwright.recipe.operations import BUILTIN
+    >>> r = parse("region_sum(ice, area) / global_mean(ice, area)", {"ice", "area"}, BUILTIN)
+    >>> outside_region_sums(r, BUILTIN)
+    ('area', 'ice')
+    >>> r = parse("time_mean(region_sum(ice, area))", {"ice", "area"}, BUILTIN)
+    >>> outside_region_sums(r, BUILTIN)
+    ()
+    """
+    found: set[str] = set()
+
+    def visit(node: ast.AST) -> None:
+        if isinstance(node, ast.Name):
+            found.add(recipe.names.get(node.id, node.id))
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            if not getattr(operations.get(node.func.id), "over_region", False):
+                for arg in node.args:
+                    visit(arg)
+        else:
+            for child in ast.iter_child_nodes(node):
+                visit(child)
+
+    visit(recipe.tree.body)
+    return tuple(sorted(found))
 
 
 @dataclass(frozen=True)

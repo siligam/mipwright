@@ -39,7 +39,7 @@ from mipwright.model import (
     Reader,
     file_finder,
 )
-from mipwright.recipe import Operation, Recipe, non_linear_uses, parse
+from mipwright.recipe import Operation, Recipe, non_linear_uses, outside_region_sums, parse
 from mipwright.recipe.evaluate import derive_units, evaluate, steps_follow, time_periods
 from mipwright.recipe.operations import (
     DEPTH_MEAN,
@@ -268,7 +268,7 @@ def _own_needs(
     if unchosen:
         raise MipwrightError("recipe", f"{branded}: no stream for an input", tuple(unchosen))
     variables = tuple(model.resolve(n, frequency) for n in chosen)
-    _check_region(branded, variables, fields)
+    _check_region(branded, recipe, variables, found)
     derived = _derived_needs(branded, recipe, model, found, within)
     on = {v.grid for v in variables} | {g.name for f in fields if (g := model.field_grid(f))}
     if derived and not on:
@@ -332,6 +332,12 @@ def _derived_needs(
             made[name] = part = _own_needs(
                 {branded: model.derived[name]}, model, found, branded, within=(*within, name)
             )
+            if any(found.operations[op].over_region for op in part.recipe.operations):
+                raise MipwrightError(
+                    "model",
+                    f"{part.recipe.text}: a derived input is the same for every output, so it has "
+                    "no region; add up the cells in the output's recipe",
+                )
             over_time = _over_time(found, part)
             if over_time or part.step_before:
                 raise MipwrightError(
@@ -466,11 +472,13 @@ def _about(what: str) -> Generator[None]:
         raise MipwrightError(err.layer, said, err.problems) from err
 
 
-def _check_region(branded: str, variables: Sequence[ModelVariable], fields: Sequence[str]) -> None:
+def _check_region(
+    branded: str, recipe: Recipe, variables: Sequence[ModelVariable], found: Plugins
+) -> None:
     """A number the model made for a region (``one_number_for``) goes only into an output for that
     region: nothing in the files would show a mix-up. The other way round, an output that is one
-    number for a region other than the globe needs such inputs, because no operation makes it from
-    a field yet (ADR 0052)."""
+    number for a region other than the globe is made from such inputs or with ``region_sum``, the
+    only operation that keeps to the output's region (ADR 0052, 0091)."""
     try:
         name = mip.parse(branded)
     except MipwrightError:  # the spec stage says what is wrong with it
@@ -482,11 +490,14 @@ def _check_region(branded: str, variables: Sequence[ModelVariable], fields: Sequ
         if v.one_number_for not in (None, wanted)
     ]
     if name.one_number and wanted != region.GLOBAL and wanted in region.REGIONS:
-        with_cells = [*(v.name for v in variables if v.one_number_for is None), *fields]
-        problems += [
-            f"{name}: a field; no operation makes one number for {wanted} from it yet"
-            for name in with_cells
-        ]
+        numbers = {v.name for v in variables if v.one_number_for is not None}
+        if wanted in region.SUMMED:
+            with_cells = set(outside_region_sums(recipe, found.operations)) - numbers
+            said = f"outside region_sum, the only operation that keeps to the region ({wanted})"
+        else:
+            with_cells = set(recipe.inputs) - numbers
+            said = f"a field; no operation makes one number for {wanted} from it yet"
+        problems += [f"{n}: {said}" for n in sorted(with_cells)]
     if problems:
         raise MipwrightError(
             "recipe", f"{branded}: inputs that don't fit the output's region", tuple(problems)
@@ -1603,7 +1614,13 @@ def finish_output(
     the formula of its levels (``level_terms``). A step from before the run, read for
     ``time_change``, is left out of the result."""
     result = evaluate(
-        need.recipe, data, found.operations, spec.out_name, spec.frequency, timing.periods
+        need.recipe,
+        data,
+        found.operations,
+        spec.out_name,
+        spec.frequency,
+        timing.periods,
+        region_cells(found, need, data, spec.region),
     )
     if need.step_before:
         result = cut_to_run(runfile, need, result)
@@ -1611,6 +1628,20 @@ def finish_output(
         with _about(f"level term {name}"):
             result = _with_term(result, canonical.LEVEL_TERM + name, term.value, need.branded)
     return finish(result, spec, found.kinds)
+
+
+def region_cells(found: Plugins, need: Needs, data: xr.Dataset, wanted: str) -> xr.DataArray | None:
+    """Which cells of ``data`` are in the output's region ``wanted``, for a recipe with an operation
+    ``over_region``; None for any other. A region without a cell is an error, not a sum of 0."""
+    if not any(found.operations[op].over_region for op in need.recipe.operations):
+        return None
+    lat = data[canonical.LAT]
+    inside = region.cells(wanted, np.asarray(lat.values, dtype="float64"))
+    if not inside.any():
+        raise MipwrightError(
+            "recipe", f"{need.branded}: no cell has its centre in region {wanted!r}"
+        )
+    return xr.DataArray(inside, dims=lat.dims)
 
 
 SAME_PLACE = 1e-3

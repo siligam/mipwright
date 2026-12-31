@@ -302,7 +302,12 @@ ICE = "seaIce.siarea.tavg-u-hm-u.mon"
         ("nh", f"{ICE}.nh", None),
         ("sh", f"{ICE}.nh", "x: the model's number for sh, the output is for nh"),
         ("nh", f"{ICE}.glb", "x: the model's number for nh, the output is for glb"),
-        (None, f"{ICE}.nh", "x: a field; no operation makes one number for nh from it yet"),
+        (
+            None,
+            f"{ICE}.nh",
+            "x: outside region_sum, the only operation that keeps to the region (nh)",
+        ),
+        (None, f"{ICE}.ata", "x: a field; no operation makes one number for ata from it yet"),
         (None, f"{ICE}.glb", None),  # with global_mean
     ],
 )

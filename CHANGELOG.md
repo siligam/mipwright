@@ -12,11 +12,20 @@ it with, or write a new `output.version`.
 
 ## Unreleased
 
+What you may have to change:
+
+- A plugin with its own operation called `region_sum` or `at_least`: rename it. mipwright has these now.
+
 What is new:
 
 - For AWI-ESM3, 21 more outputs. On model levels: temperature, humidity, wind and height every 6 hours, cloud cover and pressure
   daily. From LPJ-GUESS: carbon in leaves, roots and stems, the water that evaporates from leaves and soil and that plants
   transpire, the potential evaporation, and methane from wetlands.
+- Sums over a hemisphere, or another region with known latitudes: `region_sum(x, area)` adds up the cells of the output's region. The
+  region comes from the output's name, so the recipe can't contradict it.
+- `at_least(x, limit=15, units="%")` is 1 where a field reaches a limit and 0 elsewhere, such as for the extent of the sea ice.
+- For AWI-ESM3, 10 more outputs, five for each hemisphere: the area, extent and volume of the sea ice daily, and the mass of the snow on
+  it daily and monthly.
 
 ## 0.10.0 (2026-12-30)
 

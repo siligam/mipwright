@@ -13,12 +13,15 @@ them before anything is read: ``ata`` and ``grl`` need a model's mask, and ``nh`
 hemisphere sums in CMIP7 (``siarean``), which are reductions, not cuts.
 
 An output that is one number for its region (``hm`` in its branded name) has no cells to cut. It can
-be for any region, if the model wrote that number itself (ADR 0052); the recipe stage checks that.
+be for any region, if the model wrote that number itself (ADR 0052), or for one of ``SUMMED``, if
+the recipe adds up the cells (``region_sum``, ADR 0091); the recipe stage checks that.
 
 >>> band("30S-90S")
 (-90.0, -30.0)
 >>> band("glb") is None
 True
+>>> cells("nh", np.array([-60.0, 0.0, 60.0])).tolist()
+[False, False, True]
 """
 
 import numpy as np
@@ -31,14 +34,16 @@ GLOBAL = "glb"
 BANDS = {"30S-90S": (-90.0, -30.0)}
 """Latitude bands as (south, north), both ends included."""
 NOT_YET = {
-    "nh": "a hemisphere: CMIP7 uses it for hemisphere sums, which mipwright doesn't compute yet",
-    "sh": "a hemisphere: CMIP7 uses it for hemisphere sums, which mipwright doesn't compute yet",
+    "nh": "a hemisphere: CMIP7 uses it for sums, one number each, not for a field",
+    "sh": "a hemisphere: CMIP7 uses it for sums, one number each, not for a field",
     "ata": "Antarctica needs a model's land ice mask, which mipwright has no place for yet",
     "grl": "Greenland needs a model's land ice mask, which mipwright has no place for yet",
 }
 """CMIP7 regions (esgvoc ``region``) mipwright can't cut out of a field, and why."""
 REGIONS = (GLOBAL, *BANDS, *NOT_YET)
 """CMIP7's regions."""
+SUMMED = (GLOBAL, *BANDS, "nh", "sh")
+"""The regions whose cells are known from their latitude, so that a recipe can add them up."""
 CHECK = "region"
 
 
@@ -48,7 +53,7 @@ def problem(region: str, *, has_plane: bool, one_number: bool = False) -> str | 
     single number for the region (``OutputName.one_number``), so nothing is cut.
 
     >>> problem("sh", has_plane=True)
-    "region 'sh' is a hemisphere: CMIP7 uses it for hemisphere sums, which mipwright doesn't ..."
+    "region 'sh' is a hemisphere: CMIP7 uses it for sums, one number each, not for a field"
     """
     if region == GLOBAL or (one_number and region in REGIONS):
         return None
@@ -69,6 +74,18 @@ def band(region: str) -> tuple[float, float] | None:
     if region not in BANDS:
         raise MipwrightError("spec", problem(region, has_plane=True) or region)
     return BANDS[region]
+
+
+def cells(region: str, lat: np.ndarray) -> np.ndarray:
+    """Which cells belong to ``region`` when they are added up, by the latitude of their centre.
+    A centre on the equator counts as south, so each cell is in one hemisphere (ADR 0091)."""
+    if region not in SUMMED:
+        raise MipwrightError("recipe", problem(region, has_plane=True) or region)
+    if region in ("nh", "sh"):
+        north = lat > 0
+        return north if region == "nh" else ~north
+    limits = band(region)
+    return np.ones(lat.shape, dtype=bool) if limits is None else _inside(lat, limits)
 
 
 def cut(ds: xr.Dataset, region: str, *, what: str) -> xr.Dataset:

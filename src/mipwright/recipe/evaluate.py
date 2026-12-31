@@ -115,18 +115,20 @@ def evaluate(
     name: str,
     frequency: str | None = None,
     known: Periods | None = None,
+    inside: xr.DataArray | None = None,
 ) -> xr.Dataset:
     """The recipe's result on canonical ``data``, as a canonical dataset whose one data
     variable is ``name``. Coordinates and support variables (bounds, cell corners) are
     kept, those of the levels only if the result has levels; a recipe with ``time_mean`` gets the
     time bounds of the output ``frequency``, one with ``layer_mean`` the edges as level bounds.
-    ``known``: its ``time_periods``, when they are worked out already."""
+    ``known``: its ``time_periods``, when they are worked out already. ``inside``: the cells of the
+    output's region, for an operation ``over_region``."""
     canonical.require(data, "the reader")
     units = derive_units(recipe, {n: data[n].attrs["units"] for n in recipe.inputs}, operations)
     steps_follow(recipe, data, operations)
     found = known or time_periods(recipe, data, operations, frequency)
     with xr.set_options(keep_attrs=True):
-        value = _value(recipe.tree.body, recipe, data, operations, found)
+        value = _value(recipe.tree.body, recipe, data, operations, found, inside)
     if not isinstance(value, xr.DataArray):
         raise MipwrightError("recipe", f"{recipe.text!r}: the result is a number, not data")
     # a copy: a recipe that is one input's name returns that input, whose attributes the run
@@ -237,9 +239,10 @@ def _value(
     data: xr.Dataset,
     operations: Mapping[str, Operation],
     found: Periods | None = None,
+    inside: xr.DataArray | None = None,
 ) -> xr.DataArray | float:
     def walk(child: ast.expr) -> xr.DataArray | float:
-        return _value(child, recipe, data, operations, found)
+        return _value(child, recipe, data, operations, found, inside)
 
     match node:
         case ast.Name():
@@ -284,6 +287,12 @@ def _value(
                 values.append(_layer_bounds(data, _text(node, recipe)))
             if op.follows_paths:
                 values.append(_paths(data, _text(node, recipe)))
+            if op.over_region:
+                if inside is None:
+                    raise MipwrightError(
+                        "recipe", f"{_text(node, recipe)}: there is no output region here to go by"
+                    )
+                values.append(inside)
             return op.function(*values, **_keywords(node))
     raise MipwrightError("recipe", f"not allowed in a recipe: {_text(node, recipe)!r}")
 

@@ -125,6 +125,7 @@ def test_inputs_without_time_are_no_averages():
 
 def test_an_operation_is_taken_for_linear_until_it_says_otherwise():
     assert [n for n, op in sorted(FOUND.operations.items()) if not op.linear] == [
+        "at_least",
         "relative_humidity",
         "specific_humidity",
         "through_openings",

@@ -130,17 +130,23 @@ FROM_MONTHLY_MEANS = {
     "ocnBgchem.limfediat.tavg-u-hxy-sea.mon.glb",
     "ocnBgchem.limndiat.tavg-u-hxy-sea.mon.glb",
 }
+# From daily means, all the model writes: test_hemisphere_sums.py (ADR 0091)
+FROM_DAILY_MEANS = {
+    "seaIce.siextent.tavg-u-hm-u.day.nh",
+    "seaIce.siextent.tavg-u-hm-u.day.sh",
+}
 
 
 def test_every_other_recipe_that_is_not_linear_runs_here_and_so_without_a_warning():
-    """``write_small`` sees no warning about averaging order. Only two other recipes give one."""
+    """``write_small`` sees no warning about averaging order. Only four other recipes give one."""
     used = {
         branded
         for branded, text in awiesm3.recipes().items()
         if non_linear_uses(parse(text, MODEL.inputs(), OPERATIONS, FIELDS), OPERATIONS)
     }
-    assert used >= FROM_MONTHLY_MEANS
-    used -= FROM_MONTHLY_MEANS
+    warn = FROM_MONTHLY_MEANS | FROM_DAILY_MEANS
+    assert used >= warn
+    used -= warn
     assert len(used) == 20 and used <= set(FROM_HOURS)
 
 

@@ -200,7 +200,8 @@ The other facts are for what the files get wrong or leave out:
 - `variable`: the name in the files, where it isn't the key.
 - `one_number_for`: the region, where the model has already taken the mean or the sum. FESOM writes the sea-ice
   area of each hemisphere, one number for each month: `siarean` has `one_number_for: nh`, `siareas` has `sh`. A
-  recipe that takes the wrong one is refused. Without this key, a variable without cells is refused as well.
+  recipe that takes the wrong one is refused. If the model writes only the field, a recipe can add it up with
+  [`region_sum`](../reference/recipes.md#region_sumx-area). Without this key, a variable without cells is refused as well.
 
 ### A mask for land or sea
 
