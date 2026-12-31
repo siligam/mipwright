@@ -40,6 +40,26 @@ The tests of the official checker write files at real grid sizes and are among t
 tests say that the vocabulary isn't installed or that the descriptions are missing, run
 `uv run mipwright versions install`.
 
+## Newer tables and vocabularies
+
+mipwright is tested with one version of the CMIP7 tables and one of the vocabulary ([ADR 0024](../adr/0024-choosing-table-and-vocabulary-versions.md)).
+Every Monday, `.github/workflows/newest.yml` runs all tests with the newest of both and with the newest esgvoc. It commits nothing. If it
+fails, a release upstream has changed something that mipwright relies on. The run's summary lists what is different, and marks the outputs that
+AWI-ESM3 has a recipe for.
+
+The same script moves mipwright to the newest versions for good:
+
+```sh
+uv run python scripts/move_versions.py
+```
+
+It installs them, replaces the packaged tables, and changes the numbers and checksums in the code, the tests and the docs. Then:
+
+1. Run the tests. After new tables, some fail because CMIP asks for something else, such as the count on [Status](../status.md). Change what
+   they expect only after you have seen the reason in the script's list.
+2. For each marked output, ask whether the recipe still gives what CMIP describes. No test can know that.
+3. Write the new versions into the changelog.
+
 ## Writing one
 
 - **Test through the front door.** Most tests of a recipe or a kind start from a small canonical
