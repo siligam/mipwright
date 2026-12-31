@@ -23,6 +23,11 @@ What you may have to change:
 - The conformance kit's `check_reader` refuses a reader's data that has `lat` without `lon`. `factor_review` and `time_review` also list the
   inputs of `level_terms`.
 
+What is new:
+
+- A stream with `level_terms` can also hold the surface pressure that they need, and give outputs without model levels. Before, a plugin had to
+  describe the same files as a second stream.
+
 What is fixed:
 
 - `overturning_by_density` refuses openings at other latitudes than those of the inflow's grid. Before, the values were wrong, without an
