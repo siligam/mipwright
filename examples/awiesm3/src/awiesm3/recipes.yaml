@@ -171,6 +171,9 @@ atmos.rsus.tavg-u-hxy-u.3hr.glb: time_mean(rsus)
 atmos.ts.tpt-u-hxy-u.6hr.glb: ts
 atmos.ps.tpt-u-hxy-u.6hr.glb: sp
 atmos.psl.tpt-u-hxy-u.6hr.glb: msl
+# The wind has no 6-hourly file: every second of the 3-hourly snapshots.
+atmos.uas.tpt-h10m-hxy-u.6hr.glb: "take_snapshots(`10u@oifs_3h_pt`)"
+atmos.vas.tpt-h10m-hxy-u.6hr.glb: "take_snapshots(`10v@oifs_3h_pt`)"
 atmos.ta.tpt-p3-hxy-air.6hr.glb: above_surface(t, sp)
 atmos.ua.tpt-p3-hxy-air.6hr.glb: above_surface(u, sp)
 atmos.va.tpt-p3-hxy-air.6hr.glb: above_surface(v, sp)

@@ -32,7 +32,7 @@ Change `depth` in `at_depth`, or the name of the output. For an output at a pres
 
 ```text
 [recipe] 'max(`2t`)': 1 problem
-  - no operation 'max'; operations: above_surface, across_latitudes, at_depth, at_least, at_pressure, deaccumulate, deepest_layer, depth_integral, depth_mean, global_mean, layer_mean, overturning, overturning_by_density, region_sum, relative_humidity, scale, specific_humidity, surface_layer, through_openings, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed, zonal_mean
+  - no operation 'max'; operations: above_surface, across_latitudes, at_depth, at_least, at_pressure, deaccumulate, deepest_layer, depth_integral, depth_mean, global_mean, layer_mean, overturning, overturning_by_density, region_sum, relative_humidity, scale, specific_humidity, surface_layer, take_snapshots, through_openings, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed, zonal_mean
 [recipe] 'NPPn ** 2': 1 problem
   - not allowed in a recipe: 'NPPn ** 2'
 ```
@@ -517,8 +517,21 @@ other numbers:
     [recipe] atmos.sfcWind.tmaxavg-h10m-hxy-u.mon.glb: the output is made of the maximum of each day ('area: mean time: maximum within days time: mean over days'), and the input's steps are not days, e.g. 0.04167 days; read a daily stream of time method maximum
 ```
 
-No operation makes a snapshot from finer input. Have the model write it at the output's frequency
-([Time methods](../concepts/time-methods.md)).
+For snapshots it is `take_snapshots`, which picks them from more frequent ones. It can't make them from means
+([Time methods](../concepts/time-methods.md)):
+
+```text
+  time     failed
+    [recipe] atmos.uas.tpt-h10m-hxy-u.6hr.glb: the output is 6hr, its input comes more often; pick the snapshots in the recipe: take_snapshots(`10u@oifs_3h_pt`)
+      - 10u@oifs_3h_pt: stream oifs_3h_pt is 3hr
+```
+
+If one of the output's snapshots isn't in the files, it names the two it lies between:
+
+```text
+[recipe] take_snapshots(u): the snapshots of the output are not all there, one every 6 h
+  - 1850-01-01 06:00:00 to 1850-01-01 18:00:00
+```
 
 ### Time steps that don't fit the stream
 

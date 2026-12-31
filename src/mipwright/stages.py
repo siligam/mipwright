@@ -48,7 +48,7 @@ from mipwright.recipe.operations import (
     depths_taken,
     pressures_taken,
 )
-from mipwright.recipe.timemean import Periods
+from mipwright.recipe.timemean import SNAPSHOTS, Periods
 from mipwright.runfile import RunFile
 from mipwright.spec import AxisSpec, VariableSpec
 from mipwright.units import (
@@ -369,6 +369,8 @@ def _check_changing_masks(need: Needs, found: Plugins) -> None:
         before = found.operations[op].step_before
         if before and changing:
             bad, hint = changing, "not possible yet"
+        elif found.operations[op].time_method == "point":
+            continue  # picks single steps, so one outside is missing on its own
         elif found.operations[op].resamples_time and (missing or within):
             bad = missing
             hint = (
@@ -1335,8 +1337,9 @@ def check_steps(need: Needs, data: xr.Dataset) -> dict[str, str]:
 def check_frequency(found: Plugins, need: Needs, data: xr.Dataset, spec: VariableSpec) -> None:
     """Each input with a time axis comes at the output's ``frequency``, or the recipe takes it there
     with the operation that makes the output's time method: ``time_mean`` for a mean, ``time_max``
-    for a maximum, ``time_min`` for a minimum (ADR 0039). Finer inputs would otherwise reach the
-    output step by step and fail only when finished; coarser ones can't make the output at all.
+    for a maximum, ``time_min`` for a minimum (ADR 0039), ``take_snapshots`` for snapshots
+    (ADR 0094). Finer inputs would otherwise reach the output step by step and fail only when
+    finished; coarser ones can't make the output at all.
     Said here, before computing, with what to write instead. Outputs or streams without a known
     step length are left alone.
 
@@ -1348,6 +1351,8 @@ def check_frequency(found: Plugins, need: Needs, data: xr.Dataset, spec: Variabl
     frequency = spec.frequency
     method = timemethod.last_method(spec.cell_methods)
     maker = {"maximum": "time_max", "minimum": "time_min", "mean": "time_mean", None: "time_mean"}
+    if frequency in SNAPSHOTS:
+        maker["point"] = "take_snapshots"
     right = maker.get(method)
     if over_time := _over_time(found, need):
         wrong = [op for op in over_time if found.operations[op].time_method != method]
@@ -1392,10 +1397,13 @@ def check_frequency(found: Plugins, need: Needs, data: xr.Dataset, spec: Variabl
             tuple(finer),
         )
     if finer:
+        said = {"time_mean": "average it", "take_snapshots": "pick the snapshots"}.get(
+            str(right), f"take the {method}"
+        )
         raise MipwrightError(
             "recipe",
             f"{need.branded}: the output is {frequency}, its input comes more often; "
-            f"{'average it' if right == 'time_mean' else f'take the {method}'} in the recipe: "
+            f"{said} in the recipe: "
             f"{right}({need.recipe.text})",
             tuple(finer),
         )

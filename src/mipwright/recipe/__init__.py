@@ -55,7 +55,8 @@ class Operation:
     out its periods from the input's time bounds and the output's frequency first, passes them
     as the last positional argument, and gives the result the periods' time bounds (ADR 0017).
     ``time_method`` is what it makes of each period (``time_max``: ``maximum``); only an output
-    whose last ``time:`` method is the same can use it (ADR 0039).
+    whose last ``time:`` method is the same can use it (ADR 0039). One that makes ``point`` values
+    (``take_snapshots``) picks time steps by their times, and its result has no bounds (ADR 0094).
 
     An operation that needs the ``step_before`` (``time_change``) takes each time step together with
     the one before it. The run reads one step more at its start, and leaves it out of the result
@@ -359,7 +360,9 @@ def non_linear_uses(recipe: Recipe, operations: Mapping[str, Any]) -> tuple[NonL
         return {recipe.names.get(n, n) for n in names} & set(recipe.inputs)
 
     def averages(node: ast.AST) -> bool:
-        return getattr(operations.get(called(node)), "resamples_time", False)
+        op = operations.get(called(node))
+        # picking snapshots changes no value, so it can come before or after
+        return getattr(op, "resamples_time", False) and getattr(op, "time_method", "") != "point"
 
     uses = []
     for node in ast.walk(recipe.tree):

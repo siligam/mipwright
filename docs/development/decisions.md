@@ -88,6 +88,7 @@ accepted, so an early one may describe something a later one extends.
 | [78](../adr/0078-a-value-at-a-depth.md) | A recipe can take the value at a depth, between the level above and the one below |
 | [92](../adr/0092-one-pressure-level.md) | A recipe can take one pressure level, which has to be there |
 | [93](../adr/0093-means-around-a-latitude.md) | A mean around each latitude is made from a regular grid, and keeps its label |
+| [94](../adr/0094-snapshots-from-more-frequent-ones.md) | Snapshots can be picked from more frequent ones, and the recipe says so |
 | [79](../adr/0079-no-value-at-the-sea-floor.md) | A model's value at the sea floor can be set to missing, where it isn't one |
 | [80](../adr/0080-a-weighted-mean-over-depth.md) | A mean from the surface down to a depth, weighted by something in the water |
 | [81](../adr/0081-numbers-with-a-meaning.md) | An output whose numbers stand for something, such as an ocean, is written in whole numbers with their meanings |
