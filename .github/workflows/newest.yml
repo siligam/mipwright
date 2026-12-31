@@ -1,0 +1,31 @@
+name: Newest CMIP7 versions
+
+# Do the tests pass with the newest tables, vocabulary and esgvoc? Nothing is committed: a failure
+# says that a release upstream needs our attention (docs/development/tests.md).
+on:
+  schedule:
+    - cron: "17 4 * * 1"  # Mondays
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  newest:
+    name: Tests with the newest versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      # First esgvoc: an old one doesn't see vocabularies that need a newer one.
+      - name: Take the newest esgvoc
+        run: |
+          sed -i 's/"esgvoc==[^"]*"/"esgvoc"/' pyproject.toml
+          uv lock --upgrade-package esgvoc
+          uv sync --locked
+          uv pip show esgvoc | grep Version
+      - name: Move to the newest tables and vocabulary
+        run: uv run python scripts/move_versions.py | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash  # with pipefail
+      - run: uv run pytest -n 4 --dist loadfile

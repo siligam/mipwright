@@ -30,6 +30,7 @@ part of an earlier one (`time_mean`: 8, then 17), so where two differ, the later
 | The MIP profile: all that one MIP era decides, such as names, attributes and paths (ADR 0061) | `src/mipwright/mip.py`, `src/mipwright/mips/cmip7/profile.py` | `tests/test_layers.py`, `tests/test_mip_profile.py` |
 | CMIP7 vocabularies (esgvoc, the only importer) | `src/mipwright/mips/cmip7/vocab.py` | `tests/test_write.py`, `tests/test_versions.py` |
 | Choosing the tables and the vocabulary, `mipwright versions` (ADR 0024) | `src/mipwright/versions.py`, `src/mipwright/mips/cmip7/versions.py`, `src/mipwright/mips/cmip7/tables_install.py`, `src/mipwright/mips/cmip7/vocab.py` | `tests/test_versions.py` |
+| Moving to newer tables or another vocabulary, for good or for the weekly test | `scripts/move_versions.py`, `.github/workflows/newest.yml` | `tests/test_move_versions.py` |
 | Reading YAML: a name that is there twice is a problem (ADR 0065) | `src/mipwright/yamltext.py` | `tests/test_yamltext.py` |
 | The run file: its keys and the checks on them | `src/mipwright/runfile.py` | `tests/test_docs_reference.py`, `examples/awiesm3/tests/test_run.py` |
 | The stages of one output, from its recipe to the finished dataset; `run` and `diagnose` share them (ADR 0012) | `src/mipwright/stages.py` | `tests/test_read_stage.py`, `tests/test_years.py`, `tests/test_streams.py`, `tests/test_averaging_order.py` |
