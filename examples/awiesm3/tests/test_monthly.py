@@ -4,6 +4,7 @@ input has another number, so that a mix-up shows. Those averaged from hourly fil
 
 from pathlib import Path
 
+import awiesm3
 import pytest
 import xarray as xr
 from test_official_checker import G235, G271, findings
@@ -103,6 +104,22 @@ def test_the_number_and_the_months(files, entry):
 @pytest.mark.parametrize("entry", sorted(WANT))
 def test_the_official_checker_finds_nothing(files, entry):
     assert findings(files[entry], entry.split("_")[0]) == {}
+
+
+@pytest.mark.parametrize("name", ["clivi", "clwvi"])
+def test_the_file_says_that_the_falling_snow_is_missing(files, name):
+    with xr.open_dataset(files[f"{name}_tavg-u-hxy-u"]) as ds:
+        cmip, note = ds[name].comment.split(" Note: ")
+    assert "ONLY if the precipitating hydrometeor" in cmip
+    assert "without the falling snow" in note
+
+
+def test_every_output_of_cloud_ice_has_that_note():
+    """At every frequency. A recipe that adds the snow needs its note taken out."""
+    ice = {b for b in awiesm3.recipes() if b.split(".")[1] in ("cli", "clivi", "clwvi")}
+    notes = awiesm3.model().notes
+    assert len(ice) == 5
+    assert {b for b, n in notes.items() if "without the falling snow" in n.text} == ice
 
 
 def test_hus_is_kept_below_the_ground_and_the_wind_is_not(tmp_path):
