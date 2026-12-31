@@ -43,7 +43,7 @@ when there is one:
 [recipe] 'NPPn + NNPd': 1 problem
   - no input 'NNPd'; did you mean 'NPPd'?
 [recipe] 'max(`2t`)': 1 problem
-  - no operation 'max'; operations: above_surface, across_latitudes, at_depth, at_least, deaccumulate, deepest_layer, depth_integral, depth_mean, global_mean, layer_mean, overturning, overturning_by_density, region_sum, relative_humidity, scale, specific_humidity, surface_layer, through_openings, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed
+  - no operation 'max'; operations: above_surface, across_latitudes, at_depth, at_least, at_pressure, deaccumulate, deepest_layer, depth_integral, depth_mean, global_mean, layer_mean, overturning, overturning_by_density, region_sum, relative_humidity, scale, specific_humidity, surface_layer, through_openings, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed
 [recipe] 'NPPn ** 2': 1 problem
   - not allowed in a recipe: 'NPPn ** 2'
 ```
@@ -105,6 +105,10 @@ value is on a straight line between the level above and the one below. Where one
 shallower, the result is missing too. `at_depth(expC, depth=100)` is the carbon that sinks through 100 m. For an output at 100 m,
 any other `depth` is refused. Six daily outputs are at a pressure of 20.2 bar (`op20bar`), which is at a depth of 200 m, so their
 recipes say `depth=200` ([ADR 0078](../adr/0078-a-value-at-a-depth.md)).
+
+**`at_pressure(x, pressure=70000)`** is for outputs at one pressure, in Pa. The model has to write a level there, because nothing is
+interpolated. The temperature at 700 hPa is `at_pressure(above_surface(t, sp), pressure=70000)`
+([ADR 0092](../adr/0092-one-pressure-level.md)).
 
 **`deepest_layer(x)`** is the value next to the sea floor: `deepest_layer(temp)`. Each cell has its own deepest layer.
 

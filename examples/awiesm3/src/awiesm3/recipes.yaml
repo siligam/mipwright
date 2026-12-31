@@ -62,6 +62,8 @@ atmos.zg.tavg-p19-hxy-air.day.glb: scale(above_surface(z, sp), factor=0.10197162
 # CMIP7 asks for these two everywhere, daily wap too, unlike the monthly one.
 atmos.hus.tavg-p19-hxy-u.day.glb: q
 atmos.wap.tavg-p19-hxy-u.day.glb: w
+atmos.ta.tavg-700hPa-hxy-air.day.glb: at_pressure(above_surface(t, sp), pressure=70000)
+atmos.wap.tavg-500hPa-hxy-air.day.glb: at_pressure(above_surface(w, sp), pressure=50000)
 # The native grid.
 atmos.prw.tavg-u-hxy-u.day.glb: prw
 atmos.clivi.tavg-u-hxy-u.day.glb: clivi

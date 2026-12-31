@@ -63,6 +63,8 @@ WANT = {
     "ua_tavg-p19-hxy-air": 11.0,
     "va_tavg-p19-hxy-air": 4.0,
     "zg_tavg-p19-hxy-air": 1500.0,
+    "ta_tavg-700hPa-hxy-air": 250.0,
+    "wap_tavg-500hPa-hxy-air": 0.03,
     "hus_tavg-p19-hxy-u": 0.004,
     "wap_tavg-p19-hxy-u": 0.03,
     "prw_tavg-u-hxy-u": 25.0,
@@ -84,6 +86,7 @@ WANT = {
 # One of each sort for the official checker, which is slow: a year on 19 levels is 2 GB
 CHECKED = [
     *("tas_tavg-h2m-hxy-u", "ps_tavg-u-hxy-u", "ta_tavg-p19-hxy-air", "wap_tavg-p19-hxy-u"),
+    "ta_tavg-700hPa-hxy-air",
     *("clwvi_tavg-u-hxy-u", "rls_tavg-u-hxy-u", "rlut_tavg-u-hxy-u"),
 ]
 
@@ -133,6 +136,8 @@ def test_the_number_and_the_days(files, entry):
         assert "time_bnds" in ds
         if "p19" in entry:
             assert x.sizes["plev"] == 19 and not x.isnull().any()
+        if "hPa" in entry:
+            assert ds["plev"].item() == 100 * int(entry.split("-")[1].removesuffix("hPa"))
         assert float(x.min()) == pytest.approx(WANT[entry], rel=1e-4)
         assert float(x.max()) == pytest.approx(WANT[entry], rel=1e-4)
 
