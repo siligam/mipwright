@@ -140,6 +140,31 @@ def test_two_basins_that_touch_have_no_value_there():
     np.testing.assert_allclose(west[north] + east[north], everywhere[north])
 
 
+@pytest.mark.parametrize(
+    ("sea", "ocean"),
+    [
+        ("mediterranean_sea", "atlantic_ocean"),
+        ("black_sea", "atlantic_ocean"),
+        ("baltic_sea", "atlantic_ocean"),
+        ("hudson_bay", "atlantic_ocean"),
+        ("red_sea", "indian_ocean"),
+    ],
+)
+def test_a_sea_with_its_own_number_belongs_to_the_ocean_it_opens_to(sea, ocean):
+    """A mask can name the sea or count it to its ocean: the transports are the same."""
+    lat, lon, nodes = strip()
+    counted = np.full(lat.size, BASIN_NUMBERS[ocean])
+    named = np.where((lon > 10) & (np.abs(lat - 40) < 10), BASIN_NUMBERS[sea], counted)
+    assert (named != counted).any()
+    want, got = (paths(lat, lon, nodes, mask) for mask in (counted, named))
+    basin = list(OCEANS).index(
+        "atlantic_arctic_ocean" if ocean[0] == "a" else "indian_pacific_ocean"
+    )
+    assert want["path_closed"].values[np.abs(LATITUDES) < 80, basin].all()
+    xr.testing.assert_identical(got, want)
+    xr.testing.assert_identical(places(lat, named), places(lat, counted))
+
+
 def test_the_pieces_are_the_ways_from_the_middle_to_the_cut_sides():
     """One triangle around 0 N 0 E, by hand: the node in the north has two sides that are cut."""
     lat, lon = np.array([1.0, -1.0, -1.0]), np.array([0.0, 1.0, -1.0])

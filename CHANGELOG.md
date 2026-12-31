@@ -33,6 +33,9 @@ What is fixed:
   without values, between them.
 - `ds.mip.check` gives a report, and not an error, for model levels whose formula isn't complete.
 - A grid that only says where its cells are gives a clear message in `across_latitudes`, and not a `KeyError`.
+- For AWI-ESM3, the transports across latitudes and the overturning work with a `basin_mask.nc` that names the Mediterranean, Black, Baltic or
+  Red Sea or Hudson Bay. Each counts to the ocean it opens to. Before, that ocean had no value at the latitudes where they meet, and the
+  overturning by density counted the strait as an opening. A mask with only the five oceans, as for CORE3, gives the same files as before.
 - An input in `micron` works. mipwright took it for an atomic mass and refused it.
 - Units are read more like CF does: `W.m-2` is `W m-2`, and `ppb`, `ppbv`, `ppmv` and `pptv` are known. `ppt` is refused with the reason:
   it is parts per trillion in CF, and often parts per thousand for salinity.
