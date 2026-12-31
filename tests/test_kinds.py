@@ -788,6 +788,23 @@ def test_a_missing_hour_is_found_however_long_the_run(years):
 
 
 @pytest.mark.parametrize(
+    ("seconds", "fits"), [(0, True), (1, True), (-1, True), (2, False), (-2, False), (21600, False)]
+)
+def test_months_touch_to_the_second(seconds, fits):
+    """The tolerance was 1 % of the month: a gap or an overlap of 6 hours passed."""
+    s = spec("atmos.tas.tavg-h2m-hxy-u.mon.glb")
+    ds = finish(canonical_data(), s)
+    later = np.arange(ds.sizes["time"]) * np.timedelta64(seconds, "s")
+    moved = ds.assign_coords(time=ds["time"].copy(data=ds["time"].values + later))
+    moved["time_bnds"] = (("time", "bnds"), ds["time_bnds"].values + later[:, None])
+    assert failures(moved, s) == (
+        {}
+        if fits
+        else {"time.bounds": ("time_bnds: cells don't touch (upper bound != next lower bound)",)}
+    )
+
+
+@pytest.mark.parametrize(
     ("branded", "name", "value", "bounds"),
     [
         ("ocean.thetao.tavg-d300m-hxy-sea.mon.glb", "depth", 150.0, [0.0, 300.0]),
