@@ -88,7 +88,7 @@ def output_method(cell_methods: str) -> str | None:
 def last_method(cell_methods: str) -> str | None:
     """The last ``time:`` method in ``cell_methods``, the outermost one: what an operation over time
     has to make for this output. A mean of maxima is not the maximum over a longer period, and
-    nothing makes an instantaneous value. None when it has none (fixed fields).
+    an instantaneous value is only picked from others. None when it has none (fixed fields).
 
     >>> last_method("area: time: mean")
     'mean'

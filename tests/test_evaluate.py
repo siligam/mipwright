@@ -54,6 +54,7 @@ def test_the_builtins_are_registered():
         "scale",
         "specific_humidity",
         "surface_layer",
+        "take_snapshots",
         "through_openings",
         "time_change",
         "time_max",

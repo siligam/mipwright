@@ -43,7 +43,7 @@ when there is one:
 [recipe] 'NPPn + NNPd': 1 problem
   - no input 'NNPd'; did you mean 'NPPd'?
 [recipe] 'max(`2t`)': 1 problem
-  - no operation 'max'; operations: above_surface, across_latitudes, at_depth, at_least, at_pressure, deaccumulate, deepest_layer, depth_integral, depth_mean, global_mean, layer_mean, overturning, overturning_by_density, region_sum, relative_humidity, scale, specific_humidity, surface_layer, through_openings, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed
+  - no operation 'max'; operations: above_surface, across_latitudes, at_depth, at_least, at_pressure, deaccumulate, deepest_layer, depth_integral, depth_mean, global_mean, layer_mean, overturning, overturning_by_density, region_sum, relative_humidity, scale, specific_humidity, surface_layer, take_snapshots, through_openings, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed
 [recipe] 'NPPn ** 2': 1 problem
   - not allowed in a recipe: 'NPPn ** 2'
 ```
@@ -81,6 +81,15 @@ each hour, `time_max(wsg10)`. From hourly means the result would be too low, so 
 single time step of the model or CMIP asks for the highest hourly mean, as for `pr`
 ([Time methods](../concepts/time-methods.md#why-so-strict)).
 The mean of daily maxima is another output (`tmaxavg`), and its recipe is `time_mean(tasmax)`.
+
+**`take_snapshots(x)`** is for snapshots (`tpt`) that the model writes more often than the output wants them. It takes those at midnight and
+every 3 or 6 hours after it, as they are:
+
+```yaml title="recipes.yaml"
+atmos.uas.tpt-h10m-hxy-u.6hr.glb: "take_snapshots(`10u@oifs_3h_pt`)"
+```
+
+The recipe names the finer stream ([ADR 0094](../adr/0094-snapshots-from-more-frequent-ones.md)).
 
 **`time_change(x)`** takes each time step less the one before it: `time_change(mrso)` is how much the water in the
 soil changed since the day before. For January 1st, the run also reads the file of the year before. If there is

@@ -174,6 +174,20 @@ The highest value in each period of the output's frequency.
 
 The lowest value in each period. Everything is as for `time_max`, with minima in place of maxima.
 
+### `take_snapshots(x)`
+
+The snapshots at the output's frequency, from more frequent ones ([ADR 0094](../adr/0094-snapshots-from-more-frequent-ones.md)).
+
+| Part | Meaning |
+|---|---|
+| `x` | a field of snapshots, more frequent than the output |
+| to | `1hr`, `3hr` or `6hr`: at midnight and every so many hours after it, by the times in the file |
+| units of the result | those of `x` |
+| refuses | means, maxima and minima; an output that isn't snapshots; a snapshot of the output that is missing between two others; times that aren't on the hour |
+
+Values and times stay as they are. Every input has to be inside it, as for `time_mean`. It can be inside or outside an operation that is
+[not linear](#operations-that-are-not-linear).
+
 ### `time_change(x)`
 
 Each time step less the one before it. For daily means it is the change over 24 hours, averaged over

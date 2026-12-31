@@ -12,6 +12,8 @@
   ``weight``, such as the ice of each day. Steps of weight 0 don't count (ADR 0074).
 - ``time_max(x)``, ``time_min(x)``: the highest or lowest value in each period, from input that
   holds maxima or minima already (ADR 0039). Otherwise like ``time_mean``.
+- ``take_snapshots(x)``: the snapshots at the output's frequency, from more frequent ones
+  (ADR 0094).
 - ``time_change(x)``: each time step less the one before it (ADR 0072). The first step has none
   before it and is missing; a run reads one step more, so that it isn't its own first. Units
   unchanged.
@@ -97,7 +99,7 @@ from mipwright import canonical
 from mipwright.errors import MipwrightError
 from mipwright.recipe import Operation, Recipe
 from mipwright.recipe.air import RELATIVE_HUMIDITY, SPECIFIC_HUMIDITY, WIND_SPEED
-from mipwright.recipe.timemean import Periods, extreme, mean, weighted_mean
+from mipwright.recipe.timemean import Periods, extreme, mean, picked, weighted_mean
 from mipwright.units import Unit, conversion, is_offset_temperature, parse, seconds, to_cf
 
 
@@ -159,6 +161,11 @@ def time_min(x: xr.DataArray, periods: Periods) -> xr.DataArray:
 
 def _over_time_units(x: Unit) -> Unit:
     return x
+
+
+def take_snapshots(x: xr.DataArray, periods: Periods) -> xr.DataArray:
+    """The snapshots of ``x`` that the output has, from more frequent ones (ADR 0094)."""
+    return picked(x, periods)
 
 
 def time_change(x: xr.DataArray) -> xr.DataArray:
@@ -1065,6 +1072,15 @@ TIME_MAX = Operation(
     time_method="maximum",
 )
 
+TAKE_SNAPSHOTS = Operation(
+    "take_snapshots",
+    take_snapshots,
+    _over_time_units,
+    "the snapshots at the output's frequency, from more frequent ones",
+    resamples_time=True,
+    time_method="point",
+)
+
 TIME_MIN = Operation(
     "time_min",
     time_min,
@@ -1213,6 +1229,7 @@ BUILTIN = {
         WEIGHTED_TIME_MEAN,
         TIME_MAX,
         TIME_MIN,
+        TAKE_SNAPSHOTS,
         TIME_CHANGE,
         SURFACE_LAYER,
         DEEPEST_LAYER,

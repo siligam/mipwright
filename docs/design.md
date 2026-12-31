@@ -59,7 +59,7 @@ any data.
 ## Recipes
 
 One expression per output over the model's variables: names, numbers, `+ - * /` and calls of
-registered operations (`deaccumulate`, `scale`, `time_mean`, `weighted_time_mean`, `time_max`, `time_min`, `time_change`,
+registered operations (`deaccumulate`, `scale`, `time_mean`, `weighted_time_mean`, `time_max`, `time_min`, `take_snapshots`, `time_change`,
 `surface_layer`, `deepest_layer`, `layer_mean`, `at_depth`, `depth_mean`, `depth_integral`, `weighted_depth_mean`, `at_pressure`, `above_surface`, `global_mean`, `region_sum`, `at_least`, `across_latitudes`, `overturning`, `overturning_by_density`, `through_openings`, `wind_speed`, `relative_humidity`, `specific_humidity`). A name is a quantity, not a
 set of files: the run reads it from its only stream, or the one at the output's frequency, or
 the one the recipe names (`` `NPPn@fesom_day` ``; ADR 0020). It can also be an input that the model

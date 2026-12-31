@@ -89,7 +89,7 @@ What each part answers:
 | `grid_path` | where the grid's files were, for a grid built from files of its own |
 | `derived_units`, `output_units`, `conversion` | what the recipe gave, what the table asks for, and the factor between them |
 | `time_method` | how each input was sampled, and who said so: `file`, `declared` (the model description), `assumed`, or `derived` from what the input is made from |
-| `time_mean`, `weighted_time_mean`, `time_max`, `time_min` | for a recipe with one of these operations, under its name: how many periods, from how many input steps, from when until when |
+| `time_mean`, `weighted_time_mean`, `time_max`, `time_min`, `take_snapshots` | for a recipe with one of these operations, under its name: how many periods (or snapshots), from how many input steps, from when until when |
 | `no_step_before` | only for a recipe with `time_change`, if there is no time step before the run: its first step has no value ([more](refusals.md#no-time-step-before-the-run)) |
 | `extreme_from_means` | only for a maximum or minimum made from means: why that is right for each input. For `pr`, whose maximum is that of hourly means, also a note if the file has maxima and doesn't say of what ([Time methods](../concepts/time-methods.md#why-so-strict)) |
 | `averaging_order` | only when there is something to say: an operation that is not linear got averages ([below](#averages-in-the-wrong-order)) |
