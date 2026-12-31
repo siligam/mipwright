@@ -166,12 +166,13 @@ def _problems(ds: xr.Dataset, axis: AxisSpec) -> list[str]:
             continue
         dims = set(ds[canonical.LEVEL_TERM + term.name].dims)
         right = (
-            canonical.LEVEL not in dims and dims
+            canonical.LEVEL not in dims and dims and (canonical.TIME in dims) == term.on_time
             if term.is_field
             else dims == ({canonical.LEVEL} if term.on_levels else set())
         )
         if not right:
-            wants = "each cell" if term.is_field else "each level" if term.on_levels else "all"
+            each = "each cell and time step" if term.on_time else "each cell, the same at all times"
+            wants = each if term.is_field else "each level" if term.on_levels else "all"
             found.append(
                 f"{canonical.LEVEL_TERM}{term.name}: dimensions {sorted(map(str, dims))}; "
                 f"it needs one value for {wants}"

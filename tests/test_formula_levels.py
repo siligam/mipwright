@@ -12,6 +12,7 @@ import xarray as xr
 from helpers import canonical_data
 
 from mipwright import canonical
+from mipwright.conformance import factor_review, time_review
 from mipwright.errors import MipwrightError
 from mipwright.finish import check, finish
 from mipwright.interactive import Workbench
@@ -363,6 +364,51 @@ def test_a_result_without_levels_has_no_terms(entry, coordinate):
     assert canonical.level_terms(layered) == canonical.level_terms(ds)
 
 
+def test_a_time_mean_leaves_out_a_term_with_the_steps_of_the_input():
+    """xarray put the steps of both beside each other, and most of the result was missing."""
+    ds = on_levels("standard_hybrid_sigma")
+    yearly = {
+        "time": ("time", [np.datetime64("1850-01-16"), np.datetime64("1850-07-16")]),
+        "level_term_ps": ds["level_term_ps"].isel(time=slice(2)).drop_vars("time"),
+        "x": ds["x"].isel(time=slice(2)).drop_vars("time"),
+    }
+    edges = np.array(["1850-01-01", "1850-07-01", "1851-01-01"], dtype="datetime64[ns]")
+    ds = ds.drop_vars(["time", "time_bounds", "x", "level_term_ps"]).assign(yearly)
+    ds["time_bounds"] = (("time", "bound"), np.stack([edges[:-1], edges[1:]], axis=1))
+    ds["time"].encoding = {"calendar": "standard"}
+    operations = Plugins.installed().operations
+    out = evaluate(parse("time_mean(x)", ["x"], operations), ds, operations, "cl", "yr")
+    assert out.sizes["time"] == 1 and out["cl"].notnull().all()
+    assert "level_term_ps" not in out and "level_term_b" in out
+    [said] = finished_problems(out)
+    assert said.startswith("no level_term_ps")
+    kept = evaluate(parse("x", ["x"], operations), ds, operations, "cl", "mon")
+    assert "level_term_ps" in kept
+
+
+def finished_problems(ds: xr.Dataset) -> tuple[str, ...]:
+    with pytest.raises(MipwrightError) as err:
+        finished(ds, "standard_hybrid_sigma")
+    return err.value.problems
+
+
+def test_a_field_has_time_steps_only_where_the_table_has():
+    """One surface pressure for all months passed, and so did a new terrain for each."""
+    ds = on_levels("standard_hybrid_sigma")
+    ds["level_term_ps"] = ds["level_term_ps"].isel(time=0, drop=True)
+    assert finished_problems(ds) == (
+        "level_term_ps: dimensions ['lat', 'lon']; it needs one value for each cell and time step",
+    )
+    ds = on_levels("hybrid_height")
+    steps = ds["level_term_orog"].expand_dims(time=ds.sizes["time"]).variable
+    with pytest.raises(MipwrightError) as err:
+        finished(ds.assign(level_term_orog=steps), "hybrid_height")
+    assert err.value.problems == (
+        "level_term_orog: dimensions ['lat', 'lon', 'time']; it needs one value for each cell, "
+        "the same at all times",
+    )
+
+
 def test_the_checks_find_terms_in_another_order_than_the_levels():
     done = finished(on_levels("alternate_hybrid_sigma"), "alternate_hybrid_sigma")
     assert failed(done) == {}
@@ -390,6 +436,28 @@ def test_the_accessor_knows_the_coordinate_by_its_terms():
         assert view["lev"].attrs["formula"] == axis_entry(entry)["formula"]
         assert ds.mip.check(CL).form == "canonical"
         assert ds.mip.check(CL).ok is False and view.mip.check(CL).ok
+
+
+def test_the_accessor_reports_levels_it_can_t_tell_apart():
+    """It raised an error, although a report is what it is for."""
+    ds = on_levels("standard_hybrid_sigma").drop_vars("level_term_ps")
+    report = ds.mip.check(CL)
+    assert report.form == "canonical" and not report.ok
+    [said] = report.problems
+    assert (
+        said.startswith("axis 'alevel': can't tell which of ") and "standard_hybrid_sigma" in said
+    )
+    assert said.endswith("the levels have the terms a, b, p0")
+    bare = ds.drop_vars([n for n in ds.variables if str(n).startswith("level_term")])
+    assert "no formula that the table has" in bare.mip.check(CL).problems[0]
+    native = bare.rename(lat="latitude").mip.check(CL)
+    assert native.form == "native" and native.next is not None
+    assert any("'latitude' is not canonical" in p for p in native.problems)
+    done = on_levels("standard_hybrid_sigma").mip.view(CL)
+    del done["lev"].attrs["formula"]
+    assert done.mip.check(CL).form == "cmip" and not done.mip.check(CL).ok
+    with pytest.raises(MipwrightError, match="alevel"):
+        ds.mip.view(CL)
 
 
 # A model with height levels, from its description to the finished output
@@ -571,3 +639,26 @@ def test_workbench_says_what_it_can_t_do(monkeypatch, tmp_path):
     monkeypatch.setattr(Plugins, "installed", classmethod(lambda cls: found))
     with pytest.raises(MipwrightError, match="its levels need orog as well"):
         Workbench("heights", {CL: "cloud"}).read(CL, [tmp_path])
+
+
+def test_the_reviews_see_what_a_level_term_is_made_from(tmp_path):
+    """Both lists were empty, while the run took the terrain as it is."""
+
+    class Unsaid(HeightReader):
+        def read(self, files, variables, geometry):
+            ds = super().read(files, variables, geometry)
+            if "terrain" in ds:
+                terrain = ds["terrain"].expand_dims(time=12).assign_attrs(units="1")
+                ds = ds.assign(terrain=terrain)
+            else:
+                ds["cloud"].attrs["time_method"] = "mean"
+            return ds
+
+    model = heights()
+    found = plugins(model, Unsaid())
+    for name in ("cloud", "terrain"):
+        (tmp_path / name).touch()
+    [scale] = factor_review(model, {CL: "cloud"}, tmp_path, 1850, found)
+    assert scale.startswith(f"{CL}: terrain: '1' names no scale")
+    [method] = time_review(model, {CL: "cloud"}, tmp_path, 1850, found)
+    assert method.startswith(f"{CL}: terrain: neither the file nor the model description")

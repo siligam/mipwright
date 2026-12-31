@@ -60,7 +60,8 @@ class TableSet(Protocol):
 class TermSpec:
     """A term of a vertical coordinate's formula (``ps`` in ``p = ap + b*ps``), from the tables
     (ADR 0056). ``name`` is the formula's, ``out_name`` the file's. ``is_field``: it has a value
-    for each cell; otherwise ``on_levels`` says whether it has one for each level or just one.
+    for each cell, and with ``on_time`` for each time step too; otherwise ``on_levels`` says whether
+    it has one for each level or just one.
     ``bounds_name`` and ``bounds_long_name``: of its values at the edges of the levels.
     ``type``: the table's word for its data type (``double``)."""
 
@@ -70,6 +71,7 @@ class TermSpec:
     standard_name: str | None = None
     long_name: str | None = None
     is_field: bool = False
+    on_time: bool = False
     on_levels: bool = False
     bounds_name: str | None = None
     bounds_long_name: str | None = None

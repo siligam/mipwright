@@ -217,6 +217,14 @@ def test_an_inflow_that_does_not_fit_is_refused(change, message):
         evaluate(parse(RECIPE, {"into", "openings"}, OPS), data, OPS, "msftm")
 
 
+def test_an_inflow_and_openings_summed_over_different_periods_are_refused():
+    data = classes().assign(grid())
+    data = data.assign(openings=openings(data))
+    data["into"].attrs["accumulated"] = "1h"
+    with pytest.raises(MipwrightError, match="the openings are accumulated over 1h and nothing"):
+        evaluate(parse(RECIPE, {"into", "openings"}, OPS), data, OPS, "msftm")
+
+
 def test_openings_at_other_latitudes_are_refused():
     """One dataset has one set of latitudes, so the operation is called by itself."""
     data = classes().assign(grid())

@@ -90,6 +90,8 @@ class Mip:
     def check(self, branded: str) -> Report:
         """How far the dataset is from ``branded``. Reads no values and changes nothing."""
         ds, found = self._ds, Plugins.installed()
+        if undecided := _levels(found, branded, ds)[1]:
+            return _without_spec(ds, branded, undecided)
         specs = [_spec(found, branded, layout, ds) for layout in sorted(canonical.LAYOUT_DIMS)]
         named = specs[0].out_name in ds
         # the layout isn't known here: the one that fits best
@@ -230,22 +232,56 @@ def _has_formula(ds: xr.Dataset, entry: Mapping[str, Any]) -> bool:
     return level is not None and level.attrs.get("formula") == entry.get("formula")
 
 
-def _spec(found: Plugins, branded: str, layout: str, ds: xr.Dataset) -> VariableSpec:
-    """What CMIP asks for, without a model. Its grid would say which axis a generic level
-    (``olevel``) is. Here it is the only one that a kind can write, and the kind refuses levels of
-    another sort. With several, it is left open, and the spec says so."""
+def _levels(
+    found: Plugins, branded: str, ds: xr.Dataset
+) -> tuple[dict[str, str], dict[str, list[str]]]:
+    """Which axis each generic level (``olevel``) of the output is. A model's grid would say it.
+    Here it is the only one that a kind can write, and the kind refuses levels of another sort. Of
+    several, it is the one whose formula ``ds`` has. Second, those that stay open, with the axes
+    they can be."""
     profile = mip.active()
     asked = profile.entry(mip.parse(branded))
     tables = profile.tables
-    levels = {}
+    levels, undecided = {}, {}
     for generic in asked.get("dimensions", ()):
         able = [
             name
             for name in tables.generic_level(generic)
             if any(kind.claims(name, tables.axis_entry(name)) for kind in found.kinds.values())
         ]
+        fit = able
         if len(able) > 1:  # levels with a formula say which one: the terms, or the formula itself
-            able = [name for name in able if _has_formula(ds, tables.axis_entry(name))]
-        if len(able) == 1:
-            levels[generic] = able[0]
-    return spec_on(found, branded, layout, levels)
+            fit = [name for name in able if _has_formula(ds, tables.axis_entry(name))]
+        if len(fit) == 1:
+            levels[generic] = fit[0]
+        elif able:
+            undecided[generic] = able
+    return levels, undecided
+
+
+def _without_spec(ds: xr.Dataset, branded: str, undecided: Mapping[str, list[str]]) -> Report:
+    """The report when the levels don't say which axis they are: then what CMIP asks for isn't
+    known, and only the canonical form can be looked at."""
+    terms = ", ".join(sorted(canonical.level_terms(ds)))
+    has = f"the terms {terms}" if terms else "no formula that the table has"
+    left = tuple(
+        f"axis {generic!r}: can't tell which of {', '.join(able)} it is; the levels have {has}"
+        for generic, able in undecided.items()
+    )
+    profile = mip.active()
+    named = profile.entry(mip.parse(branded))["out_name"] in ds
+    axes = {
+        profile.tables.axis_entry(name)["out_name"] for able in undecided.values() for name in able
+    }
+    if named and axes & {str(d) for d in ds.dims}:
+        return Report(branded, "cmip", left)
+    problems = (*canonical.problems(ds), *left)
+    if {str(d) for d in ds.dims} <= canonical.DIMS:
+        return Report(branded, "canonical", problems)
+    return Report(branded, "native", problems, _READ)
+
+
+def _spec(found: Plugins, branded: str, layout: str, ds: xr.Dataset) -> VariableSpec:
+    """What CMIP asks for, without a model. A generic level that stays open (``_levels``) is an
+    error, and the spec says so."""
+    return spec_on(found, branded, layout, _levels(found, branded, ds)[0])

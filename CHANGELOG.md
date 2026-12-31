@@ -17,6 +17,22 @@ What you may have to change:
 - The time bounds of a mean have to join to the second. A gap or an overlap of up to 1 % of the step passed before, about 7 hours for a
   month. If `time.bounds` fails now, the reader gives wrong bounds.
 - In a calendar without leap years (`noleap`, `365_day`), a month of 29 days, a year of 366 days and ten years with leap days are refused.
+- On the atmosphere's model levels, one surface pressure for all months is refused, and so is a terrain height (`orog`) with time steps, as
+  in CMIP's tables. Before, both were written without a word. Give `level_terms` a recipe with the steps that the table asks for.
+- A plugin's grid provider that gives `cell_row` and `cell_in` must also give the coordinate `path_latitude`.
+- The conformance kit's `check_reader` refuses a reader's data that has `lat` without `lon`. `factor_review` and `time_review` also list the
+  inputs of `level_terms`.
+
+What is fixed:
+
+- `overturning_by_density` refuses openings at other latitudes than those of the inflow's grid. Before, the values were wrong, without an
+  error. AWI-ESM3 has the same latitudes on both grids, so its files are not affected.
+- `across_latitudes`, `overturning`, `through_openings` and `overturning_by_density` refuse parts that are summed over different periods.
+  Before, the period of the first part was taken for both.
+- In Python, `time_mean` on data that has a surface pressure for its levels gives only the new time steps. Before, it put the old ones,
+  without values, between them.
+- `ds.mip.check` gives a report, and not an error, for model levels whose formula isn't complete.
+- A grid that only says where its cells are gives a clear message in `across_latitudes`, and not a `KeyError`.
 
 ## 0.12.0 (2026-12-31)
 

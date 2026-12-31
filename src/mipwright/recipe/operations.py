@@ -813,6 +813,17 @@ def _same_cells(eastward: xr.DataArray, northward: xr.DataArray, what: str) -> N
     if set(eastward.dims) != set(northward.dims) or eastward.sizes != northward.sizes:
         have = " and ".join(str(dict(part.sizes)) for part in (eastward, northward))
         raise MipwrightError("recipe", f"{what}: the two flows differ in shape: {have}")
+    _same_period(eastward, northward, f"{what}: the two flows")
+
+
+def _same_period(a: xr.DataArray, b: xr.DataArray, what: str) -> None:
+    """Refuse to put two parts together that are summed over different periods."""
+    periods = [x.attrs.get(canonical.ACCUMULATED) for x in (a, b)]
+    if periods[0] != periods[1]:
+        have = " and ".join(p or "nothing" for p in periods)
+        raise MipwrightError(
+            "recipe", f"{what} are accumulated over {have}; deaccumulate them first"
+        )
 
 
 def _whole(parts: Sequence[xr.DataArray], dims: Sequence[str]) -> list[xr.DataArray]:
@@ -998,6 +1009,7 @@ def overturning_by_density(
     if canonical.CELL not in inflow.dims:
         raise MipwrightError("recipe", f"{what}: the inflow has no cells")
     _classes(inflow, what)
+    _same_period(inflow, openings, f"{what}: the inflow and the openings")
     _need(paths, canonical.CELL_PARTS, "place of its cells", what)
     over = [canonical.LEVEL, canonical.PATH_BASIN, canonical.PATH_LATITUDE]
     if absent := [d for d in over if d not in openings.dims]:

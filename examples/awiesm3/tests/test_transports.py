@@ -318,6 +318,27 @@ def test_the_overturning_in_classes_of_density(tmp_path):
             np.testing.assert_allclose(got, 1030 * factor * want[:, there] * month, rtol=1e-4)
 
 
+@pytest.mark.parametrize(
+    ("latitudes", "says"),
+    [
+        (LATITUDES + 0.25, "its path_latitude values are not those of the other inputs"),
+        (np.arange(-89.0, 90.0, 2), "180 on path_latitude, the other inputs 90"),
+    ],
+)
+def test_the_two_grids_need_the_same_latitudes(tmp_path, monkeypatch, latitudes, says):
+    """The latitudes of the nodes were lost on the way, and the values were wrong."""
+    outdata(tmp_path)
+    write_basins(mesh_diag(tmp_path / "nodes", CORE3), flags={1: "atlantic_ocean"})
+    write_fesom(tmp_path / "outdata", "std_dens_DIV", "m3 s-1", value=1.0)
+    write_fesom(tmp_path / "outdata", "std_dens_DIVbolus", "m3 s-1", value=1.0)
+    write_fesom(tmp_path / "outdata", "std_dens_H", "m", value=10.0)
+    monkeypatch.setattr(
+        "awiesm3.fesom_mesh.places", lambda lat, ocean: places(lat, ocean, latitudes)
+    )
+    [found] = outcomes(tmp_path, (BY_DENSITY,)).values()
+    assert found.error is not None and says in str(found.error)
+
+
 def test_without_a_mask_of_the_basins_it_says_so(tmp_path):
     outdata(tmp_path)
     (tmp_path / "mesh" / "basin_mask.nc").unlink()

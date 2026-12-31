@@ -466,6 +466,18 @@ def test_one_number_for_a_region_has_no_cells(tmp_path):
     assert lines == ["canonical: t 1990: layout regular, but one_number_for says glb"]
 
 
+@pytest.mark.parametrize("region", [None, "glb"])
+def test_latitudes_alone_are_not_what_a_reader_gives(tmp_path, region):
+    """Only a recipe's result can be a value for each latitude. A zonal mean passed as one number
+    for a region."""
+    variable = replace(MODEL.variables["t"], one_number_for=region)
+    model = replace(MODEL, variables={"t": variable})
+    lines = run(tmp_path, lambda year: monthly(year).isel(lon=0, drop=True), model=model)
+    assert lines == [
+        "canonical: t 1990: dimension lat without lon; only a recipe can make values for latitudes"
+    ]
+
+
 def test_time_bounds_the_wrong_way_round_are_a_result_not_an_exception(tmp_path):
     found = run(tmp_path, lambda y: monthly(y).transpose("bound", ...))
     assert any(f.startswith("canonical: t 1990: time_bounds has dimensions") for f in found)

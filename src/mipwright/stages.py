@@ -596,7 +596,12 @@ def read_inputs(
                 f"{need.branded}: grid provider {need.grid.provider!r} makes no paths across the "
                 f"latitudes for grid {need.grid.name!r}",
             )
-        data = data.assign(geometry.paths())
+        paths = geometry.paths()
+        # by name: assign leaves out a coordinate that no variable has as a dimension, and for the
+        # place of the cells that is the latitudes, which a derived input is compared with
+        both = (canonical.PATH_LATITUDE, canonical.PATH_BASIN)
+        names = {n: paths[n].variable for n in both if n in paths.coords}
+        data = data.assign(paths).assign_coords(names)
     data = canonical.require(data, f"grid {need.grid.name!r} with fields")
     if problem := canonical.calendar_problem(data, model.calendar):
         raise MipwrightError("model", f"{need.branded}: {problem}")
