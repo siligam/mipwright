@@ -26,6 +26,8 @@ What is new:
   20 bar, which is at 200 m.
 - For AWI-ESM3, 5 more monthly outputs from LPJ-GUESS: the share of the cell that is crops, in all and of C3 and C4 plants, the share
   that is wetland, and the nitrogen in products.
+- AWI-ESM3's `cli`, `clivi` and `clwvi` have a note in their `comment`: the falling snow is not in them. CMIP7 wants it there
+  if the model's radiation sees it, and OpenIFS's does, but the model output doesn't have it. The numbers are the same as before.
 
 ## 0.11.0 (2026-12-31)
 

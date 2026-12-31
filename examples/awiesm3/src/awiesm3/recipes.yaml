@@ -20,6 +20,9 @@ atmos.ts.tavg-u-hxy-u.mon.glb: skt
 atmos.uas.tavg-h10m-hxy-u.mon.glb: "`10u`"
 atmos.vas.tavg-h10m-hxy-u.mon.glb: "`10v`"
 atmos.prw.tavg-u-hxy-u.mon.glb: tcwv
+# The falling snow belongs in clivi, clwvi and cli, because OpenIFS's radiation sees it, but the run didn't write it
+# (the notes in model.yaml). For a run with tcsw and cswc, describe both in model.yaml, take out the notes, and add
+# them here: tciw + tcsw, tclw + tciw + tcsw, and cli + cswc.
 atmos.clivi.tavg-u-hxy-u.mon.glb: tciw
 atmos.clwvi.tavg-u-hxy-u.mon.glb: tclw + tciw
 # The native grid.
