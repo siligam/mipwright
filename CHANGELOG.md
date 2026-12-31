@@ -24,6 +24,8 @@ What is new:
   daily outputs use it: temperature at 700 hPa and vertical velocity at 500 hPa.
 - For AWI-ESM3, 3 more daily outputs: temperature and liquid water in LPJ-GUESS's 15 soil layers, and the temperature of the ocean at
   20 bar, which is at 200 m.
+- For AWI-ESM3, 5 more monthly outputs from LPJ-GUESS: the share of the cell that is crops, in all and of C3 and C4 plants, the share
+  that is wetland, and the nitrogen in products.
 
 ## 0.11.0 (2026-12-31)
 

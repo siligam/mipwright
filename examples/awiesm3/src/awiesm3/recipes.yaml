@@ -528,6 +528,7 @@ land.nLitterSurf.tavg-u-hxy-lnd.mon.glb: nLitterSurf - nLitterCwd
 land.nLitterSubSurf.tavg-u-hxy-lnd.mon.glb: nLitterSubSurf
 land.nLitterCwd.tavg-u-hxy-lnd.mon.glb: nLitterCwd
 land.nSoil.tavg-u-hxy-lnd.mon.glb: nSoil
+land.nProduct.tavg-u-hxy-lnd.mon.glb: nProduct
 land.nMineral.tavg-u-hxy-lnd.mon.glb: nMineral
 land.nMineralNH4.tavg-u-hxy-lnd.mon.glb: nMineralNH4
 land.nMineralNO3.tavg-u-hxy-lnd.mon.glb: nMineralNO3
@@ -575,6 +576,11 @@ land.gppLut.tavg-u-hxy-multi.mon.glb: gppLut
 land.raLut.tavg-u-hxy-multi.mon.glb: raLut
 land.nppLut.tavg-u-hxy-multi.mon.glb: nppLut
 land.rhLut.tavg-u-hxy-multi.mon.glb: rhLut
+# Shares of the cell. They stay the same all year in the model, so each month's mean is that one value.
+land.cropFrac.tavg-u-hxy-u.mon.glb: cropFrac
+land.cropFracC3.tavg-u-hxy-u.mon.glb: cropFracC3
+land.cropFracC4.tavg-u-hxy-u.mon.glb: cropFracC4
+land.wetlandFrac.tavg-u-hxy-u.mon.glb: wetlandFrac
 # In each layer of LPJ-GUESS's soil.
 land.tsl.tavg-sl-hxy-lnd.mon.glb: tsl
 land.mrsll.tavg-sl-hxy-lnd.mon.glb: mrsll
