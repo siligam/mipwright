@@ -11,8 +11,8 @@ values.
 
 <figure class="mw-figure">
 --8<-- "i10-time-methods.svg"
-<figcaption>An input can only make an output of its own kind. Means, maxima and minima can
-also be made from a finer input, because the highest of the daily maxima is the monthly maximum.</figcaption>
+<figcaption>An input can only make an output of its own kind. All but sums can also come from a finer
+input: the highest of the daily maxima is the monthly maximum, and every sixth hourly snapshot is a 6-hourly one.</figcaption>
 </figure>
 
 ## Why so strict
@@ -25,7 +25,7 @@ mipwright refuses both. Have the model write means, or use the point version of 
 **A mean of maxima** is not a maximum. Averaging the daily maxima of a month gives a typical hot
 day, and a monthly `time: maximum` asks for the hottest moment. The units and the time axis would
 be right in both cases, and nobody would notice from the file. So each output has its own operation:
-`time_mean` for means, `time_max` for maxima, `time_min` for minima. The wrong one is refused:
+`time_mean` for means, `time_max` for maxima, `time_min` for minima, `take_snapshots` for snapshots. The wrong one is refused:
 
 ```text
 [recipe] atmos.tas.tmax-h2m-hxy-u.mon.glb: the output is a time maximum ('area: mean time: maximum'); time_mean can't make it; use time_max

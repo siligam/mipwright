@@ -243,3 +243,31 @@ def test_inputs_with_different_times_are_refused_not_a_crash(tmp_path):
         p.startswith("ts") and "1851-01-01T00:00" not in p and "time=248" in p
         for p in err.value.problems
     )
+
+
+# Every second of the 3-hourly snapshots
+
+
+def test_the_snapshots_of_a_finer_stream_are_picked_by_the_recipe_only(tmp_path):
+    branded = "atmos.uas.tpt-h10m-hxy-u.6hr.glb"
+    name = "10u@oifs_3h_pt"
+    write_native(tmp_path / "outdata", name, "m s-1", value=5.0, **subdaily("oifs_3h_pt"))
+    path = runfile(tmp_path, input=JANUARY, select=[branded])
+    [outcome] = run(RunFile.load(path))
+    assert outcome.error is None and outcome.path is not None
+    assert outcome.path.name.endswith("_185001010600-185001311800.nc")
+    [record] = (tmp_path / "cmorized" / "records").glob("v*/*.json")
+    assert json.loads(record.read_text())["take_snapshots"] == {
+        "to": "6hr",
+        "periods": 123,
+        "input_steps": 247,
+        "from": "1850-01-01T06",
+        "until": "1850-01-31T18",
+    }
+    stage = diagnose(RunFile.load(path))[branded]["time"]
+    assert any(n.startswith("take_snapshots: 123 6hr") for n in stage.notes)
+
+    outcome.path.unlink()
+    (tmp_path / "recipes.yaml").write_text(json.dumps({branded: f"`{name}`"}))
+    [refused] = run(RunFile.load(path))
+    assert "pick the snapshots in the recipe: take_snapshots(" in str(refused.error)

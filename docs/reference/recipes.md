@@ -174,6 +174,20 @@ The highest value in each period of the output's frequency.
 
 The lowest value in each period. Everything is as for `time_max`, with minima in place of maxima.
 
+### `take_snapshots(x)`
+
+The snapshots at the output's frequency, from more frequent ones ([ADR 0094](../adr/0094-snapshots-from-more-frequent-ones.md)).
+
+| Part | Meaning |
+|---|---|
+| `x` | a field of snapshots, more frequent than the output |
+| to | `1hr`, `3hr` or `6hr`: at midnight and every so many hours after it, by the times in the file |
+| units of the result | those of `x` |
+| refuses | means, maxima and minima; an output that isn't snapshots; a snapshot of the output that is missing between two others; times that aren't on the hour |
+
+Values and times stay as they are. Every input has to be inside it, as for `time_mean`. It can be inside or outside an operation that is
+[not linear](#operations-that-are-not-linear).
+
 ### `time_change(x)`
 
 Each time step less the one before it. For daily means it is the change over 24 hours, averaged over
@@ -332,6 +346,20 @@ An output that is the mean itself has `hm` in its branded name, as in `ocean.the
 has the grid label `g010`, CMIP7's label for a single cell around the globe, and not the one of the model's grid
 ([ADR 0050](../adr/0050-the-label-of-one-number.md)). If the model has written that number itself, the recipe is just its
 name, as in `ocean.volo.tavg-u-hm-sea.mon.glb: volo`.
+
+### `zonal_mean(x)`
+
+The mean around each circle of latitude ([ADR 0093](../adr/0093-means-around-a-latitude.md)).
+
+| Part | Meaning |
+|---|---|
+| `x` | a field on a regular grid, whose longitudes go once around the globe in equal steps |
+| gives | one value for each latitude and time step, and for each level if `x` has levels |
+| units of the result | those of `x` |
+| refuses | a list of cells; a region; longitudes with unequal steps, or with the first column there twice |
+
+Missing values are left out, such as those below the ground, and a row without any value is missing. The file keeps the grid label of the grid
+that the mean is made from.
 
 ### `region_sum(x, area)`
 

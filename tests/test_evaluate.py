@@ -54,6 +54,7 @@ def test_the_builtins_are_registered():
         "scale",
         "specific_humidity",
         "surface_layer",
+        "take_snapshots",
         "through_openings",
         "time_change",
         "time_max",
@@ -62,6 +63,7 @@ def test_the_builtins_are_registered():
         "weighted_depth_mean",
         "weighted_time_mean",
         "wind_speed",
+        "zonal_mean",
     ]
 
 

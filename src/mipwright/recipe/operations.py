@@ -12,6 +12,8 @@
   ``weight``, such as the ice of each day. Steps of weight 0 don't count (ADR 0074).
 - ``time_max(x)``, ``time_min(x)``: the highest or lowest value in each period, from input that
   holds maxima or minima already (ADR 0039). Otherwise like ``time_mean``.
+- ``take_snapshots(x)``: the snapshots at the output's frequency, from more frequent ones
+  (ADR 0094).
 - ``time_change(x)``: each time step less the one before it (ADR 0072). The first step has none
   before it and is missing; a run reads one step more, so that it isn't its own first. Units
   unchanged.
@@ -32,6 +34,8 @@
   Units unchanged.
 - ``global_mean(x, area)``: the mean over all cells, weighted by their area: one value per step
   (and level). ``x - global_mean(x, area)`` takes it out (ADR 0038). Units unchanged.
+- ``zonal_mean(x)``: the mean around each circle of latitude of a regular grid, so the longitudes go
+  (ADR 0093). Missing values are left out. Units unchanged.
 - ``region_sum(x, area)``: the sum over the cells of the output's region, such as a hemisphere,
   each times its area (ADR 0091). The recipe doesn't say the region. Units gain those of ``area``.
 - ``at_least(x, limit=15, units="%")``: 1 where ``x`` is the limit or more, 0 where it is less
@@ -76,6 +80,9 @@
 >>> above_surface(ta, sp).values.tolist()
 [[nan, 250.0]]
 >>> ssh = xr.DataArray([[1.0, 2.0, float("nan")]], dims=("time", "cell"))
+>>> wind = xr.DataArray([[4.0, 6.0], [1.0, np.nan]], {"lat": [-45.0, 45.0], "lon": [0.0, 180.0]})
+>>> zonal_mean(wind).values.tolist()
+[5.0, 1.0]
 >>> area = xr.DataArray([3.0, 1.0, 5.0], dims="cell", attrs={"units": "m2"})
 >>> global_mean(ssh, area).values.tolist()
 [1.25]
@@ -97,7 +104,7 @@ from mipwright import canonical
 from mipwright.errors import MipwrightError
 from mipwright.recipe import Operation, Recipe
 from mipwright.recipe.air import RELATIVE_HUMIDITY, SPECIFIC_HUMIDITY, WIND_SPEED
-from mipwright.recipe.timemean import Periods, extreme, mean, weighted_mean
+from mipwright.recipe.timemean import Periods, extreme, mean, picked, weighted_mean
 from mipwright.units import Unit, conversion, is_offset_temperature, parse, seconds, to_cf
 
 
@@ -159,6 +166,11 @@ def time_min(x: xr.DataArray, periods: Periods) -> xr.DataArray:
 
 def _over_time_units(x: Unit) -> Unit:
     return x
+
+
+def take_snapshots(x: xr.DataArray, periods: Periods) -> xr.DataArray:
+    """The snapshots of ``x`` that the output has, from more frequent ones (ADR 0094)."""
+    return picked(x, periods)
 
 
 def time_change(x: xr.DataArray) -> xr.DataArray:
@@ -603,6 +615,42 @@ def global_mean(x: xr.DataArray, area: xr.DataArray) -> xr.DataArray:
     out = total / covered.where(covered != 0)
     out.attrs = dict(x.attrs)
     return out.rename(x.name)
+
+
+LON_TOLERANCE = 0.05
+"""Part of a step in longitude that rounded coordinates (float32, few decimals) may be off."""
+
+
+def zonal_mean(x: xr.DataArray) -> xr.DataArray:
+    """The mean of ``x`` around each circle of latitude, for each step and level (ADR 0093).
+
+    It needs a regular grid whose longitudes go once around the globe in equal steps, so that all
+    cells of a row have the same area. A missing value is left out. A row without any value is
+    missing."""
+    what = f"zonal_mean({x.name or 'expression'})"
+    if canonical.CELL in x.dims:
+        raise MipwrightError(
+            "recipe",
+            f"{what}: the input is on a list of cells, which have no rows; it takes a regular grid",
+        )
+    if not {canonical.LAT, canonical.LON} <= set(x.dims):
+        raise MipwrightError("recipe", f"{what}: the input has no latitudes and longitudes")
+    lon = np.sort(canonical.as_float64(x[canonical.LON].values) % 360.0)
+    steps = np.diff(lon, append=lon[0] + 360.0)
+    even = 360.0 / lon.size
+    if not np.allclose(steps, even, rtol=0, atol=LON_TOLERANCE * even):
+        raise MipwrightError(
+            "recipe",
+            f"{what}: the longitudes don't go once around the globe in equal steps: {lon.size} of "
+            f"them, {steps.min():g} to {steps.max():g} degrees apart, and {even:g} is expected",
+        )
+    out = x.mean(canonical.LON, skipna=True, dtype="float64")  # float32 sums lose digits
+    out.attrs = dict(x.attrs)
+    return out.rename(x.name)
+
+
+def _zonal_mean_units(x: Unit) -> Unit:
+    return x
 
 
 def _over_cells(x: xr.DataArray, area: xr.DataArray, what: str) -> list[str]:
@@ -1065,6 +1113,15 @@ TIME_MAX = Operation(
     time_method="maximum",
 )
 
+TAKE_SNAPSHOTS = Operation(
+    "take_snapshots",
+    take_snapshots,
+    _over_time_units,
+    "the snapshots at the output's frequency, from more frequent ones",
+    resamples_time=True,
+    time_method="point",
+)
+
 TIME_MIN = Operation(
     "time_min",
     time_min,
@@ -1155,6 +1212,13 @@ GLOBAL_MEAN = Operation(
     "mean over all cells, weighted by their area",
 )
 
+ZONAL_MEAN = Operation(
+    "zonal_mean",
+    zonal_mean,
+    _zonal_mean_units,
+    "mean around each circle of latitude",
+)
+
 REGION_SUM = Operation(
     "region_sum",
     region_sum,
@@ -1213,6 +1277,7 @@ BUILTIN = {
         WEIGHTED_TIME_MEAN,
         TIME_MAX,
         TIME_MIN,
+        TAKE_SNAPSHOTS,
         TIME_CHANGE,
         SURFACE_LAYER,
         DEEPEST_LAYER,
@@ -1224,6 +1289,7 @@ BUILTIN = {
         AT_PRESSURE,
         ABOVE_SURFACE,
         GLOBAL_MEAN,
+        ZONAL_MEAN,
         REGION_SUM,
         AT_LEAST,
         ACROSS_LATITUDES,

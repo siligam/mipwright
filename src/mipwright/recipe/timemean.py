@@ -1,4 +1,4 @@
-"""Means, maxima and minima over time, to the output's frequency (ADRs 0017, 0039, 0074).
+"""Means, maxima, minima and snapshots at the output's frequency (ADRs 0017, 0039, 0074, 0094).
 
 Two parts, so correctness is settled before any data is computed:
 
@@ -13,6 +13,8 @@ Two parts, so correctness is settled before any data is computed:
   lowest. The steps' lengths don't matter to it.
 - ``weighted_mean(x, weight, found)`` counts each step by its length times ``weight``. Where the
   weight is 0 the step doesn't count, whether ``x`` has a value there or not.
+- ``instants(time, frequency)`` reads the times of snapshots and says which of them the output has:
+  those at midnight and every so many hours after it. ``picked(x, found)`` takes them.
 
 Output bounds are [period start, next period start), in the model's calendar; the time stamp
 is in the middle. A decade starts in a year that ends in 0 (ADR 0084). Weights are the steps'
@@ -34,6 +36,7 @@ mipwright.errors.MipwrightError: [recipe] time_mean(a_ice): the input doesn't co
 
 import datetime
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import Any, Literal
 
 import numpy as np
@@ -47,6 +50,8 @@ FREQUENCIES = ("3hr", "6hr", "day", "mon", "yr", "dec")
 """Output frequencies an operation over time can make."""
 HOURS = {"3hr": 3, "6hr": 6}
 """The periods of these start at midnight and every so many hours after it."""
+SNAPSHOTS = {"1hr": 1, **HOURS}
+"""Output frequencies that snapshots can be picked for, and the hours between them."""
 
 _MIDNIGHT = {"hour": 0, "minute": 0, "second": 0, "microsecond": 0}
 
@@ -117,6 +122,62 @@ def periods(
         _like(values, [a + (b - a) / 2 for a, b in out]),
         operation,
     )
+
+
+def instants(time: xr.DataArray, frequency: str, what: str, operation: str) -> Periods:
+    """The snapshots among those at ``time`` that an output of ``frequency`` has: at midnight and
+    every so many hours after it, each as it is. Their bounds are the instant itself. One that is
+    missing in between is refused; the first and the last are up to the years stage.
+
+    >>> time = xr.DataArray(np.arange("1850-01-01T01", "1850-01-01T19", dtype="datetime64[h]"))
+    >>> found = instants(time.astype("datetime64[ns]"), "6hr", "u", "take_snapshots")
+    >>> found.stamps.astype("datetime64[h]").astype(str).tolist()
+    ['1850-01-01T06', '1850-01-01T12', '1850-01-01T18']
+    """
+    where = f"{operation}({what})"
+    if frequency not in SNAPSHOTS:
+        raise MipwrightError(
+            "recipe",
+            f"{where}: can't pick snapshots for {frequency!r}; one of {', '.join(SNAPSHOTS)}",
+        )
+    hours = SNAPSHOTS[frequency]
+    values = np.asarray(time.values)
+    times = _times(values)
+    at = [i for i, t in enumerate(times) if t == _hour(t) and t.hour % hours == 0]
+    if not at:
+        raise MipwrightError(
+            "recipe",
+            f"{where}: no snapshot is at midnight or a multiple of {hours} h after it; the first "
+            f"ones are at {', '.join(str(t) for t in times[:3])}",
+        )
+    apart = datetime.timedelta(hours=hours)
+    if gaps := [
+        f"{times[i]} to {times[k]}" for i, k in pairwise(at) if times[k] - times[i] != apart
+    ]:
+        raise MipwrightError(
+            "recipe",
+            f"{where}: the snapshots of the output are not all there, one every {hours} h",
+            (*gaps[:3], *([f"and {len(gaps) - 3} more"] if len(gaps) > 3 else [])),
+        )
+    stamps = values[at]
+    return Periods(
+        frequency,
+        tuple(slice(i, i + 1) for i in at),
+        np.zeros(len(times)),
+        np.stack([stamps, stamps], axis=1),
+        stamps,
+        operation,
+    )
+
+
+def picked(x: xr.DataArray, found: Periods) -> xr.DataArray:
+    """The steps of ``x`` that ``instants`` found, unchanged and with their own times; lazy."""
+    _check(x, found.operation)
+    at = [s.start for s in found.steps]
+    step = at[1] - at[0] if len(at) > 1 else 1
+    if at == list(range(at[0], at[-1] + 1, step)):  # a slice reads less than a list of steps
+        return x.isel({canonical.TIME: slice(at[0], at[-1] + 1, step)})
+    return x.isel({canonical.TIME: at})
 
 
 def mean(x: xr.DataArray, found: Periods) -> xr.DataArray:
@@ -263,6 +324,11 @@ def _like(values: np.ndarray, times: list[Any]) -> np.ndarray:
     out = np.empty(len(times), dtype=object)
     out[:] = times
     return out
+
+
+def _hour(t: Any) -> Any:
+    """The full hour at or before ``t``."""
+    return t.replace(**{**_MIDNIGHT, "hour": t.hour})
 
 
 def _floor(t: Any, frequency: str) -> Any:

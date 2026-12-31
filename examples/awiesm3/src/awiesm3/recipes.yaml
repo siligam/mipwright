@@ -20,6 +20,9 @@ atmos.ts.tavg-u-hxy-u.mon.glb: skt
 atmos.uas.tavg-h10m-hxy-u.mon.glb: "`10u`"
 atmos.vas.tavg-h10m-hxy-u.mon.glb: "`10v`"
 atmos.prw.tavg-u-hxy-u.mon.glb: tcwv
+# The falling snow belongs in clivi, clwvi and cli, because OpenIFS's radiation sees it, but the run didn't write it
+# (the notes in model.yaml). For a run with tcsw and cswc, describe both in model.yaml, take out the notes, and add
+# them here: tciw + tcsw, tclw + tciw + tcsw, and cli + cswc.
 atmos.clivi.tavg-u-hxy-u.mon.glb: tciw
 atmos.clwvi.tavg-u-hxy-u.mon.glb: tclw + tciw
 # The native grid.
@@ -173,6 +176,9 @@ atmos.rsus.tavg-u-hxy-u.3hr.glb: time_mean(rsus)
 atmos.ts.tpt-u-hxy-u.6hr.glb: ts
 atmos.ps.tpt-u-hxy-u.6hr.glb: sp
 atmos.psl.tpt-u-hxy-u.6hr.glb: msl
+# The wind has no 6-hourly file: every second of the 3-hourly snapshots.
+atmos.uas.tpt-h10m-hxy-u.6hr.glb: "take_snapshots(`10u@oifs_3h_pt`)"
+atmos.vas.tpt-h10m-hxy-u.6hr.glb: "take_snapshots(`10v@oifs_3h_pt`)"
 atmos.ta.tpt-p3-hxy-air.6hr.glb: above_surface(t, sp)
 atmos.ua.tpt-p3-hxy-air.6hr.glb: above_surface(u, sp)
 atmos.va.tpt-p3-hxy-air.6hr.glb: above_surface(v, sp)

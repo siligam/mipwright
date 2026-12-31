@@ -35,7 +35,7 @@ import xarray as xr
 from mipwright import canonical
 from mipwright.errors import MipwrightError
 from mipwright.recipe import Operation, Recipe, _source
-from mipwright.recipe.timemean import Periods, periods
+from mipwright.recipe.timemean import Periods, instants, periods
 from mipwright.units import Unit, conversion, is_offset_temperature, parse, to_cf
 
 _ONE = parse("1", layer="recipe")
@@ -71,6 +71,14 @@ def time_periods(
         return None
     op, method = over_time[0], operations[over_time[0]].time_method
     what = ", ".join(recipe.inputs)
+    if method == "point":
+        if canonical.TIME_BOUNDS in data:
+            raise MipwrightError(
+                "recipe", f"{op}({what}): the input has time bounds, so it is no snapshots"
+            )
+        if not frequency:
+            raise MipwrightError("recipe", f"{op}({what}): no output frequency to go to")
+        return instants(data[canonical.TIME], frequency, what, op)
     if canonical.TIME_BOUNDS not in data:
         raise MipwrightError(
             "recipe",
@@ -142,7 +150,7 @@ def evaluate(
         and not (found and v == canonical.TIME_BOUNDS)
     ]
     support = {v: data[v] for v in keep}
-    if found:
+    if found and canonical.TIME_BOUNDS in data:  # snapshots have none
         support[canonical.TIME_BOUNDS] = xr.DataArray(
             found.bounds,
             dims=(canonical.TIME, canonical.BOUND),
