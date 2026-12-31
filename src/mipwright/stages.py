@@ -26,7 +26,7 @@ from mipwright.canonical import Clock, clock, days_from
 from mipwright.errors import MipwrightError
 from mipwright.finish import Finished, finish
 from mipwright.kinds import AxisKind, as_seconds
-from mipwright.kinds.time import STEP_DAYS, step_days
+from mipwright.kinds.time import STEP_DAYS, step_days, unfit_steps
 from mipwright.mip import GridIdentity
 from mipwright.model import (
     IN_FILE,
@@ -1316,10 +1316,10 @@ def check_steps(need: Needs, data: xr.Dataset) -> dict[str, str]:
         return {v.name: f"{f} (stream {v.stream}; one time, not measured)" for v, f in timed}
     problems = []
     for v, frequency in timed:
-        low, high = step_days(frequency, canonical.calendar(data))
-        bad = days[(days < low - 1e-6) | (days > high + 1e-6)]
+        bad, allowed = unfit_steps(
+            days, frequency, canonical.calendar(data), bounded=canonical.TIME_BOUNDS in data
+        )
         if bad.size:
-            allowed = f"{low:g} day" if low == high else f"{low:g}-{high:g} days"
             found = ", ".join(f"{d:g}" for d in np.unique(np.round(bad, 4))[:3])
             problems.append(
                 f"{v.name}: stream {v.stream} is {frequency} ({allowed}), "

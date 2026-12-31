@@ -5,6 +5,7 @@ from dataclasses import replace
 from types import SimpleNamespace
 from typing import cast
 
+import cftime
 import numpy as np
 import pytest
 import xarray as xr
@@ -117,6 +118,45 @@ def test_a_year_of_360_days_fits_only_the_360_day_calendar(calendar, fits):
     else:
         with pytest.raises(MipwrightError, match="2 of 2 steps are not \\(360 days\\)"):
             check_steps(need, data)
+
+
+@pytest.mark.parametrize(
+    ("frequency", "first", "after", "says"),
+    [
+        ("mon", (2000, 2, 1), (2000, 3, 2), "mon \\(28, 30 or 31 days\\), 1 of 1 .* \\(29 days\\)"),
+        (
+            "yr",
+            (2000, 1, 1),
+            (2001, 1, 2),
+            "yr \\(365 days\\), 1 of 1 steps are not \\(366 days\\)",
+        ),
+        ("dec", (2000, 1, 1), (2010, 1, 4), "dec \\(3650 days\\), 1 of 1 .* \\(3653 days\\)"),
+    ],
+)
+@pytest.mark.parametrize("calendar", ["noleap", "365_day"])
+def test_steps_with_a_leap_day_do_not_fit_a_calendar_without(
+    frequency, first, after, says, calendar
+):
+    step = SimpleNamespace(name="x", frequency=frequency, stream="s")
+    need = cast(Needs, SimpleNamespace(branded="b", variables=(step,)))
+    edges = np.array([[cftime.DatetimeNoLeap(*first), cftime.DatetimeNoLeap(*after)]])
+    data = xr.Dataset(
+        {"x": ("time", np.zeros(1), {"units": "K"}), "time_bounds": (("time", "bound"), edges)},
+        coords={"time": edges[:, 0]},
+    )
+    data["time"].encoding["calendar"] = calendar
+    with pytest.raises(MipwrightError, match=says):
+        check_steps(need, data)
+
+
+def test_stamps_29_days_apart_fit_a_calendar_without_leap_years():
+    """January 30th and February 28th: only bounds say how long a month is."""
+    step = SimpleNamespace(name="x", frequency="mon", stream="s")
+    need = cast(Needs, SimpleNamespace(branded="b", variables=(step,)))
+    stamps = np.array([cftime.DatetimeNoLeap(2000, 1, 30), cftime.DatetimeNoLeap(2000, 2, 28)])
+    data = xr.Dataset({"x": ("time", np.zeros(2), {"units": "K"})}, coords={"time": stamps})
+    data["time"].encoding["calendar"] = "noleap"
+    assert check_steps(need, data) == {"x": "mon (stream s, time spacing)"}
 
 
 def test_without_bounds_the_spacing_is_measured():

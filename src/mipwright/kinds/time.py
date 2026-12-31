@@ -44,6 +44,8 @@ DAILY_STATISTICS = "time4"
 other. ``time2`` (a mean January of many years) and ``time3`` (a mean day) are not."""
 MIDDLE_TOLERANCE = 1.0
 """How far, in seconds, a time may be from the middle of its bounds (rounding only)."""
+TOUCH_TOLERANCE = 1.0
+"""How far apart, in seconds, one step's end and the next one's start may be (rounding only)."""
 
 
 def output_calendar(calendar: str, times: np.ndarray) -> str:
@@ -74,17 +76,43 @@ STEP_DAYS = {
 }
 
 _DAYS_OF_360 = {"mon": 30.0, "yr": 360.0, "dec": 3600.0}
+_DAYS_OF_365 = {"yr": 365.0, "dec": 3650.0}
+_NO_LEAP = ("noleap", "365_day")
 
 
 def step_days(frequency: str, calendar: str | None) -> tuple[float, float]:
-    """``STEP_DAYS`` in ``calendar``: a ``360_day`` calendar has 30-day months and 360-day years.
+    """``STEP_DAYS`` in ``calendar``: a ``360_day`` calendar has 30-day months and 360-day years,
+    and one without leap years only years of 365 days.
 
-    >>> step_days("yr", "360_day"), step_days("yr", "noleap")
-    ((360.0, 360.0), (365.0, 366.0))
+    >>> step_days("yr", "360_day"), step_days("yr", "noleap"), step_days("yr", "standard")
+    ((360.0, 360.0), (365.0, 365.0), (365.0, 366.0))
     """
-    if str(calendar).lower() == "360_day" and frequency in _DAYS_OF_360:
-        return (_DAYS_OF_360[frequency], _DAYS_OF_360[frequency])
+    name = str(calendar).lower()
+    fixed = _DAYS_OF_360 if name == "360_day" else _DAYS_OF_365 if name in _NO_LEAP else {}
+    if frequency in fixed:
+        return (fixed[frequency], fixed[frequency])
     return STEP_DAYS[frequency]
+
+
+def unfit_steps(
+    days: np.ndarray, frequency: str, calendar: str | None, *, bounded: bool
+) -> tuple[np.ndarray, str]:
+    """Those of ``days``, the lengths of time steps, that ``frequency`` doesn't have in
+    ``calendar``, and the lengths it has, in words. Without leap years no month has 29 days; two
+    time stamps can still be that far apart, so this counts only for ``bounded`` steps.
+
+    >>> unfit_steps(np.array([31.0, 29.0]), "mon", "noleap", bounded=True)
+    (array([29.]), '28, 30 or 31 days')
+    >>> unfit_steps(np.array([31.0, 29.0]), "mon", "standard", bounded=True)
+    (array([], dtype=float64), '28-31 days')
+    """
+    low, high = step_days(frequency, calendar)
+    unfit = (days < low - 1e-6) | (days > high + 1e-6)
+    allowed = f"{low:g} day{'s' * (low > 1)}" if low == high else f"{low:g}-{high:g} days"
+    if bounded and frequency == "mon" and str(calendar).lower() in _NO_LEAP:
+        unfit |= (days > 28.0 + 1e-6) & (days < 30.0 - 1e-6)
+        allowed = "28, 30 or 31 days"
+    return days[unfit], allowed
 
 
 def _expected_attrs(axis: AxisSpec) -> dict[str, str]:
@@ -182,7 +210,7 @@ def _bounds(ds: xr.Dataset, spec: VariableSpec, axis: AxisSpec) -> CheckResult:
     if not axis.bounds:
         return CheckResult.not_applicable("time.bounds", "the table asks for no time bounds")
     attribute, bounds = _bounds_names(axis)
-    found = bounds_problems(ds, axis.out_name, bounds, attribute)
+    found = bounds_problems(ds, axis.out_name, bounds, attribute, TOUCH_TOLERANCE)
     if attribute != "bounds" and axis.out_name in ds.variables:
         time = ds[axis.out_name]
         if "bounds" in time.attrs or "bounds" in time.encoding:
@@ -219,7 +247,8 @@ def _frequency(ds: xr.Dataset, spec: VariableSpec, axis: AxisSpec) -> CheckResul
     if spec.frequency not in STEP_DAYS:
         return CheckResult.not_applicable(name, f"no step length known for {spec.frequency!r}")
     _attribute, bounds = _bounds_names(axis)
-    if axis.bounds and bounds in ds.variables:
+    bounded = axis.bounds and bounds in ds.variables
+    if bounded:
         edges = as_seconds(np.asarray(ds[bounds].values))
         days = (edges[:, 1] - edges[:, 0]) / 86400.0
     elif axis.out_name in ds.variables and ds.sizes.get(axis.out_name, 0) > 1:
@@ -228,12 +257,11 @@ def _frequency(ds: xr.Dataset, spec: VariableSpec, axis: AxisSpec) -> CheckResul
         return CheckResult.not_applicable(name, "a single time without bounds")
     var = ds[axis.out_name]
     calendar = var.encoding.get("calendar", var.attrs.get("calendar"))
-    low, high = step_days(spec.frequency, calendar)
-    bad = days[(days < low - 1e-6) | (days > high + 1e-6)]
+    bad, allowed = unfit_steps(days, spec.frequency, calendar, bounded=bounded)
     problems = []
     if bad.size:
         problems.append(
-            f"{bad.size} step(s) not {spec.frequency} ({low:g}-{high:g} days), e.g. {bad[0]:g} days"
+            f"{bad.size} step(s) not {spec.frequency} ({allowed}), e.g. {bad[0]:g} days"
         )
     return CheckResult.from_problems(name, problems)
 

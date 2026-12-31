@@ -115,9 +115,12 @@ def attrs_problems(ds: xr.Dataset, name: str, expected: Mapping[str, str]) -> li
     return found
 
 
-def bounds_problems(ds: xr.Dataset, name: str, bounds: str, attribute: str = "bounds") -> list[str]:
+def bounds_problems(
+    ds: xr.Dataset, name: str, bounds: str, attribute: str = "bounds", apart: float | None = None
+) -> list[str]:
     """Bounds of a 1-D coordinate: present, named in its ``attribute``, shaped (n, 2), each value
-    inside its cell, and cells that touch. Reads only the coordinate and its bounds."""
+    inside its cell, and cells that touch: at most ``apart`` between them (seconds for a time), or
+    1 % of the narrower cell without it. Reads only the coordinate and its bounds."""
     if name not in ds.variables:
         return [f"no variable {name!r}"]
     named = ds[name].attrs.get(attribute, ds[name].encoding.get(attribute))
@@ -143,7 +146,8 @@ def bounds_problems(ds: xr.Dataset, name: str, bounds: str, attribute: str = "bo
     # measured against the cells, not the values: a long time axis has large values, and a
     # tolerance relative to those would hide a missing step
     width = np.minimum(high[1:] - low[1:], high[:-1] - low[:-1])
-    if np.any(np.abs(edges[1:, 0] - edges[:-1, 1]) > 0.01 * width):
+    allowed = 0.01 * width if apart is None else apart
+    if np.any(np.abs(edges[1:, 0] - edges[:-1, 1]) > allowed):
         found.append(f"{bounds}: cells don't touch (upper bound != next lower bound)")
     return found
 

@@ -10,6 +10,14 @@ After any update, `mipwright status` and `mipwright run --missing` call the file
 out of date, because another version made them. Finish a set of outputs with the version you started
 it with, or write a new `output.version`.
 
+## Unreleased
+
+What you may have to change:
+
+- The time bounds of a mean have to join to the second. A gap or an overlap of up to 1 % of the step passed before, about 7 hours for a
+  month. If `time.bounds` fails now, the reader gives wrong bounds.
+- In a calendar without leap years (`noleap`, `365_day`), a month of 29 days, a year of 366 days and ten years with leap days are refused.
+
 ## 0.12.0 (2026-12-31)
 
 What you may have to change:
