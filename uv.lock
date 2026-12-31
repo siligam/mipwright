@@ -1102,6 +1102,7 @@ tui = [
 dev = [
     { name = "awiesm3" },
     { name = "cc-plugin-wcrp" },
+    { name = "cf-units" },
     { name = "cf-xarray" },
     { name = "hypothesis" },
     { name = "matplotlib" },
@@ -1138,6 +1139,7 @@ provides-extras = ["tui"]
 dev = [
     { name = "awiesm3", editable = "examples/awiesm3" },
     { name = "cc-plugin-wcrp", specifier = ">=2.4.0" },
+    { name = "cf-units", specifier = ">=3.3" },
     { name = "cf-xarray" },
     { name = "hypothesis", specifier = ">=6.179.0" },
     { name = "matplotlib" },
