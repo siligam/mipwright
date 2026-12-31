@@ -64,8 +64,9 @@ mipwright knows what CMIP asks for there, 186 and 79 outputs, and that is all.
   `above_surface` takes them out of snapshots exactly. For daily and monthly means, such as `ta` and `ua`, it is
   approximate: a mean over steps above and below the ground can't be separated again
   ([ADR 0025](adr/0025-below-the-ground.md)).
-- **Zonal means**, such as `ta` for each latitude. mipwright knows the axis, but no operation makes the mean, and it doesn't
-  take a mean that the model made.
+- **Zonal means from a list of cells.** `zonal_mean` takes a regular grid only ([ADR 0093](adr/0093-means-around-a-latitude.md)), and
+  mipwright doesn't take a zonal mean that the model made. AWI-ESM3 has no such output, because it writes 19
+  pressure levels and CMIP7 wants 39.
 - **Transports and the overturning on other grids.** The operations are in the core, but the paths along the cells come from the grid provider,
   and only the one for FESOM's triangles makes them.
 - **Curvilinear grids**, with latitude and longitude in two dimensions. There are kinds for regular

@@ -14,7 +14,7 @@ it with, or write a new `output.version`.
 
 What you may have to change:
 
-- A plugin with its own operation called `at_pressure`: rename it. mipwright has it now.
+- A plugin with its own operation called `at_pressure` or `zonal_mean`: rename it. mipwright has these now.
 - A yearly or ten-year recipe of your own that reads AWI-ESM3's `temp`, `tsl` or `mrsll`: name the monthly stream, as in `` `temp@fesom_mon` ``. They
   are also in a daily stream now, and mipwright refuses to choose.
 
@@ -28,6 +28,8 @@ What is new:
   that is wetland, and the nitrogen in products.
 - AWI-ESM3's `cli`, `clivi` and `clwvi` have a note in their `comment`: the falling snow is not in them. CMIP7 wants it there
   if the model's radiation sees it, and OpenIFS's does, but the model output doesn't have it. The numbers are the same as before.
+- `zonal_mean(x)` is the mean around each circle of latitude of a regular grid. CMIP7 has 54 outputs with a value for each latitude, and
+  a recipe can make them now if the model writes the 39 pressure levels that most of them need.
 
 ## 0.11.0 (2026-12-31)
 
