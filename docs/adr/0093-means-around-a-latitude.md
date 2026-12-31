@@ -29,4 +29,4 @@ Rejected:
   a model has one.
 
 Consequences: AWI-ESM3 gets no new output. It writes 19 pressure levels, and CMIP7 wants 39. The tests use a made-up file with all of
-them.
+them. On a year of AWI-ESM3's monthly temperature on its 19 levels, the operation gives the same as numpy.
