@@ -401,7 +401,7 @@ How much a flow carries northward across each latitude, in each ocean basin: the
 | `eastward`, `northward` | the two parts of the flow at the same cells and times, summed over the depth (`depth_integral`). They are in geographic directions, not those of a rotated grid |
 | gives | one value for each time step, basin and latitude |
 | units of the result | those of the flow, times `m` |
-| refuses | a grid whose provider makes no [paths](canonical-form.md#paths); a flow without cells, or with levels ([`overturning`](#overturningeastward-northward-thickness) takes those); two parts that differ in units or shape |
+| refuses | a grid whose provider makes no [paths](canonical-form.md#paths); a flow without cells, or with levels ([`overturning`](#overturningeastward-northward-thickness) takes those); two parts that differ in units or shape, or are [summed over different periods](model-description.md#streams) |
 
 The sum is along the sides of the model's own cells, so that the water that crosses adds up. A basin has a value only where
 its path runs from coast to coast: in the Southern Ocean the basins are open to each other, and the value is missing. A cell
@@ -431,7 +431,7 @@ basin. Water that goes north near the surface and comes back south below it give
 | `thickness` | the thickness of each layer |
 | gives | one value for each time step, level, basin and latitude, at the middle of the layer |
 | units of the result | those of the velocity, times `m` and those of the thickness: `m3 s-1` |
-| refuses | a grid whose provider makes no [paths](canonical-form.md#paths); a flow without levels, at the edges of the layers, or on levels that aren't depths; two parts that differ in units or shape; a thickness that isn't a length |
+| refuses | a grid whose provider makes no [paths](canonical-form.md#paths); a flow without levels, at the edges of the layers, or on levels that aren't depths; two parts that differ in units, shape or accumulation period; a thickness that isn't a length |
 
 ```yaml
 ocean.msftm.tavg-ol-hyb-sea.mon.glb: scale(overturning(u_sea + bolus_u, v_sea + bolus_v, triangle_thickness), factor=1030, units="kg m-3")
@@ -457,7 +457,7 @@ each class and all denser ones, in each ocean basin.
 | `openings` | what comes into each basin through its openings to others, from [`through_openings`](#through_openingseastward-northward-thickness) |
 | gives | one value for each time step, class, basin and latitude |
 | units of the result | those of the inflow. The openings have to have the same |
-| refuses | an inflow without cells, or on levels that aren't classes of density (`level_kind: sigma2`); a grid whose provider doesn't say [where its cells are](canonical-form.md#paths) |
+| refuses | an inflow without cells, or on levels that aren't classes of density (`level_kind: sigma2`); an inflow and openings that are summed over different periods; openings at other latitudes than those of the inflow's grid; a grid whose provider doesn't say [where its cells are](canonical-form.md#paths) |
 
 ```yaml
 ocean.msftm.tavg-rho-hyb-sea.mon.glb: scale(overturning_by_density(std_dens_DIV + std_dens_DIVbolus, strait_flow), factor=1030, units="kg m-3")
@@ -483,7 +483,7 @@ What flows into each ocean basin through its openings to the others north of eac
 | `thickness` | how thick the water of each class is, in the same cells |
 | gives | one value for each time step, class, basin and latitude, without cells. It counts for every latitude south of the opening |
 | units of the result | those of the flow, times `m` |
-| refuses | a flow with levels (`depth_integral` sums them up); a thickness that isn't a length, or not in classes of density; a grid whose provider gives no [paths and openings](canonical-form.md#paths) |
+| refuses | a flow with levels (`depth_integral` sums them up); two parts that differ in units, shape or accumulation period; a thickness that isn't a length, or not in classes of density; a grid whose provider gives no [paths and openings](canonical-form.md#paths) |
 
 ```yaml
 derived:

@@ -190,6 +190,7 @@ def _terms(tables: TableSet, entry: Mapping[str, Any]) -> tuple[TermSpec, ...]:
                 standard_name=term["standard_name"] or None,
                 long_name=term["long_name"] or None,
                 is_field="latitude" in dims,
+                on_time=any(d.startswith("time") for d in dims),  # time, time1 or time2
                 on_levels=any(tables.generic_level(d) for d in dims),
                 bounds_name=edges,
                 bounds_long_name=tables.formula_term(edges)["long_name"] if edges else None,

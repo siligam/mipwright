@@ -164,6 +164,41 @@ def test_a_flow_with_levels_is_refused():
         evaluated(data)
 
 
+@pytest.mark.parametrize("periods", [("1h", "3h"), ("1h", None), (None, "3h")])
+def test_flows_summed_over_different_periods_are_refused(periods):
+    """The result kept the eastward flow's period, so the other part was divided by a wrong one."""
+    data = flow().assign(paths())
+    for name, period in zip(("east", "north"), periods, strict=True):
+        data[name].attrs = {"units": "J m-1"} | ({"accumulated": period} if period else {})
+    said = " and ".join(p or "nothing" for p in periods)
+    with pytest.raises(MipwrightError, match=f"the two flows are accumulated over {said}"):
+        evaluated(data, f"deaccumulate({RECIPE})")
+
+
+def test_flows_summed_over_the_same_period_become_a_rate():
+    data = flow().assign(paths())
+    for name in ("east", "north"):
+        data[name].attrs = {"units": "J m-1", "accumulated": "1h"}
+    got = evaluated(data, f"deaccumulate({RECIPE})")["hfbasin"].transpose("time", "category", "lat")
+    np.testing.assert_allclose(got[0].values, np.array(WANT) / 3600)
+
+
+def test_a_grid_that_only_says_where_its_cells_are_makes_no_paths():
+    """It was a KeyError: the cells have no latitude of a path."""
+    cells = xr.Dataset(
+        {
+            "cell_row": ("cell", [-1, 0, 0, 1]),
+            "cell_in": (("cell", "path_basin"), np.ones((4, 3), dtype=bool)),
+        },
+        coords={"path_basin": np.array(BASINS, dtype=object)},
+    )
+    with pytest.raises(MipwrightError, match="cells without the coordinate path_latitude"):
+        evaluated(flow().assign(cells))
+    cells = cells.assign_coords(path_latitude=[-30.0, 30.0])
+    with pytest.raises(MipwrightError, match="gives no paths across the latitudes"):
+        evaluated(flow().assign(cells).assign_coords(cells.coords))
+
+
 def test_flows_in_different_units_are_refused_before_any_value():
     recipe = parse(RECIPE, {"east", "north"}, OPS)
     with pytest.raises(MipwrightError, match="eastward flow is in 'W m-1', the northward in 'kW m"):

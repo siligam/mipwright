@@ -416,6 +416,8 @@ def _paths(ds: xr.Dataset) -> list[str]:
         for d in (PATH_LATITUDE, PATH_BASIN)
         if d in ds.dims and d not in ds.coords
     ]
+    if "cells" in given and PATH_LATITUDE not in ds.dims:
+        found.append(f"cells without the coordinate {PATH_LATITUDE}")
     for name in ("path_eastward", "path_northward", "opening_eastward", "opening_northward"):
         if name in ds.variables and ds[name].attrs.get("units") != "m":
             found.append(f"{name} needs units m, has {ds[name].attrs.get('units')!r}")

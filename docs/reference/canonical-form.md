@@ -62,7 +62,8 @@ data, under the names in the formula:
 `level` itself is the level's nominal value, in the units of the CMIP7 coordinate: for `ap + b*ps` it is `ap/p0 + b`, with
 `p0` = 100000 Pa. If a term is the level itself, like `a` in `z = a + b*orog`, it isn't given again. The reader
 gives the numbers. A field such as `ps` it leaves out: mipwright adds it, from the stream's
-[`level_terms`](model-description.md#streams).
+[`level_terms`](model-description.md#streams). It has a value for each time step where CMIP's table says so, like `ps`, and
+none where it doesn't, like `orog`.
 
 Values at the edges between these levels, such as a flux from one level to the next, have `level_at: edges`. Then `level` and
 the terms have one value for each edge, and there are no bounds of either.
@@ -85,7 +86,8 @@ the shape of the cells.
 
 A provider can also say where the basins are open to each other north of their paths, as at the Bering Strait, and where each cell is.
 [`through_openings`](recipes.md#through_openingseastward-northward-thickness) and
-[`overturning_by_density`](recipes.md#overturning_by_densityinflow-openings) need that. The basins and latitudes are those above.
+[`overturning_by_density`](recipes.md#overturning_by_densityinflow-openings) need that. The basins and latitudes are those above, and `path_latitude` and `path_basin` have to come along: if the openings
+and the cells are on two grids, both need the same latitudes, and mipwright compares them.
 
 | Name | On | What it is |
 |---|---|---|

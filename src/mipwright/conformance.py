@@ -301,8 +301,9 @@ def _review(
     found: Plugins | None,
     note: Callable[[str, ModelVariable, xr.DataArray], str],
 ) -> list[str]:
-    """``branded: note: recipe`` for each output and input ``note`` has something to say about,
-    each input read once from ``year``'s files."""
+    """``branded: note: recipe`` for each output and input ``note`` has something to say about, also
+    an input of a derived input or of a term of the levels (``Needs.written``). Each input is read
+    once from ``year``'s files."""
     found = found or Plugins.installed()
     # One input may be read from different streams by different outputs (ADR 0020).
     inputs: dict[str, list[tuple[str, str | None]]] = {}
@@ -312,7 +313,7 @@ def _review(
             need = needs(recipes, model, found, branded)
         except MipwrightError:
             continue
-        used = {(v.name, v.stream): v for p in need.with_derived for v in p.variables}
+        used = {(v.name, v.stream): v for p in need.written for v in p.variables}
         inputs[branded] = sorted(used, key=lambda key: (key[0], key[1] or ""))
         read |= used
     readers = _readers(model, found)
@@ -420,7 +421,12 @@ def _checks(
         "year_covered": [],
         "coordinates": _coordinates(data),
     }
-    if (have := canonical.layout(data)) != layout:
+    if canonical.LAT in data.dims and canonical.LON not in data.dims:
+        out["canonical"].append(
+            f"dimension {canonical.LAT} without {canonical.LON}; only a recipe can make values for "
+            "latitudes"
+        )
+    elif (have := canonical.layout(data)) != layout:
         out["canonical"].append(
             f"layout {have}, but one_number_for says {variable.one_number_for}"
             if not layout

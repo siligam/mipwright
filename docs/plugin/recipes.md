@@ -119,6 +119,9 @@ That line comes from a test file without XIOS's `online_operation`. AWI-ESM3's r
 say it, so its list is empty. For a model whose files don't say, `time_method` on the stream
 takes the output off the list.
 
+Both lists also look at what a [derived input](../reference/model-description.md#derived) and the `level_terms` of a stream are made
+from.
+
 !!! success "The kit checks"
     `check_model` parses every recipe against the model's variables and compiles it against the
     CMIP7 tables, without reading a file. A misspelled variable or an unknown operation is

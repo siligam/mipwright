@@ -147,7 +147,8 @@ def evaluate(
         v
         for v in canonical.support(data)
         if set(data[v].dims) - canonical.HELPER_DIMS <= set(value.dims)
-        and not (found and v == canonical.TIME_BOUNDS)
+        # with new time steps, what has the input's (its bounds, a surface pressure) doesn't fit
+        and not (found and canonical.TIME in data[v].dims)
     ]
     support = {v: data[v] for v in keep}
     if found and canonical.TIME_BOUNDS in data:  # snapshots have none
@@ -333,7 +334,8 @@ def _paths(data: xr.Dataset, text: str) -> xr.Dataset:
             "them (Geometry.paths)",
         )
     # by name: a selection has only its own dimensions' coordinates, and cells have no latitudes
-    names = {n: data[n].variable for n in (canonical.PATH_LATITUDE, canonical.PATH_BASIN)}
+    both = (canonical.PATH_LATITUDE, canonical.PATH_BASIN)
+    names = {n: data[n].variable for n in both if n in data.coords}
     return data[given].reset_coords(drop=True).assign_coords(names)
 
 

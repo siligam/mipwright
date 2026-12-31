@@ -214,6 +214,9 @@ atmos.rsut.tavg-u-hxy-u.mon.glb: cmip form, no problems
 
 It also works on a CMIP file that is already there, whoever made it.
 
+For an output on the atmosphere's model levels, the terms of the formula say which of CMIP's coordinates it is. If they fit none,
+because the surface pressure is missing for example, the report says that, and nothing else about CMIP's side.
+
 !!! warning "It can't say that the values are right"
 
     With `tsr - tisr` in place of `tisr - tsr`, and the right units, `check` finds nothing, and every value has the wrong
