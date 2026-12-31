@@ -86,6 +86,7 @@ accepted, so an early one may describe something a later one extends.
 | [76](../adr/0076-a-masked-field-with-its-weight.md) | A field can be missing outside a mask that changes, if its weight in the time mean is 0 there |
 | [77](../adr/0077-a-note-after-the-description.md) | The model description can add a note to CMIP's description of an output |
 | [78](../adr/0078-a-value-at-a-depth.md) | A recipe can take the value at a depth, between the level above and the one below |
+| [92](../adr/0092-one-pressure-level.md) | A recipe can take one pressure level, which has to be there |
 | [79](../adr/0079-no-value-at-the-sea-floor.md) | A model's value at the sea floor can be set to missing, where it isn't one |
 | [80](../adr/0080-a-weighted-mean-over-depth.md) | A mean from the surface down to a depth, weighted by something in the water |
 | [81](../adr/0081-numbers-with-a-meaning.md) | An output whose numbers stand for something, such as an ocean, is written in whole numbers with their meanings |

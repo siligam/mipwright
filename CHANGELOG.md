@@ -26,6 +26,8 @@ What is new:
 - `at_least(x, limit=15, units="%")` is 1 where a field reaches a limit and 0 elsewhere, such as for the extent of the sea ice.
 - For AWI-ESM3, 10 more outputs, five for each hemisphere: the area, extent and volume of the sea ice daily, and the mass of the snow on
   it daily and monthly.
+- `at_pressure(x, pressure=70000)` takes one pressure level, for outputs such as the temperature at 700 hPa. For AWI-ESM3, 2 more
+  daily outputs use it: temperature at 700 hPa and vertical velocity at 500 hPa.
 
 ## 0.10.0 (2026-12-30)
 

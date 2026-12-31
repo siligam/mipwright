@@ -40,6 +40,7 @@ def test_the_builtins_are_registered():
         "across_latitudes",
         "at_depth",
         "at_least",
+        "at_pressure",
         "deaccumulate",
         "deepest_layer",
         "depth_integral",
@@ -381,6 +382,63 @@ def test_at_depth_needs_depth_levels_and_a_number():
         run("at_depth(x, 100)", on_edges())
     with pytest.raises(MipwrightError, match="needs depth="):
         run("at_depth(x)", on_edges())
+
+
+# at_pressure
+
+
+def on_pressures(units="hPa", levels=(1000.0, 700.0, 500.0), dtype="float32"):
+    """x is the pressure of its level in hPa, in every cell and step."""
+    ds = canonical_data(levels=[1000, 700, 500])
+    profile = xr.DataArray(np.array([1000.0, 700.0, 500.0], "float32"), dims="level")
+    ds["x"] = (ds["x"] * 0 + profile).transpose(*ds["x"].dims).assign_attrs(ds["x"].attrs)
+    level = xr.DataArray(np.array(levels, dtype), dims="level", attrs=ds["level"].attrs)
+    return ds.assign_coords(level=level.assign_attrs(units=units))
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        on_pressures(),
+        on_pressures("Pa", (1e5, 7e4, 5e4), "float64"),
+        on_pressures("bar", (1.0, 0.7, 0.5)),  # 0.7 isn't exact in float32
+        on_pressures().isel(level=slice(None, None, -1)),
+    ],
+    ids=["hPa", "Pa", "bar", "other order"],
+)
+def test_at_pressure_takes_that_level_as_it_is(data):
+    out = run("at_pressure(x, pressure=70000)", data)
+    assert out["out"].dims == ("time", "lat", "lon")
+    assert np.unique(out["out"].values).tolist() == [700.0]
+    assert "level" not in out.variables
+    assert out["out"].attrs["units"] == data["x"].attrs["units"]
+
+
+def test_at_pressure_refuses_a_pressure_between_the_levels():
+    with pytest.raises(MipwrightError) as err:
+        run("at_pressure(x, pressure=60000)", on_pressures())
+    assert str(err.value) == (
+        "[recipe] at_pressure(x, pressure=60000): the input has no level at that pressure, and "
+        "nothing is interpolated; its levels in Pa: 100000, 70000, 50000"
+    )
+    with pytest.raises(MipwrightError, match="has 2 levels at that pressure"):
+        run("at_pressure(x, pressure=70000)", on_pressures(levels=(700.0, 700.0, 500.0)))
+
+
+def test_at_pressure_needs_pressure_levels_and_a_number():
+    with pytest.raises(MipwrightError, match="has no levels"):
+        run("at_pressure(x, pressure=70000)", canonical_data())
+    with pytest.raises(MipwrightError, match="level_kind is 'depth'"):
+        run("at_pressure(x, pressure=70000)", ocean())
+    with pytest.raises(MipwrightError, match="pressure is a number of Pa, not '700 hPa'"):
+        run('at_pressure(x, pressure="700 hPa")', on_pressures())
+    with pytest.raises(MipwrightError, match="needs pressure="):
+        run("at_pressure(x)", on_pressures())
+
+
+def test_at_pressure_keeps_the_data_lazy():
+    out = run("at_pressure(x, pressure=50000)", on_pressures().chunk(time=1))
+    assert out["out"].chunks is not None
 
 
 # deepest_layer, depth_mean, depth_integral

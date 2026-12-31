@@ -160,6 +160,22 @@ def test_the_value_at_a_depth_in_a_derived_input_is_that_of_the_output_too():
         planned(at_100, "x * there", there="at_depth(x, depth=1000)")
 
 
+def test_the_pressure_of_the_recipe_is_that_of_the_output():
+    at_700 = "atmos.ta.tavg-700hPa-hxy-air.day.glb"
+    assert planned(at_700, "at_pressure(x, pressure=70000)").axis("scalar").value == 70000
+    planned(at_700, "x * there", there="at_pressure(x, pressure=70000)")
+    for recipe, more in (
+        ("at_pressure(x, pressure=700)", {}),
+        ("x * there", {"there": "at_pressure(x, pressure=700)"}),
+    ):
+        with pytest.raises(MipwrightError) as err:
+            planned(at_700, recipe, **more)
+        assert str(err.value) == (
+            f"[recipe] {at_700}: the output is at 70000 Pa, and the recipe takes the value at "
+            "700 Pa"
+        )
+
+
 def test_an_output_at_a_pressure_has_no_depth_to_compare():
     at_pressure = "ocnBgchem.o2.tavg-op20bar-hxy-sea.day.glb"
     assert planned(at_pressure, "at_depth(x, depth=200)").axis("scalar").units == "bar"

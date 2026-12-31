@@ -46,6 +46,7 @@ from mipwright.recipe.operations import (
     WEIGHTED_DEPTH_MEAN,
     can_apply_factor,
     depths_taken,
+    pressures_taken,
 )
 from mipwright.recipe.timemean import Periods
 from mipwright.runfile import RunFile
@@ -1469,6 +1470,7 @@ def compile_spec(found: Plugins, need: Needs) -> VariableSpec:
             tuple(problems),
         )
     _check_depth(need, spec)
+    _check_pressure(need, spec)
     return replace(spec, note=need.note.text) if need.note else spec
 
 
@@ -1489,6 +1491,23 @@ def _check_depth(need: Needs, spec: VariableSpec) -> None:
                 "recipe",
                 f"{need.branded}: the output is at {at:g} m, and the recipe takes the value at "
                 f"{', '.join(f'{d:g} m' for d in wrong)}",
+            )
+
+
+def _check_pressure(need: Needs, spec: VariableSpec) -> None:
+    """A recipe takes values at the pressure the output is at (``at_pressure``, ADR 0092). The
+    recipes of derived inputs count too."""
+    taken = sorted({p for part in need.with_derived for p in pressures_taken(part.recipe)})
+    for axis in spec.axes:
+        if axis.standard_name != "air_pressure" or not isinstance(axis.value, float | int):
+            continue
+        to_pascal = conversion(axis.units or "Pa", "Pa", layer="recipe", what=f"{spec.name} plev")
+        at = to_pascal.scale * axis.value + to_pascal.offset
+        if wrong := [p for p in taken if not np.isclose(p, at, rtol=1e-6, atol=0)]:
+            raise MipwrightError(
+                "recipe",
+                f"{need.branded}: the output is at {at:g} Pa, and the recipe takes the value at "
+                f"{', '.join(f'{p:g} Pa' for p in wrong)}",
             )
 
 

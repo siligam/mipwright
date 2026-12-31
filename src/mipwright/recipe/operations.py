@@ -335,6 +335,21 @@ def depths_taken(recipe: Recipe, operation: str = "at_depth") -> tuple[float, ..
     >>> depths_taken(parse("at_depth(a, depth=100) + at_depth(b, depth=100)", {"a", "b"}, BUILTIN))
     (100.0,)
     """
+    return _numbers_given(recipe, operation, "depth")
+
+
+def pressures_taken(recipe: Recipe) -> tuple[float, ...]:
+    """The pressures in Pa at which ``recipe`` takes values (``at_pressure``), each once.
+
+    >>> from mipwright.recipe import parse
+    >>> pressures_taken(parse("at_pressure(t, pressure=70000)", {"t"}, BUILTIN))
+    (70000.0,)
+    """
+    return _numbers_given(recipe, "at_pressure", "pressure")
+
+
+def _numbers_given(recipe: Recipe, operation: str, keyword: str) -> tuple[float, ...]:
+    """The numbers that ``recipe`` gives to ``operation`` as ``keyword``, each once, in order."""
     found = {
         float(k.value.value)
         for node in ast.walk(recipe.tree)
@@ -342,7 +357,7 @@ def depths_taken(recipe: Recipe, operation: str = "at_depth") -> tuple[float, ..
         and isinstance(node.func, ast.Name)
         and node.func.id == operation
         for k in node.keywords
-        if k.arg == "depth"
+        if k.arg == keyword
         and isinstance(k.value, ast.Constant)
         and isinstance(k.value.value, int | float)
     }
@@ -507,6 +522,37 @@ def _weighted_depth_mean_units(x: Unit, weight: Unit, thickness: Unit, *, depth:
     if isinstance(depth, str):
         raise MipwrightError("recipe", f"depth is a number of metres, not {depth!r}")
     _length(thickness)
+    return x
+
+
+def at_pressure(x: xr.DataArray, *, pressure: float) -> xr.DataArray:
+    """``x`` at ``pressure`` Pa, without the level dimension. The input needs a level at that
+    pressure, which is taken as it is; nothing is interpolated (ADR 0092)."""
+    what = f"at_pressure({x.name or 'expression'}, pressure={pressure:g})"
+    level = x.coords.get(canonical.LEVEL)
+    if level is None or canonical.LEVEL not in x.dims:
+        raise MipwrightError("recipe", f"{what}: the input has no levels")
+    kind = level.attrs.get("level_kind")
+    if kind != "pressure":
+        raise MipwrightError(
+            "recipe", f"{what}: needs pressure levels; the input's level_kind is {kind!r}"
+        )
+    to_pascal = conversion(str(level.attrs["units"]), "Pa", layer="recipe", what=f"{what}: level")
+    have = to_pascal.apply(level.copy(data=canonical.as_float64(level.values))).values
+    there = np.flatnonzero(np.isclose(have, pressure, rtol=1e-6, atol=0))
+    if there.size != 1:
+        raise MipwrightError(
+            "recipe",
+            f"{what}: the input has {there.size or 'no'} level{'s' if there.size else ''} at that "
+            f"pressure, and nothing is interpolated; its levels in Pa: "
+            f"{', '.join(f'{p:g}' for p in have)}",
+        )
+    return x.isel({canonical.LEVEL: int(there[0])}, drop=True)
+
+
+def _at_pressure_units(x: Unit, *, pressure: object) -> Unit:
+    if isinstance(pressure, str):
+        raise MipwrightError("recipe", f"pressure is a number of Pa, not {pressure!r}")
     return x
 
 
@@ -1088,6 +1134,13 @@ WEIGHTED_DEPTH_MEAN = Operation(
     layer_bounds=True,
 )
 
+AT_PRESSURE = Operation(
+    "at_pressure",
+    at_pressure,
+    _at_pressure_units,
+    "the level at a pressure in Pa, as it is",
+)
+
 ABOVE_SURFACE = Operation(
     "above_surface",
     above_surface,
@@ -1168,6 +1221,7 @@ BUILTIN = {
         DEPTH_MEAN,
         DEPTH_INTEGRAL,
         WEIGHTED_DEPTH_MEAN,
+        AT_PRESSURE,
         ABOVE_SURFACE,
         GLOBAL_MEAN,
         REGION_SUM,
