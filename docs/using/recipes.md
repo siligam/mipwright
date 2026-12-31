@@ -43,7 +43,7 @@ when there is one:
 [recipe] 'NPPn + NNPd': 1 problem
   - no input 'NNPd'; did you mean 'NPPd'?
 [recipe] 'max(`2t`)': 1 problem
-  - no operation 'max'; operations: above_surface, across_latitudes, at_depth, deaccumulate, deepest_layer, depth_integral, depth_mean, global_mean, layer_mean, overturning, overturning_by_density, relative_humidity, scale, specific_humidity, surface_layer, through_openings, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed
+  - no operation 'max'; operations: above_surface, across_latitudes, at_depth, at_least, deaccumulate, deepest_layer, depth_integral, depth_mean, global_mean, layer_mean, overturning, overturning_by_density, region_sum, relative_humidity, scale, specific_humidity, surface_layer, through_openings, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed
 [recipe] 'NPPn ** 2': 1 problem
   - not allowed in a recipe: 'NPPn ** 2'
 ```
@@ -139,6 +139,16 @@ the flow in it. If the model writes the part that stands for the eddies on its o
 **`overturning_by_density(inflow, openings)`** is the same circulation, sorted by the density of the water in place of its depth. The model has
 to do the sorting while it runs. **`through_openings(eastward, northward, thickness)`** makes its second input: what flows through the
 Bering Strait ([how it works](../reference/recipes.md#overturning_by_densityinflow-openings)).
+
+**`region_sum(x, area)`** adds up the cells of the output's region, each times its area. The region comes from the output's name, so
+both hemispheres have the same recipe. **`at_least(x, limit=15, units="%")`** is 1 where a field reaches a limit and 0 elsewhere. The two
+together make the extent of the sea ice, the area of all cells with 15 % of ice or more:
+
+```yaml title="recipes.yaml"
+seaIce.siarea.tavg-u-hm-u.day.nh: region_sum(a_ice, cell_area)
+seaIce.siarea.tavg-u-hm-u.day.sh: region_sum(a_ice, cell_area)
+seaIce.siextent.tavg-u-hm-u.day.nh: region_sum(at_least(a_ice, limit=15, units="%"), cell_area)
+```
 
 **`global_mean(x, area)`** is the mean over all cells, each counted by its area: one value per time
 step. Its main use is to take that mean out. CMIP7 wants `zos`, the sea surface height, with a global

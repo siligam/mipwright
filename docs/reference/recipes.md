@@ -319,6 +319,37 @@ has the grid label `g010`, CMIP7's label for a single cell around the globe, and
 ([ADR 0050](../adr/0050-the-label-of-one-number.md)). If the model has written that number itself, the recipe is just its
 name, as in `ocean.volo.tavg-u-hm-sea.mon.glb: volo`.
 
+### `region_sum(x, area)`
+
+The sum over the cells of the output's region, each times its area.
+
+| Part | Meaning |
+|---|---|
+| `x` | a field on a regular grid or a list of cells |
+| `area` | the cells' areas, in any unit of area: usually a [grid field](model-description.md) |
+| gives | one value for each time step, and for each level if `x` has levels |
+| units of the result | those of `x`, times those of `area` |
+| refuses | a second input that isn't an area, or has other dimensions than `x`; a field without horizontal dimensions; a region without a cell; `ata` and `grl`, whose cells aren't known from their latitude; a [derived input](model-description.md#derived) that uses it |
+
+The region is the last part of the output's name: `glb`, `nh`, `sh` or `30S-90S`. The recipe doesn't repeat it. A cell belongs to a
+hemisphere by the latitude of its centre, and one on the equator to the south.
+
+A cell with a missing value counts as nothing. If the model writes ice only where there is some, that is right. A cell in the region with a
+value but without an area makes the sum missing, unless the value is 0. Explained in [ADR 0091](../adr/0091-sums-over-a-region.md).
+
+### `at_least(x, limit, units="1")`
+
+1 where a field reaches a limit, 0 where it doesn't, missing where the field is.
+
+| Part | Meaning |
+|---|---|
+| `x` | any field |
+| `limit` | the limit, given by its name: `limit=15`. A value equal to it counts as reached |
+| `units` | the limit's units, like `"%"`; they are converted to those of `x` |
+| units of the result | `1` |
+| refuses | a recipe without `limit`; units that don't fit those of `x` |
+| warns | when the input is an average: [not linear](#operations-that-are-not-linear) |
+
 ### `across_latitudes(eastward, northward)`
 
 How much a flow carries northward across each latitude, in each ocean basin: the transport of heat or salt.
@@ -464,7 +495,7 @@ The formulas are in [ADR 0026](../adr/0026-wind-speed-and-humidity.md).
 
 ## Operations that are not linear
 
-`wind_speed`, `relative_humidity`, `specific_humidity` and `weighted_depth_mean`, and those of a plugin that say so. The
+`wind_speed`, `relative_humidity`, `specific_humidity`, `weighted_depth_mean`, `through_openings` and `at_least`, and those of a plugin that say so. The
 average comes last: `time_mean(wind_speed(u, v))`. The time stage warns, and the output is still
 written, when one of them has
 

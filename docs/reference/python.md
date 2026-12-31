@@ -85,6 +85,7 @@ From `mipwright.recipe`. A function recipes can call.
 | `step_before` | true only for an operation that takes each time step together with the one before it, like `time_change`. The run then reads one step more at its start and leaves it out of the result. Default false. |
 | `weighted` | true only for an operation whose second argument is a weight for each time step, like `weighted_time_mean`. A step of weight 0 must not count, also if the first argument is missing there. Default false. |
 | `layer_bounds` | true only for an operation that has to know where each layer begins and ends, like `weighted_depth_mean`. It then gets the bounds of the levels as its last positional argument. Default false. |
+| `over_region` | true only for an operation that needs the cells of the output's region, like `region_sum`. It then gets them as its last positional argument, true or false for each. Default false. |
 | `follows_paths` | true only for an operation that needs the grid's [paths](canonical-form.md#paths), like `across_latitudes` and `overturning`, or the openings and the place of the cells beside them. It then gets them as its last positional argument. Default false. |
 | `time_method` | what such an operation makes of each period: `mean`, `maximum` or `minimum`. The output has to be the same. Default `mean`. |
 | `linear` | false if the operation on means isn't the mean of its results, like `wind_speed`. A run then [warns about averages](recipes.md#operations-that-are-not-linear). Default true. |

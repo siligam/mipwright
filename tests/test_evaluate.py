@@ -39,6 +39,7 @@ def test_the_builtins_are_registered():
         "above_surface",
         "across_latitudes",
         "at_depth",
+        "at_least",
         "deaccumulate",
         "deepest_layer",
         "depth_integral",
@@ -47,6 +48,7 @@ def test_the_builtins_are_registered():
         "layer_mean",
         "overturning",
         "overturning_by_density",
+        "region_sum",
         "relative_humidity",
         "scale",
         "specific_humidity",
@@ -810,6 +812,87 @@ def test_global_mean_refuses_what_it_cant_weight():
         run("global_mean(x, one)", ds)
     with pytest.raises(MipwrightError, match="the input has no horizontal dimension"):
         run("global_mean(one, cell_area)", ds)
+
+
+# region_sum, at_least
+
+
+def sum_over(inside, text, ds, frequency=None):
+    cells = xr.DataArray(np.asarray(inside), dims="cell")
+    recipe = parse(text, {str(v) for v in ds.data_vars}, OPS)
+    return evaluate(recipe, ds, OPS, "out", frequency, inside=cells)["out"]
+
+
+HALF = np.arange(8) < 4
+
+
+def test_region_sum_adds_up_the_cells_of_the_region_that_have_a_value():
+    ds = sea_level()
+    out = sum_over(HALF, "region_sum(x, cell_area)", ds)
+    assert out.dims == ("time",) and out.attrs == {"units": "m3"}
+    values, area = ds["x"].values, ds["cell_area"].values
+    np.testing.assert_allclose(out.values, np.nansum((values * area)[:, HALF], axis=1), rtol=1e-12)
+    rest = sum_over(~HALF, "region_sum(x, cell_area)", ds)
+    whole = sum_over(HALF | ~HALF, "region_sum(x, cell_area)", ds)
+    np.testing.assert_allclose((out + rest).values, whole.values, rtol=1e-12)
+
+
+def test_region_sum_is_missing_without_an_area_or_without_any_value():
+    ds = sea_level()
+    ds["cell_area"][6] = np.nan  # a cell of the other half: it doesn't matter here
+    assert sum_over(HALF, "region_sum(x, cell_area)", ds).notnull().all()
+    assert sum_over(~HALF, "region_sum(x, cell_area)", ds).isnull().all()
+    ds["x"][2, :4] = np.nan
+    out = sum_over(HALF, "region_sum(x, cell_area)", ds)
+    assert out.isnull().values.tolist() == [False, False, True]
+
+
+def test_region_sum_needs_no_area_where_the_value_is_0():
+    ds = sea_level()
+    ds["cell_area"][2] = np.nan
+    ds["x"][:, 2] = 0.0
+    out = sum_over(HALF, "region_sum(x, cell_area)", ds)
+    want = (ds["x"] * ds["cell_area"])[:, :4].sum("cell")
+    np.testing.assert_allclose(out.values, want.values, rtol=1e-12)
+
+
+def test_region_sum_stays_lazy_and_goes_inside_a_time_mean():
+    ds = native_data(cells=8, days=31)
+    ds["cell_area"] = ("cell", 1e9 * (1.0 + np.arange(8)), {"units": "m2"})
+    lazy = sum_over(HALF, "region_sum(x, cell_area)", ds.chunk(time=7))
+    assert lazy.chunks is not None
+    mean = sum_over(HALF, "time_mean(region_sum(x, cell_area))", ds, "mon")
+    np.testing.assert_allclose(mean.values, [lazy.values.mean()])
+
+
+def test_region_sum_needs_an_area_and_a_region():
+    ds = sea_level()
+    with pytest.raises(MipwrightError) as err:
+        run("region_sum(cell_area, x)", ds)
+    assert "the area is in 'm', not an area" in str(err.value.problems)
+    with pytest.raises(MipwrightError, match="no output region here to go by"):
+        run("region_sum(x, cell_area)", ds)
+
+
+@pytest.mark.parametrize("kind", ["float32", "float64"])
+def test_at_least_counts_the_limit_itself_and_converts_it(kind):
+    """0.15 in the file and 15 % in the recipe are the same limit, whatever the precision."""
+    ds = native_data(cells=4)
+    ds["x"] = ds["x"].astype(kind)
+    ds["x"][:] = np.array([0.1499, 0.15, 1.0, np.nan], kind)
+    ds["x"].attrs = {"units": "1"}
+    out = run('at_least(x, limit=15, units="%")', ds)["out"]
+    assert out.attrs == {"units": "1"}
+    np.testing.assert_array_equal(out.values[0], [0.0, 1.0, 1.0, np.nan])
+
+
+def test_at_least_refuses_other_units_and_needs_its_limit():
+    ds = sea_level()
+    with pytest.raises(MipwrightError, match="1 problem"):
+        run('at_least(x, limit=15, units="%")', ds)
+    with pytest.raises(MipwrightError) as err:
+        run("at_least(x)", ds)
+    assert err.value.problems == ("at_least: needs limit=...",)
 
 
 def test_zos_for_a_band_loses_the_mean_of_the_whole_ocean():

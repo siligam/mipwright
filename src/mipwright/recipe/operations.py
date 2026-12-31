@@ -32,6 +32,10 @@
   Units unchanged.
 - ``global_mean(x, area)``: the mean over all cells, weighted by their area: one value per step
   (and level). ``x - global_mean(x, area)`` takes it out (ADR 0038). Units unchanged.
+- ``region_sum(x, area)``: the sum over the cells of the output's region, such as a hemisphere,
+  each times its area (ADR 0091). The recipe doesn't say the region. Units gain those of ``area``.
+- ``at_least(x, limit=15, units="%")``: 1 where ``x`` is the limit or more, 0 where it is less
+  (ADR 0091). The result has no units.
 - ``across_latitudes(eastward, northward)``: how much a flow carries northward across each latitude
   of the grid's paths, in each ocean basin (ADR 0086). It takes a flow summed over the depth, in
   geographic directions. The cells go, latitudes and basins come. Units gain ``m``.
@@ -75,6 +79,11 @@
 >>> area = xr.DataArray([3.0, 1.0, 5.0], dims="cell", attrs={"units": "m2"})
 >>> global_mean(ssh, area).values.tolist()
 [1.25]
+>>> region_sum(ssh, area, xr.DataArray([False, True, True], dims="cell")).values.tolist()
+[2.0]
+>>> ice = xr.DataArray([0.1, 0.15, 0.9], dims="cell", attrs={"units": "1"})
+>>> at_least(ice, limit=15, units="%").values.tolist()
+[0.0, 1.0, 1.0]
 """
 
 import ast
@@ -540,16 +549,7 @@ def global_mean(x: xr.DataArray, area: xr.DataArray) -> xr.DataArray:
 
     A missing value is left out together with its area. A cell that has a value but no area makes
     the mean missing, so it is noticed. Without any value the mean is missing too."""
-    what = f"global_mean({x.name or 'expression'})"
-    over = [d for d in x.dims if d in canonical.HORIZONTAL]
-    if not over:
-        raise MipwrightError("recipe", f"{what}: the input has no horizontal dimension")
-    if not set(over) <= set(area.dims) <= set(x.dims):
-        have = ", ".join(str(d) for d in area.dims) or "none"
-        raise MipwrightError(
-            "recipe",
-            f"{what}: the area needs dimensions {', '.join(str(d) for d in over)}, has {have}",
-        )
+    over = _over_cells(x, area, f"global_mean({x.name or 'expression'})")
     there = x.notnull()
     size = area.astype("float64")  # float32 sums over many cells lose digits
     total = (x * size).where(there, 0.0).sum(over, skipna=False)
@@ -557,6 +557,54 @@ def global_mean(x: xr.DataArray, area: xr.DataArray) -> xr.DataArray:
     out = total / covered.where(covered != 0)
     out.attrs = dict(x.attrs)
     return out.rename(x.name)
+
+
+def _over_cells(x: xr.DataArray, area: xr.DataArray, what: str) -> list[str]:
+    """The horizontal dimensions of ``x``, which ``area`` has to have too."""
+    over = [str(d) for d in x.dims if d in canonical.HORIZONTAL]
+    if not over:
+        raise MipwrightError("recipe", f"{what}: the input has no horizontal dimension")
+    if not set(over) <= set(area.dims) <= set(x.dims):
+        have = ", ".join(str(d) for d in area.dims) or "none"
+        raise MipwrightError(
+            "recipe", f"{what}: the area needs dimensions {', '.join(over)}, has {have}"
+        )
+    return over
+
+
+def region_sum(x: xr.DataArray, area: xr.DataArray, inside: xr.DataArray) -> xr.DataArray:
+    """The sum of ``x`` times ``area`` over the cells of the output's region, for each step and
+    level (evaluate passes ``inside``, which cells these are; ADR 0091).
+
+    A missing value counts as nothing. A cell of the region that has a value but no area makes the
+    sum missing, so it is noticed; a value of 0 adds nothing, whatever the area. Without any value
+    in the region the sum is missing too."""
+    over = _over_cells(x, area, f"region_sum({x.name or 'expression'})")
+    there = x.notnull() & inside
+    size = area.astype("float64")  # float32 sums over many cells lose digits
+    total = (x * size).where(there & (x != 0), 0.0).sum(over, skipna=False)
+    out = total.where(there.any(over))
+    out.attrs = dict(x.attrs)
+    return out.rename(x.name)
+
+
+def _region_sum_units(x: Unit, area: Unit) -> Unit:
+    return _global_mean_units(x, area) * area
+
+
+def at_least(x: xr.DataArray, *, limit: float, units: str = "1") -> xr.DataArray:
+    """1 where ``x`` is ``limit`` or more, 0 where it is less, missing where ``x`` is."""
+    convert = conversion(units, x.attrs["units"], layer="recipe")
+    there = x.notnull()
+    out = (x >= float(limit * convert.scale + convert.offset)).astype("float64").where(there)
+    return out.rename(x.name)
+
+
+def _at_least_units(x: Unit, *, limit: object, units: object = "1") -> Unit:
+    if isinstance(limit, str) or not isinstance(units, str):
+        raise MipwrightError("recipe", "at_least: limit is a number, units is text")
+    conversion(units, to_cf(x), layer="recipe")
+    return parse("1", layer="recipe")
 
 
 def _global_mean_units(x: Unit, area: Unit) -> Unit:
@@ -1054,6 +1102,22 @@ GLOBAL_MEAN = Operation(
     "mean over all cells, weighted by their area",
 )
 
+REGION_SUM = Operation(
+    "region_sum",
+    region_sum,
+    _region_sum_units,
+    "sum over the cells of the output's region, each times its area",
+    over_region=True,
+)
+
+AT_LEAST = Operation(
+    "at_least",
+    at_least,
+    _at_least_units,
+    "1 where a field reaches a limit, 0 where it doesn't",
+    linear=False,
+)
+
 ACROSS_LATITUDES = Operation(
     "across_latitudes",
     across_latitudes,
@@ -1106,6 +1170,8 @@ BUILTIN = {
         WEIGHTED_DEPTH_MEAN,
         ABOVE_SURFACE,
         GLOBAL_MEAN,
+        REGION_SUM,
+        AT_LEAST,
         ACROSS_LATITUDES,
         OVERTURNING,
         THROUGH_OPENINGS,

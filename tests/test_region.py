@@ -9,6 +9,7 @@ from mipwright.errors import MipwrightError
 from mipwright.finish import check, finish
 from mipwright.kinds import AxisKind
 from mipwright.mip import compile_variable
+from mipwright.region import cells as cells_in
 
 KINDS = {n: cast(AxisKind, k) for n, k in plugins.load("mipwright.kinds").items()}
 CLAIMS = {name: kind.claims for name, kind in KINDS.items()}
@@ -86,8 +87,8 @@ def test_check_finds_cells_outside_the_band():
 @pytest.mark.parametrize(
     ("region", "why"),
     [
-        ("nh", "hemisphere sums"),
-        ("sh", "hemisphere sums"),
+        ("nh", "a hemisphere: CMIP7 uses it for sums, one number each"),
+        ("sh", "a hemisphere: CMIP7 uses it for sums, one number each"),
         ("ata", "land ice mask"),
         ("grl", "land ice mask"),
         ("30N-90N", "not a CMIP7 region"),
@@ -112,3 +113,14 @@ def test_one_number_can_be_for_any_region(region):
 def test_one_number_for_no_region_of_cmip7():
     with pytest.raises(MipwrightError, match="not a CMIP7 region"):
         spec("seaIce.siarea.tavg-u-hm-u.mon.north")
+
+
+def test_each_cell_is_in_one_hemisphere_when_they_are_added_up():
+    lat = np.array([-90.0, -1e-6, 0.0, 1e-6, 90.0])
+    north, south = cells_in("nh", lat), cells_in("sh", lat)
+    assert north.tolist() == [False, False, False, True, True]
+    assert (north ^ south).all()
+    assert cells_in("glb", lat).all()
+    assert cells_in("30S-90S", lat).tolist() == [True, False, False, False, False]
+    with pytest.raises(MipwrightError, match="land ice mask"):
+        cells_in("ata", lat)

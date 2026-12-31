@@ -33,6 +33,7 @@ from mipwright.stages import (
     model_with_grids,
     needs,
     read_inputs,
+    region_cells,
     spec_on,
 )
 
@@ -182,7 +183,13 @@ class Workbench:
         check_units(self._found, need, data, spec)
         operations = self._found.operations
         return evaluate(
-            need.recipe, data, operations, spec.out_name, spec.frequency, timing.periods
+            need.recipe,
+            data,
+            operations,
+            spec.out_name,
+            spec.frequency,
+            timing.periods,
+            region_cells(self._found, need, data, spec.region),
         )
 
     def _needs(self, branded: str) -> Needs:

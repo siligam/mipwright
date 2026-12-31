@@ -37,6 +37,7 @@ def test_every_such_recipe_is_here():
         if "-hm-" in branded
         and ".dec." not in branded  # ten years: test_ten_years.py
         and "global_mean" not in recipe  # not FESOM's own: test_ocean_means.py
+        and "region_sum" not in recipe  # nor these: test_hemisphere_sums.py
     )
 
 

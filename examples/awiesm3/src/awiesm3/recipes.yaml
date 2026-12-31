@@ -482,6 +482,23 @@ seaIce.siextent.tavg-u-hm-u.mon.nh: siextentn
 seaIce.siextent.tavg-u-hm-u.mon.sh: siextents
 seaIce.sivol.tavg-u-hm-u.mon.nh: sivoln
 seaIce.sivol.tavg-u-hm-u.mon.sh: sivols
+# Every day FESOM writes only the fields. These sums are like its own: ice from 15 % on for the extent, and the areas that
+# FESOM itself has. Those of areacello (cell_area) are 0.11 % larger: the radius of the Earth is 6371 km there, 6367.5 in FESOM.
+# The extent is that of the day's mean fraction; FESOM's own, for the month, is the mean of its time steps.
+seaIce.siarea.tavg-u-hm-u.day.nh: region_sum(a_ice, surface_layer(level_area))
+seaIce.siarea.tavg-u-hm-u.day.sh: region_sum(a_ice, surface_layer(level_area))
+seaIce.siextent.tavg-u-hm-u.day.nh: region_sum(at_least(a_ice, limit=15, units="%"), surface_layer(level_area))
+seaIce.siextent.tavg-u-hm-u.day.sh: region_sum(at_least(a_ice, limit=15, units="%"), surface_layer(level_area))
+seaIce.sivol.tavg-u-hm-u.day.nh: region_sum(m_ice, surface_layer(level_area))
+seaIce.sivol.tavg-u-hm-u.day.sh: region_sum(m_ice, surface_layer(level_area))
+seaIce.sisnmass.tavg-u-hm-si.day.nh: >-
+  scale(region_sum(m_snow, surface_layer(level_area)), factor=290, units="kg m-3")
+seaIce.sisnmass.tavg-u-hm-si.day.sh: >-
+  scale(region_sum(m_snow, surface_layer(level_area)), factor=290, units="kg m-3")
+seaIce.sisnmass.tavg-u-hm-si.mon.nh: >-
+  scale(time_mean(region_sum(m_snow, surface_layer(level_area))), factor=290, units="kg m-3")
+seaIce.sisnmass.tavg-u-hm-si.mon.sh: >-
+  scale(time_mean(region_sum(m_snow, surface_layer(level_area))), factor=290, units="kg m-3")
 # LPJ-GUESS, on OpenIFS's native grid; missing where there is no land.
 land.cVeg.tavg-u-hxy-lnd.mon.glb: cVeg
 land.gpp.tavg-u-hxy-lnd.mon.glb: gpp
