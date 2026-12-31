@@ -34,7 +34,7 @@ mymodel = "mymodel.reader:READER"
 dev = ["pytest"]
 
 [tool.uv.sources]
-mipwright = { git = "https://github.com/siligam/mipwright", tag = "v0.10.0" }
+mipwright = { git = "https://github.com/siligam/mipwright", tag = "v0.11.0" }
 
 [build-system]
 requires = ["uv_build>=0.13.13,<0.14"]
@@ -127,7 +127,7 @@ mipwright.models: awiesm3-lr
 mipwright.readers: lpj_guess, xios
 mipwright.grids: fesom_mesh, fesom_triangles, in_file, lpj_guess_soil, openifs_cells, openifs_edges, openifs_fixed, openifs_levels
 mipwright.kinds: category, density, depth, formula_levels, latitude, pressure, regular_xy, scalar, time, unstructured_xy
-mipwright.operations: above_surface, across_latitudes, at_depth, at_least, deaccumulate, deepest_layer, depth_integral, depth_mean, global_mean, layer_mean, overturning, overturning_by_density, region_sum, relative_humidity, scale, specific_humidity, surface_layer, through_openings, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed
+mipwright.operations: above_surface, across_latitudes, at_depth, at_least, at_pressure, deaccumulate, deepest_layer, depth_integral, depth_mean, global_mean, layer_mean, overturning, overturning_by_density, region_sum, relative_humidity, scale, specific_humidity, surface_layer, through_openings, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed
 ```
 
 The first group and the last two are mipwright's own: the MIP era it writes, the axis kinds it knows and

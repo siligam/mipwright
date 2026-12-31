@@ -26,13 +26,13 @@ A close match is suggested, otherwise all names are listed:
 [recipe] ocnBgchem.expc.tavg-d100m-hxy-sea.mon.glb: the output is at 100 m, and the recipe takes the value at 1000 m
 ```
 
-Change `depth` in `at_depth`, or the name of the output.
+Change `depth` in `at_depth`, or the name of the output. For an output at a pressure, `at_pressure` is checked in the same way, in Pa.
 
 ### An operation or syntax a recipe doesn't have
 
 ```text
 [recipe] 'max(`2t`)': 1 problem
-  - no operation 'max'; operations: above_surface, across_latitudes, at_depth, at_least, deaccumulate, deepest_layer, depth_integral, depth_mean, global_mean, layer_mean, overturning, overturning_by_density, region_sum, relative_humidity, scale, specific_humidity, surface_layer, through_openings, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed
+  - no operation 'max'; operations: above_surface, across_latitudes, at_depth, at_least, at_pressure, deaccumulate, deepest_layer, depth_integral, depth_mean, global_mean, layer_mean, overturning, overturning_by_density, region_sum, relative_humidity, scale, specific_humidity, surface_layer, through_openings, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed
 [recipe] 'NPPn ** 2': 1 problem
   - not allowed in a recipe: 'NPPn ** 2'
 ```

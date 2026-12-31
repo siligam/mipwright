@@ -285,6 +285,20 @@ Where the sea is shallower than the depth, the mean is over the water there is. 
 above 0, and where one of the three inputs is missing in a layer that another one has a value in.
 Explained in [ADR 0080](../adr/0080-a-weighted-mean-over-depth.md).
 
+### `at_pressure(x, pressure)`
+
+The value at one pressure, such as the temperature at 700 hPa.
+
+| Part | Meaning |
+|---|---|
+| `x` | a field on pressure levels |
+| `pressure` | the pressure in Pa, always written |
+| units of the result | those of `x` |
+| refuses | a field without levels, or on levels that aren't pressures; a pressure the field has no level at; a pressure that isn't the output's |
+
+The level is taken as it is. Nothing is interpolated, unlike in `at_depth`. For an output with `air` in its name, leave out what is below
+the ground first: `at_pressure(above_surface(t, sp), pressure=70000)`. Explained in [ADR 0092](../adr/0092-one-pressure-level.md).
+
 ### `above_surface(x, surface_pressure)`
 
 Pressure-level data where there is air. A value is missing where its level's pressure is higher

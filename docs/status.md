@@ -8,7 +8,7 @@ mipwright is an early version: names and file formats can still change. The
 | Outputs | How far |
 |---|---|
 | 1690 | **Described.** mipwright knows every axis and can write the file, if a model provides the input. |
-| 499 of them | **Written from real output**, of AWI-ESM3, and checked with the official CMIP7 checker. |
+| 501 of them | **Written from real output**, of AWI-ESM3, and checked with the official CMIP7 checker. |
 
 The checker looks at names, attributes and coordinates. It can't say whether the values are right.
 
@@ -16,7 +16,7 @@ The checker looks at names, attributes and coordinates. It can't say whether the
 
 | Outputs | Which |
 |---|---|
-| 100 atmosphere, daily, monthly or fixed | near-surface temperature with its daily extremes and their monthly means; near-surface wind speed, with its daily maximum and the monthly mean of it, and humidity, relative humidity with its daily extremes; the strongest gust of each month; the highest hourly precipitation of each day; daily and monthly: surface pressure, sea level pressure, wind, precipitation and snowfall, clouds and water vapour in the column, heat fluxes, radiation at the surface and at the top of the atmosphere, with and without clouds; temperature, wind, humidity and height on 19 pressure levels; and only monthly: surface temperature, wind stress, evaporation and the net radiation at the top; evaporation over land, daily; the area of the cells, on both grids, and the share of land |
+| 102 atmosphere, daily, monthly or fixed | near-surface temperature with its daily extremes and their monthly means; near-surface wind speed, with its daily maximum and the monthly mean of it, and humidity, relative humidity with its daily extremes; the strongest gust of each month; the highest hourly precipitation of each day; daily and monthly: surface pressure, sea level pressure, wind, precipitation and snowfall, clouds and water vapour in the column, heat fluxes, radiation at the surface and at the top of the atmosphere, with and without clouds; temperature, wind, humidity and height on 19 pressure levels; and only daily: temperature at 700 hPa and vertical velocity at 500 hPa; and only monthly: surface temperature, wind stress, evaporation and the net radiation at the top; evaporation over land, daily; the area of the cells, on both grids, and the share of land |
 | 14 atmosphere, on model levels | on OpenIFS's 91 levels: monthly temperature, humidity, cloud water and ice; cloud cover, daily and monthly; pressure, daily; temperature, humidity, wind and height every 6 hours; and daily and monthly: the pressure at the 92 edges between them |
 | 68 atmosphere, every 1, 3 or 6 hours | temperature, wind, humidity, pressure, precipitation, clouds, radiation and heat fluxes at the surface; temperature, wind, humidity and height on pressure levels |
 | 82 ocean biogeochemistry | 59 monthly and 23 daily: carbon, alkalinity, oxygen, pH, nitrate, phosphate, silicon and iron in the water, and the iron that comes in; phytoplankton, zooplankton, detritus and calcite; primary production and grazing; how much nitrogen and iron limit the diatoms; what sinks through the water, in each layer, at 100 m and at 1000 m, and to the sea floor; carbonate, oxygen, pH, chlorophyll and phytoplankton at 200 m, daily; the CO2 flux and the partial pressures of CO2 and oxygen at the surface |
@@ -49,7 +49,7 @@ mipwright knows what CMIP asks for there, 186 and 79 outputs, and that is all.
 ## What it refuses on purpose
 
 - **A mean from snapshots.** It can't be right ([ADR 0022](adr/0022-no-means-from-point-samples.md)).
-- **Interpolation that no recipe asks for.** Pressure levels are picked from the data, and must be there. For a depth in the
+- **Interpolation that no recipe asks for.** Pressure levels are picked from the data, and must be there, also for `at_pressure` ([ADR 0092](adr/0092-one-pressure-level.md)). For a depth in the
   ocean, the recipe says so (`at_depth`, [ADR 0078](adr/0078-a-value-at-a-depth.md)), and nothing is made up outside the levels.
 - **A grid without a CMIP7 label.** Register the grid first.
 - **Cell corners, layer bounds or time intervals that nobody provides.**
