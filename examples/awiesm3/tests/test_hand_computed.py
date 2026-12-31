@@ -139,6 +139,7 @@ DEPTHS = [
     ("ocnBgchem.expcalc.tavg-d1000m-hxy-sea.mon.glb", [975, 1075], {"expCalc": [4e-3, 0]}, 3e-6),
     # 25 of the 35 m from 175 to 210 m
     ("ocnBgchem.o2.tavg-op20bar-hxy-sea.day.glb", [175, 210], {"O2": [100, 170]}, 0.15),
+    ("ocean.thetao.tavg-op20bar-hxy-sea.day.glb", [175, 210], {"temp": [12, 5]}, 7),
     ("ocnBgchem.ph.tavg-op20bar-hxy-sea.day.glb", [175, 210], {"pH": [8.1, 7.4]}, 7.6),
     ("ocnBgchem.co3.tavg-op20bar-hxy-sea.day.glb", [175, 210], {"CO3": [0.1, 0.17]}, 0.15),
     ("ocnBgchem.co3satarag.tavg-op20bar-hxy-sea.day.glb", [175, 210], {"CO3satA": [0, 0.7]}, 0.5),

@@ -103,7 +103,7 @@ moves upward, `wmo`, is `layer_mean((w + bolus_w) * edge_area)` times the densit
 **`at_depth(x, depth=100)`** is for outputs at one depth, in metres. If the model has a level there, it takes that. Otherwise the
 value is on a straight line between the level above and the one below. Where one of these is missing, because the sea is
 shallower, the result is missing too. `at_depth(expC, depth=100)` is the carbon that sinks through 100 m. For an output at 100 m,
-any other `depth` is refused. Six daily outputs are at a pressure of 20.2 bar (`op20bar`), which is at a depth of 200 m, so their
+any other `depth` is refused. Seven daily outputs are at a pressure of 20.2 bar (`op20bar`), which is at a depth of 200 m, so their
 recipes say `depth=200` ([ADR 0078](../adr/0078-a-value-at-a-depth.md)).
 
 **`deepest_layer(x)`** is the value next to the sea floor: `deepest_layer(temp)`. Each cell has its own deepest layer.

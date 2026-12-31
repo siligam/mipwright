@@ -276,7 +276,7 @@ streams:
     grid: core3
     files: fesom/{variable}_sfc.fesom.{year}.nc
     frequency: day
-  fesom_day_200:  # REcoM daily means of the two layers around 200 m (nz_200: 175 and 210 m)
+  fesom_day_200:  # daily means of REcoM and the temperature in the two layers around 200 m (nz_200: 175 and 210 m)
     grid: core3
     files: fesom/{variable}_200.fesom.{year}.nc
     frequency: day
@@ -821,7 +821,7 @@ variables:
   MLD4:  # mixed layer depth, negative: 0.03 kg m-3 denser than the level closest to 10 m, as CMIP7
     streams: [fesom_2d_day]  # defines mlotst. MLD3 has the same 0.03, but against the surface
   temp:  # potential temperature
-    streams: [fesom_mon]
+    streams: [fesom_mon, fesom_day_200]
     level_kind: depth
   salt:
     streams: [fesom_mon, fesom_day]
@@ -1394,6 +1394,11 @@ notes:
       within a day is not included.
     reason: >-
       FESOM writes the daily mean, and the square of a mean is never more than the mean of the squares
+  ocean.thetao.tavg-op20bar-hxy-sea.day.glb:
+    text: >-
+      At a depth of 200 m, interpolated between 175 and 210 m.
+    reason: >-
+      The pressure of 20.2 bar is that of the water at 200 m, to about 1 m. The model writes these two layers
   ocnBgchem.chl.tavg-op20bar-hxy-sea.day.glb:
     text: >-
       At a depth of 200 m, interpolated between 175 and 210 m.
