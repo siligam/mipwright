@@ -1,6 +1,6 @@
 # 93. Means around a circle of latitude
 
-Status: proposed, 2026-12-31
+Status: accepted, 2026-12-31
 
 Context: CMIP7 has 54 outputs with a value for each latitude and no longitude (`hy` in the branded name): temperature, wind, height and
 gases on 39 pressure levels, and what waves and eddies carry. mipwright has had the axis since the transports (ADR 86), but no operation to
