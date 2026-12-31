@@ -45,11 +45,19 @@ BASIN_NUMBERS = {
 }
 """The flags of ``basin`` in CMIP7's table (a test compares them)."""
 OCEANS = {
-    "atlantic_arctic_ocean": ("atlantic_ocean", "arctic_ocean"),
-    "indian_pacific_ocean": ("indian_ocean", "pacific_ocean"),
+    "atlantic_arctic_ocean": (
+        "atlantic_ocean",
+        "arctic_ocean",
+        "mediterranean_sea",
+        "black_sea",
+        "hudson_bay",
+        "baltic_sea",
+    ),
+    "indian_pacific_ocean": ("indian_ocean", "pacific_ocean", "red_sea"),
     "global_ocean": tuple(BASIN_NUMBERS),
 }
-"""CMIP's basins for transports, and the oceans of the mask in each."""
+"""CMIP's basins for transports, and the oceans of the mask in each. A sea with its own number
+counts to the ocean it opens to: else that ocean has no value at the latitudes where they meet."""
 
 
 def on_sphere(lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
