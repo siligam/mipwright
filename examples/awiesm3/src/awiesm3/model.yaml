@@ -67,6 +67,12 @@ grids:
     nominal_resolution: 100 km
     fields: [regular_cell_area]
     description: OpenIFS TCO95 interpolated by XIOS to 400 longitude x 192 latitude points
+  oifs_co2:  # the CO2 that the radiation was given. The run file says which file it is from, and only for a run with
+    provider: openifs_co2  # prescribed CO2. It has no cells; the layout is that of the monthly file beside it.
+    layout: regular
+    label: g271
+    nominal_resolution: 100 km
+    description: one number for the globe
   # What OpenIFS writes every month and never changes. The run file says which file to take it from.
   oifs_height:  # the height of the surface, as the model has it
     provider: openifs_fixed
@@ -114,6 +120,15 @@ streams:
     files: oifs/atm_remapped_1m_{variable}_{year}-{year}.nc
     frequency: mon
     accumulated: 1h  # LR runs TSTEP=3600 and accumulates over each step
+  oifs_1m_cells:  # the same files, for sums over the cells
+    grid: oifs_regular_cells
+    files: oifs/atm_remapped_1m_{variable}_{year}-{year}.nc
+    frequency: mon
+  oifs_1m_co2:  # the months of the run, for the CO2 that the radiation was given in them
+    grid: oifs_co2
+    files: oifs/atm_remapped_1m_{variable}_{year}-{year}.nc
+    frequency: mon
+    reader: openifs_co2
   oifs_1m_pl:  # on pressure levels
     grid: oifs_remapped
     files: oifs/atm_remapped_1m_pl_{variable}_{year}-{year}.nc
@@ -454,6 +469,13 @@ variables:
     streams: [oifs_1h_own, oifs_3h_pt, oifs_6h_pt]
   sp:  # surface pressure
     streams: [oifs_1m, oifs_1d, oifs_1h, oifs_1h_edges, oifs_1h_pt, oifs_3h_pt, oifs_6h_pt]
+  sp_cells:
+    streams: [oifs_1m_cells]
+    variable: sp
+  co2_given:  # the number itself is from CMIP's forcing file, in ppm
+    streams: [oifs_1m_co2]
+    variable: sp
+    one_number_for: glb
   msl:  # mean sea level pressure
     streams: [oifs_1m, oifs_1d, oifs_1h_pt, oifs_6h_pt]
   skt:  # skin temperature, the monthly one of ts
@@ -1372,6 +1394,7 @@ variables:
 # Inputs that are made by a recipe of their own (ADR 0089): what flows through the openings between the basins, which
 # is the Bering Strait, in classes of density. The velocity is on the triangles, the overturning on the nodes.
 derived:
+  prescribed_co2: {recipe: co2_given}
   column_u: {recipe: "depth_integral(u_sea, triangle_thickness)"}
   column_v: {recipe: "depth_integral(v_sea, triangle_thickness)"}
   strait_flow: {recipe: "through_openings(column_u, column_v, std_dens_H)"}
@@ -1405,6 +1428,12 @@ notes:
       OpenIFS has no ozone at 2 m, and the coordinate height says 2 m, as CMIP7's table has it. CMIP6 asked for the
       same quantity in the lowest model layer (sfo3)
   aerosol.o3.tmax-h2m-hxy-u.day.glb: *lowest_level
+  atmos.co2mass.tavg-u-hm-u.mon.glb:
+    text: >-
+      The CO2 that the model's radiation was given, one number for the globe in each month, times the mass of the air.
+      It is not the CO2 that the model carries with the wind.
+    reason: >-
+      With prescribed CO2, OpenIFS's radiation takes CMIP's yearly numbers, interpolated to months (ece_cmip_ghg.F90)
   landIce.sftflf.ti-u-hxy-u.fx.glb:
     text: >-
       These are the ocean's cells. Their area is in areacello on the same grid, not in areacella.

@@ -21,6 +21,7 @@ from xios_files import (
     subdaily,
     triangle_diag,
     write,
+    write_co2,
     write_fesom,
     write_native,
     write_vtable,
@@ -91,8 +92,10 @@ def test_reader_conforms_for_every_variable(tmp_path):
         "core3": mesh,
         "core3_triangles": triangle_diag(tmp_path / "triangles"),
         "lpj_guess": write_cells(tmp_path / "cells.nc"),
+        "oifs_co2": write_co2(tmp_path / "co2.nc"),
         "oifs_edges": levels,
         "oifs_levels": levels,
+        "oifs_regular_cells": write(tmp_path / "regular", "2t", "K"),
     }
     given = {n: replace(MODEL.grids[n], path=str(p)) for n, p in paths.items()}
     model = replace(MODEL, grids={**MODEL.grids, **given})
