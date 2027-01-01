@@ -246,6 +246,15 @@ def _frequency(ds: xr.Dataset, spec: VariableSpec, axis: AxisSpec) -> CheckResul
     name = "time.frequency"
     if spec.frequency not in STEP_DAYS:
         return CheckResult.not_applicable(name, f"no step length known for {spec.frequency!r}")
+    if spec.at_year_end and axis.out_name in ds.variables:
+        stamps = [canonical.clock(t) for t in np.asarray(ds[axis.out_name].values).ravel()]
+        if off := [t for t in stamps if t[1:] != (1, 1, 0, 0, 0)]:
+            said = "{:04d}-{:02d}-{:02d} {:02d}:{:02d}:{:02d}".format(*off[0])
+            return CheckResult.failed(
+                name,
+                f"{axis.out_name}: {len(off)} state(s) at the end of a year not stamped at 00:00 "
+                f"on January 1 of the next year, e.g. {said}; the reader must stamp them there",
+            )
     _attribute, bounds = _bounds_names(axis)
     bounded = axis.bounds and bounds in ds.variables
     if bounded:

@@ -121,7 +121,7 @@ fourth column, and refuses a file in which a point lacks a day. Five years are 8
 
 With `frequency: yr`, a row is a year, with a column for each land use type. LPJ-GUESS writes these files after the last day
 of the year, so they hold the state at its end. The stream says `time_method: point`, and the reader stamps them at
-00:00 on January 1 of the next year ([ADR 0096](../adr/0096-the-state-at-the-end-of-a-year.md)).
+00:00 on January 1 of the next year ([ADR 0096](../adr/0096-the-state-at-the-end-of-a-year.md)). For a yearly snapshot, mipwright refuses any other stamp.
 
 The provider also gives the grid's `fields` (`cell_area`, `level_thickness`, ...) for recipes:
 alone for fixed fields, or together with variables.

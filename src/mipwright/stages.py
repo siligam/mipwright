@@ -1011,8 +1011,9 @@ def check_years(runfile: RunFile, need: Needs, data: xr.Dataset) -> xr.Dataset:
     """Stage years: the data covers the run's span, ``input.years`` (and ``input.months``) from
     start to end, and is cut to it. With time bounds, from the first day of the span to the first
     day after it; without (snapshots), the first and the last stamp are at most one time step
-    away from them, since a model may stamp at either end of a step; stamps outside the span don't
-    count: one from a file read for its last snapshot, or one at the very end, which is cut. A
+    away from them, since a model may stamp at either end of a step. The state at the end of a year
+    has one place only, so there the last stamp is less than a step away. Stamps outside the span
+    don't count: one from a file read for its last snapshot, or one at the very end, which is cut. A
     file missing at either end leaves no gap in the time series, so the reader can't see it. Data
     beyond the span is no error: it is cut (``cut_to_run``). No time axis: nothing to cover."""
     if canonical.TIME not in data.dims:
@@ -1022,19 +1023,23 @@ def check_years(runfile: RunFile, need: Needs, data: xr.Dataset) -> xr.Dataset:
     values = (data[canonical.TIME_BOUNDS] if bounded else data[canonical.TIME]).values.ravel()
     since, until = _span(runfile)
     if not bounded:
-        values = [t for t in values if _inside(need, t, since, until)] or values
+        at_year_end = yearly_states(need, data)
+        values = [t for t in values if _inside(t, since, until, at_year_end)] or values
     start, end = min(values), max(values)
     if bounded:
         late, early = clock(start) > since, clock(end) < until
         far = ""
     else:
         frequencies = [v.frequency for v in need.variables if v.frequency in STEP_DAYS]
-        step = longest_step(frequencies, canonical.calendar(data))
+        calendar = canonical.calendar(data)
+        step = longest_step(frequencies, calendar)
         late, early = (
             days_from(since, start) > step,
             days_from(until, end) < -step,
         )
         far = f"more than one step ({step * 24:g} h) " if step < 1 else "more than one step "
+        if at_year_end and not early and days_from(until, end) <= -step_days("yr", calendar)[0]:
+            early, far = True, "a whole year "
     problems = []
     if late:
         problems.append(f"starts {_day(clock(start))}, {far}after {_day(since)}")
@@ -1077,6 +1082,8 @@ def start_assumption(runfile: RunFile, need: Needs, data: xr.Dataset) -> str:
     file before; one that starts there never wrote it. The files read can't tell."""
     if canonical.TIME not in data.dims or canonical.TIME_BOUNDS in data:
         return ""
+    if yearly_states(need, data):  # one at the start is the end of the year before (ADR 0096)
+        return ""
     since, _until = _span(runfile)
     after = days_from(since, min(data[canonical.TIME].values))
     calendar = canonical.calendar(data)
@@ -1110,7 +1117,8 @@ def cut_to_run(
         before = [step_before and clock(hi) == start for _lo, hi in bounds]
         keep = [a or b for a, b in zip(inside, before, strict=True)] if any(inside) else inside
     else:
-        keep = [_inside(need, t, *_span(runfile)) for t in data[canonical.TIME].values]
+        at_year_end = yearly_states(need, data)
+        keep = [_inside(t, *_span(runfile), at_year_end) for t in data[canonical.TIME].values]
     if all(keep):
         return data
     if not any(keep):
@@ -1120,10 +1128,18 @@ def cut_to_run(
     return data.isel({canonical.TIME: np.flatnonzero(keep)})
 
 
-def _inside(need: Needs, stamp: Any, since: Clock, until: Clock) -> bool:
+def yearly_states(need: Needs, data: xr.Dataset) -> bool:
+    """Whether ``data`` are states at the end of a year: for a yearly output, and without time
+    bounds (ADR 0096)."""
+    timed = canonical.TIME in data.dims and canonical.TIME_BOUNDS not in data
+    return timed and _frequency(need.branded) == "yr"
+
+
+def _inside(stamp: Any, since: Clock, until: Clock, at_year_end: bool) -> bool:
     """Whether a stamp without bounds is in the run's span. January 1, 00:00, is the start of a
-    year, but for yearly values it is the end of the one before (ADR 0096)."""
-    if need.variables and all(v.frequency == "yr" for v in need.variables):
+    year, but for the state at the end of a year (``yearly_states``) it is the end of the one
+    before (ADR 0096)."""
+    if at_year_end:
         return since < clock(stamp) <= until
     return since <= clock(stamp) < until
 

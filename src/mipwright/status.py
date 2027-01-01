@@ -443,9 +443,13 @@ def _one(
     return OutputStatus(branded, "done", files)
 
 
-def _span(runfile: RunFile) -> tuple[str, str]:
-    """The run's first and last month, as file names write them."""
-    ends = zip(runfile.years, runfile.months, strict=True)
+def _span(runfile: RunFile, *, at_year_end: bool = False) -> tuple[str, str]:
+    """The run's first and last month, as file names write them. ``at_year_end``: for states at the
+    end of a year, which a run that stops inside its last year doesn't have for that one."""
+    (start, stop), months = runfile.years, runfile.months
+    if at_year_end and months[1] != 12:
+        stop, months = stop - 1, (months[0], 12)
+    ends = zip((start, stop), months, strict=True)
     first, last = (f"{year:04d}{month:02d}" for year, month in ends)
     return first, last
 
@@ -459,19 +463,20 @@ def _files(
     it only of their own, so their files are the output's if one run would cut them the same."""
     if frequency == "fx":
         return ((unranged,) if unranged.is_file() else ()), [], []
+    span = _span(runfile, at_year_end=at_year_end)
     ranges = time_ranges(unranged, frequency, at_year_end=at_year_end)
-    times = {f: t for f, t in ranges.items() if _overlaps(runfile, *t)}
+    times = {f: t for f, t in ranges.items() if _overlaps(span, *t)}
     there = [*times]
     for file in there:
         listed = _output_files(records_folder(runfile) / f"{file.stem}.json") or [file.name]
         start, end = (
             time_covered(n, frequency, at_year_end=at_year_end) for n in (listed[0], listed[-1])
         )
-        if start and end and _is_span(runfile, start[0], end[1]):
+        if start and end and _is_span(span, start[0], end[1]):
             files = tuple(f for f in there if f.name in listed)
             absent = [n for n in listed if not (unranged.parent / n).is_file()]
             return files, absent, [f for f in there if f.name not in listed]
-    if _without_gap(runfile, [*times.values()]):
+    if _without_gap(span, [*times.values()]):
         try:
             same = cut_as_one_run(there, name, frequency)
         except OSError, ValueError, KeyError:
@@ -481,10 +486,10 @@ def _files(
     return (), [], there
 
 
-def _without_gap(runfile: RunFile, times: list[tuple[str, str]]) -> bool:
+def _without_gap(span: tuple[str, str], times: list[tuple[str, str]]) -> bool:
     """Whether files that cover these ``times`` cover the run's, each from the start of
     a year to the end of one, apart from the run's own start and end."""
-    if not times or not _is_span(runfile, times[0][0], times[-1][1]):
+    if not times or not _is_span(span, times[0][0], times[-1][1]):
         return False
     return all(
         int(start[:4]) == int(end[:4]) + 1 and end[4:6] in ("", "12") and start[4:6] in ("", "01")
@@ -492,16 +497,16 @@ def _without_gap(runfile: RunFile, times: list[tuple[str, str]]) -> bool:
     )
 
 
-def _is_span(runfile: RunFile, start: str, end: str) -> bool:
+def _is_span(span: tuple[str, str], start: str, end: str) -> bool:
     """Whether the time a file covers is the run's. Yearly names have only the years, and the finer
     ones more than the month."""
-    first, last = _span(runfile)
+    first, last = span
     n = min(len(start), len(first))
     return (start[:n], end[:n]) == (first[:n], last[:n])
 
 
-def _overlaps(runfile: RunFile, start: str, end: str) -> bool:
-    first, last = _span(runfile)
+def _overlaps(span: tuple[str, str], start: str, end: str) -> bool:
+    first, last = span
     n = min(len(start), len(first))
     return start[:n] <= last[:n] and first[:n] <= end[:n]
 

@@ -12,6 +12,7 @@ from lpj_files import LAYERS, points, write_cells, write_lpj
 from test_run import runfile
 from xios_files import MODEL, variable
 
+from mipwright.diagnose import diagnose
 from mipwright.errors import MipwrightError
 from mipwright.run import run
 from mipwright.runfile import RunFile
@@ -669,6 +670,35 @@ def test_a_run_finds_its_own_files_of_the_end_of_a_year(tmp_path):
     assert second.error is None
     [again] = run(over(1850, 1851), missing=True)
     assert again.error is None and again.kept
+
+
+def test_a_run_that_stops_inside_a_year_is_done_without_that_years_state(tmp_path):
+    """``status`` called its file out of date, however often it was written again."""
+    write_lpj(tmp_path / "outdata", "cVegLut", LAND, of_year)
+    grids = {"lpj_guess": str(write_cells(tmp_path / "cells.nc"))}
+    select = ["land.cVegLut.tpt-u-hxy-multi.yr.glb"]
+    given = {"directory": "outdata", "years": [1850, 1852], "months": [1, 6], "grids": grids}
+    runs = RunFile.load(runfile(tmp_path, select=select, input=given))
+    [output] = run(runs)
+    assert output.error is None and output.path is not None
+    assert output.path.name.endswith("_1851-1852.nc")
+    assert [o.state for o in status(runs).outputs] == ["done"]
+
+
+def test_diagnose_says_nothing_about_years_that_the_run_does_write(tmp_path):
+    write_lpj(tmp_path / "outdata", "cVegLut", LAND, of_year)  # 1850 to 1854
+    grids = {"lpj_guess": str(write_cells(tmp_path / "cells.nc"))}
+    select = ["land.cVegLut.tpt-u-hxy-multi.yr.glb"]
+
+    def notes(first, last):
+        given = {"directory": "outdata", "years": [first, last], "grids": grids}
+        report = diagnose(RunFile.load(runfile(tmp_path, select=select, input=given)))
+        [output] = report.outputs
+        return " ".join(n for stage in output.stages for n in stage.notes)
+
+    assert "the run leaves out" not in notes(1850, 1854)
+    assert "one at the start may be" not in notes(1850, 1854)
+    assert "the files hold 1850-1854; input.years takes 1850-1853: 1 year(s)" in notes(1850, 1853)
 
 
 def test_the_crops_of_a_year_are_the_mean_over_its_days(tmp_path):

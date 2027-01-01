@@ -237,6 +237,29 @@ def test_daily_data_is_not_monthly():
     assert "time.frequency" in failures(finish(ds, s), s)
 
 
+@pytest.mark.parametrize(
+    ("stamps", "fits"),
+    [
+        (["1851-01-01", "1852-01-01"], True),
+        (["1851-01-01"], True),
+        (["1850-12-31T12:00", "1851-12-31T12:00"], False),
+        (["1850-12-31T12:00"], False),
+    ],
+)
+def test_the_state_at_the_end_of_a_year_has_one_stamp_only(stamps, fits):
+    """Another one gave the file a name that stands for the year before (ADR 0096)."""
+    s = spec("land.cVegLut.tpt-u-hxy-multi.yr.glb")
+    time = np.array(stamps, "datetime64[ns]")
+    ds = xr.Dataset(coords={"time": time})
+    ds["time"].encoding = {"calendar": "standard"}
+    axis = s.axis("time")
+    ds = KINDS["time"].finish(ds, s, axis)
+    [found] = [r for c in KINDS["time"].checks() if (r := c(ds, s, axis)).name == "time.frequency"]
+    assert (found.status == "fail") is not fits
+    if not fits:
+        assert "1850-12-31 12:00:00" in str(found)
+
+
 def test_years_of_the_360_day_calendar_pass_the_frequency_check():
     s = dataclasses.replace(spec("atmos.rsut.tavg-u-hxy-u.mon.glb"), frequency="yr")
     edges = xr.date_range("1850-01-01", periods=4, freq="360D", calendar="360_day", use_cftime=True)

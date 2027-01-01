@@ -63,6 +63,7 @@ from mipwright.stages import (
     read_inputs,
     start_assumption,
     take_time,
+    yearly_states,
 )
 from mipwright.timemethod import assumption
 from mipwright.units import to_cf
@@ -462,7 +463,9 @@ def _read_notes(data: xr.Dataset, need: Needs, years: tuple[int, int]) -> list[s
         times = [canonical.timestamp(t) for t in data[canonical.TIME].values]
         bounds = "with" if canonical.TIME_BOUNDS in data else "without"
         notes.append(f"time: {len(times)} steps, {times[0]} to {times[-1]}, {bounds} bounds")
-        held = sorted({t.year for t in times})
+        at_year_end = yearly_states(need, data)  # 00:00 on January 1 is the end of a year then
+        starts = [at_year_end and canonical.clock(t)[1:] == (1, 1, 0, 0, 0) for t in times]
+        held = sorted({t.year - begins for t, begins in zip(times, starts, strict=True)})
         outside = [y for y in held if not years[0] <= y <= years[1]]
         if outside:
             notes.append(
