@@ -136,6 +136,10 @@ missing in one step makes its whole period missing.
 Every variable of the model must be inside `time_mean`, and never inside two. The [fields of the grid](model-description.md#grids),
 such as the area of the cells, have no time axis and may stand outside.
 
+Inputs with different time steps go into a `time_mean` of their own each: `time_mean(pr) - time_mean(prsn)`, with precipitation every
+hour and snowfall every 3 hours. Inside one `time_mean` all inputs have the same steps
+([ADR 0097](../adr/0097-inputs-with-different-time-steps.md)). The same holds for the other operations over time.
+
 For the monthly mean of daily maxima or minima (`tmaxavg`, `tminavg`), `x` holds daily maxima or minima.
 Steps of any other length are refused.
 

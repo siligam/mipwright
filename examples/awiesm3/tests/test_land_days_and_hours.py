@@ -46,6 +46,8 @@ INPUTS = {
     "rsds_land": 180.0,
     "rsus_land": 30.0,
     "clt_land": 60.0,
+    "pr_land": 6e-5,
+    "prsn_land": 1e-5,
 }
 CHANGES = [f"land.{name}.tavg-u-hxy-lnd.day.glb" for name in ("dcw", "dslw", "dsn")]
 """Always 0 here, where every day has the same number. ``test_change_since_the_day_before.py`` has
@@ -55,6 +57,7 @@ WANT = {
     "atmos.evspsbl.tavg-u-hxy-lnd.day.glb": 1e-5,
     "atmos.ts.tavg-u-hxy-lnd.day.glb": 265.0,
     "atmos.clt.tavg-u-hxy-lnd.day.glb": 60.0,
+    "atmos.prra.tavg-u-hxy-lnd.day.glb": 5e-5,
     **dict.fromkeys(CHANGES, 0.0),
     "land.mrro.tavg-u-hxy-lnd.day.glb": 5e-5,
     "land.mrro.tavg-u-hxy-lnd.3hr.glb": 5e-5,

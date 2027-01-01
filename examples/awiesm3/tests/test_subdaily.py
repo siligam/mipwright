@@ -17,6 +17,7 @@ from awiesm3.reader import READER
 from test_run import runfile
 from xios_files import (
     FESOM_UNITS,
+    PLEV19,
     SUBDAILY_UNITS,
     mesh_diag,
     subdaily,
@@ -68,13 +69,15 @@ SEA_LEVEL = 101325.0  # Pa
 # o3 is a share of the mass in the files and of the molecules in the output.
 # hfds and wfo are out of the ocean in the files; 1025 kg m-3 in wfo and 1000 in friver
 OCEAN = {"hfds": -7.0, "wfo": -7175.0, "friver": 7000.0}
-SMALL = {"sp": SEA_LEVEL, "2t": 293.15, "2d": 293.15}
+SMALL = {"sp": SEA_LEVEL, "2t": 293.15, "2d": 293.15, "prsn": 2.0}
 WANT = {
     "ps": SEA_LEVEL,
     "tas": 293.15,
     "hurs": 100.0,
     "sfcWind": 7 * 2**0.5,
     "huss": 0.01446,
+    "prsn": 2.0,
+    "prra": 5.0,
     "o3": 7 * 28.9644 / 47.9942,
 } | OCEAN
 
@@ -90,6 +93,8 @@ def write_small(base: Path, select: list[str]) -> dict[str, Path]:
             options = subdaily(v.stream)
             value = SMALL.get(v.in_file, 7.0)
             write_native(base / "outdata", name, SUBDAILY_UNITS[v.in_file], value=value, **options)
+    monthly = {"monthly": True, "operation": "average", "levels": ("pressure_levels", PLEV19)}
+    write_native(base / "outdata", "o3_pl", "kg*kg-1", value=7.0, **monthly)
     grids = {
         "core3": str(mesh_diag(base / "core3")),
         "core3_triangles": str(triangle_diag(base / "mesh")),

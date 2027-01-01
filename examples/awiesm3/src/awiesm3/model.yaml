@@ -133,6 +133,10 @@ streams:
     grid: oifs_remapped
     files: oifs/atm_remapped_1m_pl_{variable}_{year}-{year}.nc
     frequency: mon
+  oifs_mon_pl:  # on pressure levels, native grid (ozone only)
+    grid: oifs_native
+    files: oifs/atmos_mon_pl_{variable}_{year}-{year}.nc
+    frequency: mon
   # The same as daily means.
   oifs_1d:
     grid: oifs_remapped
@@ -216,6 +220,10 @@ streams:
     grid: oifs_native
     files: oifs/atmos_1h_{variable}_{variable}_{year}-{year}.nc
     frequency: 1hr
+  oifs_1h_own_land:  # the same files, for what is wanted over land only
+    grid: oifs_native
+    files: oifs/atmos_1h_{variable}_{variable}_{year}-{year}.nc
+    frequency: 1hr
   oifs_1h_gust:  # hourly maximum of the wind gust
     grid: oifs_native
     files: oifs/atmos_1h_gust_{variable}_{year}-{year}.nc
@@ -225,6 +233,10 @@ streams:
     files: oifs/atmos_1h_pt_{variable}_{year}-{year}.nc
     frequency: 1hr
   oifs_3h_own:  # 3-hourly means (prsn)
+    grid: oifs_native
+    files: oifs/atmos_3h_{variable}_{variable}_{year}-{year}.nc
+    frequency: 3hr
+  oifs_3h_own_land:  # the same files, for what is wanted over land only
     grid: oifs_native
     files: oifs/atmos_3h_{variable}_{variable}_{year}-{year}.nc
     frequency: 3hr
@@ -498,6 +510,14 @@ variables:
     streams: [oifs_3h_own]
   clt:
     streams: [oifs_1h]
+  pr_land:
+    streams: [oifs_1h_own_land]
+    variable: pr
+    mask: land
+  prsn_land:
+    streams: [oifs_3h_own_land]
+    variable: prsn
+    mask: land
   clt_land:
     streams: [oifs_1h_land]
     variable: clt
@@ -613,6 +633,11 @@ variables:
     streams: [oifs_1h_lowest]
     variable: o3
     units: "1"  # kg of ozone in a kg of air
+  o3_pl:
+    streams: [oifs_mon_pl]
+    variable: o3
+    units: "1"
+    level_kind: pressure
   o3_ml:
     streams: [oifs_mon_ml]
     variable: o3

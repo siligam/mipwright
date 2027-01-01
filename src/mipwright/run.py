@@ -31,7 +31,6 @@ from mipwright.schedule import Lanes, most_first
 from mipwright.spec import VariableSpec
 from mipwright.stages import (
     Plugins,
-    check_time,
     check_units,
     check_years,
     chosen_model,
@@ -47,6 +46,7 @@ from mipwright.stages import (
     over_time_summary,
     read_inputs,
     start_assumption,
+    take_time,
 )
 from mipwright.summary import Steps, Summary, Watch
 from mipwright.units import to_cf
@@ -467,22 +467,26 @@ def _prepare(
     spec = compile_spec(found, need)
     by_variable = find_files(runfile, found, need)
     planned = planned_record(runfile, model, found, need, by_variable)  # before a file is opened
-    data = read_inputs(model, found, need, by_variable)
-    data = check_years(runfile, need, data)
-    timing = check_time(found, need, data, spec)
-    units, convert, assumed = check_units(found, need, data, spec)
+    read = [
+        check_years(runfile, part, read_inputs(model, found, part, by_variable))
+        for part in need.taken
+    ]
+    taken = take_time(found, need, read, spec)
+    timing = taken.timing
+    units, convert, assumed = check_units(found, need, taken.inputs, spec)
     terms = level_terms(runfile, model, found, need, by_variable, spec)
-    finished = finish_output(runfile, found, need, data, spec, timing, terms)
+    finished = finish_output(runfile, found, taken.need, taken.data, spec, timing, terms)
     methods = {k: m for t in terms.values() for k, m in t.timing.methods.items()} | timing.methods
     warned = (*timing.warnings, *(w for t in terms.values() for w in t.timing.warnings))
     read_as = {str(n): v for t in terms.values() for n, v in t.data.variables.items()}
-    read_as |= {str(n): v for n, v in data.variables.items()}
-    datasets = (data, *(t.data for t in terms.values()))
+    read_as |= {str(n): v for data in read for n, v in data.variables.items()}
+    datasets = (*read, *(t.data for t in terms.values()))
     derived = [d for ds in datasets for d in derived_in(ds).values()]
     said_of: dict[str, Any] = {n: a for d in derived for n, a in d.inputs.items()}
     said_of |= {n: v.attrs for n, v in read_as.items()}  # a mask is read, its variable not kept
-    assumed_start = start_assumption(runfile, need, data)
-    no_before = no_step_before(runfile, found, need, data)
+    starts = (start_assumption(runfile, p, d) for p, d in zip(need.taken, read, strict=True))
+    assumed_start = next(filter(None, starts), "")
+    no_before = no_step_before(runfile, found, need, read[0])
     assumed_time = [a for n, m in methods.items() if (a := timemethod.assumption(n, m))]
     record = {
         **planned,
@@ -500,7 +504,7 @@ def _prepare(
         **({"no_step_before": [no_before]} if no_before else {}),
         **({"extreme_from_means": list(timing.from_means)} if timing.from_means else {}),
         **({"averaging_order": list(warned)} if warned else {}),
-        **over_time_summary(timing.periods),
+        **over_time_summary(timing),
         "checks": {r.name: r.status for r in finished.results},
         "values": None,  # once it is written
         "started": started,
@@ -542,7 +546,7 @@ def _prepare(
             require_free(target)
     json.dumps(record)  # an output must not be there without its record: fail before writing it
     names = {v.name for p in (need, *need.terms.values()) for v in p.variables}
-    read = sum(read_as[n].nbytes for n in names) + sum(d.nbytes for d in derived)
+    size_read = sum(read_as[n].nbytes for n in names) + sum(d.nbytes for d in derived)
     sizes = {target: piece[spec.out_name].nbytes for target, piece in pieces.items()}
     whole = sum(sizes.values()) or 1
     return Prepared(
@@ -551,7 +555,7 @@ def _prepare(
         pieces=pieces,
         kept=kept,
         record=record,
-        read={target: read * size // whole for target, size in sizes.items()},
+        read={target: size_read * size // whole for target, size in sizes.items()},
         warnings=(*warned, *([no_before] if no_before else [])),
         units=spec.units + (f", positive {spec.positive}" if spec.positive else ""),
     )

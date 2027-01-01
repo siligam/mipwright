@@ -203,6 +203,12 @@ class Workbench:
 def _refuse_parts(need: Needs) -> None:
     """Refuse an output whose inputs have a mask: nothing here applies it, so what the model wrote
     outside it would pass as data. And one with a derived input, which has files of its own."""
+    if need.averages:
+        raise MipwrightError(
+            "recipe",
+            f"{need.branded}: its inputs have different time steps ({', '.join(need.averages)}); "
+            "Workbench can't do that yet, mipwright run can",
+        )
     if need.derived:
         raise MipwrightError(
             "recipe",

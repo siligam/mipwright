@@ -39,7 +39,14 @@ from mipwright.model import (
     Reader,
     file_finder,
 )
-from mipwright.recipe import Operation, Recipe, non_linear_uses, outside_region_sums, parse
+from mipwright.recipe import (
+    Operation,
+    Recipe,
+    apart,
+    non_linear_uses,
+    outside_region_sums,
+    parse,
+)
 from mipwright.recipe.evaluate import derive_units, evaluate, steps_follow, time_periods
 from mipwright.recipe.operations import (
     DEPTH_MEAN,
@@ -144,7 +151,9 @@ class Needs:
     mask's name (ADR 0060). ``step_before``: the recipe takes each time step together with the one
     before it (``time_change``), so one from before the run is read as well (ADR 0072).
     ``derived``: what each input that is made by a recipe of its own needs, by the input's name
-    (ADR 0089). ``note``: what the model description adds to CMIP's text (ADR 0077)."""
+    (ADR 0089). ``note``: what the model description adds to CMIP's text (ADR 0077). ``averages``:
+    for inputs with different time steps, what each of the recipe's operations over time needs, by
+    its text, and ``rest`` the recipe that goes on with their results (ADR 0097)."""
 
     branded: str
     recipe: Recipe
@@ -157,6 +166,13 @@ class Needs:
     step_before: bool = False
     note: Note | None = None
     derived: Mapping[str, Needs] = field(default_factory=dict)
+    averages: Mapping[str, Needs] = field(default_factory=dict)
+    rest: Recipe | None = None
+
+    @property
+    def taken(self) -> tuple[Needs, ...]:
+        """What is read at once, on one time axis: all of it, or what each average needs."""
+        return tuple(self.averages.values()) or (self,)
 
     @property
     def with_derived(self) -> tuple[Needs, ...]:
@@ -199,7 +215,39 @@ def needs(
     for the fields in the formula of its levels (ADR 0056)."""
     need = _own_needs(recipes, model, found, branded)
     _check_grid_name(recipes, model, found, need)
+    need = _with_averages(need, model, found)
     return replace(need, terms=_term_needs(need, model, found), note=model.notes.get(branded))
+
+
+def _with_averages(need: Needs, model: ModelDescription, found: Plugins) -> Needs:
+    """``need``, with what each operation over time needs by itself, if its inputs have different
+    time steps (ADR 0097). Unchanged for any other recipe."""
+    if len(set(_frequencies(need).values())) < 2 or not _over_time(found, need):
+        return need
+    rest, calls = apart(need.recipe, found.operations)
+    averages = {
+        text: _own_needs({need.branded: text}, model, found, need.branded) for text in calls
+    }
+    mixed = [
+        f"{text}: {', '.join(f'{n} is {f}' for n, f in sorted(said.items()))}"
+        for text, part in averages.items()
+        if len(set((said := _frequencies(part)).values())) > 1
+    ]
+    if mixed:
+        raise MipwrightError(
+            "recipe",
+            f"{need.branded}: inputs with different time steps in one operation; take each over "
+            "time by itself, such as time_mean(a) - time_mean(b)",
+            tuple(mixed),
+        )
+    return replace(need, averages=averages, rest=rest)
+
+
+def _frequencies(need: Needs) -> dict[str, str]:
+    """The frequency of each variable that is read, also for its derived inputs."""
+    return {
+        v.name: v.frequency for part in need.with_derived for v in part.variables if v.frequency
+    }
 
 
 def _check_grid_name(
@@ -1111,6 +1159,85 @@ class Timing:
     steps: dict[str, str] = field(default_factory=dict)
     warnings: tuple[str, ...] = ()
     from_means: tuple[str, ...] = ()
+    averages: Mapping[str, Periods] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class Taken:
+    """What the time stage hands on. ``data`` and ``need``, whose recipe is for it: as they were
+    read, or the results of the operations over time and the rest of the recipe. ``inputs``: what
+    was read for the recipe as it is written, for its units."""
+
+    need: Needs
+    data: xr.Dataset
+    timing: Timing
+    inputs: xr.Dataset
+
+
+def take_time(found: Plugins, need: Needs, read: Sequence[xr.Dataset], spec: VariableSpec) -> Taken:
+    """Stage time, for each of the data ``read`` (one for each of ``need.taken``). If they have
+    different time steps, the operations over time are applied here, lazily, and their results put
+    beside each other: these have the steps of the output (ADR 0097)."""
+    timings = [
+        check_time(found, part, data, spec) for part, data in zip(need.taken, read, strict=True)
+    ]
+    if need.rest is None:
+        [data], [timing] = read, timings
+        return Taken(need, data, timing, data)
+    fields = tuple(f for f in need.fields if f in need.rest.inputs)
+    rest = replace(
+        need,
+        recipe=need.rest,
+        variables=(),
+        fields=fields,
+        masks={},
+        derived={},
+        averages={},
+        rest=None,
+    )
+    joined: xr.Dataset | None = None
+    for (text, part), data, timing in zip(need.averages.items(), read, timings, strict=True):
+        cells = region_cells(found, part, data, spec.region)
+        x = evaluate(
+            part.recipe, data, found.operations, text, spec.frequency, timing.periods, cells
+        )
+        if joined is None:
+            joined = x
+            continue
+        if problems := _unfit(need, part, x, joined):
+            raise MipwrightError(
+                "model", f"{need.branded}: {text} doesn't fit the others", tuple(problems)
+            )
+        new = [text, *(n for n in canonical.support(x) if n not in joined.variables)]
+        joined = joined.assign_coords({n: c for n, c in x.coords.items() if n not in joined.coords})
+        joined = joined.assign({n: x[n].variable for n in new})
+    assert joined is not None
+    if fields:
+        geometry = found.grids[need.grid.provider].geometry(need.grid, None)
+        joined = _with_fields(joined, geometry, rest)
+    inputs = {n: data[n].attrs for data in (joined, *read) for n in need.recipe.inputs if n in data}
+    timing = Timing(
+        {n: m for t in timings for n, m in t.methods.items()},
+        None,
+        {n: s for t in timings for n, s in t.steps.items()},
+        # those of an operation that gets the averages, then those of each average
+        tuple(
+            dict.fromkeys(
+                [
+                    *averaging_order(found, need, xr.Dataset(), {}),
+                    *(w for t in timings for w in t.warnings),
+                ]
+            )
+        ),
+        tuple(dict.fromkeys(said for t in timings for said in t.from_means)),
+        {n: t.periods for n, t in zip(need.averages, timings, strict=True) if t.periods},
+    )
+    return Taken(
+        rest,
+        canonical.require(joined, f"{need.branded}: joining {', '.join(need.averages)}"),
+        timing,
+        xr.Dataset({n: ((), 0.0, attrs) for n, attrs in inputs.items()}),
+    )
 
 
 def check_time(found: Plugins, need: Needs, data: xr.Dataset, spec: VariableSpec) -> Timing:
@@ -1464,20 +1591,20 @@ def _over_time(found: Plugins, need: Needs) -> list[str]:
     return [op for op in need.recipe.operations if found.operations[op].resamples_time]
 
 
-def over_time_summary(periods: Periods | None) -> dict[str, dict[str, Any]]:
+def over_time_summary(timing: Timing) -> dict[str, dict[str, Any]]:
     """The run record's (and diagnose's) account of a ``time_mean``, ``time_max`` or ``time_min``,
-    under the operation's name; empty without one."""
-    if periods is None:
-        return {}
-    first, last = clock(periods.bounds[0, 0]), clock(periods.bounds[-1, 1])
+    under the operation's name, or under its text where each has time steps of its own
+    (``averages``); empty without one."""
+    made = {timing.periods.operation: timing.periods} if timing.periods else timing.averages
     return {
-        periods.operation: {
+        name: {
             "to": periods.frequency,
             "periods": len(periods.steps),
             "input_steps": int(periods.weights.size),
-            "from": _day(first),
-            "until": _day(last),
+            "from": _day(clock(periods.bounds[0, 0])),
+            "until": _day(clock(periods.bounds[-1, 1])),
         }
+        for name, periods in made.items()
     }
 
 
