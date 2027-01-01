@@ -251,6 +251,7 @@ SUBDAILY_UNITS = {  # as in the real files (read on Levante, 2026-12-22)
     **dict.fromkeys(("sp", "msl"), "Pa"),
     **dict.fromkeys(("pr", "prsn", "mrro", "mrros"), "kg m-2 s-1"),
     **dict.fromkeys(("blh", "zg"), "m"),
+    "o3": "kg*kg-1",
     "mrsol": "kg m-2",
     "srfrad": "W m-2",
     "clt": "%",
