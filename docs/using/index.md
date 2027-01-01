@@ -30,6 +30,9 @@ mipwright --version
 `v0.14.0` is the version. Keep to one version for a set of outputs: files made by another one count as
 [out of date](running.md#after-a-failure).
 
+These pages can be a little ahead of that version. What isn't released yet is in the
+[changelog](https://github.com/siligam/mipwright/blob/main/CHANGELOG.md) under "Unreleased".
+
 The CMOR tables mipwright is tested with are part of the package. Two things are not: the CMIP7
 vocabulary, and the data request's descriptions, which become each file's `comment`. Install them
 once. This needs network:

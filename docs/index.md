@@ -51,6 +51,9 @@ To see it work first, take the [quick start](quickstart.md): a few commands, no 
     Names and file formats can still change. The
     [changelog](https://github.com/siligam/mipwright/blob/main/CHANGELOG.md) says when they do.
 
+    This site describes the newest state of mipwright, which can be a little ahead of the latest
+    release. What isn't released yet is in the changelog under "Unreleased".
+
     The example model is AWI-ESM3 (OpenIFS through XIOS, FESOM2 with REcoM, LPJ-GUESS), and
     the core has not a single line of code about it. On output written from its real model data, the
     official CMIP7 checker has nothing to report, apart from two
