@@ -39,7 +39,7 @@ def outputs(realm: str) -> list[str]:
     year or ten need all of their months: test_ocean_means.py and test_ten_years.py."""
     return sorted(
         k
-        for k in awiesm3.recipes()
+        for k, recipe in awiesm3.recipes().items()
         if k.startswith(f"{realm}.")
         and ".siconca." not in k  # this and rsds are on the atmosphere's grid
         and ".rsds." not in k
@@ -48,6 +48,7 @@ def outputs(realm: str) -> list[str]:
         and ".yr." not in k
         and ".dec." not in k
         and "-hm-" not in k  # one number: test_one_number.py
+        and not ("regrid_" in recipe or "@one_degree" in k)  # the waves: test_waves.py
     )
 
 

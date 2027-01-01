@@ -46,8 +46,9 @@ def box_areas(
     return radius**2 * np.deg2rad(width) * height
 
 
-def native_areas(coords: xr.Dataset) -> np.ndarray:
-    """The areas of the cells with these corners, which have to be boxes."""
+def boxes(coords: xr.Dataset) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """The south, north, west and east side of each cell in degrees, from its corners, which have to
+    be those of a box. West and east are counted from the cell's centre."""
     lat, lon = (coords[name].values for name in canonical.VERTICES)
     centre = coords[canonical.LON].values[:, None]
     lon = (lon - centre + 180.0) % 360.0 - 180.0  # a cell across 0 E
@@ -61,6 +62,12 @@ def native_areas(coords: xr.Dataset) -> np.ndarray:
             "model", f"{crooked} cell(s) are not between two latitudes and two longitudes"
         )
     (south, north), (west, east) = sides
+    return south, north, west, east
+
+
+def native_areas(coords: xr.Dataset) -> np.ndarray:
+    """The areas of the cells with these corners, which have to be boxes."""
+    south, north, west, east = boxes(coords)
     return box_areas(south, north, east - west)
 
 

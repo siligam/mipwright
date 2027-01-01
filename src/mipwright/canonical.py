@@ -16,6 +16,10 @@ names and quirks stop at the reader. The form, by role:
   ``path_eastward`` and ``path_northward``, how many metres of the path count for each direction
   of the flow; and ``path_in`` (``path_piece``, ``path_basin``), whether it belongs to a basin.
   ``path_closed`` (``path_latitude``, ``path_basin``) says where a path runs from coast to coast.
+- **moves** (optional), from each cell to the cells of a regular grid (ADR 0098): ``move_lat`` and
+  ``move_lon`` are dimensions with coordinates, the centres of the other grid's cells in degrees.
+  Each piece (dimension ``move_piece``) takes one cell to one of them: ``move_cell``, ``move_row``
+  and ``move_column`` are their numbers, and ``move_weight`` is how much the value counts there.
 - **vertical** (optional): dimension and coordinate ``level`` with ``units``, ``positive``
   (``up`` or ``down``) and ``level_kind`` (one of ``LEVEL_KINDS``); optional ``level_bounds``.
   Values between the layers instead of in them (an ocean's vertical velocity) say so with
@@ -91,6 +95,13 @@ CELL_PARTS = {"cell_row": (CELL,), "cell_in": (CELL, PATH_BASIN)}
 """Where each cell is: north of which latitudes, and in which basins (ADR 0090)."""
 ACROSS = (PATH_PARTS, OPENING_PARTS, CELL_PARTS)
 """What a grid provider can say about latitudes and basins. Each is there as a whole or not."""
+MOVE_PIECE = "move_piece"
+MOVE_LAT = "move_lat"
+MOVE_LON = "move_lon"
+MOVE_PARTS = ("move_cell", "move_row", "move_column", "move_weight")
+"""What takes the values of a grid's cells to another grid, one value for each ``move_piece``
+(ADR 0098)."""
+MOVE_DIMS = frozenset({MOVE_PIECE, MOVE_LAT, MOVE_LON})
 PATH_DIMS = frozenset(d for parts in ACROSS for dims in parts.values() for d in dims) - {CELL}
 DIMS = frozenset({TIME, LAT, LON, CELL, VERTEX, LEVEL, CATEGORY, BOUND})
 """The dimensions a reader can use. Those of paths come from a grid provider only."""
@@ -113,8 +124,14 @@ LEVEL_TERM = "level_term_"
 LEVEL_TERM_BOUNDS = "level_term_bounds_"
 ACCUMULATED = "accumulated"
 
-SUPPORT = (TIME_BOUNDS, LEVEL_BOUNDS, *VERTICES, *(n for parts in ACROSS for n in parts))
-"""Variables that describe a coordinate or the grid (bounds, cell corners, paths), not model data.
+SUPPORT = (
+    TIME_BOUNDS,
+    LEVEL_BOUNDS,
+    *VERTICES,
+    *(n for parts in ACROSS for n in parts),
+    *MOVE_PARTS,
+)
+"""Variables that describe a coordinate or the grid (bounds, corners, paths, moves), not model data.
 Recipes and finishing carry them along for the kinds (ADR 0009). The terms of a level's formula are
 support variables too; their names depend on the formula (``support``)."""
 
@@ -273,10 +290,10 @@ def problems(ds: xr.Dataset) -> list[str]:
     """Everything about ``ds`` that isn't canonical, in a stable order. Empty when it is."""
     found: list[str] = []
     for dim in sorted(str(d) for d in ds.dims):
-        if dim not in DIMS | PATH_DIMS:
+        if dim not in DIMS | PATH_DIMS | MOVE_DIMS:
             found.append(f"dimension {dim!r} is not canonical (known: {', '.join(sorted(DIMS))})")
     found += _time(ds) + _horizontal(ds) + _degrees(ds) + _vertical(ds) + _categories(ds)
-    found += _paths(ds) + _variables(ds)
+    found += _paths(ds) + _moves(ds) + _variables(ds)
     return found
 
 
@@ -421,6 +438,21 @@ def _paths(ds: xr.Dataset) -> list[str]:
     for name in ("path_eastward", "path_northward", "opening_eastward", "opening_northward"):
         if name in ds.variables and ds[name].attrs.get("units") != "m":
             found.append(f"{name} needs units m, has {ds[name].attrs.get('units')!r}")
+    return found
+
+
+def _moves(ds: xr.Dataset) -> list[str]:
+    if not any(n in ds.variables for n in MOVE_PARTS):
+        return []
+    found = [f"moves without {n}" for n in MOVE_PARTS if n not in ds.variables]
+    found += [
+        f"{n} has dimensions {ds[n].dims}, expected ({MOVE_PIECE})"
+        for n in MOVE_PARTS
+        if n in ds.variables and ds[n].dims != (MOVE_PIECE,)
+    ]
+    found += [
+        f"moves without the coordinate {d}" for d in (MOVE_LAT, MOVE_LON) if d not in ds.coords
+    ]
     return found
 
 

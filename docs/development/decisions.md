@@ -107,6 +107,7 @@ They are sorted by what they are about, and by number within a topic.
 | [90](../adr/0090-the-overturning-by-density.md) | The overturning by density is what flows into the cells north of a latitude, less what comes through a basin's other openings |
 | [91](../adr/0091-sums-over-a-region.md) | A sum over a region takes the region from the output's name |
 | [93](../adr/0093-means-around-a-latitude.md) | A mean around each latitude is made from a regular grid, and keeps its label |
+| [98](../adr/0098-values-on-the-cells-of-another-grid.md) | A recipe can put values on the cells of another grid, if the model's own has no label |
 
 ## Checks and warnings
 

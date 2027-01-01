@@ -61,6 +61,7 @@ From `mipwright.model`. Builds a grid from its own files.
 |---|---|
 | `name` | the name it is registered under |
 | `geometry(grid, sample)` | returns a `Geometry`. `grid` is the [grid's entry](model-description.md#grids), with `path` and `fields`. `sample` is `None` today. |
+| `takes_path` | optional: false if the provider reads no files of its own. A path for its grid in the run file is then refused. Default true. |
 
 `Geometry` has:
 
@@ -70,6 +71,7 @@ From `mipwright.model`. Builds a grid from its own files.
 | `coords` | a dataset of coordinates with canonical names |
 | `fields` | a dataset with the grid's `fields`, each with units. One at the edges between the layers is on the dimension `level_edge`, with their depths as its coordinate ([ADR 0088](../adr/0088-a-grid-field-between-the-layers.md)) |
 | `paths` | optional: a function without arguments that returns the [paths across the latitudes](canonical-form.md#paths), the openings between the basins and the place of the cells, or what it can say of them. It is called only for an output that needs them. |
+| `moves` | optional, for a grid with [`moves_to`](model-description.md#grids): a function that returns [which cells go where](canonical-form.md#moves). It gets the data as it was read, with the centres and corners of the cells, and the `coords` of the other grid. |
 
 ### `Operation`
 
@@ -87,6 +89,7 @@ From `mipwright.recipe`. A function recipes can call.
 | `layer_bounds` | true only for an operation that has to know where each layer begins and ends, like `weighted_depth_mean`. It then gets the bounds of the levels as its last positional argument. Default false. |
 | `over_region` | true only for an operation that needs the cells of the output's region, like `region_sum`. It then gets them as its last positional argument, true or false for each. Default false. |
 | `follows_paths` | true only for an operation that needs the grid's [paths](canonical-form.md#paths), like `across_latitudes` and `overturning`, or the openings and the place of the cells beside them. It then gets them as its last positional argument. Default false. |
+| `moves_cells` | true only for an operation that puts the values on another grid, like `regrid_mean`. It then gets the [moves](canonical-form.md#moves) as its last positional argument. Default false. |
 | `time_method` | what such an operation makes of each period: `mean`, `maximum` or `minimum`. The output has to be the same. Default `mean`. |
 | `linear` | false if the operation on means isn't the mean of its results, like `wind_speed`. A run then [warns about averages](recipes.md#operations-that-are-not-linear). Default true. |
 
@@ -155,6 +158,7 @@ From `mipwright.canonical`:
 | `LEVEL_TERM`, `LEVEL_TERM_BOUNDS` | what the names of the [terms of a level's formula](canonical-form.md#levels-with-a-formula) and of their bounds start with |
 | `PATH_PARTS`, `PATH_LATITUDE`, `PATH_BASIN` | the variables that [paths](canonical-form.md#paths) are made of, with their dimensions, and the names of the two dimensions that have coordinates |
 | `OPENING_PARTS`, `CELL_PARTS` | the same for the [openings between the basins and the place of the cells](canonical-form.md#paths) |
+| `MOVE_PARTS`, `MOVE_PIECE`, `MOVE_LAT`, `MOVE_LON` | the variables that [moves](canonical-form.md#moves) are made of, and the names of their dimensions |
 | `support(ds)`, `level_terms(ds)` | the names of the bounds and terms in `ds`, and those of the terms alone, as in the formula |
 | `ACCUMULATED` | the name of the attribute `accumulated` |
 

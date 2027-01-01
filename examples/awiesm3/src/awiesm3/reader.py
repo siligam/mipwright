@@ -10,6 +10,8 @@ What XIOS writes and what this reader does with it:
   stay, and the run refuses the input.
 - a snapshot is stamped at the end of its step, so the one at January 1st, 00:00 is the last in
   the file of the year before: ``files`` finds that file too, and the run cuts the rest of it.
+- the wave model's files (``wam_1mo.*``, ``*.wam_3h.*``) have ``time`` and ``time_bounds``, and the
+  rest as the native grid files below.
 - pressure levels are ``pressure_levels`` (``pressure_levels_7h``... in the sub-daily files) in Pa
   marked ``positive: up``, which is wrong for pressure: the level becomes ``level`` with
   ``positive: down`` and the ``level_kind`` the model description gives.
@@ -188,8 +190,10 @@ def ends_with_snapshot_of(path: Path, variable: ModelVariable, year: int) -> boo
     the header and the last time stamp are read, not a year of hours."""
     try:
         with netCDF4.Dataset(path) as raw:
-            var, time = raw.variables.get(variable.in_file), raw.variables.get(TIME)
-            if var is None or time is None or TIME not in var.dimensions or not time.size:
+            var = raw.variables.get(variable.in_file)
+            axis = next((n for n in (TIME, canonical.TIME) if n in raw.variables), TIME)
+            time = raw.variables.get(axis)
+            if var is None or time is None or axis not in var.dimensions or not time.size:
                 return False
             operation = getattr(var, "online_operation", None)
             method = time_method(variable.name, operation) or variable.time_method

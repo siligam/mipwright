@@ -35,7 +35,7 @@ mipwright.errors.MipwrightError: [model] model 'x': 4 problems
 """
 
 import math
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from importlib.resources.abc import Traversable
 from pathlib import Path
@@ -78,7 +78,8 @@ VARIABLE_FACTS = (
 
 
 GRID_FACTS = ("provider", "layout", "label", "nominal_resolution")
-"""What every grid in a model description says."""
+"""What every grid in a model description says; one that says ``moves_to`` can be without a
+``label``."""
 
 
 @dataclass(frozen=True)
@@ -126,7 +127,9 @@ class Grid:
     names the coordinate entry of each generic level on this grid (``{olevel: depth_coord}`` for
     z-levels). ``fields`` names what the provider gives besides coordinates (``cell_area``):
     recipes use them like variables, alone or together with some. ``masks``: the parts of the grid
-    that a variable's ``mask`` can name (``land``), and what each is made from (ADR 0060)."""
+    that a variable's ``mask`` can name (``land``), and what each is made from (ADR 0060).
+    ``moves_to``: the regular grid that a recipe can move its values to (``regrid_mean``, ADR 0098).
+    Such a grid may have no registered label, which is then empty: it can be read, not written."""
 
     name: str
     provider: str
@@ -138,6 +141,7 @@ class Grid:
     levels: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
     fields: tuple[str, ...] = ()
     masks: Mapping[str, Mask] = field(default_factory=lambda: MappingProxyType({}))
+    moves_to: str | None = None
 
 
 @dataclass(frozen=True)
@@ -513,14 +517,15 @@ class ModelDescription:
         grids_declared = _section(data, "grids", problems)
         grids: dict[str, Grid] = {}
         for gname, g in sorted(grids_declared.items()):
+            unlabelled = "moves_to" in g and "label" not in g
             got = _fields(
-                g,
+                {**g, "label": ""} if unlabelled else g,
                 f"grids.{gname}.",
                 GRID_FACTS,
-                ("path", "description", "levels", "fields", "masks"),
+                ("path", "description", "levels", "fields", "masks", "moves_to"),
                 problems,
             )
-            texts = (*GRID_FACTS, "path", "description")
+            texts = (*GRID_FACTS, "path", "description", "moves_to")
             _text(got, f"grids.{gname}.", texts, problems)
             names = got.get("fields", [])
             if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
@@ -655,6 +660,7 @@ class ModelDescription:
                 got["streams"] = tuple(names)
                 variables[vname] = Quantity(name=vname, **got)
         problems += _mask_problems(grids, streams, variables)
+        problems += _move_problems(grids, grids_declared)
         in_stream: dict[tuple[str, str], list[str]] = {}
         for q in variables.values():
             if q.outside is not None:  # something made from the field, not the field again
@@ -725,17 +731,22 @@ class Geometry:
     ``paths``, if the provider can make them, gives the paths across the grid at given latitudes
     (``canonical.PATH_PARTS``, ADR 0086), the openings between the basins (``OPENING_PARTS``) and
     the place of its cells (``CELL_PARTS``, ADR 0090): as much of it as the provider can say. It is
-    called only for an output that needs them."""
+    called only for an output that needs them. ``moves``, for a grid with ``moves_to``, gets the
+    data as it was read, with the cells' centres and corners, and the other grid's ``coords``; it
+    gives which cells go where (``canonical.MOVE_PARTS``, ADR 0098)."""
 
     layout: str
     coords: xr.Dataset
     fields: xr.Dataset = field(default_factory=xr.Dataset)
     paths: Callable[[], xr.Dataset] | None = None
+    moves: Callable[[xr.Dataset, xr.Dataset], xr.Dataset] | None = None
 
 
 @runtime_checkable
 class GridProvider(Protocol):
-    """Builds a grid's geometry, e.g. from mesh files. Registered under ``mipwright.grids``."""
+    """Builds a grid's geometry, e.g. from mesh files. Registered under ``mipwright.grids``. One
+    that reads no files of its own can say ``takes_path = False``: a run file that gives such a grid
+    a path is refused, as it would change nothing."""
 
     name: str
 
@@ -747,6 +758,7 @@ class InFile:
     finds them there; the geometry it returns is empty."""
 
     name = "in_file"
+    takes_path = False
 
     def geometry(self, grid: Grid, sample: xr.Dataset | None) -> Geometry:
         return Geometry(layout=grid.layout, coords=xr.Dataset())
@@ -1021,6 +1033,29 @@ def _mask_problems(
                     f"variables.{v.name}.outside: only for a mask that changes, "
                     f"and {v.mask} doesn't"
                 )
+    return problems
+
+
+def _move_problems(grids: Mapping[str, Grid], declared: Collection[str]) -> list[str]:
+    """Grids whose values can't be moved to the one they name."""
+    problems = []
+    for grid in grids.values():
+        if grid.moves_to is None:
+            continue
+        where = f"grids.{grid.name}.moves_to: {grid.moves_to!r}"
+        if grid.moves_to not in declared:
+            problems.append(f"{where} is not in grids (grids: {', '.join(sorted(declared))})")
+        elif (to := grids.get(grid.moves_to)) is None:
+            continue  # its own problems are there already
+        elif grid.layout != "unstructured" or to.layout != "regular":
+            problems.append(f"{where}: from an unstructured grid to a regular one only")
+        elif not to.label:
+            problems.append(f"{where} has no label, so nothing on it can be written")
+        elif to.provider == InFile.name:
+            problems.append(
+                f"{where} has its cells in the files ({InFile.name}), and no file is read on it; "
+                "it needs a provider that knows them"
+            )
     return problems
 
 

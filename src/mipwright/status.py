@@ -391,7 +391,7 @@ def _one(
     try:
         need = needs(runfile.recipes, model, found, branded)
         spec = compile_spec(found, need)
-        grid = grid_identity(need.grid, spec)
+        grid = grid_identity(need.file_grid, spec)
         unranged = runfile.output_root / mip.active().path(
             spec, runfile.identity, grid, time_range=None, version=runfile.version
         )

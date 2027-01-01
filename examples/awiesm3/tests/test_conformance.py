@@ -25,6 +25,7 @@ from xios_files import (
     write_fesom,
     write_native,
     write_vtable,
+    write_waves,
 )
 
 from mipwright.conformance import (
@@ -70,6 +71,9 @@ def test_reader_conforms_for_every_variable(tmp_path):
         write_native(tmp_path, "o3_pl", "kg*kg-1", year=year, **on_levels)
         write_native(tmp_path, "zg@oifs_mon_pl", "m", year=year, **on_levels)
         write_native(tmp_path, "zg@oifs_day_pl", "m", year=year, **{**on_levels, "monthly": False})
+        for stream in ("waves_mon", "waves_3h_pt"):
+            waves = [v.in_file for v in MODEL.readable().values() if v.stream == stream]
+            write_waves(tmp_path, stream, dict.fromkeys(waves, 0.5), year=year)
         for name, variable in MODEL.readable().items():
             source = name.partition("@")[0]
             if variable.reader == "lpj_guess":
@@ -81,6 +85,8 @@ def test_reader_conforms_for_every_variable(tmp_path):
                 units = {**MODEL_LEVELS, **MODEL_LEVELS_DAILY_OR_6H}
                 units = units.get(name) or units[source]
                 write_native(tmp_path, name, units, year=year, **model_levels(name, 2))
+            elif variable.grid == "waves":
+                continue  # written above
             elif variable.grid in ("core3", "core3_triangles"):
                 correction = variable.units_correction
                 units = correction.found if correction else FESOM_UNITS.get(source, "mol m-3")

@@ -43,7 +43,7 @@ when there is one:
 [recipe] 'NPPn + NNPd': 1 problem
   - no input 'NNPd'; did you mean 'NPPd'?
 [recipe] 'max(`2t`)': 1 problem
-  - no operation 'max'; operations: above_surface, across_latitudes, at_depth, at_least, at_pressure, deaccumulate, deepest_layer, depth_integral, depth_mean, global_mean, layer_mean, overturning, overturning_by_density, region_sum, relative_humidity, scale, specific_humidity, surface_layer, take_snapshots, through_openings, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed, zonal_mean
+  - no operation 'max'; operations: above_surface, across_latitudes, at_depth, at_least, at_pressure, deaccumulate, deepest_layer, depth_integral, depth_mean, direction, global_mean, layer_mean, overturning, overturning_by_density, region_sum, regrid_direction, regrid_maximum, regrid_mean, relative_humidity, scale, specific_humidity, surface_layer, take_snapshots, through_openings, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed, zonal_mean
 [recipe] 'NPPn ** 2': 1 problem
   - not allowed in a recipe: 'NPPn ** 2'
 ```
@@ -152,6 +152,10 @@ the flow in it. If the model writes the part that stands for the eddies on its o
 **`overturning_by_density(inflow, openings)`** is the same circulation, sorted by the density of the water in place of its depth. The model has
 to do the sorting while it runs. **`through_openings(eastward, northward, thickness)`** makes its second input: what flows through the
 Bering Strait ([how it works](../reference/recipes.md#overturning_by_densityinflow-openings)).
+
+**`regrid_mean(x)`** puts a field on the cells of another grid, if the model's own has no label in CMIP. AWI-ESM3's waves need it. **`regrid_maximum(x)`** does it for a field that is a maximum,
+and **`regrid_direction(x)`** for a direction. **`direction(sine, cosine)`** makes the direction from the two means that a model writes for it
+([how it works](../reference/recipes.md#regrid_meanx)).
 
 **`region_sum(x, area)`** adds up the cells of the output's region, each times its area. The region comes from the output's name, so
 both hemispheres have the same recipe. **`at_least(x, limit=15, units="%")`** is 1 where a field reaches a limit and 0 elsewhere. The two

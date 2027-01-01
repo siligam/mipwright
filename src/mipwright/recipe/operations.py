@@ -51,6 +51,11 @@
 - ``overturning_by_density(inflow, openings)``: like ``overturning``, in classes of density: from
   the flow into each cell, summed over all cells north of a latitude, less what came in through the
   openings (ADR 0090). Units unchanged.
+- ``regrid_mean(x)``, ``regrid_maximum(x)``, ``regrid_direction(x)``: the values on the cells of
+  another grid (ADR 0098): the mean of the cells that go to one, the highest of them, or for a
+  direction in degrees the direction of their mean vector. Units unchanged.
+- ``direction(sine, cosine)``: the direction in degrees, 0 to 360, from the means of its sine and
+  its cosine (ADR 0098).
 - ``wind_speed``, ``relative_humidity``, ``specific_humidity``: see ``recipe.air`` (ADR 0026).
 
 >>> import xarray as xr
@@ -94,7 +99,7 @@
 """
 
 import ast
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -1095,6 +1100,170 @@ def _overturning_units(eastward: Unit, northward: Unit, thickness: Unit) -> Unit
     return _across_latitudes_units(eastward, northward) * thickness
 
 
+def regrid_mean(x: xr.DataArray, moves: xr.Dataset) -> xr.DataArray:
+    """``x`` on the cells of another grid: the mean of the cells that go to each, by their weights
+    (evaluate passes the ``moves``; ADR 0098).
+
+    A cell without a value doesn't count, so the coast and the edge of the ice keep the value of
+    the other one. Without any value the result is missing."""
+
+    def mean(values: np.ndarray, to: _Moves) -> np.ndarray:
+        there = ~np.isnan(values)
+        weight = to.sums(np.where(there, to.weight, 0.0))
+        return _share(to.sums(np.where(there, values, 0.0) * to.weight), weight)
+
+    return _moved(x, moves, "regrid_mean", mean)
+
+
+def regrid_maximum(x: xr.DataArray, moves: xr.Dataset) -> xr.DataArray:
+    """``x`` on the cells of another grid: the highest value of the cells that go to each, whatever
+    their weights. Cells without a value are left out, as in ``regrid_mean``."""
+
+    def highest(values: np.ndarray, to: _Moves) -> np.ndarray:
+        return np.fmax.reduceat(values, to.starts, axis=-1)
+
+    return _moved(x, moves, "regrid_maximum", highest)
+
+
+def regrid_direction(x: xr.DataArray, moves: xr.Dataset) -> xr.DataArray:
+    """A direction in degrees on the cells of another grid: the direction of the mean of the unit
+    vectors, by their weights. The mean of 350 and 10 degrees is 0, not 180. Cells without a value
+    are left out, and opposite directions that cancel out give none."""
+
+    def direction(values: np.ndarray, to: _Moves) -> np.ndarray:
+        there = ~np.isnan(values)
+        angle = np.deg2rad(np.where(there, values, 0.0))
+        weight = np.where(there, to.weight, 0.0)
+        east, north = (to.sums(part(angle) * weight) for part in (np.sin, np.cos))
+        return _degrees(east, north, to.sums(weight))
+
+    return _moved(x, moves, "regrid_direction", direction)
+
+
+def direction(sine: xr.DataArray, cosine: xr.DataArray) -> xr.DataArray:
+    """The direction in degrees, from 0 to below 360, whose mean sine and mean cosine are given.
+    A direction can't be averaged itself: the mean of 350 and 10 degrees would be 180. Missing
+    where one of the two is, and where both are 0."""
+    what = f"direction({sine.name or 'expression'}, {cosine.name or 'expression'})"
+    if set(sine.dims) != set(cosine.dims) or dict(sine.sizes) != dict(cosine.sizes):
+        raise MipwrightError("recipe", f"{what}: the two differ in shape")
+    out = xr.apply_ufunc(
+        lambda s, c: _degrees(s, c, np.ones_like(s)),
+        sine.astype("float64"),
+        cosine.astype("float64"),
+        dask="parallelized",
+        output_dtypes=["float64"],
+        join="exact",
+    )
+    out.attrs = {"units": "degree"}
+    return out
+
+
+CANCELLED = 1e-9
+"""The length of a mean unit vector up to which it has no direction: rounding leaves a rest."""
+
+
+def _degrees(east: np.ndarray, north: np.ndarray, weight: np.ndarray) -> np.ndarray:
+    """The direction of the vector, in degrees clockwise from north, 0 to below 360 also as
+    float32. Missing where its length is next to nothing beside ``weight``."""
+    found = np.rad2deg(np.arctan2(east, north)) % 360.0
+    found = np.where(found.astype("float32") >= 360.0, 0.0, found)
+    return np.where(np.hypot(east, north) > CANCELLED * weight, found, np.nan)
+
+
+def _share(total: np.ndarray, weight: np.ndarray) -> np.ndarray:
+    """``total / weight``, missing where nothing has a weight."""
+    return np.divide(total, weight, out=np.full(total.shape, np.nan), where=weight > 0)
+
+
+@dataclass(frozen=True)
+class _Moves:
+    """A grid's moves as arrays, in the order of the cells they go to. ``starts`` is where the
+    pieces of each begin, ``to`` its number among all ``shape`` cells of the other grid."""
+
+    cell: np.ndarray
+    weight: np.ndarray
+    starts: np.ndarray
+    to: np.ndarray
+    shape: tuple[int, int]
+
+    def sums(self, values: np.ndarray) -> np.ndarray:
+        """The sum of ``values``, one for each piece, for each cell they go to."""
+        return np.add.reduceat(values, self.starts, axis=-1)
+
+
+def _moves(moves: xr.Dataset, cells: int, what: str) -> _Moves:
+    """``moves`` as arrays; refused if a number in it is none of a cell, or a weight is none."""
+    shape = (moves.sizes[canonical.MOVE_LAT], moves.sizes[canonical.MOVE_LON])
+    cell, row, column = (
+        _numbers(moves[name], count, of, what)
+        for name, count, of in (
+            ("move_cell", cells, "cells"),
+            ("move_row", shape[0], "latitudes"),
+            ("move_column", shape[1], "longitudes"),
+        )
+    )
+    weight = np.asarray(moves["move_weight"].values, dtype="float64")
+    if not cell.size or not np.all(np.isfinite(weight) & (weight > 0)):
+        raise MipwrightError("recipe", f"{what}: the grid's moves need weights above 0")
+    to = row * shape[1] + column
+    order = np.argsort(to, kind="stable")
+    found, starts = np.unique(to[order], return_index=True)
+    return _Moves(cell[order], weight[order], starts, found, shape)
+
+
+def _moved(
+    x: xr.DataArray,
+    moves: xr.Dataset,
+    operation: str,
+    reduce: Callable[[np.ndarray, _Moves], np.ndarray],
+) -> xr.DataArray:
+    """``x`` on the other grid, where ``reduce`` makes one value of those that go to a cell."""
+    what = f"{operation}({x.name or 'expression'})"
+    if canonical.CELL not in x.dims:
+        raise MipwrightError("recipe", f"{what}: the input has no cells to move")
+    to = _moves(moves, x.sizes[canonical.CELL], what)
+
+    def each(values: np.ndarray) -> np.ndarray:
+        out = np.full((*values.shape[:-1], to.shape[0] * to.shape[1]), np.nan)
+        out[..., to.to] = reduce(values[..., to.cell].astype("float64"), to)
+        return out.reshape(*values.shape[:-1], *to.shape)
+
+    [whole] = _whole((x,), (canonical.CELL,))
+    out = xr.apply_ufunc(
+        each,
+        whole,
+        input_core_dims=[[canonical.CELL]],
+        output_core_dims=[[canonical.LAT, canonical.LON]],
+        dask="parallelized",
+        output_dtypes=["float64"],
+        dask_gufunc_kwargs={
+            "output_sizes": dict(zip((canonical.LAT, canonical.LON), to.shape, strict=True))
+        },
+    )
+    centres = {canonical.LAT: canonical.MOVE_LAT, canonical.LON: canonical.MOVE_LON}
+    out = out.assign_coords({ours: moves[theirs].values for ours, theirs in centres.items()})
+    out.attrs = dict(x.attrs)
+    return out.rename(x.name)
+
+
+def _regrid_units(x: Unit) -> Unit:
+    return x
+
+
+def _regrid_direction_units(x: Unit) -> Unit:
+    if to_cf(x) != to_cf(parse("degree", layer="recipe")):
+        raise MipwrightError("recipe", f"regrid_direction takes degrees, not {to_cf(x)!r}")
+    return x
+
+
+def _direction_units(sine: Unit, cosine: Unit) -> Unit:
+    one = parse("1", layer="recipe")
+    if wrong := [to_cf(u) for u in (sine, cosine) if to_cf(u) != to_cf(one)]:
+        raise MipwrightError("recipe", f"direction takes a sine and a cosine, not {wrong[0]!r}")
+    return parse("degree", layer="recipe")
+
+
 DEACCUMULATE = Operation(
     "deaccumulate", deaccumulate, _deaccumulate_units, "accumulated field to a rate per second"
 )
@@ -1280,6 +1449,40 @@ OVERTURNING_BY_DENSITY = Operation(
     follows_paths=True,
 )
 
+# All four count as linear, so that the right recipes give no warning about averages (ADR 0030): the
+# highest of two maxima over time is the maximum of both, and a direction is averaged as its sine
+# and cosine.
+REGRID_MEAN = Operation(
+    "regrid_mean",
+    regrid_mean,
+    _regrid_units,
+    "the values on the cells of another grid, the mean of those that go to each",
+    moves_cells=True,
+)
+
+REGRID_MAXIMUM = Operation(
+    "regrid_maximum",
+    regrid_maximum,
+    _regrid_units,
+    "the values on the cells of another grid, the highest of those that go to each",
+    moves_cells=True,
+)
+
+REGRID_DIRECTION = Operation(
+    "regrid_direction",
+    regrid_direction,
+    _regrid_direction_units,
+    "a direction on the cells of another grid, that of the mean vector",
+    moves_cells=True,
+)
+
+DIRECTION = Operation(
+    "direction",
+    direction,
+    _direction_units,
+    "a direction in degrees, from the means of its sine and its cosine",
+)
+
 BUILTIN = {
     op.name: op
     for op in (
@@ -1308,6 +1511,10 @@ BUILTIN = {
         OVERTURNING,
         THROUGH_OPENINGS,
         OVERTURNING_BY_DENSITY,
+        REGRID_MEAN,
+        REGRID_MAXIMUM,
+        REGRID_DIRECTION,
+        DIRECTION,
         WIND_SPEED,
         RELATIVE_HUMIDITY,
         SPECIFIC_HUMIDITY,

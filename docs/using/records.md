@@ -82,6 +82,7 @@ What each part answers:
 | `code` | which code made it: for mipwright and the model's package, the version, a hash of the Python files, and the git commit where there is one (`+changes`: the files differ from it) |
 | `model_facts` | a hash of what the model description says about this output's inputs: units, streams, grid |
 | `recipe`, `inputs` | what was read: each input's stream and why, its files, and what the reader said about it (units and where they came from, time method, accumulation period, what a missing value means, its mask and its value outside). What only a mask is made from has just its stream and files |
+| `moved_to` | only for a recipe with `regrid_mean` or one like it: the grid of the model description that the values were put on. `grid` is the one they come from |
 | `level_terms` | only for an output on the atmosphere's model levels: the recipe of each field in the formula of the levels, such as the surface pressure. What it was read from is among the `inputs` |
 | `derived_inputs` | only for a recipe with a [derived input](../reference/model-description.md#derived): the recipe of each. What it was read from is among the `inputs` |
 | `note` | only if the model description has a [note](../plugin/model.md#a-note-for-users-of-the-file) for the output: its text, which is also in the file's `comment`, and the reason |

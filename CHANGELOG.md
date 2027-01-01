@@ -16,6 +16,12 @@ What is new:
 
 - For AWI-ESM3, 3 more outputs of the land, monthly: the carbon that is leached from the soil on its way to the ocean, the water for
   irrigation in each land use type, and the area burnt. A note in the file says which fires the area burnt has.
+- For AWI-ESM3, the waves: 25 outputs, monthly and every 3 hours, and the area of their cells. They are on the regular grid of one degree (`g150`), as AWI publishes them.
+- A recipe can put values on the cells of another grid, if the model's own has no label in CMIP: `regrid_mean`, `regrid_maximum` and `regrid_direction`. In the model
+  description, the grid names the other one (`moves_to`), and its provider says which cells go where (`Geometry.moves`)
+  ([ADR 0098](docs/adr/0098-values-on-the-cells-of-another-grid.md)).
+- `direction(sine, cosine)` makes a direction in degrees from the means of its sine and cosine.
+- A grid provider of a plugin that reads no files of its own can say `takes_path = False`. A path for its grid in the run file is then refused.
 
 What is fixed:
 

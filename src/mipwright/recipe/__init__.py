@@ -81,6 +81,11 @@ class Operation:
     last positional argument: true or false for each, on the horizontal dimension of their
     latitude (ADR 0091).
 
+    One that ``moves_cells`` (``regrid_mean``) takes values from the cells of their grid to those of
+    the grid that the model description names for it (``moves_to``). It gets which cells go where as
+    the last positional argument, a dataset with the variables in ``canonical.MOVE_PARTS``, and its
+    result is on the other grid. If a recipe has one, every input has to be inside one (ADR 0098).
+
     An operation that is not ``linear`` (``wind_speed``) gives something else on means than the
     mean of what it gives on single steps, so averaging comes last. A run warns where a recipe or
     its inputs do it the other way round (``non_linear_uses``, ADR 0030)."""
@@ -97,6 +102,7 @@ class Operation:
     layer_bounds: bool = False
     follows_paths: bool = False
     over_region: bool = False
+    moves_cells: bool = False
 
 
 @dataclass(frozen=True)
@@ -141,6 +147,7 @@ def parse(
     used_ops: set[str] = set()
     _walk(tree.body, names, inputs, operations, used_inputs, used_ops, problems)
     problems += _one_time_axis(tree.body, names, operations, fields)
+    problems += _one_grid(tree.body, names, operations)
     if problems:
         unique = list(dict.fromkeys(problems))
         n = len(unique)
@@ -210,7 +217,8 @@ def _call(name: str, op: Any, args: int, keywords: list[str | None]) -> list[str
     named = [p for p in parameters if p.kind not in (p.VAR_POSITIONAL, p.VAR_KEYWORD)]
     positional = [p for p in named if p.kind is not p.KEYWORD_ONLY]
     # what evaluate gives is not an input: the periods, the bounds, the paths, the region's cells
-    if given := op.resamples_time + op.layer_bounds + op.follows_paths + op.over_region:
+    given = op.resamples_time + op.layer_bounds + op.follows_paths + op.over_region
+    if given := given + op.moves_cells:
         positional = positional[:-given]
         named = [p for p in named if p in positional or p.kind is p.KEYWORD_ONLY]
     problems = []
@@ -297,6 +305,47 @@ def _one_time_axis(
         problems += [
             f"{name}: outside {op}, on the input's time axis; put every input inside {op}"
             for name in sorted(set(outside) - set(fields))
+        ]
+    return problems
+
+
+def _one_grid(node: ast.expr, names: Mapping[str, str], operations: Mapping[str, Any]) -> list[str]:
+    """With an operation that ``moves_cells`` (``regrid_mean``), every input must be inside one, and
+    none inside another: what was moved is on other cells than what was not (ADR 0098).
+
+    >>> from mipwright.recipe.operations import BUILTIN
+    >>> parse("regrid_mean(a) + b", {"a", "b"}, BUILTIN)
+    Traceback (most recent call last):
+    ...
+    mipwright.errors.MipwrightError: [recipe] 'regrid_mean(a) + b': 1 problem
+      - b: outside regrid_mean, on the grid it comes from; put every input inside regrid_mean
+    """
+    found: list[str] = []
+    outside: list[str] = []
+    problems: list[str] = []
+
+    def visit(n: ast.AST, inside: str | None) -> None:
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name):
+            op = n.func.id
+            if getattr(operations.get(op), "moves_cells", False):
+                found.append(op)
+                if inside:
+                    problems.append(f"{op} inside {inside}: the cells are moved once")
+                inside = op
+            for arg in n.args:
+                visit(arg, inside)
+            return
+        if isinstance(n, ast.Name) and not inside:
+            outside.append(names.get(n.id, n.id))
+        for child in ast.iter_child_nodes(n):
+            visit(child, inside)
+
+    visit(node, None)
+    if found:
+        problems += [
+            f"{name}: outside {found[0]}, on the grid it comes from; put every input inside "
+            f"{found[0]}"
+            for name in sorted(set(outside))
         ]
     return problems
 
