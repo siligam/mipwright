@@ -93,6 +93,11 @@ CASES = [
     ("ocean.wfo.tavg-u-hxy-sea.mon.glb", {"fw": -4e-8}, 4.1e-5),  # 1025 kg m-3
     ("ocean.friver.tavg-u-hxy-sea.mon.glb", {"runoff": 4e-8}, 4e-5),  # 1000 kg m-3
     ("ocean.friver.tavg-u-hxy-sea.3hr.glb", {"runoff": 4e-8}, 4e-5),
+    (  # 4e-8 m/s of water of 1027.5 kg m-3; the base can also freeze a little
+        "ocean.ficeberg.tavg-u-hxy-sea.mon.glb",
+        {"ibfwb": 3e-8, "ibfwbv": -1e-8, "ibfwl": 0.5e-8, "ibfwe": 1.5e-8},
+        4.11e-5,
+    ),
     # evaporation of 4e-8 m/s at a salinity of 35: 1030 kg m-3 with 35 g of salt in a kg
     ("ocean.vsf.tavg-u-hxy-sea.mon.glb", {"virtsalt": 1.4e-6}, 1.442e-6),
     ("ocean.so.tavg-ol-hxy-sea.mon.glb", {"salt": 35}, 35.0),

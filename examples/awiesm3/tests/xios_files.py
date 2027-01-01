@@ -448,6 +448,7 @@ FESOM_UNITS = {
     "fh": "W m-2",
     "fw": "m s-1",
     "runoff": "m s-1",
+    **dict.fromkeys(("ibfwb", "ibfwbv", "ibfwl", "ibfwe"), "m s-1"),
     "tx_sur": "N m-2",
     "utemp": "m s-1 degC",
     "vtemp": "m s-1 degC",

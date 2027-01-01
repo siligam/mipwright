@@ -921,6 +921,16 @@ variables:
     streams: [fesom_mon, fesom_3h]  # ice model's density of water, 1025 kg m-3 (rhowat), the rivers' too
   runoff:  # rivers, positive into the ocean, in m of fresh water (1000 kg m-3); missing in cavities
     streams: [fesom_mon, fesom_3h]
+  # Melt water of the icebergs, positive into the ocean: from the base in two parts, from the sides and by the waves. The
+  # mass of the melted ice divided by 1027.5 kg m-3, the water the icebergs float in (rho_h2o, icb_thermo.F90).
+  ibfwb:
+    streams: [fesom_mon]
+  ibfwbv:
+    streams: [fesom_mon]
+  ibfwl:
+    streams: [fesom_mon]
+  ibfwe:
+    streams: [fesom_mon]
   virtsalt:  # salinity times fw, less its global mean: positive where the ocean gets saltier
     streams: [fesom_mon]
     units_correction:
