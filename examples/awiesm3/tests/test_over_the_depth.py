@@ -32,6 +32,7 @@ def outdata(tmp_path_factory):
     write_fesom(out, "temp", "degC", interfaces=CORE3, value=LAYERS)
     write_fesom(out, "salt@fesom_mon", "1e-3", interfaces=CORE3, value=LAYERS)
     write_fesom(out, "hnode", "m", interfaces=CORE3, value=np.tile(THICK, (12, 1, 1)))
+    write_fesom(out, "calcif", "mmolC/m2/d", interfaces=CORE3, value=LAYERS)
     edges = np.tile(np.arange(48.0), (12, 6, 1)) + MONTH[:, None, None]
     write_fesom(out, "Kv", "m2 s-1", interfaces=CORE3, value=edges * 1e-5)
     return base
@@ -82,6 +83,15 @@ def test_the_sums_over_the_depth(outdata, tmp_path, name, units):
     assert found == units
     want = 1030 * np.average(np.nansum(LAYERS * THICK, axis=-1), axis=0, weights=DAYS)
     np.testing.assert_allclose(got[0], want, rtol=1e-6)  # 1E-03 kg is 1 g
+
+
+def test_the_calcite_made_in_the_column(outdata, tmp_path):
+    """The file says per area, but it is per volume (recom_sms.F90). Two nodes are south of 30S."""
+    branded = "ocnBgchem.intpcalcite.tavg-u-hxy-sea.mon.30S-90S"
+    got, found = values(outdata, tmp_path, branded)
+    assert found == "mol m-2 s-1"
+    want = np.nansum(LAYERS * THICK, axis=-1)[:, -2:] / 1000 / 86400
+    np.testing.assert_allclose(got, want, rtol=1e-6)
 
 
 @pytest.mark.parametrize("name", ["difvho", "difvso"])

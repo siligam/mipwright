@@ -40,6 +40,12 @@ CASES = [
     # 86.4 mmol a day is 1e-3 mmol, 1e-6 mol a second; a mol of carbon is 0.012011 kg
     ("ocnBgchem.intpp.tavg-u-hxy-sea.mon.glb", {"NPPn": 60, "NPPd": 26.4}, 1e-6),
     ("ocnBgchem.intpbn.tavg-u-hxy-sea.mon.30S-90S", {"NNAn": 60, "NNAd": 26.4}, 1e-6),
+    ("ocnBgchem.intpbp.tavg-u-hxy-sea.mon.30S-90S", {"NNAn": 1000, "NNAd": 382.4}, 1e-6),
+    ("ocnBgchem.intpbfe.tavg-u-hxy-sea.mon.30S-90S", {"NNAn": 60, "NNAd": 26.4}, 3.3e-11),
+    ("ocnBgchem.intpbsi.tavg-u-hxy-sea.mon.30S-90S", {"intpbsi": 86.4}, 1e-6),
+    ("ocnBgchem.intdic.tavg-u-hxy-sea.mon.30S-90S", {"intDIC": 1000}, 0.012011),
+    ("ocnBgchem.intdoc.tavg-u-hxy-sea.mon.30S-90S", {"intDOC": 1000}, 0.012011),
+    ("ocnBgchem.intpoc.tavg-u-hxy-sea.mon.30S-90S", {"intPOC": 1000}, 0.012011),
     ("ocnBgchem.fgco2.tavg-u-hxy-sea.mon.glb", {"CO2f": 86.4}, 1.2011e-8),
     ("ocnBgchem.dissic.tavg-ol-hxy-sea.mon.glb", {"DIC": 2100}, 2.1),  # mmol
     ("ocnBgchem.dfe.tavg-ol-hxy-sea.mon.glb", {"DFe": 0.5}, 5e-7),  # umol, whatever the file says
@@ -86,6 +92,7 @@ CASES = [
     ("ocean.hfds.tavg-u-hxy-sea.mon.glb", {"fh": -150}, 150.0),
     ("ocean.wfo.tavg-u-hxy-sea.mon.glb", {"fw": -4e-8}, 4.1e-5),  # 1025 kg m-3
     ("ocean.friver.tavg-u-hxy-sea.mon.glb", {"runoff": 4e-8}, 4e-5),  # 1000 kg m-3
+    ("ocean.friver.tavg-u-hxy-sea.3hr.glb", {"runoff": 4e-8}, 4e-5),
     # evaporation of 4e-8 m/s at a salinity of 35: 1030 kg m-3 with 35 g of salt in a kg
     ("ocean.vsf.tavg-u-hxy-sea.mon.glb", {"virtsalt": 1.4e-6}, 1.442e-6),
     ("ocean.so.tavg-ol-hxy-sea.mon.glb", {"salt": 35}, 35.0),
@@ -95,6 +102,13 @@ CASES = [
     ("seaIce.siconc.tavg-u-hxy-u.day.glb", {"a_ice": 0.25}, 25.0),
     # 0.1 m of snow: 29 kg, 3.34e5 J to melt each
     ("seaIce.sisnhc.tavg-u-hxy-si.day.glb", {"m_snow": 0.1, "a_ice": 0.5}, -9.686e6),
+    # 2 m of ice and 0.2 m of snow: 2 * (1 - 910/1025) - 0.2 * 290/1025
+    (
+        "seaIce.sifb.tavg-u-hxy-si.day.glb",
+        {"h_ice": 2, "h_snow_or_bare": 0.2},
+        (2 * 115 - 0.2 * 290) / 1025,
+    ),
+    ("seaIce.sisaltmass.tavg-u-hxy-si.day.glb", {"m_ice": 1}, 3.64),
     ("seaIce.siconca.tavg-u-hxy-u.mon.glb", {"ci": 0.25}, 25.0),
     ("seaIce.sidconcdyn.tavg-u-hxy-sea.mon.glb", {"sidc_dyn": 3e-7, "sidc_cut": -1e-7}, 2e-7),
     ("seaIce.sidmassdyn.tavg-u-hxy-si.mon.glb", {"sidm_dyn": 3e-5, "sidm_cut": -1e-5}, 2e-5),

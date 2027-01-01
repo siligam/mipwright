@@ -272,6 +272,10 @@ streams:
     grid: core3
     files: fesom/{variable}_3h.fesom.{year}.nc
     frequency: 3hr
+  fesom_3h_pt:  # 3-hourly snapshots at the surface
+    grid: core3
+    files: fesom/{variable}_3h_inst.fesom.{year}.nc
+    frequency: 3hr
   fesom_day_sfc:  # REcoM daily means of the uppermost layer only (nz_sfc, dropped by the reader)
     grid: core3
     files: fesom/{variable}_sfc.fesom.{year}.nc
@@ -281,6 +285,10 @@ streams:
     files: fesom/{variable}_200.fesom.{year}.nc
     frequency: day
   fesom_ice_day:  # FESOM sea ice, daily means (XIOS average, interval_write 1 d)
+    grid: core3
+    files: fesom/{variable}.fesom.{year}.nc
+    frequency: day
+  fesom_ice_day_all:  # the same files, for the snow also where it is 0
     grid: core3
     files: fesom/{variable}.fesom.{year}.nc
     frequency: day
@@ -610,6 +618,21 @@ variables:
   NNAd:  # net nitrogen assimilation, diatoms, vertically integrated
     streams: [fesom_mon]
     units_correction: *nitrogen_mmol_m2_d
+  calcif:  # calcite made by the small phytoplankton, per layer
+    streams: [fesom_mon]
+    level_kind: depth
+    units_correction:
+      found: mmolC/m2/d
+      units: mmol m-3 d-1
+      reason: >-
+        a 3D rate per volume written with per-area units, as NPPn3D (recom_sms.F90: calcification is a concentration
+        of carbon times a rate)
+  intpbsi:  # silica that the diatoms take up, vertically integrated
+    streams: [fesom_mon]
+    units_correction:
+      found: mmolSi/m2/d
+      units: mmol m-2 d-1
+      reason: REcoM writes the element into the unit (mmolSi is mmol of silicon); CF units can't name it
   DIC:  # dissolved inorganic carbon
     streams: [fesom_mon]
     level_kind: depth
@@ -759,11 +782,17 @@ variables:
       units: mmol m-3 d-1
       reason: REcoM writes the element into the unit (mmolC is mmol of carbon); CF units can't name it
   intPOC:  # particulate organic carbon in the column: phytoplankton, zooplankton and detritus
-    streams: [fesom_day]
-    units_correction:
+    streams: [fesom_day, fesom_mon]
+    units_correction: &carbon_mmol_m2
       found: mmolC/m2
       units: mmol m-2
       reason: REcoM writes the element into the unit (mmolC is mmol of carbon); CF units can't name it
+  intDIC:  # dissolved inorganic carbon in the column
+    streams: [fesom_mon]
+    units_correction: *carbon_mmol_m2
+  intDOC:  # dissolved organic carbon in the column
+    streams: [fesom_mon]
+    units_correction: *carbon_mmol_m2
   pCO2s:  # partial pressure of CO2 in the surface water
     streams: [fesom_mon]
   dpCO2s:  # the same, less that of the air
@@ -843,6 +872,9 @@ variables:
     streams: [fesom_2d_day]
   sst:  # sea surface temperature
     streams: [fesom_2d_day]
+  sst_now:  # the same as a snapshot
+    streams: [fesom_3h_pt]
+    variable: sst
   sss:  # sea surface salinity
     streams: [fesom_2d_day]
   MLD4:  # mixed layer depth, negative: 0.03 kg m-3 denser than the level closest to 10 m, as CMIP7
@@ -888,7 +920,7 @@ variables:
   fw:  # fresh water in all: rain, snow, evaporation, rivers, ice, icebergs. A mass divided by the
     streams: [fesom_mon, fesom_3h]  # ice model's density of water, 1025 kg m-3 (rhowat), the rivers' too
   runoff:  # rivers, positive into the ocean, in m of fresh water (1000 kg m-3); missing in cavities
-    streams: [fesom_mon]
+    streams: [fesom_mon, fesom_3h]
   virtsalt:  # salinity times fw, less its global mean: positive where the ocean gets saltier
     streams: [fesom_mon]
     units_correction:
@@ -959,6 +991,9 @@ variables:
   h_snow:  # thickness of the snow on it, also over the part with ice; 0 on bare ice
     streams: [fesom_ice_day]
     mask: snow_on_ice
+  h_snow_or_bare:  # the same, and 0 on bare ice
+    streams: [fesom_ice_day_all]
+    variable: h_snow
   uice:  # velocity of the ice, eastward
     streams: [fesom_ice_day]
   vice:  # northward
@@ -1416,13 +1451,14 @@ notes:
       as Atlantic Ocean, the Red Sea as Indian Ocean.
     reason: >-
       The mesh's basin_mask.nc has no other basins; the seas were looked up in it on 2026-12-30
-  ocean.friver.tavg-u-hxy-sea.mon.glb:
+  ocean.friver.tavg-u-hxy-sea.3hr.glb: &with_glacier_ice
     text: >-
       Also with the ice that glaciers lose to the ocean, as the amount of water in it. The model output has only the
       sum.
     reason: >-
       FESOM adds the solid discharge from OpenIFS (excess snow on glaciers) to the liquid runoff
       (gen_forcing_couple.F90)
+  ocean.friver.tavg-u-hxy-sea.mon.glb: *with_glacier_ice
   ocean.mlotstsq.tavg-u-hxy-sea.mon.glb:
     text: >-
       The square of each day's mean mixed layer depth, averaged over the month. How it varies within a
@@ -1543,6 +1579,18 @@ notes:
     reason: >-
       Alkalinity changes by 1 + 1/16 for each nitrogen, in the water (recom_sms_update.F90) and at the sea floor
       (recom_sinking.F90)
+  ocnBgchem.intpbfe.tavg-u-hxy-sea.mon.30S-90S:
+    text: >-
+      What the phytoplankton takes up: 0.033 umol of iron for each mmol of nitrogen (intpbn), the model's fixed ratio.
+    reason: >-
+      REcoM's iron equation takes up and gives back Fe2N times the nitrogen (recom_sms_update.F90); Fe2N is in
+      namelist.recom
+  ocnBgchem.intpbp.tavg-u-hxy-sea.mon.30S-90S:
+    text: >-
+      REcoM has no phosphorus. This is the uptake of nitrogen (intpbn) divided by 16, the ratio in the model's
+      alkalinity and carbonate chemistry.
+    reason: >-
+      Alkalinity changes by 1 + 1/16 for each nitrogen in the water (recom_sms_update.F90)
   ocnBgchem.frfe.tavg-u-hxy-sea.mon.glb:
     text: >-
       Iron in organic matter that reaches the sea floor (expfeob), plus dissolved iron scavenged in the whole

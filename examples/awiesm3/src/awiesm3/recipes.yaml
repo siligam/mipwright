@@ -250,6 +250,14 @@ ocnBgchem.chl.tavg-ol-hxy-sea.mon.glb: PhyChl + DiaChl
 ocnBgchem.intpp.tavg-u-hxy-sea.mon.glb: NPPn + NPPd
 # Nitrogen production south of 30S (as AWI's rules); the region cuts the cells (ADR 0021).
 ocnBgchem.intpbn.tavg-u-hxy-sea.mon.30S-90S: NNAn + NNAd
+# CMIP7 asks for these only there too. Phosphorus and iron go with the nitrogen, as in what sinks (below).
+ocnBgchem.intpbp.tavg-u-hxy-sea.mon.30S-90S: (NNAn + NNAd) / 16
+ocnBgchem.intpbfe.tavg-u-hxy-sea.mon.30S-90S: scale(NNAn + NNAd, factor=0.033, units="umol mmol-1")
+ocnBgchem.intpbsi.tavg-u-hxy-sea.mon.30S-90S: intpbsi
+ocnBgchem.intpcalcite.tavg-u-hxy-sea.mon.30S-90S: depth_integral(calcif, hnode)
+ocnBgchem.intdic.tavg-u-hxy-sea.mon.30S-90S: scale(intDIC, factor=12.011, units="g mol-1")
+ocnBgchem.intdoc.tavg-u-hxy-sea.mon.30S-90S: scale(intDOC, factor=12.011, units="g mol-1")
+ocnBgchem.intpoc.tavg-u-hxy-sea.mon.30S-90S: scale(intPOC, factor=12.011, units="g mol-1")
 ocnBgchem.dfe.tavg-ol-hxy-sea.mon.glb: DFe
 ocnBgchem.pp.tavg-ol-hxy-sea.mon.glb: NPPn3D + NPPd3D
 ocnBgchem.intppnano.tavg-u-hxy-sea.mon.glb: NPPn
@@ -381,6 +389,7 @@ ocean.uos.tavg-u-hxy-sea.day.glb: unod_sfc
 ocean.vos.tavg-u-hxy-sea.day.glb: vnod_sfc
 ocean.mlotst.tavg-u-hxy-sea.day.glb: -MLD4
 ocean.tos.tavg-u-hxy-sea.mon.glb: time_mean(sst)
+ocean.tos.tpt-u-hxy-sea.3hr.glb: sst_now
 ocean.sos.tavg-u-hxy-sea.mon.glb: time_mean(sss)
 # Squares of the daily means, then averaged: the square of the monthly mean would lose the variance.
 ocean.tossq.tavg-u-hxy-sea.mon.glb: time_mean(sst * sst)
@@ -421,6 +430,7 @@ ocean.hfds.tavg-u-hxy-sea.3hr.glb: -fh
 ocean.wfo.tavg-u-hxy-sea.mon.glb: scale(-fw, factor=1025, units="kg m-3")
 ocean.wfo.tavg-u-hxy-sea.3hr.glb: scale(-fw, factor=1025, units="kg m-3")
 ocean.friver.tavg-u-hxy-sea.mon.glb: scale(runoff, factor=1000, units="kg m-3")
+ocean.friver.tavg-u-hxy-sea.3hr.glb: scale(runoff, factor=1000, units="kg m-3")
 # Salinity is changed in the ocean itself, so its reference density, as for masscello.
 ocean.vsf.tavg-u-hxy-sea.mon.glb: scale(virtsalt, factor=1030, units="kg m-3")
 # Stress on the ocean, on the triangles of FESOM's mesh.
@@ -463,6 +473,7 @@ seaIce.sieqthick.tavg-u-hxy-si.mon.glb: time_mean(m_ice)
 seaIce.simass.tavg-u-hxy-si.mon.glb: scale(time_mean(m_ice), factor=910, units="kg m-3")
 seaIce.snw.tavg-u-hxy-si.mon.glb: scale(time_mean(m_snow), factor=290, units="kg m-3")
 # 4 g of salt in a kg of ice (Sice in FESOM's namelist.ice).
+seaIce.sisaltmass.tavg-u-hxy-si.day.glb: scale(m_ice, factor=3.64, units="kg m-3")
 seaIce.sisaltmass.tavg-u-hxy-si.mon.glb: scale(time_mean(m_ice), factor=3.64, units="kg m-3")
 # The energy it takes to melt the snow, 290 kg m-3 * 3.34e5 J kg-1, below 0. FESOM's snow stores no other heat. The last
 # factor is 1, and missing where there is no ice (0/0); rsds below has one too.
@@ -474,6 +485,10 @@ seaIce.sisnhc.tavg-u-hxy-si.mon.glb: >-
 seaIce.sifb.tavg-u-hxy-si.mon.glb: >-
   (scale(time_mean(m_ice), factor=0.11219512195121951, units="1")
   - scale(time_mean(m_snow), factor=0.28292682926829266, units="1")) / time_mean(a_ice)
+# For a day it comes from FESOM's own thicknesses, as sithick and snd do. The volume by the area is the same where there
+# is ice, but explodes in cells with next to none (a millionth of the cell).
+seaIce.sifb.tavg-u-hxy-si.day.glb: >-
+  scale(h_ice, factor=0.11219512195121951, units="1") - scale(h_snow_or_bare, factor=0.28292682926829266, units="1")
 # On the atmosphere's grid and with its ice, as CMIP's mask is siconca. ci is 0 on land.
 seaIce.rsds.tavg-u-hxy-si.day.glb: deaccumulate(ssrd) * (ci / ci)
 seaIce.rsds.tavg-u-hxy-si.mon.glb: "weighted_time_mean(deaccumulate(ssrd), `ci@oifs_1d`)"
