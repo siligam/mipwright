@@ -11,3 +11,5 @@ site/
 # What the quick start writes
 examples/quickstart/outdata/
 examples/quickstart/cmorized/
+# What scripts/docs_outputs.py writes for the documentation site
+docs/data/

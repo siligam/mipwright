@@ -18,7 +18,16 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
-      - run: uv run --locked --only-group docs zensical build --strict
+      # The page "Explore an output" shows what mipwright itself says about each output, so it is
+      # installed here too, with the vocabulary (the same cache as in ci.yml).
+      - run: uv sync --locked --group docs
+      - uses: actions/cache@v6
+        with:
+          path: ~/.local/share/esgvoc
+          key: esgvoc-cmip7-2.5.13-universe-3.4.16-DR-1.2.2.6-v1.0.1
+      - run: uv run --no-sync mipwright versions install
+      - run: uv run --no-sync python scripts/docs_outputs.py
+      - run: uv run --no-sync zensical build --strict
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
