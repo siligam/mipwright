@@ -7,7 +7,7 @@ time:
 
 ```json
 {
-  "mipwright": "0.13.0",
+  "mipwright": "0.14.0",
   "cmip": {
     "era": "cmip7",
     "tables": "DR-1.2.2.6-v1.0.1",
@@ -16,8 +16,8 @@ time:
     "tested": true
   },
   "code": {
-    "awiesm3": {"version": "0.13.0", "source": "sha256:0e21d8737cdccf70"},
-    "mipwright": {"version": "0.13.0", "source": "sha256:41f28475dde5b8ff"}
+    "awiesm3": {"version": "0.14.0", "source": "sha256:0e21d8737cdccf70"},
+    "mipwright": {"version": "0.14.0", "source": "sha256:41f28475dde5b8ff"}
   },
   "model_facts": "sha256:4ca5d274304bd622",
   "run_file": ".../run.yaml",
@@ -89,7 +89,7 @@ What each part answers:
 | `grid_path` | where the grid's files were, for a grid built from files of its own |
 | `derived_units`, `output_units`, `conversion` | what the recipe gave, what the table asks for, and the factor between them |
 | `time_method` | how each input was sampled, and who said so: `file`, `declared` (the model description), `assumed`, or `derived` from what the input is made from |
-| `time_mean`, `weighted_time_mean`, `time_max`, `time_min`, `take_snapshots` | for a recipe with one of these operations, under its name: how many periods (or snapshots), from how many input steps, from when until when |
+| `time_mean`, `weighted_time_mean`, `time_max`, `time_min`, `take_snapshots` | for a recipe with one of these operations, under its name: how many periods (or snapshots), from how many input steps, from when until when. If the inputs have different time steps, there is one entry for each call, under its text, such as `time_mean(pr)` |
 | `no_step_before` | only for a recipe with `time_change`, if there is no time step before the run: its first step has no value ([more](refusals.md#no-time-step-before-the-run)) |
 | `extreme_from_means` | only for a maximum or minimum made from means: why that is right for each input. For `pr`, whose maximum is that of hourly means, also a note if the file has maxima and doesn't say of what ([Time methods](../concepts/time-methods.md#why-so-strict)) |
 | `averaging_order` | only when there is something to say: an operation that is not linear got averages ([below](#averages-in-the-wrong-order)) |
@@ -118,7 +118,7 @@ has its `tracking_id`, and `mipwright record` finds the record with the same one
 $ mipwright record from_a_colleague.nc --records cmorized/records
 record: cmorized/records/v20261220/tas_tavg-h2m-hxy-u_mon_glb_g271_AWI-ESM3-5-2-cc-LR_esm-hist_r1i1p1f1_185001-185112.json
 {
-  "mipwright": "0.13.0",
+  "mipwright": "0.14.0",
   ...
 }
 ```
@@ -140,7 +140,7 @@ file per run, named after its start:
 
 ```json
 {
-  "mipwright": "0.13.0",
+  "mipwright": "0.14.0",
   "code": {...},
   "cmip": {...},
   "run_file": ".../run.yaml",
