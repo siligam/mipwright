@@ -37,10 +37,10 @@ once. This needs network:
 ```console
 $ mipwright versions install
 ... downloading data request v1.2.2.6 (about 30 MB), for the descriptions
-... downloading cmip7 2.5.11
-... downloading universe 3.4.12
+... downloading cmip7 2.5.13
+... downloading universe 3.4.16
 tables DR-1.2.2.6-v1.0.1 are in the package, their descriptions are installed
-vocabulary 2.5.11 (universe 3.4.12) is installed
+vocabulary 2.5.13 (universe 3.4.16) is installed
 ```
 
 A run that needs another version of the tables or the vocabulary names it in its run file

@@ -18,7 +18,7 @@ git clone https://github.com/siligam/mipwright.git
 cd mipwright
 uv sync                             # mipwright, its example model and the checker
 uv run mipwright versions install   # the names CMIP7 has registered, and its descriptions
-uv run esgvoc use cmip7@2.5.11 universe@3.4.12   # the same names, for the official checker
+uv run esgvoc use cmip7@2.5.13 universe@3.4.16   # the same names, for the official checker
 cd examples/quickstart
 ```
 
@@ -76,7 +76,7 @@ minus what stayed. The model adds up its sunlight over every hour, in J m-2, and
 ```console
 $ uv run mipwright diagnose run.yaml
 diagnose .../run.yaml (model awiesm3-lr)
-CMIP tables DR-1.2.2.6-v1.0.1, vocabulary 2.5.11, universe 3.4.12
+CMIP tables DR-1.2.2.6-v1.0.1, vocabulary 2.5.13, universe 3.4.16
 ok   atmos.rsut.tavg-u-hxy-u.mon.glb
   recipe   ok
     note: tisr: stream oifs_1m_accumulated (its only stream)

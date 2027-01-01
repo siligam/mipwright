@@ -79,7 +79,7 @@ The tables say what each output must look like: its units, axes and attributes. 
 says which names are registered: models, grids, experiments.
 
 You can name both, one or neither. For what you leave out, a run uses the version your mipwright
-was tested with: tables `DR-1.2.2.6-v1.0.1`, which come with mipwright, and vocabulary 2.5.11. A
+was tested with: tables `DR-1.2.2.6-v1.0.1`, which come with mipwright, and vocabulary 2.5.13. A
 version you name is used exactly, and must be installed. `latest` is refused, because the same
 run file would mean something else next month. Other versions than the tested ones are fine:
 `diagnose` and `run` say so, and the run record marks it
@@ -94,7 +94,7 @@ data request. `mipwright versions` shows what you have:
 $ mipwright versions
 tables      DR-1.2.2.5-v1.0.2
 tables      DR-1.2.2.6-v1.0.1 (in the package), tested: the default
-vocabulary  2.5.11 (universe 3.4.12), tested: the default
+vocabulary  2.5.13 (universe 3.4.16), tested: the default
 vocabulary  2.5.12 (universe 3.4.15)
 ```
 
@@ -117,7 +117,7 @@ rest of the file, comments too, stays as it is:
 $ mipwright versions update run.yaml
 tables DR-1.2.2.6-v1.0.1 are in the package, their descriptions are installed
 vocabulary 2.5.12 (universe 3.4.15) is installed
-.../run.yaml now names them (before: tables DR-1.2.2.5-v1.0.2, vocabulary 2.5.11)
+.../run.yaml now names them (before: tables DR-1.2.2.5-v1.0.2, vocabulary 2.5.13)
 ```
 
 Only `versions install` and `versions update` use the network. `run` and `diagnose` never

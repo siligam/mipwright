@@ -214,7 +214,7 @@ This is what a new setup sees when
 ```text
 [edge] .../run.yaml: problems in the run file
   - cmip.tables: the descriptions for tables DR-1.2.2.6-v1.0.1 can't be used (dreq_descriptions.json is missing); run: mipwright versions install
-  - cmip.vocabulary: cmip7 vocabulary 2.5.11 is not installed; run: mipwright versions install
+  - cmip.vocabulary: cmip7 vocabulary 2.5.13 is not installed; run: mipwright versions install
 ```
 
 Run the command in the messages, where there is network. The descriptions are the texts the data
@@ -265,7 +265,7 @@ An unknown key, or `latest` or anything else that isn't a full version:
 ```text
   - cmip.universe: unknown key (known: tables, vocabulary)
   - cmip.tables: 'DR-1.3' is not a fixed version like DR-1.2.2.6-v1.0.1; mipwright versions update writes the newest versions' numbers into the run file
-  - cmip.vocabulary: 'latest' is not a fixed version like 2.5.11; mipwright versions update writes the newest versions' numbers into the run file
+  - cmip.vocabulary: 'latest' is not a fixed version like 2.5.13; mipwright versions update writes the newest versions' numbers into the run file
 ```
 
 The universe follows from the vocabulary, so there is nothing to set for it. For the newest
@@ -293,7 +293,7 @@ this when you drive mipwright from Python and load run files that name different
 
 ```text
   - cmip.tables: already using tables DR-1.2.2.6-v1.0.1, one process can't use DR-1.2.2.5-v1.0.2 as well; run them separately
-  - cmip.vocabulary: already using cmip7 2.5.11, one process can't use cmip7 2.5.12 as well; run them separately
+  - cmip.vocabulary: already using cmip7 2.5.13, one process can't use cmip7 2.5.12 as well; run them separately
 ```
 
 Give each combination of versions its own process.

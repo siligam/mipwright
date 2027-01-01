@@ -30,8 +30,8 @@ from mipwright.errors import MipwrightError
 
 PROJECT = "cmip7"
 UNIVERSE = "universe"
-DB_VERSION = "2.5.11"
-UNIVERSE_VERSION = "3.4.12"
+DB_VERSION = "2.5.13"
+UNIVERSE_VERSION = "3.4.16"
 FIXED_VERSION = re.compile(r"v?\d+\.\d+\.\d+[\w.+-]*")
 """A version that always means the same database, unlike ``latest``."""
 

@@ -24,7 +24,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ~/.local/share/esgvoc
-          key: esgvoc-cmip7-2.5.11-universe-3.4.12-DR-1.2.2.6-v1.0.1
+          key: esgvoc-cmip7-2.5.13-universe-3.4.16-DR-1.2.2.6-v1.0.1
       - run: uv run mipwright versions install
       - run: uv run ruff check
       - run: uv run ruff format --check
