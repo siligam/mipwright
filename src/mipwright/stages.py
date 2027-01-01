@@ -148,8 +148,9 @@ class Needs:
     reads, and the one grid they are on. ``streams`` says, for each variable, which stream it is
     read from and why (ADR 0020). ``terms``: what each field in the formula of its levels needs, by
     the term's name (ADR 0056). ``masks``: what each mask of its inputs is made from needs, by the
-    mask's name (ADR 0060). ``step_before``: the recipe takes each time step together with the one
-    before it (``time_change``), so one from before the run is read as well (ADR 0072).
+    mask's name (ADR 0060); with ``averages``, each of them has its own. ``step_before``: the recipe
+    takes each time step together with the one before it (``time_change``), so one from before the
+    run is read as well (ADR 0072).
     ``derived``: what each input that is made by a recipe of its own needs, by the input's name
     (ADR 0089). ``note``: what the model description adds to CMIP's text (ADR 0077). ``averages``:
     for inputs with different time steps, what each of the recipe's operations over time needs, by
@@ -187,8 +188,10 @@ class Needs:
 
     @property
     def parts(self) -> tuple[Needs, ...]:
-        """All that is read: ``written``, then what the masks are made from, and their masks."""
-        return (*self.written, *(m for p in self.written for m in p.made_from))
+        """All that is read: ``written``, the averages, then what the masks are made from, and their
+        masks. A name is the same variable in the same stream in all of them."""
+        read = (*self.written, *self.averages.values())
+        return (*read, *(m for p in read for m in p.made_from))
 
     @property
     def made_from(self) -> tuple[Needs, ...]:
@@ -224,16 +227,21 @@ def _with_averages(need: Needs, model: ModelDescription, found: Plugins) -> Need
     time steps (ADR 0097). Unchanged for any other recipe, and for one with a single such
     operation: its inputs go together, which works if those of another frequency have no time axis.
     Only the files can tell (``_different_steps``)."""
-    if len(set(_frequencies(need).values())) < 2 or not _over_time(found, need):
+    if not _goes_apart(need, found):
         return need
     rest, calls = apart(need.recipe, found.operations)
-    if len(calls) < 2:
-        return need
     averages = {
         text: _own_needs({need.branded: text}, model, found, need.branded, alone=False)
         for text in calls
     }
     return replace(need, averages=averages, rest=rest)
+
+
+def _goes_apart(need: Needs, found: Plugins) -> bool:
+    """Whether the recipe has several operations over time, and inputs with different steps."""
+    if len(set(_frequencies(need).values())) < 2 or not _over_time(found, need):
+        return False
+    return len(apart(need.recipe, found.operations)[1]) > 1
 
 
 def _different_steps(need: Needs, found: Plugins, err: MipwrightError) -> MipwrightError:
@@ -306,26 +314,22 @@ def _own_needs(
     model: ModelDescription,
     found: Plugins,
     branded: str,
-    of_input: str | None = None,
     within: tuple[str, ...] = (),
     *,
     alone: bool = True,
 ) -> Needs:
-    """What the output's own recipe needs, without the terms of its levels. ``of_input``: the
-    frequency to choose streams by instead of the output's, for a mask that changes. ``within``: the
+    """What the output's own recipe needs, without the terms of its levels. ``within``: the
     derived inputs that this one is for, so that none is made from itself. ``alone``:
     False for a part of a recipe, whose region was checked with the whole one."""
     recipe = parse(recipes[branded], model.inputs(), found.operations, model.grid_fields())
     fields = tuple(n for n in recipe.inputs if model.field_grid(n))
-    frequency, whose = _frequency(branded), "the output"
-    if of_input not in (None, frequency):
-        frequency, whose = of_input, "the input"
+    frequency = _frequency(branded)
     chosen: dict[str, tuple[str, str]] = {}
     unchosen: list[str] = []
     for n in recipe.inputs:
         if n not in fields and n not in model.derived:
             try:
-                chosen[n] = model.choose_stream(n, frequency, whose)
+                chosen[n] = model.choose_stream(n, frequency)
             except MipwrightError as err:
                 unchosen.append(err.message)
     if unchosen:
@@ -353,10 +357,11 @@ def _own_needs(
         fields,
         grid,
         {n: f"{s} ({why})" for n, (s, why) in chosen.items()},
-        masks=_mask_needs(branded, model, found, variables, grid),
         step_before=any(found.operations[op].step_before for op in recipe.operations),
         derived=derived,
     )
+    if not _goes_apart(need, found):  # else each average has its own
+        need = replace(need, masks=_mask_needs(branded, model, found, variables, grid))
     if derived and need.step_before:
         raise MipwrightError(
             "recipe",
@@ -491,17 +496,34 @@ def _mask_needs(
     """What the masks of the inputs are made from: a variable each, read through the same stage as
     the output's own (ADR 0060). That of a mask that changes may have a mask itself, which doesn't,
     so this ends (ADR 0073). It is read at the frequency of its inputs, whose time steps it needs:
-    the day's snow for a monthly mean of days (ADR 0076)."""
+    the day's snow for a monthly mean of days (ADR 0076). If its plain name is another stream in a
+    recipe for this output, its name says which one, such as ``snow@days``: two averages can need
+    the same mask at different steps (ADR 0097)."""
     made = {}
     for name in sorted({v.mask for v in variables if v.mask is not None}):
         mask = grid.masks[name]
         steps = {v.frequency for v in variables if v.mask == name}
         of_input = steps.pop() if mask.changes and len(steps) == 1 else None
         with _about(f"mask {name}"):
-            made[name] = _own_needs(
-                {branded: f"`{mask.variable}`"}, model, found, branded, of_input
-            )
+            if of_input in (None, _frequency(branded)):
+                made[name] = _own_needs({branded: f"`{mask.variable}`"}, model, found, branded)
+                continue
+            stream, why = model.choose_stream(mask.variable, of_input, "the input")
+            named = _named(model, mask.variable, stream, _frequency(branded))
+            part = _own_needs({branded: f"`{named}`"}, model, found, branded)
+            made[name] = replace(part, streams={named: f"{stream} ({why})"})
     return made
+
+
+def _named(model: ModelDescription, name: str, stream: str, frequency: str | None) -> str:
+    """``name`` as a recipe for an output at ``frequency`` has to write it to get it from
+    ``stream``: as it is, or with the stream."""
+    try:
+        if model.choose_stream(name, frequency)[0] == stream:
+            return name
+    except MipwrightError:  # the plain name is none of its streams there, or several
+        pass
+    return f"{name}@{stream}"
 
 
 def _term_needs(need: Needs, model: ModelDescription, found: Plugins) -> dict[str, Needs]:
@@ -741,7 +763,8 @@ def masked(
         rule = need.grid.masks[name]
         with _about(f"mask {name}"):
             source = read_inputs(model, found, part, by_variable)
-            inside = rule.inside(source[rule.variable])
+            [made_from] = part.recipe.inputs  # the variable, maybe with its stream
+            inside = rule.inside(source[made_from])
             if not rule.changes:
                 inside = _same_at_all_times(inside, rule.rule)
         problems = [
