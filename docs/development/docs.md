@@ -30,7 +30,7 @@ Change that too.
 
 ## What the tests find
 
-`tests/test_docs_reference.py` compares the reference pages with the code. It also fails if a decision
+`tests/test_docs_reference.py` compares the reference pages with the code, and `tests/test_docs_overturning.py` the numbers on [The overturning, with small numbers](../concepts/overturning.md). It also fails if a decision
 record is missing from [Decisions](decisions.md), is there twice or is out of order, but it can't tell whether the topic is right.
 
 `tests/test_docs_in_step.py` fails if

@@ -14,7 +14,8 @@ They follow the data, from the model's files to the CMIP7 file:
 | why a variable is not the same thing as a set of files | [Streams and variables](streams.md) |
 | why a snapshot never becomes a mean | [Time methods](time-methods.md) |
 | who writes the bounds and the coordinate attributes | [Axis kinds and finishing](axis-kinds.md) |
+| how the overturning is made, the output with the most steps | [The overturning, with small numbers](overturning.md) |
 
-One thought is behind all six: **say each fact once, where it is known, and refuse rather than
+One thought is behind all of them: **say each fact once, where it is known, and refuse rather than
 guess**. Where refusing would stop too many good runs, mipwright assumes, and writes the
 assumption into the run record.

@@ -11,7 +11,7 @@ edit_uri = "edit/main/docs/"
 docs_dir = "docs"
 site_dir = "site"
 extra_css = ["stylesheets/extra.css"]
-extra_javascript = ["javascripts/version.js", "javascripts/explore.js"]
+extra_javascript = ["javascripts/version.js", "javascripts/explore.js", "javascripts/overturning.js"]
 nav = [
   { "Home" = "index.md" },
   { "Getting started" = [
@@ -52,6 +52,7 @@ nav = [
     { "Streams and variables" = "concepts/streams.md" },
     { "Time methods" = "concepts/time-methods.md" },
     { "Axis kinds and finishing" = "concepts/axis-kinds.md" },
+    { "The overturning, with small numbers" = "concepts/overturning.md" },
   ] },
   { "Reference" = [
     "reference/index.md",
