@@ -358,6 +358,15 @@ def write_soil_types(tmp_path, sea, **grid):
     return path
 
 
+def write_co2(path, years=range(1849, 1853), units="ppm"):
+    """CMIP's file with the CO2 of each year: 300 ppm in 1850, 12 more each year."""
+    days = [(pd.Timestamp(y, 7, 2) - pd.Timestamp(1850, 1, 1)).days for y in years]
+    time = ("time", days, {"units": "days since 1850-01-01", "calendar": "proleptic_gregorian"})
+    co2 = ("time", [300.0 + 12 * (y - 1850) for y in years], {"units": units})
+    xr.Dataset({"co2": co2}, {"time": time}).to_netcdf(path)
+    return path
+
+
 def write_native(tmp_path, name, units="K", **kwargs):
     year = kwargs.get("year", 1850)
     path = tmp_path / variable(name).files.format(year=year)

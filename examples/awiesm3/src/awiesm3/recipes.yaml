@@ -27,6 +27,10 @@ atmos.prw.tavg-u-hxy-u.mon.glb: tcwv
 atmos.clivi.tavg-u-hxy-u.mon.glb: tciw
 atmos.clwvi.tavg-u-hxy-u.mon.glb: tclw + tciw
 aerosol.lwp.tavg-u-hxy-u.mon.glb: lwp
+# The mass of the air is the surface pressure over all cells, by g = 9.80665 m s-2. CO2 is given as a share of the
+# molecules; by mass it is 44.0095 / 28.9644 times that.
+atmos.co2mass.tavg-u-hm-u.mon.glb: >-
+  scale(region_sum(sp_cells, regular_cell_area) * prescribed_co2, factor=0.1549392, units="m-1 s2")
 # The depth of the ozone if all of it were at 0 degC and 1 atm: 1 m is 2.1415 kg m-2.
 aerosol.toz.tavg-u-hxy-u.mon.glb: scale(tco3, factor=0.46697, units="m3 kg-1")
 # The native grid.

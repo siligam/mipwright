@@ -23,6 +23,8 @@ What is new:
   carbon in the water column, and how much phosphorus, iron, silica and calcite is made in it.
 - For AWI-ESM3, 2 more outputs of the land: the net flux of CO2 into it, monthly, and the share of crops, yearly.
 - For AWI-ESM3, the melt water of icebergs, monthly.
+- For AWI-ESM3, the mass of the CO2 in the atmosphere, monthly, for a run with prescribed CO2. The run file says which of CMIP's files with
+  the CO2 of each year the run was given (`input.grids: {oifs_co2: ...}`).
 - For AWI-ESM3, ozone near the surface, hourly and as the highest hourly mean of each day. It is that of the lowest model level, at about
   10 m, and the files say so.
 - For AWI-ESM3, 4 more outputs of the land at the end of each year, for each land use type: its area, and the carbon in its plants, soil and

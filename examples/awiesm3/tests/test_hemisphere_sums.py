@@ -63,8 +63,8 @@ def test_the_mesh_has_nodes_in_both_hemispheres():
 
 
 def test_every_such_recipe_is_here():
-    recipes = awiesm3.recipes().items()
-    assert sorted(OUTPUTS) == sorted(b for b, recipe in recipes if "region_sum" in recipe)
+    sums = [b for b, recipe in awiesm3.recipes().items() if "region_sum" in recipe]
+    assert sorted(OUTPUTS) == sorted(b for b in sums if not b.endswith(".glb"))
 
 
 @pytest.mark.parametrize("branded", OUTPUTS)
