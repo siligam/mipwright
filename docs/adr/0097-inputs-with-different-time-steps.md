@@ -1,6 +1,6 @@
 # 97. Inputs with different time steps in one recipe
 
-Status: proposed, 2027-01-01.
+Status: accepted, 2027-01-01.
 
 Context: everything a recipe reads is one dataset with one time axis. Inputs with other time steps are refused, because numbers of
 different times can't be added. But some outputs need two inputs that the model writes at different steps. AWI-ESM3 has the precipitation
