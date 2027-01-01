@@ -13,13 +13,21 @@ from mipwright.errors import MipwrightError
 from mipwright.runfile import RunFile
 from mipwright.stages import Needs, check_years, cut_to_run, find_files, start_assumption
 
-monthly = SimpleNamespace(frequency="mon")
-NEED = cast(
-    Needs,
-    SimpleNamespace(
-        branded="atmos.x.tavg-u-hxy-u.mon.glb", variables=(monthly,), step_before=False
-    ),
-)
+
+def need_of(frequency: str, *inputs: str) -> Needs:
+    """What the years stage asks of the needs of an output with this ``frequency``, whose inputs
+    have the same, or those of ``inputs``."""
+    return cast(
+        Needs,
+        SimpleNamespace(
+            branded=f"atmos.x.tpt-u-hxy-u.{frequency}.glb",
+            variables=tuple(SimpleNamespace(frequency=f) for f in inputs or (frequency,)),
+            step_before=False,
+        ),
+    )
+
+
+NEED = need_of("mon")
 
 
 def run_over(years, months=(1, 12)):
@@ -83,14 +91,7 @@ def test_nothing_inside_the_run_is_an_error():
         cut_to_run(run_over((1900, 1900)), NEED, data)
 
 
-SIX_HOURLY = cast(
-    Needs,
-    SimpleNamespace(
-        branded="atmos.x.tpt-u-hxy-u.6hr.glb",
-        variables=(SimpleNamespace(frequency="6hr"),),
-        step_before=False,
-    ),
-)
+SIX_HOURLY = need_of("6hr")
 
 
 def snapshots(first, last, noleap=False):
@@ -138,10 +139,7 @@ def test_snapshots_at_the_end_of_each_step_cover_the_run(frequency):
     step = {"1hr": "1h", "3hr": "3h", "6hr": "6h", "day": "1D", "mon": "MS"}[frequency]
     times = xr.date_range("1850-01-01", "1851-01-01", freq=step)[1:]
     data = xr.Dataset({"x": ("time", np.zeros(len(times)))}, coords={"time": times})
-    need = SimpleNamespace(
-        branded="x", variables=(SimpleNamespace(frequency=frequency),), step_before=False
-    )
-    cut = check_years(run_over((1850, 1850)), cast(Needs, need), data)
+    cut = check_years(run_over((1850, 1850)), need_of(frequency), data)
     assert cut.sizes["time"] == len(times) - 1
 
 
@@ -225,14 +223,12 @@ def test_monthly_snapshots_at_the_end_of_the_month_and_means():
     )
 
 
-def test_a_yearly_snapshot_missing_at_the_start_is_said_in_the_360_day_calendar():
-    yearly = SimpleNamespace(frequency="yr")
-    need = cast(Needs, SimpleNamespace(branded="b", variables=(yearly,), step_before=False))
-    times = xr.date_range("1851-01-01", periods=2, freq="360D", calendar="360_day", use_cftime=True)
-    data = xr.Dataset({"x": ("time", np.zeros(2), {"units": "K"})}, coords={"time": times})
+def test_a_monthly_snapshot_missing_at_the_start_is_said_in_the_360_day_calendar():
+    times = xr.date_range("1850-02-01", periods=11, freq="30D", calendar="360_day", use_cftime=True)
+    data = xr.Dataset({"x": ("time", np.zeros(11), {"units": "K"})}, coords={"time": times})
     data["time"].encoding["calendar"] = "360_day"
-    assert "its first snapshot is 360 days later" in start_assumption(
-        run_over((1850, 1851)), need, data
+    assert "its first snapshot is 30 days later" in start_assumption(
+        run_over((1850, 1850)), NEED, data
     )
 
 
@@ -256,14 +252,7 @@ def test_data_that_starts_minutes_late_does_not_cover_the_run():
     assert err.value.problems == ("starts 1850-01-01T00:30, after 1850-01-01",)
 
 
-yearly = cast(
-    Needs,
-    SimpleNamespace(
-        branded="land.x.tpt-u-hxy-multi.yr.glb",
-        variables=(SimpleNamespace(frequency="yr"),),
-        step_before=False,
-    ),
-)
+yearly = need_of("yr")
 
 
 def ends_of(first, last):
@@ -286,3 +275,40 @@ def test_a_missing_state_at_either_end_is_refused(years, said):
     with pytest.raises(MipwrightError) as err:
         check_years(run_over(years), yearly, ends_of(1852, 1852))
     assert any(said in p for p in err.value.problems)
+
+
+@pytest.mark.parametrize(("held", "said"), [((1850, 1851), "ends"), ((1851, 1852), "starts")])
+def test_one_missing_state_is_enough_to_refuse(held, said):
+    """The last one was let through: a stamp could be a whole step before the end of the run."""
+    with pytest.raises(MipwrightError) as err:
+        check_years(run_over((1850, 1852)), yearly, ends_of(*held))
+    [problem] = err.value.problems
+    assert problem.startswith(said)
+
+
+def test_states_stamped_at_the_start_of_their_year_do_not_cover_the_run():
+    with pytest.raises(MipwrightError) as err:
+        check_years(run_over((1850, 1852)), yearly, ends_of(1849, 1851))
+    assert err.value.problems == ("ends 1852-01-01, a whole year before 1853-01-01",)
+
+
+def test_a_run_that_stops_inside_a_year_has_no_state_for_that_year():
+    cut = check_years(run_over((1850, 1852), (1, 6)), yearly, ends_of(1849, 1855))
+    assert cut["x"].values.tolist() == [1850, 1851]
+
+
+def test_a_field_without_time_does_not_change_which_year_a_state_belongs_to():
+    """Its stream can say ``mon``: the states were cut as if 00:00 on January 1 began a year."""
+    data = ends_of(1848, 1853).assign(share=("cell", np.ones(3)))
+    need = need_of("yr", "yr", "mon")
+    assert check_years(run_over((1850, 1852)), need, data)["x"].values.tolist() == [
+        1850,
+        1851,
+        1852,
+    ]
+
+
+def test_the_first_state_is_not_said_to_follow_a_missing_one():
+    runs = run_over((1850, 1852))
+    cut = check_years(runs, yearly, ends_of(1850, 1852))
+    assert start_assumption(runs, yearly, cut) == ""
