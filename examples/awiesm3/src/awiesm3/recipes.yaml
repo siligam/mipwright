@@ -624,6 +624,12 @@ land.wetlandCH4cons.tavg-u-hxy-lnd.mon.glb: wetlandCH4cons
 # For each land use type; 0 where a type has no area.
 land.fracLut.tpt-u-hxy-u.mon.glb: fracLut  # the areas themselves
 land.gppLut.tavg-u-hxy-multi.mon.glb: gppLut
+# At the end of the year, as CMIP7 asks. fracInLut and fracOutLut are left out: the model also counts the change from one
+# sort of crop to another there, and CMIP7 asks only for what changes the type.
+land.fracLut.tpt-u-hxy-u.yr.glb: fracLut
+land.cVegLut.tpt-u-hxy-multi.yr.glb: cVegLut
+land.cSoilLut.tpt-u-hxy-multi.yr.glb: cSoilLut
+land.cProductLut.tpt-u-hxy-multi.yr.glb: cProductLut
 land.raLut.tavg-u-hxy-multi.mon.glb: raLut
 land.nppLut.tavg-u-hxy-multi.mon.glb: nppLut
 land.rhLut.tavg-u-hxy-multi.mon.glb: rhLut

@@ -150,6 +150,12 @@ class VariableSpec:
     flags: tuple[tuple[int, str], ...] = ()
 
     @property
+    def at_year_end(self) -> bool:
+        """Whether each value is the state at the end of a year, stamped at 00:00 on January 1 of
+        the next one (ADR 0096)."""
+        return self.frequency == "yr" and "time: point" in self.cell_methods
+
+    @property
     def dimension_axes(self) -> tuple[AxisSpec, ...]:
         """The axes that are dimensions of the variable (not scalars), in spec order."""
         return tuple(a for a in self.axes if not a.is_scalar)

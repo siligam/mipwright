@@ -254,3 +254,35 @@ def test_data_that_starts_minutes_late_does_not_cover_the_run():
     with pytest.raises(MipwrightError) as err:
         check_years(run_over((1850, 1850)), NEED, data)
     assert err.value.problems == ("starts 1850-01-01T00:30, after 1850-01-01",)
+
+
+yearly = cast(
+    Needs,
+    SimpleNamespace(
+        branded="land.x.tpt-u-hxy-multi.yr.glb",
+        variables=(SimpleNamespace(frequency="yr"),),
+        step_before=False,
+    ),
+)
+
+
+def ends_of(first, last):
+    """The states at the end of these years, each stamped at 00:00 on January 1 after it."""
+    time = np.array([f"{y + 1}-01-01" for y in range(first, last + 1)], "datetime64[ns]")
+    return xr.Dataset({"x": ("time", np.arange(first, last + 1))}, coords={"time": time})
+
+
+def test_the_state_at_the_end_of_a_year_belongs_to_that_year():
+    cut = check_years(run_over((1851, 1852)), yearly, ends_of(1849, 1855))
+    assert cut["x"].values.tolist() == [1851, 1852]
+    assert cut["time"].values.astype("datetime64[D]").astype(str).tolist() == [
+        "1852-01-01",
+        "1853-01-01",
+    ]
+
+
+@pytest.mark.parametrize(("years", "said"), [((1850, 1852), "starts"), ((1851, 1854), "ends")])
+def test_a_missing_state_at_either_end_is_refused(years, said):
+    with pytest.raises(MipwrightError) as err:
+        check_years(run_over(years), yearly, ends_of(1852, 1852))
+    assert any(said in p for p in err.value.problems)

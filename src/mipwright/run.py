@@ -527,7 +527,13 @@ def _prepare(
                 records / f"{target.stem}.json",
                 record,
                 partial(changed_attributes, target, spec, runfile.identity, grid_said),
-                partial(find_files, runfile, found, need, years_covered(target, spec.frequency)),
+                partial(
+                    find_files,
+                    runfile,
+                    found,
+                    need,
+                    years_covered(target, spec.frequency, at_year_end=spec.at_year_end),
+                ),
             )
             kept[target] = OutputFile(
                 target, kept=True, summary=Summary.from_record(old.get("values"))

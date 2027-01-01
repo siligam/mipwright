@@ -974,7 +974,7 @@ def check_years(runfile: RunFile, need: Needs, data: xr.Dataset) -> xr.Dataset:
     values = (data[canonical.TIME_BOUNDS] if bounded else data[canonical.TIME]).values.ravel()
     since, until = _span(runfile)
     if not bounded:
-        values = [t for t in values if since <= clock(t) < until] or values
+        values = [t for t in values if _inside(need, t, since, until)] or values
     start, end = min(values), max(values)
     if bounded:
         late, early = clock(start) > since, clock(end) < until
@@ -1049,11 +1049,12 @@ def cut_to_run(
 ) -> xr.Dataset:
     """The time steps inside the run's span. With time bounds, a step whose interval lies inside
     it (so a mean stamped at the end of its interval stays); without, a step stamped in one of
-    its months. A step reaching across either end is cut too. ``step_before``: the step that ends
-    where the span starts stays as well, for a recipe that takes it (``time_change``)."""
+    its months (``_inside``). A step reaching across either end is cut too. ``step_before``: the
+    step that ends where the span starts stays as well, for a recipe that takes it
+    (``time_change``)."""
     if canonical.TIME not in data.dims:
         return data
-    (first, last), (m1, m2) = runfile.years, runfile.months
+    first, last = runfile.years
     if canonical.TIME_BOUNDS in data:
         start, after = _span(runfile)
         bounds = data[canonical.TIME_BOUNDS].values
@@ -1061,7 +1062,7 @@ def cut_to_run(
         before = [step_before and clock(hi) == start for _lo, hi in bounds]
         keep = [a or b for a, b in zip(inside, before, strict=True)] if any(inside) else inside
     else:
-        keep = [(first, m1) <= clock(t)[:2] <= (last, m2) for t in data[canonical.TIME].values]
+        keep = [_inside(need, t, *_span(runfile)) for t in data[canonical.TIME].values]
     if all(keep):
         return data
     if not any(keep):
@@ -1069,6 +1070,14 @@ def cut_to_run(
             "model", f"{need.branded}: no time step lies inside the run ({first}-{last})"
         )
     return data.isel({canonical.TIME: np.flatnonzero(keep)})
+
+
+def _inside(need: Needs, stamp: Any, since: Clock, until: Clock) -> bool:
+    """Whether a stamp without bounds is in the run's span. January 1, 00:00, is the start of a
+    year, but for yearly values it is the end of the one before (ADR 0096)."""
+    if need.variables and all(v.frequency == "yr" for v in need.variables):
+        return since < clock(stamp) <= until
+    return since <= clock(stamp) < until
 
 
 def _span(runfile: RunFile) -> tuple[Clock, Clock]:

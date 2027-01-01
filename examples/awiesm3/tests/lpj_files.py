@@ -30,6 +30,7 @@ def write_lpj(outdata, name, land, value, *, period=(1850, 1854), years=None, pl
     """``name``'s file for ``period``. ``land``: the cells with land; ``value(year, month, cell)``
     is what stands there. If the stream has categories, or the variable soil layers, there is a row
     for each month and a column for each of them; its name in the file is the fourth argument. In a
+    yearly stream there is a row for each year, with ``value(year, cell, name)``. In a
     daily stream there is a row for each day, with ``value(year, day, cell)``, and the name of the
     column as well if the variable has soil layers. The rows are shuffled, always in the same
     way."""
@@ -44,7 +45,12 @@ def write_lpj(outdata, name, land, value, *, period=(1850, 1854), years=None, pl
         for c in land
     ]
     wide = places + 6
-    if variable(name).frequency == "day":
+    if variable(name).frequency == "yr":
+        names = list(variable(name).categories)
+        lines = [
+            row + "".join(f"{value(y, c, n):{wide}.{places}f}" for n in names) for row, y, c in rows
+        ]
+    elif variable(name).frequency == "day":
         names = LAYERS if variable(name).level_kind else ["Total"]
         each = [(n,) for n in LAYERS] if variable(name).level_kind else [()]
         head += f"{'Day':>5}"
