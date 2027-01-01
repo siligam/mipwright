@@ -191,6 +191,7 @@ def test_outputs_side_by_side_are_the_ones_written_one_by_one(tmp_path, capsys):
     ("stage", "killed"),
     [("_plan_alone", plan_killed_at_rsut), ("_file_alone", file_killed_at_rsut)],
 )
+@pytest.mark.usefixtures("temporary_files_here")
 def test_a_killed_process_fails_its_output_and_no_other(tmp_path, monkeypatch, stage, killed):
     outdata(tmp_path)
     monkeypatch.setattr(run_module, stage, killed)
@@ -204,6 +205,7 @@ def test_a_killed_process_fails_its_output_and_no_other(tmp_path, monkeypatch, s
     ("stage", "killed"),
     [("_plan_alone", plan_killed_at_rsut), ("_file_alone", file_killed_at_rsut)],
 )
+@pytest.mark.usefixtures("temporary_files_here")
 def test_what_a_killed_process_did_is_done_again(tmp_path, monkeypatch, stage, killed):
     outdata(tmp_path)
     monkeypatch.setattr(run_module, stage, killed)
