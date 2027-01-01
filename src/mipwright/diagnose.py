@@ -298,7 +298,7 @@ def _stages(
                 for name, part in p.derived.items()
                 for of, why in sorted(part.streams.items())
             ),
-            *(
+            *dict.fromkeys(  # two averages can have the same one
                 f"mask {mask}, {p.grid.masks[mask].rule}: {name}: stream {why}"
                 for p in n.parts
                 for mask, part in p.masks.items()

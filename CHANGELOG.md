@@ -16,6 +16,13 @@ What is fixed:
 
 - A transport across latitudes, or an overturning, can be made from averages of inputs with different time steps:
   `across_latitudes(time_mean(a), time_mean(b))`. It was refused, and the message said that the grid has no paths.
+- Two averages with different time steps can have inputs with the same mask that changes in time. Each reads the mask at its own steps.
+  It was refused, and the message said that the mask doesn't fit the data.
+
+What looks different:
+
+- In the run record and in `diagnose`, a mask's variable that is read at other steps than the output's has the name of its stream, such as
+  `snw@oifs_day`. No output of AWI-ESM3 has one.
 
 ## 0.14.0 (2027-01-01)
 

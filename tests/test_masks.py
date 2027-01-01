@@ -277,8 +277,8 @@ def test_the_refusal_says_what_the_weight_has_to_be():
         planned("weighted_time_mean(runoff, heat)")
 
 
-@pytest.mark.parametrize(("changes", "stream"), [(True, "days"), (False, "s")])
-def test_a_mask_that_changes_is_read_at_the_frequency_of_its_input(changes, stream):
+@pytest.mark.parametrize("changes", [True, False])
+def test_a_mask_that_changes_is_read_at_the_frequency_of_its_input(changes):
     """For a monthly output from days. A mask that stays the same goes by the output."""
     said = describe({"snow": {**CHANGING["snow"], "changes": changes}})
     said["streams"]["days"] = {**said["streams"]["s"], "frequency": "day"}
@@ -290,8 +290,11 @@ def test_a_mask_that_changes_is_read_at_the_frequency_of_its_input(changes, stre
     model = ModelDescription.from_mapping(said)
     found = replace(Plugins.installed(), readers={"toy": Reader()})
     need = needs({OUT: "weighted_time_mean(runoff, weight)"}, model, found, OUT)
-    why = "the input's frequency" if changes else "the output's frequency"
-    assert dict(need.masks["snow"].streams) == {"soil": f"{stream} ({why})"}
+    if changes:  # a plain soil would be the monthly one
+        want = {"soil@days": "days (the input's frequency)"}
+    else:
+        want = {"soil": "s (the output's frequency)"}
+    assert dict(need.masks["snow"].streams) == want
 
 
 def test_the_step_before_goes_with_no_mask_that_changes(tmp_path):

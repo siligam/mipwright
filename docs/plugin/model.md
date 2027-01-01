@@ -253,7 +253,8 @@ variables:
 ```
 
 - The run reads `snw` at the frequency of the variable that has the mask: the daily one for the daily `tsns`, also if the output
-  is monthly. Its time steps have to be those of the data.
+  is monthly. Its time steps have to be those of the data. The run record calls it `snw@oifs_day` then, because in a recipe
+  for a monthly output, `snw` is the monthly one.
 - A cell is inside for a whole step or not at all, by the mean of the step.
 - Look at small values before you choose the limit. A model may keep tiny rests of snow where there is none to speak of, and
   0 as the limit would let the filler through. The limit is in the units of the mask's variable, here `kg m-2`.
