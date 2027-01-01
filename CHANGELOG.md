@@ -23,6 +23,8 @@ What is new:
   carbon in the water column, and how much phosphorus, iron, silica and calcite is made in it.
 - For AWI-ESM3, 2 more outputs of the land: the net flux of CO2 into it, monthly, and the share of crops, yearly.
 - For AWI-ESM3, the melt water of icebergs, monthly.
+- For AWI-ESM3, ozone near the surface, hourly and as the highest hourly mean of each day. It is that of the lowest model level, at about
+  10 m, and the files say so.
 - For AWI-ESM3, 4 more outputs of the land at the end of each year, for each land use type: its area, and the carbon in its plants, soil and
   products.
 - A yearly snapshot is the state at the end of a year. It is stamped at 00:00 on January 1 of the next year, as the official checker wants it,

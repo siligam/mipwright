@@ -122,6 +122,9 @@ atmos.ta.tavg-al-hxy-u.mon.glb: ta_ml
 # (47.9942) and CO2 (44.0095 g mol-1, yomcst.F90). CO2 is for runs driven by emissions. Where the concentration is
 # prescribed, OpenIFS still carries a CO2 of its own, so first check that it is the one you want to publish.
 atmosChem.o3.tavg-al-hxy-u.mon.glb: scale(o3_ml, factor=0.603498, units="mol mol-1")
+# Near the surface: the lowest model level (the note in model.yaml).
+aerosol.o3.tavg-h2m-hxy-u.1hr.glb: scale(o3_lowest, factor=0.603498, units="mol mol-1")
+aerosol.o3.tmax-h2m-hxy-u.day.glb: scale(time_max(o3_lowest), factor=0.603498, units="mol mol-1")
 atmos.co2.tavg-al-hxy-u.mon.glb: scale(co2_ml, factor=0.658140, units="mol mol-1")
 atmos.co2.tavg-p19-hxy-air.mon.glb: scale(above_surface(co2, sp), factor=0.658140, units="mol mol-1")
 atmos.cl.tavg-al-hxy-u.day.glb: cl

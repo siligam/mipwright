@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 import xarray as xr
 from awiesm3.openifs_levels import OPENIFS_EDGES, OPENIFS_LEVELS
-from awiesm3.reader import READER
+from awiesm3.reader import READER, to_canonical
 from test_official_checker import findings
 from test_run import runfile
 from xios_files import (
@@ -280,3 +280,28 @@ def test_the_edges_need_the_table_too(tmp_path):
         OPENIFS_EDGES.geometry(grid, None)
     with pytest.raises(MipwrightError, match=r"add input\.grids: \{oifs_edges: "):
         OPENIFS_EDGES.geometry(MODEL.grids["oifs_edges"], None)
+
+
+def test_ozone_near_the_surface_is_that_of_the_lowest_level(tmp_path):
+    hours = np.arange(8760.0)
+    ds = native("o3", "kg*kg-1", hours=1, month=None, levels=("model_levels_lowest", [91.0]))
+    ds["o3"][:] = (1e-8 * (1 + hours % 24))[:, None, None]
+    ds["o3"].attrs["online_operation"] = "average"
+    path = tmp_path / "outdata" / variable("o3_lowest", "1hr").files.format(year=1850)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    ds.to_netcdf(path, engine="netcdf4")
+    select = ["aerosol.o3.tavg-h2m-hxy-u.1hr.glb", "aerosol.o3.tmax-h2m-hxy-u.day.glb"]
+    given = {"directory": "outdata", "years": [1850, 1850]}
+    done = {o.branded: o for o in run(RunFile.load(runfile(tmp_path, select=select, input=given)))}
+    for branded, want in zip(select, (hours % 24 + 1, np.full(365, 24.0)), strict=True):
+        assert done[branded].error is None
+        with xr.open_dataset(done[branded].path) as out:
+            np.testing.assert_allclose(out["o3"][:, 5], want * 1e-8 * MOLES["o3"], rtol=1e-5)
+            assert out["height"].item() == 2
+            assert "lowest model level" in out["o3"].attrs["comment"]
+
+
+def test_more_than_one_lowest_level_is_refused():
+    ds = native("o3", "kg*kg-1", days=1, levels=("model_levels_lowest", [90.0, 91.0]))
+    with pytest.raises(MipwrightError, match="2 layers on model_levels_lowest, expected one"):
+        to_canonical(ds, variable("o3_lowest", "1hr"))

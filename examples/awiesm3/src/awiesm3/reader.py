@@ -16,6 +16,8 @@ What XIOS writes and what this reader does with it:
 - model levels are ``model_levels``, numbered from 1 at the top of the atmosphere and marked
   ``positive: up``, which is wrong too. The files say no more about them: their values and the
   terms of their formula come from the grid's geometry (``openifs_levels``).
+- the lowest model level on its own is ``model_levels_lowest``, one layer: it is dropped, so the
+  field has no level.
 - native grid files (``atmos_day_minmax_*``) have ``cell`` with ``lat(cell)``, ``lon(cell)`` and
   the corners ``bounds_lat``/``bounds_lon`` (``cell``, ``nvertex``): the corners become
   ``lat_vertices``/``lon_vertices`` (``cell``, ``vertex``).
@@ -87,6 +89,7 @@ EDGES = "nz1"  # FESOM: the edges between its layers. In the mesh's own file nz1
 MODEL_LEVELS = "model_levels"
 CLASSES = "std_dens"  # FESOM: classes of potential density referenced to 2000 dbar
 SURFACE = "nz_sfc"  # FESOM's daily surface files: the uppermost layer only
+LOWEST = "model_levels_lowest"  # OpenIFS: the lowest model level only
 NODES = "nod2"
 TRIANGLES = "elem"
 VERTEX = "nvertex"
@@ -108,12 +111,12 @@ def to_canonical(raw: xr.Dataset, variable: ModelVariable) -> xr.Dataset:
     raw = raw.rename({source: name}) if source != name else raw
     keep = [name, *(v for v in (TIME_BOUNDS, canonical.TIME_BOUNDS, *CORNERS) if v in raw)]
     ds = raw[keep].drop_vars([v for v in DROP if v in raw[keep].coords])
-    if SURFACE in ds[name].dims:
-        if ds.sizes[SURFACE] != 1:
+    for single in {SURFACE, LOWEST} & set(ds[name].dims):
+        if ds.sizes[single] != 1:
             raise MipwrightError(
-                "model", f"{name}: {ds.sizes[SURFACE]} layers on {SURFACE}, expected one"
+                "model", f"{name}: {ds.sizes[single]} layers on {single}, expected one"
             )
-        ds = ds.squeeze(SURFACE, drop=True)
+        ds = ds.squeeze(single, drop=True)
     ds = ds.rename(
         {
             k: v

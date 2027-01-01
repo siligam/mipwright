@@ -192,6 +192,11 @@ streams:
     files: oifs/atmos_1h_sfc_{variable}_{year}-{year}.nc
     frequency: 1hr
     time_step: 1h
+  oifs_1h_lowest:  # hourly means in the lowest model level, about 10 m above the ground
+    grid: oifs_native
+    files: oifs/atmos_1h_{variable}low_{variable}_{year}-{year}.nc
+    frequency: 1hr
+    time_step: 1h
   oifs_1h_own:  # hourly means, each variable in a file group of its own name (pr, ts)
     grid: oifs_native
     files: oifs/atmos_1h_{variable}_{variable}_{year}-{year}.nc
@@ -582,6 +587,10 @@ variables:
   lwp:  # the same on the native grid, only monthly
     streams: [oifs_mon_netrad]
   # Gases, as kg in a kg of moist air.
+  o3_lowest:
+    streams: [oifs_1h_lowest]
+    variable: o3
+    units: "1"  # kg of ozone in a kg of air
   o3_ml:
     streams: [oifs_mon_ml]
     variable: o3
@@ -1389,6 +1398,13 @@ notes:
       OpenIFS gives its radiation the sum of cloud ice and snow, and the cloud water without the rain
       (radiation_scheme.F90). The snow in the column (tcsw) isn't among the variables that were written
   atmos.clwvi.tavg-u-hxy-u.mon.glb: *water_without_snow
+  aerosol.o3.tavg-h2m-hxy-u.1hr.glb: &lowest_level
+    text: >-
+      These are the values of the lowest model level, about 10 m above the ground. They are not interpolated to 2 m.
+    reason: >-
+      OpenIFS has no ozone at 2 m, and the coordinate height says 2 m, as CMIP7's table has it. CMIP6 asked for the
+      same quantity in the lowest model layer (sfo3)
+  aerosol.o3.tmax-h2m-hxy-u.day.glb: *lowest_level
   landIce.sftflf.ti-u-hxy-u.fx.glb:
     text: >-
       These are the ocean's cells. Their area is in areacello on the same grid, not in areacella.

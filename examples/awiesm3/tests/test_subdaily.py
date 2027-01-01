@@ -65,6 +65,7 @@ SEA_LEVEL = 101325.0  # Pa
 
 
 # No level is below the ground; saturated air at 20 degC. Every other input is 7.0.
+# o3 is a share of the mass in the files and of the molecules in the output.
 # hfds and wfo are out of the ocean in the files; 1025 kg m-3 in wfo and 1000 in friver
 OCEAN = {"hfds": -7.0, "wfo": -7175.0, "friver": 7000.0}
 SMALL = {"sp": SEA_LEVEL, "2t": 293.15, "2d": 293.15}
@@ -74,6 +75,7 @@ WANT = {
     "hurs": 100.0,
     "sfcWind": 7 * 2**0.5,
     "huss": 0.01446,
+    "o3": 7 * 28.9644 / 47.9942,
 } | OCEAN
 
 
