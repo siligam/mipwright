@@ -18,7 +18,7 @@ top say which run file was read and which tables and vocabulary it uses:
 
 ```text
 diagnose .../run.yaml (model awiesm3-lr)
-CMIP tables DR-1.2.2.6-v1.0.1, vocabulary 2.5.11, universe 3.4.12
+CMIP tables DR-1.2.2.6-v1.0.1, vocabulary 2.5.13, universe 3.4.16
 FAIL atmos.tas.tavg-h2m-hxy-u.mon.glb
   recipe   ok
     note: 2t: stream oifs_1m (the output's frequency)
@@ -45,7 +45,7 @@ versions.
 `run` prints the same note before it starts:
 
 ```text
-CMIP tables DR-1.2.2.5-v1.0.2, vocabulary 2.5.11, universe 3.4.12
+CMIP tables DR-1.2.2.5-v1.0.2, vocabulary 2.5.13, universe 3.4.16
 note: tables DR-1.2.2.5-v1.0.2 are not the ones this mipwright was tested with, DR-1.2.2.6-v1.0.1
 ```
 
@@ -145,8 +145,8 @@ $ mipwright diagnose run.yaml --only atmos.tas.tavg-h2m-hxy-u.mon.glb --json
   "cmip": {
     "era": "cmip7",
     "tables": "DR-1.2.2.6-v1.0.1",
-    "vocabulary": "2.5.11",
-    "universe": "3.4.12",
+    "vocabulary": "2.5.13",
+    "universe": "3.4.16",
     "tested": true
   },
   "warnings": [],

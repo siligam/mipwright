@@ -14,6 +14,8 @@ it with, or write a new `output.version`.
 
 What you may have to change:
 
+- mipwright is tested with the CMIP7 vocabulary 2.5.13 and esgvoc 7.4.1 now. Run `mipwright versions install` once after the update. The
+  tables are the same. A run file that names `vocabulary: 2.5.11` still works, with a note that it isn't the tested one.
 - The time bounds of a mean have to join to the second. A gap or an overlap of up to 1 % of the step passed before, about 7 hours for a
   month. If `time.bounds` fails now, the reader gives wrong bounds.
 - In a calendar without leap years (`noleap`, `365_day`), a month of 29 days, a year of 366 days and ten years with leap days are refused.

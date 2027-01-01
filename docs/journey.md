@@ -80,7 +80,7 @@ Before writing anything, ask mipwright what it would do:
 ```console
 $ mipwright diagnose run.yaml --only atmos.tas.tavg-h2m-hxy-u.mon.glb
 diagnose run.yaml (model awiesm3-lr)
-CMIP tables DR-1.2.2.6-v1.0.1, vocabulary 2.5.11, universe 3.4.12
+CMIP tables DR-1.2.2.6-v1.0.1, vocabulary 2.5.13, universe 3.4.16
 ok   atmos.tas.tavg-h2m-hxy-u.mon.glb
   recipe   ok
     note: 2t: stream oifs_1m (the output's frequency)
@@ -225,7 +225,7 @@ Shortened, for a run at the model's real grid size:
 ```json
 {
   "mipwright": "0.12.0",
-  "cmip": {"era": "cmip7", "tables": "DR-1.2.2.6-v1.0.1", "vocabulary": "2.5.11", "universe": "3.4.12", "tested": true},
+  "cmip": {"era": "cmip7", "tables": "DR-1.2.2.6-v1.0.1", "vocabulary": "2.5.13", "universe": "3.4.16", "tested": true},
   "code": {
     "awiesm3": {"version": "0.12.0", "source": "sha256:0e21d8737cdccf70"},
     "mipwright": {"version": "0.12.0", "source": "sha256:41f28475dde5b8ff"}

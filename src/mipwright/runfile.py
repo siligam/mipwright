@@ -8,7 +8,7 @@ A run file (YAML) says what changes with every run::
     input: {directory: outdata/oifs, years: [1850, 1851]}   # months: [1, 3] optional, see below
     output: {root: cmorized, version: v20261220}   # version: optional, default today
     select: [atmos.tas.tavg-h2m-hxy-u.mon.glb]     # optional, default every recipe
-    cmip: {tables: DR-1.2.2.6-v1.0.1, vocabulary: 2.5.11}   # optional, default the tested ones
+    cmip: {tables: DR-1.2.2.6-v1.0.1, vocabulary: 2.5.13}   # optional, default the tested ones
 
 ``input.months`` (default ``[1, 12]``): for a short test run, the input holds the run's first
 year from month ``first`` and its last year up to month ``last``. The data must cover that span,

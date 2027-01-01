@@ -11,8 +11,8 @@ time:
   "cmip": {
     "era": "cmip7",
     "tables": "DR-1.2.2.6-v1.0.1",
-    "vocabulary": "2.5.11",
-    "universe": "3.4.12",
+    "vocabulary": "2.5.13",
+    "universe": "3.4.16",
     "tested": true
   },
   "code": {
@@ -103,8 +103,8 @@ vocabulary than the tested ones is marked `tested: false`:
   "cmip": {
     "era": "cmip7",
     "tables": "DR-1.2.2.5-v1.0.2",
-    "vocabulary": "2.5.11",
-    "universe": "3.4.12",
+    "vocabulary": "2.5.13",
+    "universe": "3.4.16",
     "tested": false
   },
 ```

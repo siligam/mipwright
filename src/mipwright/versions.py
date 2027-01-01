@@ -81,7 +81,7 @@ def with_versions(text: str, new: Mapping[str, str], path: Path = Path("run.yaml
     """A run file's text with ``cmip.tables`` and ``cmip.vocabulary`` set as ``new`` says;
     everything else, comments too, stays.
 
-    >>> old = "model: m  # ours\\ncmip:\\n  vocabulary: 2.5.11  # old"
+    >>> old = "model: m  # ours\\ncmip:\\n  vocabulary: 2.5.13  # old"
     >>> print(with_versions(old, {"vocabulary": "2.5.12"}))
     model: m  # ours
     cmip:

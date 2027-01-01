@@ -173,7 +173,7 @@ def test_a_vocabulary_without_its_universe_is_refused(fresh, monkeypatch, tmp_pa
     (tmp_path / "cmip7").mkdir()
     (tmp_path / "cmip7" / source.name).symlink_to(source.resolve())
     monkeypatch.setenv("ESGVOC_DB_DIR", str(tmp_path))
-    with pytest.raises(MipwrightError, match=r"without its universe \(3\.4\.12\)"):
+    with pytest.raises(MipwrightError, match=r"without its universe \(3\.4\.16\)"):
         vocab.use()
     assert "without its universe; run: mipwright versions install" in versions.listing()
 
@@ -196,12 +196,12 @@ def test_a_run_file_naming_a_missing_version_stops_there(fresh, tmp_path):
     [
         ({"vocabulary": "latest"}, "cmip.vocabulary: 'latest' is not a fixed version"),
         ({"vocabulary": 2.5}, "cmip.vocabulary: 2.5 is not a fixed version"),
-        ({"vocabulary": "../2.5.11"}, "cmip.vocabulary: '../2.5.11' is not a fixed version"),
+        ({"vocabulary": "../2.5.13"}, "cmip.vocabulary: '../2.5.13' is not a fixed version"),
         ({"tables": "DR-1.3"}, "cmip.tables: 'DR-1.3' is not a fixed version like DR-1.2.2.6"),
         ({"tables": "latest"}, "cmip.tables: 'latest' is not a fixed version"),
         ({"tables": "DR-1.3-v1.0.0"}, f"cmip.tables: already using tables {tables.TAG}"),
-        ({"universe": "3.4.12"}, "cmip.universe: unknown key"),
-        ("2.5.11", "cmip: '2.5.11', expected a mapping"),
+        ({"universe": "3.4.16"}, "cmip.universe: unknown key"),
+        ("2.5.13", "cmip: '2.5.13', expected a mapping"),
     ],
 )
 def test_what_cmip_may_not_say(cmip, problem):
@@ -224,7 +224,7 @@ def test_listing(fresh, capsys):
     assert capsys.readouterr().out.splitlines() == [
         f"tables      {tables.TAG} (in the package), tested: the default",
         f"tables      {OTHER_TABLES}",
-        "vocabulary  2.5.11 (universe 3.4.12), tested: the default",
+        "vocabulary  2.5.13 (universe 3.4.16), tested: the default",
         f"vocabulary  {OTHER} (universe {OTHER_UNIVERSE})",
     ]
 
@@ -234,7 +234,7 @@ def test_installing_what_is_there_needs_no_network(fresh, monkeypatch, capsys):
     monkeypatch.setattr(tables_install, "_fetch", lambda url, what: pytest.fail(what))
     for args, said in (
         ([], f"tables {tables.TAG} are in the package, their descriptions are installed\n"),
-        ([], "vocabulary 2.5.11 (universe 3.4.12) is installed"),
+        ([], "vocabulary 2.5.13 (universe 3.4.16) is installed"),
         ([tables.TAG], f"tables {tables.TAG} are in the package"),
         ([OTHER_TABLES], f"tables {OTHER_TABLES} are installed"),
     ):
@@ -257,10 +257,10 @@ def test_update_writes_the_newest_into_the_run_file(fresh, monkeypatch, tmp_path
     monkeypatch.setattr(vocab, "newest", lambda: OTHER)
     monkeypatch.setattr(tables_install, "newest", lambda: OTHER_TABLES)
     path = tmp_path / "run.yaml"
-    path.write_bytes(b"model: m  # ours\r\ncmip:\r\n  vocabulary: 2.5.11  # pinned\r\n")
+    path.write_bytes(b"model: m  # ours\r\ncmip:\r\n  vocabulary: 2.5.13  # pinned\r\n")
     assert main(["versions", "update", str(path)]) == 0
     said = capsys.readouterr().out
-    assert f"now names them (before: tables none, so {tables.TAG}, vocabulary 2.5.11)" in said
+    assert f"now names them (before: tables none, so {tables.TAG}, vocabulary 2.5.13)" in said
     want = (
         f"model: m  # ours\r\ncmip:\r\n  tables: {OTHER_TABLES}\r\n"
         f"  vocabulary: {OTHER}  # pinned\r\n"
@@ -294,10 +294,10 @@ def test_a_failed_install_leaves_the_run_file(fresh, monkeypatch, tmp_path, modu
         ("cmip:\na: 1\n", "cmip:\n  vocabulary: 2.6.0\na: 1\n"),
         ("cmip: {}\na: 1\n", "cmip: {vocabulary: 2.6.0}\na: 1\n"),
         ("cmip:\n  vocabulary:\na: 1\n", "cmip:\n  vocabulary: 2.6.0\na: 1\n"),
-        ("cmip:\n  vocabulary: '2.5.11' # x\n", "cmip:\n  vocabulary: 2.6.0 # x\n"),
+        ("cmip:\n  vocabulary: '2.5.13' # x\n", "cmip:\n  vocabulary: 2.6.0 # x\n"),
         ("cmip:\n    tables: T\n", "cmip:\n    vocabulary: 2.6.0\n    tables: T\n"),
         ("cmip: {tables: T}\n", "cmip: {vocabulary: 2.6.0, tables: T}\n"),
-        ("{a: 1, cmip: {vocabulary: 2.5.11}}", "{a: 1, cmip: {vocabulary: 2.6.0}}"),
+        ("{a: 1, cmip: {vocabulary: 2.5.13}}", "{a: 1, cmip: {vocabulary: 2.6.0}}"),
     ],
 )
 def test_the_rest_of_the_run_file_stays(before, after):
