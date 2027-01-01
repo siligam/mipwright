@@ -72,6 +72,7 @@ They are sorted by what they are about, and by number within a topic.
 | [83](../adr/0083-a-grids-fields-beside-a-mean.md) | A field of the grid has no time axis and may stand beside a mean over time |
 | [84](../adr/0084-ten-year-means.md) | A mean over ten years is of 1850 to 1859 and so on, and its file has the year of the middle |
 | [94](../adr/0094-snapshots-from-more-frequent-ones.md) | Snapshots can be picked from more frequent ones, and the recipe says so |
+| [96](../adr/0096-the-state-at-the-end-of-a-year.md) | A yearly snapshot is the state at the end of its year, stamped on January 1 of the next |
 
 ## Levels and depth
 

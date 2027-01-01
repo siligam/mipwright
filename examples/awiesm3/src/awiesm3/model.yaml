@@ -337,6 +337,13 @@ streams:
     time_method: point
     reader: lpj_guess
     categories: {psl: primary_and_secondary_land, crp: crops, pst: pastures, urb: urban}
+  lpj_yr_landuse:  # the state at the end of the year for each land use type, per area of that type
+    grid: lpj_guess
+    files: lpj_guess/{period}/{variable}_yearly.out
+    frequency: yr
+    time_method: point
+    reader: lpj_guess
+    categories: {psl: primary_and_secondary_land, crp: crops, pst: pastures, urb: urban}
   lpj_mon_soilpools:  # monthly means for each pool of carbon in the soil
     grid: lpj_guess
     files: lpj_guess/{period}/{variable}_monthly.out
@@ -1314,8 +1321,18 @@ variables:
     units: kg m-2 s-1
   fracLut:  # land use changes on January 1 only, so the twelve months of a year are the same
     # A cell is all land or no land in the model, so the four add up to 100 percent in each land cell, also at the coast.
-    streams: [lpj_mon_landuse_area]
+    streams: [lpj_mon_landuse_area, lpj_yr_landuse]
     units: "%"
+  # Carbon at the end of the year, per area of each land use type; 0 where a type has no area.
+  cVegLut:
+    streams: [lpj_yr_landuse]
+    units: kg m-2
+  cSoilLut:  # without the litter
+    streams: [lpj_yr_landuse]
+    units: kg m-2
+  cProductLut:
+    streams: [lpj_yr_landuse]
+    units: kg m-2
   # Shares of the cell that stay the same all year.
   cropFrac:  # the area of the crops, the same as crp in fracLut, whether something grows on it or not
     streams: [lpj_mon]

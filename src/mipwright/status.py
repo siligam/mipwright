@@ -398,7 +398,9 @@ def _one(
     except Exception as err:  # a plugin's bug too: the other outputs have a status
         why = ("a run would stop at once:", *str(reported(err)).splitlines())
         return OutputStatus(branded, "failed", why=why)
-    files, absent, others = _files(runfile, unranged, spec.out_name, spec.frequency)
+    files, absent, others = _files(
+        runfile, unranged, spec.out_name, spec.frequency, at_year_end=spec.at_year_end
+    )
     if others:
         why = _other_time(runfile, others)
         return OutputStatus(branded, "out of date", (*files, *others), why)
@@ -418,7 +420,13 @@ def _one(
                 records_folder(runfile) / f"{file.stem}.json",
                 planned,
                 partial(changed_attributes, file, spec, runfile.identity, grid),
-                partial(find_files, runfile, found, need, years_covered(file, spec.frequency)),
+                partial(
+                    find_files,
+                    runfile,
+                    found,
+                    need,
+                    years_covered(file, spec.frequency, at_year_end=spec.at_year_end),
+                ),
                 planned=True,
             )
         except Exception as err:
@@ -443,7 +451,7 @@ def _span(runfile: RunFile) -> tuple[str, str]:
 
 
 def _files(
-    runfile: RunFile, unranged: Path, name: str, frequency: str
+    runfile: RunFile, unranged: Path, name: str, frequency: str, *, at_year_end: bool
 ) -> tuple[tuple[Path, ...], list[str], list[Path]]:
     """The output's files over the run's time, the names of those that should be there too, and
     the files over some of that time that belong to another run. A file of several says in its
@@ -451,12 +459,14 @@ def _files(
     it only of their own, so their files are the output's if one run would cut them the same."""
     if frequency == "fx":
         return ((unranged,) if unranged.is_file() else ()), [], []
-    ranges = time_ranges(unranged, frequency)
+    ranges = time_ranges(unranged, frequency, at_year_end=at_year_end)
     times = {f: t for f, t in ranges.items() if _overlaps(runfile, *t)}
     there = [*times]
     for file in there:
         listed = _output_files(records_folder(runfile) / f"{file.stem}.json") or [file.name]
-        start, end = (time_covered(n, frequency) for n in (listed[0], listed[-1]))
+        start, end = (
+            time_covered(n, frequency, at_year_end=at_year_end) for n in (listed[0], listed[-1])
+        )
         if start and end and _is_span(runfile, start[0], end[1]):
             files = tuple(f for f in there if f.name in listed)
             absent = [n for n in listed if not (unranged.parent / n).is_file()]

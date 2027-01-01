@@ -15,6 +15,7 @@ from xios_files import MODEL, variable
 from mipwright.errors import MipwrightError
 from mipwright.run import run
 from mipwright.runfile import RunFile
+from mipwright.status import status
 
 LAND = [3, 9, 30]  # of 32 cells; cell 30 is west of Greenwich
 CVEG = "land.cVeg.tavg-u-hxy-lnd.mon.glb"
@@ -568,6 +569,106 @@ def test_a_run_writes_the_areas_without_time_bounds(tmp_path):
             for _ in range(12)
         ]
         np.testing.assert_allclose(ds["fracLut"].values[:, :, 9], want, rtol=1e-6)
+
+
+def of_year(year, cell, name):
+    return (year - 1850) + cell / 100 + LANDUSE[name]
+
+
+def test_the_state_at_the_end_of_each_year_is_stamped_at_its_last_instant(tmp_path):
+    path = write_lpj(tmp_path, "cVegLut", LAND, of_year)
+    ds = read(tmp_path, path, name="cVegLut")
+    assert ds["cVegLut"].dims == ("time", "category", "cell")
+    assert ds["cVegLut"].shape == (5, 4, 32)
+    assert "time_bounds" not in ds.variables
+    stamps = ds["time"].values.astype("datetime64[h]").astype(str)
+    assert stamps.tolist() == [f"{y}-01-01T00" for y in range(1851, 1856)]
+    for short, name in variable("cVegLut").categories.items():
+        want = [[of_year(y, c, short) for c in LAND] for y in range(1850, 1855)]
+        np.testing.assert_allclose(ds["cVegLut"].sel(category=name).values[:, LAND], want)
+    assert np.isnan(np.delete(ds["cVegLut"].values, LAND, axis=2)).all()
+
+
+def test_the_end_of_a_year_that_numpy_s_nanoseconds_can_t_hold(tmp_path):
+    path = write_lpj(tmp_path, "cVegLut", LAND, lambda y, c, n: 1.0, period=(2300, 2304))
+    stamps = read(tmp_path, path, name="cVegLut")["time"].values
+    assert [str(t) for t in stamps[:2]] == ["2301-01-01 00:00:00", "2302-01-01 00:00:00"]
+
+
+def test_a_yearly_file_with_a_missing_or_double_year_is_refused(tmp_path):
+    path = write_lpj(tmp_path, "cVegLut", LAND, of_year)
+    lines = path.read_text().splitlines(keepends=True)
+    path.write_text("".join(lines[:-1]))
+    assert "1 points without a row for one of the years" in refused(tmp_path, path, name="cVegLut")
+    path.write_text("".join([*lines, lines[-1]]))
+    assert "1 with several" in refused(tmp_path, path, name="cVegLut")
+
+
+def test_a_monthly_file_is_no_yearly_one(tmp_path):
+    path = write_lpj(tmp_path, "gppLut", LAND, by_landuse)
+    assert "this reader knows Lon Lat Year psl crp pst urb" in refused(
+        tmp_path, path.rename(path.with_name("cVegLut_yearly.out")), name="cVegLut"
+    )
+
+
+@pytest.mark.parametrize("change", [{"categories": {}}, {"time_method": "mean"}])
+def test_other_yearly_streams_are_refused(tmp_path, change):
+    path = write_lpj(tmp_path, "cVegLut", LAND, of_year)
+    with pytest.raises(MipwrightError, match="only with categories and time_method: point"):
+        READER.read([path], [replace(variable("cVegLut"), **change)], cells(tmp_path))
+
+
+def test_a_run_writes_land_use_at_the_end_of_the_year(tmp_path):
+    names = ("fracLut", "cVegLut", "cSoilLut", "cProductLut")
+    files = {n: n if n != "fracLut" else "fracLut@lpj_yr_landuse" for n in names}
+    for i, name in enumerate(names):
+        value = lambda y, c, n, i=i: 10 * i + of_year(y, c, n)  # noqa: E731
+        write_lpj(tmp_path / "outdata", files[name], LAND, value)
+    given = {
+        "directory": "outdata",
+        "years": [1851, 1852],
+        "grids": {"lpj_guess": str(write_cells(tmp_path / "cells.nc"))},
+    }
+    select = [f"land.{n}.tpt-u-hxy-{'u' if n == 'fracLut' else 'multi'}.yr.glb" for n in names]
+    outcomes = {
+        o.branded: o for o in run(RunFile.load(runfile(tmp_path, select=select, input=given)))
+    }
+    for i, (name, branded) in enumerate(zip(names, select, strict=True)):
+        assert outcomes[branded].error is None
+        path = outcomes[branded].path
+        assert path is not None and path.name.endswith("_1852-1853.nc")
+        with xr.open_dataset(path) as ds:
+            assert "time_bnds" not in ds.variables
+            stamps = ds["time"].values.astype("datetime64[h]").astype(str)
+            assert stamps.tolist() == ["1852-01-01T00", "1853-01-01T00"]
+            want = [
+                [10 * i + of_year(y, 9, n) for n in ("psl", "pst", "crp", "urb")]
+                for y in (1851, 1852)
+            ]
+            np.testing.assert_allclose(ds[name].values[:, :, 9], want, rtol=1e-6)
+
+
+def test_a_run_finds_its_own_files_of_the_end_of_a_year(tmp_path):
+    """Their names have the year after each state (ADR 0096)."""
+    write_lpj(tmp_path / "outdata", "cVegLut", LAND, of_year)
+    grids = {"lpj_guess": str(write_cells(tmp_path / "cells.nc"))}
+    select = ["land.cVegLut.tpt-u-hxy-multi.yr.glb"]
+
+    def over(first, last):
+        given = {"directory": "outdata", "years": [first, last], "grids": grids}
+        return RunFile.load(runfile(tmp_path, select=select, input=given))
+
+    def states(first, last):
+        return [o.state for o in status(over(first, last)).outputs]
+
+    [first] = run(over(1850, 1851))
+    assert first.error is None and first.path is not None
+    assert states(1850, 1851) == ["done"]
+    assert states(1852, 1853) == ["missing"]
+    [second] = run(over(1852, 1853))  # the years after them don't overlap
+    assert second.error is None
+    [again] = run(over(1850, 1851), missing=True)
+    assert again.error is None and again.kept
 
 
 def test_the_crops_of_a_year_are_the_mean_over_its_days(tmp_path):

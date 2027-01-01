@@ -72,6 +72,7 @@ compare as text."""
 def time_range(ds: xr.Dataset, frequency: str) -> str | None:
     """``185001-185112`` for monthly data, ``18500101-18500131`` daily, ``1850-1851`` yearly,
     ``1855-1864`` for the decades from 1850 and from 1860 (the year each middle is in, ADR 0084),
+    ``1851-1852`` for the states at the end of 1850 and of 1851 (ADR 0096),
     ``185001010030-185001312330`` for 1hr, 3hr and 6hr: the first and last time stamp, to the
     nearest minute. None for fixed fields (``fx``, no time), whose file names have no time range."""
     if "time" not in ds.dims:
@@ -331,7 +332,9 @@ def overlapping(target: Path) -> list[Path]:
     return found
 
 
-def time_ranges(unranged: Path, frequency: str) -> dict[Path, tuple[str, str]]:
+def time_ranges(
+    unranged: Path, frequency: str, *, at_year_end: bool = False
+) -> dict[Path, tuple[str, str]]:
     """The files there are of one output, each with the time it covers by its name
     (``time_covered``). ``unranged``: the output's ``path`` with no ``time_range``."""
     if not unranged.parent.is_dir():
@@ -340,33 +343,39 @@ def time_ranges(unranged: Path, frequency: str) -> dict[Path, tuple[str, str]]:
         file: covered
         for file in sorted(unranged.parent.iterdir())
         if (named := _FILE_RANGE.fullmatch(file.name)) and named["output"] == unranged.stem
-        if (covered := time_covered(file.name, frequency))
+        if (covered := time_covered(file.name, frequency, at_year_end=at_year_end))
     }
 
 
-def time_covered(name: str, frequency: str) -> tuple[str, str] | None:
+def time_covered(name: str, frequency: str, *, at_year_end: bool = False) -> tuple[str, str] | None:
     """The first and the last time that a file covers, by its ``name`` and written like there; None
     for a fixed field. The name for ``dec`` has the year in the middle of each decade (ADR 0084),
-    and the file covers all ten.
+    and the file covers all ten. With ``at_year_end`` it has the year after each state (ADR 0096).
 
     >>> time_covered("tas_185001-185912.nc", "mon"), time_covered("thetao_1855-1864.nc", "dec")
     (('185001', '185912'), ('1850', '1869'))
+    >>> time_covered("cVegLut_1851-1860.nc", "yr", at_year_end=True)
+    ('1850', '1859')
     """
     if (named := _FILE_RANGE.fullmatch(name)) is None:
         return None
     first, last = named["first"], named["last"]
     if frequency == "dec":
         return f"{int(first) // 10 * 10:04d}", f"{int(last) // 10 * 10 + 9:04d}"
+    if at_year_end:
+        return f"{int(first) - 1:04d}", f"{int(last) - 1:04d}"
     return first, last
 
 
-def years_covered(file: Path, frequency: str) -> tuple[int, int] | None:
+def years_covered(
+    file: Path, frequency: str, *, at_year_end: bool = False
+) -> tuple[int, int] | None:
     """The first and the last year that a file covers, by its name; None for a fixed field.
 
     >>> years_covered(Path("tas_tavg-h2m-hxy-u_mon_glb_g1_M_hist_r1i1p1f1_185001-185912.nc"), "mon")
     (1850, 1859)
     """
-    covered = time_covered(file.name, frequency)
+    covered = time_covered(file.name, frequency, at_year_end=at_year_end)
     return (int(covered[0][:4]), int(covered[1][:4])) if covered else None
 
 

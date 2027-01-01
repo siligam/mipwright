@@ -12,6 +12,10 @@ What LPJ-GUESS writes in AWI-ESM3 and what this reader does with it:
 - with a value for each soil layer, the same with ``Depth0.1 Depth0.2 ...``: the depth in metres
   where each layer ends. The next one starts there, the first one at the surface. A variable with
   ``level_kind: depth`` is read this way, and gets the layers from the header.
+- in a stream with ``frequency: yr``, a row for each point and year: ``Lon Lat Year psl crp pst
+  urb``, with the stream's ``categories``. Without them, or with soil layers, it is refused. Only
+  ``time_method: point`` is read: LPJ-GUESS writes these tables after the last day of the year, so
+  a value is the state at its end. It is stamped there, at 00:00 on January 1 of the next year.
 - in a stream with ``frequency: day``, a row for each point and day: ``Lon Lat Year Day Total``, the
   days counted from 1; for a variable with soil layers a column for each, as in the monthly files.
   Categories are refused there.
@@ -54,6 +58,7 @@ from mipwright.units import resolve
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 MONTHLY = ("Lon", "Lat", "Year", *MONTHS)
 BY_MONTH = ("Lon", "Lat", "Year", "Mth")  # then a column for each category or soil layer
+BY_YEAR = ("Lon", "Lat", "Year")  # then a column for each category
 BY_DAY = ("Lon", "Lat", "Year", "Day")  # then Total, or a column for each soil layer
 ROWS = 2_000_000  # of a daily file at a time
 LAYER = re.compile(r"Depth(\d+(?:\.\d+)?)")
@@ -65,13 +70,13 @@ TOLERANCE = (
 )
 
 
-def table(path: Path, columns: Sequence[str]) -> np.ndarray:
-    """The numbers of a file with these ``columns``, in this order. The first four have to be the
-    first in the file as well; the others may be in another order there."""
+def table(path: Path, columns: Sequence[str], first: int = 4) -> np.ndarray:
+    """The numbers of a file with these ``columns``, in this order. The ``first`` ones have to be
+    the first in the file as well; the others may be in another order there."""
     try:
         with path.open(encoding="ascii") as file:
             header = tuple(file.readline().split())
-            if header[:4] != tuple(columns[:4]) or sorted(header) != sorted(columns):
+            if header[:first] != tuple(columns[:first]) or sorted(header) != sorted(columns):
                 raise MipwrightError(
                     "model",
                     f"{path}: its columns are {' '.join(header) or 'missing'}; this reader knows "
@@ -119,13 +124,16 @@ def cells_of(points: np.ndarray, geometry: xr.Dataset, path: Path) -> np.ndarray
 
 
 def monthly(
-    path: Path, geometry: xr.Dataset, columns: Sequence[str]
+    path: Path, geometry: xr.Dataset, columns: Sequence[str], *, yearly: bool = False
 ) -> tuple[np.ndarray, np.ndarray]:
     """The years in the file, and its values by month and cell; by month, column and cell if there
-    are ``columns`` (categories or soil layers), in their order."""
-    layout = (*BY_MONTH, *columns) if columns else MONTHLY
-    rows = table(path, layout)
-    if columns:
+    are ``columns`` (categories or soil layers), in their order. ``yearly``: a file with one value a
+    year for each of ``columns``, by year, column and cell."""
+    if yearly:
+        rows = table(path, (*BY_YEAR, *columns), first=len(BY_YEAR))
+    else:
+        rows = table(path, (*BY_MONTH, *columns) if columns else MONTHLY)
+    if columns and not yearly:
         rows = by_year(path, rows)
     points, point = np.unique(rows[:, :2], axis=0, return_inverse=True)
     years, year = np.unique(rows[:, 2].astype("int64"), return_inverse=True)
@@ -137,28 +145,29 @@ def monthly(
             f"{path}: {np.count_nonzero(times == 0)} points without a row for one of the years, "
             f"{np.count_nonzero(times > 1)} with several",
         )
-    each = (len(MONTHS), len(columns)) if columns else (len(MONTHS),)
+    each = (1 if yearly else len(MONTHS), *([len(columns)] if columns else []))
     values = np.full((years.size, *each, geometry.sizes[canonical.CELL]), np.nan)
     values[year, ..., cells_of(points, geometry, path)[point]] = rows[:, 3:].reshape(-1, *each)
     return years, values.reshape(-1, *values.shape[2:])
 
 
 def values_again(
-    path: Path, geometry: xr.Dataset, columns: Sequence[str], years: np.ndarray
+    path: Path, geometry: xr.Dataset, columns: Sequence[str], years: np.ndarray, yearly: bool
 ) -> np.ndarray:
     """The values of a file that was checked before (``monthly``), when they are needed."""
-    now, values = monthly(path, geometry, columns)
+    now, values = monthly(path, geometry, columns, yearly=yearly)
     if not np.array_equal(now, years):
         raise MipwrightError("model", f"{path}: has other years than when it was opened")
     return values
 
 
 def opened(
-    path: Path, geometry: xr.Dataset, columns: Sequence[str]
+    path: Path, geometry: xr.Dataset, columns: Sequence[str], *, yearly: bool = False
 ) -> tuple[np.ndarray, dask.array.Array]:
     """The years in the file, and its values as a dask array of one chunk, read when needed."""
-    years, values = monthly(path, geometry, columns)
-    later = dask.delayed(partial(values_again, path, geometry, columns, years), pure=False)()
+    years, values = monthly(path, geometry, columns, yearly=yearly)
+    again = partial(values_again, path, geometry, columns, years, yearly)
+    later = dask.delayed(again, pure=False)()
     return years, dask.array.from_delayed(later, values.shape, values.dtype)
 
 
@@ -310,6 +319,17 @@ def days_of(years: np.ndarray) -> np.ndarray:
     return np.stack([first, first + np.timedelta64(1, "D")], axis=1).astype("datetime64[ns]")
 
 
+def years_of(years: np.ndarray) -> np.ndarray:
+    """First and last instant of each of ``years``, of the same kind as in ``months_of``."""
+    months = months_of(years).reshape(years.size, len(MONTHS), 2)
+    return np.stack([months[:, 0, 0], months[:, -1, 1]], axis=1)
+
+
+def middle_of(bounds: np.ndarray) -> np.ndarray:
+    """The instant in the middle of each interval."""
+    return bounds[:, 0] + (bounds[:, 1] - bounds[:, 0]) // 2
+
+
 def layers(paths: Sequence[Path]) -> dict[str, float]:
     """The soil layers in the header of the files: the name of each column, and the depth in metres
     where the layer ends; from the surface down."""
@@ -339,9 +359,15 @@ def read_variable(
     variable: ModelVariable, paths: Sequence[Path], geometry: xr.Dataset
 ) -> xr.Dataset:
     """One variable from its files, in canonical form, without the cells."""
-    each_day = variable.frequency == "day"
+    each_day, yearly = variable.frequency == "day", variable.frequency == "yr"
     if each_day and variable.categories:
         raise MipwrightError("model", f"{variable.name}: this reader takes no categories by day")
+    if yearly and (not variable.categories or variable.time_method != "point"):
+        raise MipwrightError(
+            "model",
+            f"{variable.name}: this reader takes a yearly file only with categories and "
+            "time_method: point, the state at the end of the year",
+        )
     ends = layers(paths) if variable.level_kind == "depth" else {}
     if ends and variable.categories:
         raise MipwrightError(
@@ -350,13 +376,15 @@ def read_variable(
     if each_day:
         found = [opened_days(path, geometry, tuple(ends)) for path in paths]
     else:
-        found = [opened(path, geometry, tuple(ends or variable.categories)) for path in paths]
+        names = tuple(ends or variable.categories)
+        found = [opened(path, geometry, names, yearly=yearly) for path in paths]
     years = np.concatenate([y for y, _ in found])
     if np.unique(years).size != years.size:
         raise MipwrightError(
             "model", f"{variable.name}: a year is in several files", tuple(map(str, paths))
         )
-    bounds = days_of(years) if each_day else months_of(years)
+    spans = days_of if each_day else years_of if yearly else months_of
+    bounds = spans(years)
     units = resolve(variable.name, None, variable.units, variable.units_correction)
     attrs = {"units": units.units, "units_source": units.source, "units_note": units.note}
     if variable.accumulated:
@@ -368,7 +396,7 @@ def read_variable(
             variable.name: ((canonical.TIME, *over, canonical.CELL), values, attrs),
             canonical.TIME_BOUNDS: ((canonical.TIME, canonical.BOUND), bounds),
         },
-        coords={canonical.TIME: bounds[:, 0] + (bounds[:, 1] - bounds[:, 0]) // 2},
+        coords={canonical.TIME: bounds[:, 1] if yearly else middle_of(bounds)},
     ).sortby(canonical.TIME)
     if variable.time_method == "point":
         ds = ds.drop_vars(canonical.TIME_BOUNDS)
