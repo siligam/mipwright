@@ -18,6 +18,21 @@ Otherwise let the changes collect. Don't release for a change to the documentati
 While the version starts with 0, a new minor version (0.1 to 0.2) may ask people to change their run
 file, recipes or plugin. A new patch version (0.1.0 to 0.1.1) must not.
 
+## Review the core first
+
+The tests only find what someone thought of. So before a release, have the changes to the core reviewed once more, by a
+person or a tool that hasn't written them, if since the last review
+
+- a pull request changed what all outputs go through: the stages, time, units, writing, or a rule with a
+  [decision record](index.md#when-to-write-a-decision-record);
+- or about 500 lines have changed in `src/mipwright`: `git diff --shortstat <last reviewed commit> -- src/mipwright`.
+
+Review each pull request of the first kind by itself, and smaller changes together. New recipes alone don't need it:
+their values are compared with the model's own files.
+
+Reproduce a finding before you fix it, and give each fix a test. What can give a wrong file without an error is fixed
+before the release. The rest can wait, if it is written down.
+
 ## Before
 
 In a pull request:
