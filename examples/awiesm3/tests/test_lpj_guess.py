@@ -570,6 +570,37 @@ def test_a_run_writes_the_areas_without_time_bounds(tmp_path):
         np.testing.assert_allclose(ds["fracLut"].values[:, :, 9], want, rtol=1e-6)
 
 
+def test_the_crops_of_a_year_are_the_mean_over_its_days(tmp_path):
+    write_lpj(tmp_path / "outdata", "cropFrac", LAND, lambda y, m, c: m + c / 100)
+    given = {
+        "directory": "outdata",
+        "years": [1851, 1851],
+        "grids": {"lpj_guess": str(write_cells(tmp_path / "cells.nc"))},
+    }
+    select = ["land.cropFrac.tavg-u-hxy-u.yr.glb"]
+    [outcome] = run(RunFile.load(runfile(tmp_path, select=select, input=given)))
+    assert outcome.error is None and outcome.path is not None
+    days = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+    with xr.open_dataset(outcome.path) as ds:
+        want = np.average(np.arange(1, 13), weights=days) + 0.09
+        np.testing.assert_allclose(ds["cropFrac"].values[:, 9], [want], rtol=1e-6)
+
+
+def test_the_net_flux_of_co2_is_positive_into_the_land(tmp_path):
+    write_lpj(tmp_path / "outdata", "nbp", LAND, lambda y, m, c: (m - 6) * 1e-9, places=16)
+    given = {
+        "directory": "outdata",
+        "years": [1851, 1851],
+        "grids": {"lpj_guess": str(write_cells(tmp_path / "cells.nc"))},
+    }
+    select = ["land.netAtmosLandCO2Flux.tavg-u-hxy-lnd.mon.glb"]
+    [outcome] = run(RunFile.load(runfile(tmp_path, select=select, input=given)))
+    assert outcome.error is None and outcome.path is not None
+    with xr.open_dataset(outcome.path) as ds:
+        flux = ds["netAtmosLandCO2Flux"]
+        np.testing.assert_allclose(flux.values[:, 9], (np.arange(1, 13) - 6) * 1e-9, atol=1e-16)
+
+
 def test_a_run_writes_shares_of_the_cell_with_their_area_type(tmp_path):
     types = {
         "cropFrac": "crops",

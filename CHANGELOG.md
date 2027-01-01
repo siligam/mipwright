@@ -21,6 +21,7 @@ What is new:
 - For AWI-ESM3, 11 more outputs of the ocean. Every 3 hours: the surface temperature as a snapshot, and the river water. Daily: the
   freeboard of the sea ice and the mass of its salt. Monthly, south of 30 degrees south, as CMIP7 asks: all the dissolved and particulate
   carbon in the water column, and how much phosphorus, iron, silica and calcite is made in it.
+- For AWI-ESM3, 2 more outputs of the land: the net flux of CO2 into it, monthly, and the share of crops, yearly.
 
 ## 0.13.0 (2027-01-01)
 
