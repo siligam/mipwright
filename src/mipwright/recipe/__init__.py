@@ -23,6 +23,7 @@ refuses.
 """
 
 import ast
+import copy
 import difflib
 import inspect
 import re
@@ -298,6 +299,38 @@ def _one_time_axis(
             for name in sorted(set(outside) - set(fields))
         ]
     return problems
+
+
+def apart(recipe: Recipe, operations: Mapping[str, Any]) -> tuple[Recipe, tuple[str, ...]]:
+    """A recipe with operations over time in two steps: the text of each such call, and ``recipe``
+    with the calls' results as its inputs, under these texts (ADR 0097).
+
+    >>> from mipwright.recipe.operations import BUILTIN
+    >>> r = parse("time_mean(a) - 2 * time_mean(`b@x`)", {"a", "b@x"}, BUILTIN)
+    >>> rest, calls = apart(r, BUILTIN)
+    >>> calls
+    ('time_mean(a)', 'time_mean(`b@x`)')
+    >>> rest.inputs, rest.operations
+    (('time_mean(`b@x`)', 'time_mean(a)'), ())
+    """
+    calls: dict[str, str] = {}  # the text of each, and the name it has in the tree
+
+    class Results(ast.NodeTransformer):
+        def visit_Call(self, node: ast.Call) -> ast.AST:
+            func = node.func.id if isinstance(node.func, ast.Name) else ""
+            if getattr(operations.get(func), "resamples_time", False):
+                key = calls.setdefault(_source(node, recipe.names), f"_r{len(calls)}")
+                return ast.copy_location(ast.Name(key, ast.Load()), node)
+            node.args = [self.visit(arg) for arg in node.args]
+            return node
+
+    tree = Results().visit(copy.deepcopy(recipe.tree))
+    names = {**recipe.names, **{key: text for text, key in calls.items()}}
+    functions = [n.func for n in ast.walk(tree) if isinstance(n, ast.Call)]
+    called = {f.id for f in functions if isinstance(f, ast.Name)}
+    used = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)} - called
+    inputs = tuple(sorted(names.get(n, n) for n in used))
+    return Recipe(recipe.text, tree, names, inputs, tuple(sorted(called))), tuple(calls)
 
 
 def outside_region_sums(recipe: Recipe, operations: Mapping[str, Any]) -> tuple[str, ...]:

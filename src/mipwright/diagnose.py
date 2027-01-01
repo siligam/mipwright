@@ -48,7 +48,6 @@ from mipwright.stages import (
     Needs,
     Plugins,
     Timing,
-    check_time,
     check_units,
     check_years,
     chosen_model,
@@ -63,6 +62,7 @@ from mipwright.stages import (
     over_time_summary,
     read_inputs,
     start_assumption,
+    take_time,
 )
 from mipwright.timemethod import assumption
 from mipwright.units import to_cf
@@ -328,8 +328,8 @@ def _stages(
     else:
         data = attempt(
             "read",
-            lambda: read_inputs(model, found, need, by_variable),
-            lambda d: _read_notes(d, need, runfile.years),
+            lambda: [read_inputs(model, found, part, by_variable) for part in need.taken],
+            lambda d: _of_each(need, lambda p, x: _read_notes(x, p, runfile.years), d),
         )
         if data is None:
             stages.append(Stage.skipped("years", "read"))
@@ -337,28 +337,40 @@ def _stages(
             read = data
             cut = attempt(
                 "years",
-                lambda: check_years(runfile, need, read),
-                lambda c: [*_cut_notes(read, c), *_start_notes(runfile, found, need, c)],
+                lambda: [
+                    check_years(runfile, part, d) for part, d in zip(need.taken, read, strict=True)
+                ],
+                lambda c: _of_each(
+                    need,
+                    lambda p, r, x: [*_cut_notes(r, x), *_start_notes(runfile, found, p, x)],
+                    read,
+                    c,
+                ),
             )
             data = read if cut is None else cut  # failing, the later stages see what was read
 
     if spec is None or data is None:
         waits = "spec" if spec is None else "read"
         return [*stages, *(Stage.skipped(s, waits) for s in ("time", "units", "finish"))]
-    timed = attempt("time", lambda: check_time(found, need, data, spec), _time_notes)
-    if attempt("units", lambda: check_units(found, need, data, spec), _units_notes) is None:
+    taken = attempt(
+        "time", lambda: take_time(found, need, data, spec), lambda t: _time_notes(t.timing)
+    )
+    if taken is None and need.averages:
+        return [*stages, *(Stage.skipped(s, "time") for s in ("units", "finish"))]
+    inputs = data[0] if taken is None else taken.inputs
+    if attempt("units", lambda: check_units(found, need, inputs, spec), _units_notes) is None:
         return [*stages, Stage.skipped("finish", "units")]
-    if timed is None:
+    if taken is None:
         return [*stages, Stage.skipped("finish", "time")]
     attempt(
         "finish",
         lambda: _finished(
             runfile,
             found,
-            need,
-            data,
+            taken.need,
+            taken.data,
             spec,
-            timed,
+            taken.timing,
             level_terms(runfile, model, found, need, by_variable, spec),
         ),
         lambda finished: _output_notes(runfile, need, spec, finished.dataset, targets),
@@ -411,6 +423,16 @@ def _file_notes(by_variable: Mapping[str, list[Any]]) -> list[str]:
     if len(distinct) < total:
         notes.append(f"{len(distinct)} distinct file(s) for {total}: some hold several variables")
     return notes
+
+
+def _of_each(need: Needs, notes: Callable[..., Sequence[str]], *data: Sequence[Any]) -> list[str]:
+    """The notes on each of the data that are read at once (``need.taken``); with the recipe's
+    operation they are for, if there are several."""
+    return [
+        f"{text}: {said}" if text else said
+        for text, part, *each in zip(need.averages or [""], need.taken, *data, strict=True)
+        for said in notes(part, *each)
+    ]
 
 
 def _read_notes(data: xr.Dataset, need: Needs, years: tuple[int, int]) -> list[str]:
@@ -485,7 +507,7 @@ def _time_notes(timing: Timing) -> list[str]:
         f"assumed time method: {a}" for n, m in sorted(methods.items()) if (a := assumption(n, m))
     ]
     notes += timing.from_means
-    for op, made in over_time_summary(timing.periods).items():
+    for op, made in over_time_summary(timing).items():
         notes.append(
             f"{op}: {made['periods']} {made['to']} periods from {made['input_steps']} "
             f"input steps, {made['from']} until {made['until']}"

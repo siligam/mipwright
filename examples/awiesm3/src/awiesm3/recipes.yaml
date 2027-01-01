@@ -61,6 +61,9 @@ atmos.rlus.tavg-u-hxy-u.mon.glb: time_mean(rlus)
 atmos.rsds.tavg-u-hxy-u.mon.glb: time_mean(rsds)
 atmos.rsus.tavg-u-hxy-u.mon.glb: time_mean(rsus)
 atmos.bldep.tavg-u-hxy-u.mon.glb: "time_mean(`blh@oifs_1h`)"
+# Rain is what of the precipitation isn't snow. The precipitation comes every hour, the snow every 3 hours.
+# Where all of it is snow, rounding can leave a value just below 0.
+atmos.prra.tavg-u-hxy-u.mon.glb: time_mean(pr) - time_mean(prsn)
 atmos.pr.tmax-u-hxy-u.mon.glb: time_max(pr)
 # Daily means, on the same grids. First the regular one; below the ground as for the monthly ones.
 atmos.tas.tavg-h2m-hxy-u.day.glb: "`2t`"
@@ -106,6 +109,7 @@ atmos.prsn.tavg-u-hxy-u.day.glb: time_mean(prsn)
 atmos.pr.tmax-u-hxy-u.day.glb: time_max(pr)
 atmos.clt.tavg-u-hxy-u.day.glb: time_mean(clt)
 atmos.clt.tavg-u-hxy-lnd.day.glb: time_mean(clt_land)
+atmos.prra.tavg-u-hxy-lnd.day.glb: time_mean(pr_land) - time_mean(prsn_land)
 atmos.ts.tavg-u-hxy-u.day.glb: "time_mean(`ts@oifs_1h_own`)"
 # An hourly mean is a single step of the model, so these are the real extremes.
 atmos.bldep.tmax-u-hxy-u.day.glb: "time_max(`blh@oifs_1h`)"
@@ -126,6 +130,8 @@ atmos.ta.tavg-al-hxy-u.mon.glb: ta_ml
 # (47.9942) and CO2 (44.0095 g mol-1, yomcst.F90). CO2 is for runs driven by emissions. Where the concentration is
 # prescribed, OpenIFS still carries a CO2 of its own, so first check that it is the one you want to publish.
 atmosChem.o3.tavg-al-hxy-u.mon.glb: scale(o3_ml, factor=0.603498, units="mol mol-1")
+atmosChem.o3.tavg-p19-hxy-air.mon.glb: >-
+  scale(above_surface(time_mean(o3_pl), time_mean(`sp@oifs_1h`)), factor=0.603498, units="mol mol-1")
 # Near the surface: the lowest model level (the note in model.yaml).
 aerosol.o3.tavg-h2m-hxy-u.1hr.glb: scale(o3_lowest, factor=0.603498, units="mol mol-1")
 aerosol.o3.tmax-h2m-hxy-u.day.glb: scale(time_max(o3_lowest), factor=0.603498, units="mol mol-1")
@@ -224,6 +230,7 @@ atmos.vas.tavg-h10m-hxy-u.6hr.glb: "time_mean(`10v@oifs_1h`)"
 atmos.pr.tavg-u-hxy-u.6hr.glb: time_mean(pr)
 atmos.pr.tmax-u-hxy-u.6hr.glb: time_max(pr)
 atmos.prsn.tavg-u-hxy-u.6hr.glb: time_mean(prsn)
+atmos.prra.tavg-u-hxy-u.6hr.glb: time_mean(pr) - time_mean(prsn)
 atmos.rlds.tavg-u-hxy-u.6hr.glb: time_mean(rlds)
 atmos.rsds.tavg-u-hxy-u.6hr.glb: time_mean(rsds)
 # Wind speed and humidity at the surface, from single steps (an hourly mean is one model step),

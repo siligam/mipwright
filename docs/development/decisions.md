@@ -73,6 +73,7 @@ They are sorted by what they are about, and by number within a topic.
 | [84](../adr/0084-ten-year-means.md) | A mean over ten years is of 1850 to 1859 and so on, and its file has the year of the middle |
 | [94](../adr/0094-snapshots-from-more-frequent-ones.md) | Snapshots can be picked from more frequent ones, and the recipe says so |
 | [96](../adr/0096-the-state-at-the-end-of-a-year.md) | A yearly snapshot is the state at the end of its year, stamped on January 1 of the next |
+| [97](../adr/0097-inputs-with-different-time-steps.md) | Inputs with different time steps can be in one recipe if each is taken over time by itself |
 
 ## Levels and depth
 
