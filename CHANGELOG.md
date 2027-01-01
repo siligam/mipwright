@@ -18,6 +18,9 @@ What is new:
   temperature, the extremes of the depth of the boundary layer, and cloud cover over land. Monthly: the depth of the boundary layer,
   the liquid water in clouds, ozone on model levels and in the column, CO2 on model and pressure levels, and over land the reflected
   sunlight and all the water. Every 6 hours and monthly: the highest hourly precipitation.
+- For AWI-ESM3, 11 more outputs of the ocean. Every 3 hours: the surface temperature as a snapshot, and the river water. Daily: the
+  freeboard of the sea ice and the mass of its salt. Monthly, south of 30 degrees south, as CMIP7 asks: all the dissolved and particulate
+  carbon in the water column, and how much phosphorus, iron, silica and calcite is made in it.
 
 ## 0.13.0 (2027-01-01)
 

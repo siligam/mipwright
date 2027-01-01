@@ -36,6 +36,8 @@ SALT = "seaIce.sisaltmass.tavg-u-hxy-si.mon.glb"
 HEAT = "seaIce.sisnhc.tavg-u-hxy-si.mon.glb"
 HEAT_DAY = "seaIce.sisnhc.tavg-u-hxy-si.day.glb"
 FREEBOARD = "seaIce.sifb.tavg-u-hxy-si.mon.glb"
+FREEBOARD_DAY = "seaIce.sifb.tavg-u-hxy-si.day.glb"
+SALT_DAY = "seaIce.sisaltmass.tavg-u-hxy-si.day.glb"
 # Of six nodes: ice all January, for the first ten days, never, and as the first for the rest
 ICE = np.ones((31, 6), bool)
 ICE[10:, 1] = ICE[:, 2] = False
@@ -191,9 +193,10 @@ def test_salt_and_heat_are_per_area_of_the_cell(tmp_path):
     write_daily(tmp_path, "a_ice", 0.5)
     write_daily(tmp_path, "m_ice", 1.0)
     write_daily(tmp_path, "m_snow", 0.1)
-    x = january(tmp_path, [SALT, HEAT, HEAT_DAY])
+    x = january(tmp_path, [SALT, SALT_DAY, HEAT, HEAT_DAY])
     share = np.array([1, 10 / 31, 0, 1, 1, 1])
     assert x[SALT][0] == pytest.approx(910 * 0.004 * share)
+    assert x[SALT_DAY] == pytest.approx(910 * 0.004 * ICE)
     there = share > 0
     assert (np.isfinite(x[HEAT][0]) == there).all()
     assert x[HEAT][0][there] == pytest.approx((-0.1 * 290 * 3.34e5 * share)[there])
@@ -209,10 +212,16 @@ def test_the_freeboard_is_that_of_floating_ice_weighted_by_its_area(tmp_path):
     write_daily(tmp_path, "a_ice", fraction)
     write_daily(tmp_path, "m_ice", fraction * np.where(first, 2.0, 1.0))
     write_daily(tmp_path, "m_snow", fraction * np.where(first, 0.3, 0.0))
-    x = january(tmp_path, [FREEBOARD])[FREEBOARD][0]
+    write_daily(tmp_path, "h_ice", np.where(first, 2.0, 1.0))
+    write_daily(tmp_path, "h_snow_or_bare", np.where(first, 0.3, 0.0))
+    got = january(tmp_path, [FREEBOARD, FREEBOARD_DAY])
+    x = got[FREEBOARD][0]
     # Ice floats as deep as it displaces its own mass and that of the snow
     one, two = (2 - (910 * 2 + 290 * 0.3) / 1025), (1 - 910 / 1025)
     assert x[1] == pytest.approx(0.8 * one + 0.2 * two)
+    day = got[FREEBOARD_DAY]
+    assert (np.isfinite(day) == ICE).all()
+    assert day[ICE] == pytest.approx(np.broadcast_to(np.where(first, one, two), ICE.shape)[ICE])
     assert np.isnan(x).tolist() == [False, False, True, False, False, False]
 
 

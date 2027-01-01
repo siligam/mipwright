@@ -457,7 +457,7 @@ FESOM_UNITS = {
     "std_dens_H": "m",
     # Sea ice (headers read on Levante, 2026-12-29)
     "a_ice": "1",
-    **dict.fromkeys(("h_ice", "h_snow", "m_ice", "m_ice_month", "m_snow"), "m"),
+    **dict.fromkeys(("h_ice", "h_snow", "h_snow_or_bare", "m_ice", "m_ice_month", "m_snow"), "m"),
     **dict.fromkeys(("uice", "vice"), "m s-1"),
     "ist": "K",
     **dict.fromkeys(("sidc_th", "sidc_dyn", "sidc_cut"), "s-1"),
@@ -764,6 +764,11 @@ def write_fesom(directory, name, units, *, per_ring=3, **kwargs):
         kwargs.setdefault("classes", CLASSES)
     levels = v.level_kind is not None and not surface
     ds = fesom(v.in_file, units, levels=levels, **kwargs)
+    if v.stream == "fesom_3h_pt":  # stamped at the end of the step, with bounds of no width
+        ends = ds["time_bounds"].values[:, 1]
+        ds = ds.assign_coords(time=ds["time"].copy(data=ends))
+        ds["time_bounds"] = (("time", "axis_nbounds"), np.stack([ends, ends], 1))
+        ds[v.in_file].attrs |= {"online_operation": "instant", "cell_methods": "time: point"}
     if v.one_number_for:  # only time and its bounds (headers read on Levante, 2026-12-26)
         number = ds[v.in_file].isel(nod2=0, drop=True)
         ds = ds.drop_dims(["nod2"]).assign({v.in_file: number})
