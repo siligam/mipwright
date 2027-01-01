@@ -431,6 +431,7 @@ ocean.wfo.tavg-u-hxy-sea.mon.glb: scale(-fw, factor=1025, units="kg m-3")
 ocean.wfo.tavg-u-hxy-sea.3hr.glb: scale(-fw, factor=1025, units="kg m-3")
 ocean.friver.tavg-u-hxy-sea.mon.glb: scale(runoff, factor=1000, units="kg m-3")
 ocean.friver.tavg-u-hxy-sea.3hr.glb: scale(runoff, factor=1000, units="kg m-3")
+ocean.ficeberg.tavg-u-hxy-sea.mon.glb: scale(ibfwb + ibfwbv + ibfwl + ibfwe, factor=1027.5, units="kg m-3")
 # Salinity is changed in the ocean itself, so its reference density, as for masscello.
 ocean.vsf.tavg-u-hxy-sea.mon.glb: scale(virtsalt, factor=1030, units="kg m-3")
 # Stress on the ocean, on the triangles of FESOM's mesh.
