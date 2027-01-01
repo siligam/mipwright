@@ -476,7 +476,7 @@ A class counts at its own value, as if all of its water were denser than that. T
 of the lower one. If yours puts it into the nearest, the result is off by about half a class. Check which it is.
 
 The lightest class has minus the net flow across the latitude. A density that no water reaches has 0, and is not missing. The grid label
-is `g262`. Explained in [ADR 0090](../adr/0090-the-overturning-by-density.md).
+is `g262`. [With small numbers](../concepts/overturning.md), step by step; explained in [ADR 0090](../adr/0090-the-overturning-by-density.md).
 
 ### `through_openings(eastward, northward, thickness)`
 

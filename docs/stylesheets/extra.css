@@ -130,3 +130,18 @@ svg.mw a:hover rect, svg.mw a:focus rect { stroke-width: 3; }
   .mw-pick { grid-template-columns: minmax(0, 1fr); }
   .mw-card { grid-column: 1 / -1; }
 }
+
+/* The page "The overturning, with small numbers" (docs/javascripts/overturning.js). */
+.mw-overturning .mw-counts { background: var(--mw-recipe-bg); }
+.mw-overturning-try button {
+  font: inherit;
+  color: var(--mw-ink);
+  background: var(--mw-paper);
+  border: 1px solid var(--mw-line);
+  border-radius: 6px;
+  padding: 0.4em 0.7em;
+  cursor: pointer;
+}
+.mw-overturning-try button:hover { border-color: var(--mw-ink); }
+.mw-overturning-try button[aria-pressed="true"] { color: var(--mw-paper); background: var(--mw-ink); }
+.mw-overturning-try label { align-self: center; margin-left: 0.5em; }
