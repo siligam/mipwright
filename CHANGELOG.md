@@ -26,6 +26,8 @@ What is fixed:
 
 What looks different:
 
+- For AWI-ESM3, `zg` on 19 pressure levels, monthly and daily, is on the model's native grid (`g235`) now and no longer on the regular one
+  (`g271`), as AWI publishes it. What is below the ground is left out with the mean of the hourly surface pressure.
 - In the run record and in `diagnose`, a mask's variable that is read at other steps than the output's has the name of its stream, such as
   `snw@oifs_day`. No output of AWI-ESM3 has one.
 

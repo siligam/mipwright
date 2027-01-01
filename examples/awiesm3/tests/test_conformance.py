@@ -68,6 +68,8 @@ def test_reader_conforms_for_every_variable(tmp_path):
         write_native(tmp_path, "sfcWindmax", "m s-1", year=year)
         on_levels = {"monthly": True, "operation": "average", "levels": ("pressure_levels", PLEV19)}
         write_native(tmp_path, "o3_pl", "kg*kg-1", year=year, **on_levels)
+        write_native(tmp_path, "zg@oifs_mon_pl", "m", year=year, **on_levels)
+        write_native(tmp_path, "zg@oifs_day_pl", "m", year=year, **{**on_levels, "monthly": False})
         for name, variable in MODEL.readable().items():
             source = name.partition("@")[0]
             if variable.reader == "lpj_guess":
