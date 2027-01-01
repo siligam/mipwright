@@ -77,7 +77,7 @@ directly. The tests use it. PyYAML alone would keep the last of two recipes with
 ## Entry points
 
 mipwright doesn't import a plugin by name. It looks up **entry points**, which the package declares
-in its `pyproject.toml`. AWI-ESM3's declares six:
+in its `pyproject.toml`. AWI-ESM3's declares these:
 
 ```toml title="pyproject.toml"
 [project.entry-points."mipwright.models"]
@@ -95,6 +95,8 @@ openifs_cells = "awiesm3.openifs_cells:OPENIFS_CELLS"  # takes the cells from an
 openifs_fixed = "awiesm3.openifs_fixed:OPENIFS_FIXED"  # a field that never changes
 openifs_edges = "awiesm3.openifs_levels:OPENIFS_EDGES"  # the edges between them
 openifs_levels = "awiesm3.openifs_levels:OPENIFS_LEVELS"  # model levels from their table
+one_degree = "awiesm3.waves:ONE_DEGREE"          # the regular grid that the waves are published on
+wave_cells = "awiesm3.waves:WAVE_CELLS"          # which cells of the wave model go where on it
 ```
 
 - **`mipwright.models`**: the model description, or a function that returns one. AWI-ESM3's
@@ -112,6 +114,7 @@ openifs_levels = "awiesm3.openifs_levels:OPENIFS_LEVELS"  # model levels from th
   the model's input, and `openifs_edges` the edges between them. `openifs_fixed` takes a field that the atmosphere writes every month and never
   changes, such as the height of the surface, for a fixed output. `lpj_guess_soil` takes the soil layers
   from the header of one of LPJ-GUESS's tables, for the output with their thickness.
+  `wave_cells` says how the values of the wave model get to the regular grid of `one_degree`.
   A grid whose coordinates are in every file uses `in_file`, which comes with mipwright.
 
 ## Install it
@@ -125,9 +128,9 @@ $ uv run mipwright plugins
 mipwright.mips: cmip7
 mipwright.models: awiesm3-lr
 mipwright.readers: lpj_guess, openifs_co2, xios
-mipwright.grids: fesom_mesh, fesom_triangles, in_file, lpj_guess_soil, openifs_cells, openifs_co2, openifs_edges, openifs_fixed, openifs_levels
+mipwright.grids: fesom_mesh, fesom_triangles, in_file, lpj_guess_soil, one_degree, openifs_cells, openifs_co2, openifs_edges, openifs_fixed, openifs_levels, wave_cells
 mipwright.kinds: category, density, depth, formula_levels, latitude, pressure, regular_xy, scalar, time, unstructured_xy
-mipwright.operations: above_surface, across_latitudes, at_depth, at_least, at_pressure, deaccumulate, deepest_layer, depth_integral, depth_mean, global_mean, layer_mean, overturning, overturning_by_density, region_sum, relative_humidity, scale, specific_humidity, surface_layer, take_snapshots, through_openings, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed, zonal_mean
+mipwright.operations: above_surface, across_latitudes, at_depth, at_least, at_pressure, deaccumulate, deepest_layer, depth_integral, depth_mean, direction, global_mean, layer_mean, overturning, overturning_by_density, region_sum, regrid_direction, regrid_maximum, regrid_mean, relative_humidity, scale, specific_humidity, surface_layer, take_snapshots, through_openings, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed, zonal_mean
 ```
 
 The first group and the last two are mipwright's own: the MIP era it writes, the axis kinds it knows and

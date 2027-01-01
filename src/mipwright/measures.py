@@ -41,7 +41,7 @@ def missing_measures(
         if o.error is None:
             need, spec = _asked(runfile, model, found, o.branded)
             for measure, variable in named(spec.cell_measures):
-                naming[measure, variable, need.grid.label] += 1
+                naming[measure, variable, need.file_grid.label] += 1
     writers = _writers(runfile, model, found, {variable for _, variable, _ in naming})
     notes = []
     for (measure, variable, label), count in naming.items():
@@ -78,13 +78,13 @@ def _writers(
             path = mip.active().path(  # refuses a grid label that isn't in the vocabulary
                 spec,
                 runfile.identity,
-                grid_identity(need.grid, spec),
+                grid_identity(need.file_grid, spec),
                 time_range=None,
                 version=runfile.version,
             )
         except MipwrightError:
             continue
-        writers[variable, need.grid.label][output] = path.stem
+        writers[variable, need.file_grid.label][output] = path.stem
     return writers
 
 

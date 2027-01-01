@@ -57,7 +57,7 @@ def code_used(registered: str, found: Plugins, need: Needs) -> dict[str, dict[st
     used = {
         "mipwright.models": [registered],
         "mipwright.readers": tuple(sorted({r for p in need.parts for r in p.readers})),
-        "mipwright.grids": sorted({p.grid.provider for p in need.parts}),
+        "mipwright.grids": sorted({g.provider for p in need.parts for g in (p.grid, p.file_grid)}),
         "mipwright.kinds": found.kinds,
         "mipwright.operations": sorted({o for p in need.parts for o in p.recipe.operations}),
     }
@@ -84,6 +84,7 @@ def model_facts(model: ModelDescription, need: Needs) -> str:
             p.variables,
             p.fields,
             replace(p.grid, path=None, masks={name: p.grid.masks[name] for name in p.masks}),
+            *([replace(p.moved_to, path=None, masks={})] if p.moved_to else []),
         )
         for p in need.parts
     ]
@@ -266,6 +267,7 @@ def _as_shorter_run(then: Mapping[str, Any], now: Mapping[str, Any]) -> dict[str
 
 _PLANNED = (
     *("mipwright", "cmip", "code", "model_facts", "model", "branded", "grid", "recipe"),
+    "moved_to",
     *("level_terms", "derived_inputs", "note", "grid_path", "input_files"),
 )
 
@@ -308,6 +310,7 @@ def planned_record(
         "output": "",  # once it is written
         "branded": mip.split(need.branded)[0],
         "grid": need.grid.name,
+        **({"moved_to": need.moved_to.name} if need.moved_to else {}),
         "recipe": need.recipe.text,
         **({"level_terms": terms} if terms else {}),
         **({"derived_inputs": derived} if derived else {}),

@@ -16,6 +16,7 @@ Explained in [The canonical form](../concepts/canonical-form.md).
 | `bound` | the two ends of an interval |
 | `vertex` | the corners of a cell |
 | `path_piece`, `path_latitude`, `path_basin` | [paths](#paths) across the latitudes |
+| `move_piece`, `move_lat`, `move_lon` | [moves](#moves) to another grid |
 
 A dataset is on `lat` and `lon`, or on `cell`, never both. Only the result of a recipe can have `lat` alone, such as a
 transport across each latitude.
@@ -97,6 +98,20 @@ and the cells are on two grids, both need the same latitudes, and mipwright comp
 | `opening_eastward`, `opening_northward` | `opening_piece` | How many metres count for the eastward and for the northward flow. A positive product goes into the basin. |
 | `cell_row` | `cell` | The northernmost latitude that the cell is north of, counted from 0. -1 if there is none. |
 | `cell_in` | `cell`, `path_basin` | Whether the cell is in the basin. |
+
+## Moves
+
+For an operation that puts the values on another grid, such as [`regrid_mean`](recipes.md#regrid_meanx). A
+reader never gives them. They come from [`Geometry.moves`](python.md#gridprovider) of the grid that the values are on.
+
+| Name | On | What it is |
+|---|---|---|
+| `move_cell` | `move_piece` | The cell that the value is taken from, counted from 0. |
+| `move_row`, `move_column` | `move_piece` | The latitude and the longitude of the cell that it goes to, counted from 0. |
+| `move_weight` | `move_piece` | How much it counts there, above 0. Only the ratio between the pieces of one cell matters. |
+| `move_lat`, `move_lon` | themselves | The centres of the other grid's cells in degrees. mipwright adds them, from that grid's provider. |
+
+A cell of the other grid that no piece goes to is missing.
 
 ## Data variables
 

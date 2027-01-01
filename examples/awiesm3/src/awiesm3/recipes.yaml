@@ -366,6 +366,7 @@ ocnBgchem.zooc.tavg-ol-hxy-sea.day.glb: HetC + Zoo2C + Zoo3C
 # Fixed fields from the FESOM mesh (as AWI's published ones).
 ocean.areacello.ti-u-hxy-u.fx.glb: cell_area
 ocean.areacello.ti-u-hxy-u.fx.glb@core3_triangles: triangle_area
+ocean.areacello.ti-u-hxy-u.fx.glb@one_degree: one_degree_cell_area  # for the waves
 # The atmosphere's cells, on its native grid (which is the land's too) and on the regular one.
 atmos.areacella.ti-u-hxy-u.fx.glb: native_cell_area
 atmos.areacella.ti-u-hxy-u.fx.glb@oifs_regular_cells: regular_cell_area
@@ -695,3 +696,30 @@ land.mrros.tavg-u-hxy-lnd.3hr.glb: mrros
 land.mrsol.tavg-d100cm-hxy-lnd.3hr.glb: mrsol100
 land.mrsol.tpt-d10cm-hxy-lnd.3hr.glb: mrsol10
 land.srfrad.tavg-u-hxy-u.3hr.glb: srfrad  # land and sea
+# The waves, moved from the wave model's cells to a regular grid of one degree, as AWI publishes them.
+ocean.swh.tavg-u-hxy-sea.mon.glb: regrid_mean(swh)
+ocean.swhswell.tavg-u-hxy-sea.mon.glb: regrid_mean(shts)
+ocean.swhwindsea.tavg-u-hxy-sea.mon.glb: regrid_mean(shww)
+ocean.mpw.tavg-u-hxy-sea.mon.glb: regrid_mean(mwp)
+ocean.mpwswell.tavg-u-hxy-sea.mon.glb: regrid_mean(mpts)
+ocean.mpwwindsea.tavg-u-hxy-sea.mon.glb: regrid_mean(mpww)
+ocean.wpp.tavg-u-hxy-sea.mon.glb: regrid_mean(pp1d)
+ocean.sduo.tavg-u-hxy-sea.mon.glb: regrid_mean(ust)
+ocean.sdvo.tavg-u-hxy-sea.mon.glb: regrid_mean(vst)
+ocean.swhmax.tmax-u-hxy-sea.mon.glb: regrid_maximum(swh_max)
+ocean.wdir.tavg-u-hxy-sea.mon.glb: regrid_direction(direction(mwd_sin, mwd_cos))
+ocean.wdirswell.tavg-u-hxy-sea.mon.glb: regrid_direction(direction(mdts_sin, mdts_cos))
+ocean.wdirwindsea.tavg-u-hxy-sea.mon.glb: regrid_direction(direction(mdww_sin, mdww_cos))
+# Snapshots every 3 hours.
+ocean.swh.tpt-u-hxy-sea.3hr.glb: regrid_mean(swh)
+ocean.swhswell.tpt-u-hxy-sea.3hr.glb: regrid_mean(shts)
+ocean.swhwindsea.tpt-u-hxy-sea.3hr.glb: regrid_mean(shww)
+ocean.mpw.tpt-u-hxy-sea.3hr.glb: regrid_mean(mwp)
+ocean.mpwswell.tpt-u-hxy-sea.3hr.glb: regrid_mean(mpts)
+ocean.mpwwindsea.tpt-u-hxy-sea.3hr.glb: regrid_mean(mpww)
+ocean.wpp.tpt-u-hxy-sea.3hr.glb: regrid_mean(pp1d)
+ocean.sduo.tpt-u-hxy-sea.3hr.glb: regrid_mean(ust)
+ocean.sdvo.tpt-u-hxy-sea.3hr.glb: regrid_mean(vst)
+ocean.wdir.tpt-u-hxy-sea.3hr.glb: regrid_direction(mwd)
+ocean.wdirswell.tpt-u-hxy-sea.3hr.glb: regrid_direction(mdts)
+ocean.wdirwindsea.tpt-u-hxy-sea.3hr.glb: regrid_direction(mdww)

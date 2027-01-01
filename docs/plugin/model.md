@@ -78,6 +78,19 @@ Another grid, `oifs_native`, holds the daily extremes on OpenIFS's own grid. The
 the same cells, but its files don't have all of them, so it has an entry of its own, `lpj_guess`, with
 another provider.
 
+The wave model has cells that no label fits. Its grid has no `label` and says where its values can go:
+
+```yaml title="model.yaml"
+  waves:
+    provider: wave_cells
+    layout: unstructured
+    nominal_resolution: 100 km
+    moves_to: one_degree       # a regular grid, with the label g150
+```
+
+A recipe moves them, with `regrid_mean` or one like it, and the provider knows which cells go where
+([ADR 0098](../adr/0098-values-on-the-cells-of-another-grid.md)).
+
 ### Nominal resolution
 
 `nominal_resolution` isn't the distance between grid points. CMIP takes the longest distance between

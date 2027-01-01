@@ -296,6 +296,8 @@ def _value(
                 values.append(_layer_bounds(data, _text(node, recipe)))
             if op.follows_paths:
                 values.append(_paths(data, _text(node, recipe)))
+            if op.moves_cells:
+                values.append(_moves(data, _text(node, recipe)))
             if op.over_region:
                 if inside is None:
                     raise MipwrightError(
@@ -337,6 +339,19 @@ def _paths(data: xr.Dataset, text: str) -> xr.Dataset:
     both = (canonical.PATH_LATITUDE, canonical.PATH_BASIN)
     names = {n: data[n].variable for n in both if n in data.coords}
     return data[given].reset_coords(drop=True).assign_coords(names)
+
+
+def _moves(data: xr.Dataset, text: str) -> xr.Dataset:
+    """Which cells of ``data`` go where on the grid that its values are moved to."""
+    if any(n not in data for n in canonical.MOVE_PARTS):
+        raise MipwrightError(
+            "recipe",
+            f"{text}: the data comes without the cells of another grid; a grid provider says which "
+            "go where (Geometry.moves)",
+        )
+    both = {n: data[n].variable for n in (canonical.MOVE_LAT, canonical.MOVE_LON)}
+    parts = {n: data[n].variable for n in canonical.MOVE_PARTS}
+    return xr.Dataset(parts, coords=both)
 
 
 def _divide(a: xr.DataArray | float, b: xr.DataArray | float) -> xr.DataArray | float:

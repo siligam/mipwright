@@ -375,6 +375,80 @@ def write_native(tmp_path, name, units="K", **kwargs):
     return path
 
 
+WAVE_UNITS = {  # the wave model's files (read on Levante, 2027-01-02)
+    **dict.fromkeys(("swh", "shts", "shww", "swh_max"), "m"),
+    **dict.fromkeys(("mwp", "mpts", "mpww", "pp1d"), "s"),
+    **dict.fromkeys(("ust", "vst"), "m s-1"),
+    **dict.fromkeys(("mwd", "mdts", "mdww"), "degree"),
+    **{f"{v}_{part}": "1" for v in ("mwd", "mdts", "mdww") for part in ("sin", "cos")},
+}
+
+
+def wave_grid(rows, per_row=4) -> dict[str, np.ndarray]:
+    """The cells of the wave model in the ``rows`` at these whole degrees: ``per_row`` of them (2 at
+    the pole), the first around 0 E, with float32 corners. So its western side is below 0."""
+    counts = [2 if abs(row) == 90 else per_row for row in rows]
+    lat = np.repeat(np.array(rows, "float64"), counts)
+    width = np.repeat([360.0 / n for n in counts], counts)
+    lon = np.concatenate([np.arange(n) * 360.0 / n for n in counts])
+    south, north = np.maximum(lat - 0.5, -90.0), np.minimum(lat + 0.5, 90.0)
+    west, east = lon - width / 2, lon + width / 2
+    corners = {
+        "bounds_lat": np.stack([south, south, north, north], axis=1),
+        "bounds_lon": np.stack([west, east, east, west], axis=1),
+    }
+    return {n: v.astype("float32") for n, v in {"lat": lat, "lon": lon, **corners}.items()}
+
+
+def write_waves(
+    directory, stream, values, *, year=1850, month=None, rows=(-1, 0, 1, 89, 90), per_row=4
+) -> list:
+    """The files of the wave model for ``year`` in ``stream``, or one ``month`` of it: ``values``
+    has a number for each variable, or one for each cell. Time is ``time``, not ``time_counter``.
+    Snapshots are stamped at the end of their step, with bounds of no width; -999 is missing."""
+    monthly = stream == "waves_mon"
+    first = pd.Timestamp(year, month or 1, 1)
+    after = first + pd.DateOffset(months=1 if month else 12)
+    edges = pd.date_range(first, after, freq="MS" if monthly else "3h")
+    edges = np.array([(t - ORIGIN).total_seconds() for t in edges])
+    bounds = np.stack([edges[:-1], edges[1:]] if monthly else [edges[1:]] * 2, axis=1)
+    grid = wave_grid(rows, per_row)
+    ds = xr.Dataset(
+        {
+            "bounds_lat": (("cell", "nvertex"), grid["bounds_lat"]),
+            "bounds_lon": (("cell", "nvertex"), grid["bounds_lon"]),
+            "time_bounds": (("time", "axis_nbounds"), bounds),
+        },
+        coords={
+            "lat": ("cell", grid["lat"], {"units": "degrees_north", "bounds": "bounds_lat"}),
+            "lon": ("cell", grid["lon"], {"units": "degrees_east", "bounds": "bounds_lon"}),
+            "time": ("time", bounds.mean(axis=1), {**TIME_ATTRS, "bounds": "time_bounds"}),
+        },
+    )
+    for name, value in values.items():
+        operation = "average" if monthly else "instant"
+        operation = "maximum" if name.endswith("_max") else operation
+        method = {"average": "mean", "instant": "point", "maximum": "maximum"}[operation]
+        data = np.broadcast_to(np.asarray(value, "float32"), (len(bounds), ds.sizes["cell"])).copy()
+        attrs = {
+            "units": WAVE_UNITS[name],
+            "online_operation": operation,
+            "interval_operation": "3600 s",
+            "interval_write": "1 month" if monthly else "3 h",
+            "cell_methods": f"time: {method}",
+            "coordinates": "lat lon",
+        }
+        ds[name] = (("time", "cell"), data, attrs)
+        ds[name].encoding = {"_FillValue": np.float32(-999), "missing_value": np.float32(-999)}
+    paths = []
+    for group in [list(values)] if monthly else [[v] for v in values]:
+        path = directory / variable(f"{group[0]}@{stream}").files.format(year=year)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        ds.drop_vars([v for v in values if v not in group]).to_netcdf(path, engine="netcdf4")
+        paths.append(path)
+    return paths
+
+
 # FESOM (REcoM) output: headers read on Levante, 2026-12-20 (DIC/CO2f.fesom.1850.nc, esm-hist)
 
 INTERFACES = [-0.0, 5.0, 10.0, 20.0, 30.0]  # fesom.mesh.diag.nc nz: "meters", top written -0.0

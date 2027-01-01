@@ -397,7 +397,7 @@ def _finished(
 def _identity(runfile: RunFile, need: Needs, spec: Any) -> None:
     """The DRS path and global attributes ``write`` would make, checked against the
     vocabularies; raises with every attribute problem."""
-    grid = grid_identity(need.grid, spec)
+    grid = grid_identity(need.file_grid, spec)
     problems = []
     try:
         mip.active().path(spec, runfile.identity, grid, time_range=None, version=runfile.version)
@@ -521,7 +521,7 @@ def _time_notes(timing: Timing) -> list[str]:
 def _output_notes(
     runfile: RunFile, need: Needs, spec: Any, ds: xr.Dataset, targets: list[Path]
 ) -> list[str]:
-    grid = grid_identity(need.grid, spec)
+    grid = grid_identity(need.file_grid, spec)
     targets += output_files(runfile, spec, grid, ds)
     if len(targets) == 1:
         notes = [f"would write {targets[0]}"]

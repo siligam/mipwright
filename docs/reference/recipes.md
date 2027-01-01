@@ -501,6 +501,63 @@ derived:
 Each class gets the part of the flow that its share of the thickness is, as if the whole column moved at one speed. The sum of all classes is
 exact, and the split is good where the water is shallow. It isn't linear, so a run on monthly means warns about it.
 
+### `regrid_mean(x)`
+
+The values on the cells of another grid: the one that the input's grid names with [`moves_to`](model-description.md#grids).
+Each cell gets the mean of the cells that go to it, by their weights.
+
+| Part | Meaning |
+|---|---|
+| `x` | a field on a list of cells |
+| gives | a field with `lat` and `lon`. The output has the label, the `nominal_resolution` and the `description` of the other grid |
+| units of the result | those of `x` |
+| refuses | a grid without `moves_to`, or whose provider doesn't say [which cells go where](canonical-form.md#moves); a recipe where another input stays on its own grid; one inside another |
+
+A cell without a value doesn't count, so at the coast and at the edge of the ice the result is that of the others. It is missing
+only where none has a value.
+
+```yaml
+ocean.swh.tavg-u-hxy-sea.mon.glb: regrid_mean(swh)
+```
+
+The sum over all cells doesn't stay exactly the same, so don't use it where that matters. Explained in
+[ADR 0098](../adr/0098-values-on-the-cells-of-another-grid.md).
+
+### `regrid_maximum(x)`
+
+Like [`regrid_mean`](#regrid_meanx), with the highest value of the cells that go to one, whatever their weights. It is for a field that is a maximum over time
+already: the highest of two such maxima is the maximum of both. Of averages it would be the highest average, and nothing warns about that.
+
+```yaml
+ocean.swhmax.tmax-u-hxy-sea.mon.glb: regrid_maximum(swh_max)
+```
+
+### `regrid_direction(x)`
+
+Like [`regrid_mean`](#regrid_meanx), for a direction in degrees: that of the mean of the unit vectors. The mean of 350 and 10 is 0, not 180. The result
+is from 0 to below 360, and missing where the vectors cancel out. Other units are refused.
+
+```yaml
+ocean.wdir.tpt-u-hxy-sea.3hr.glb: regrid_direction(mwd)
+```
+
+### `direction(sine, cosine)`
+
+A direction in degrees, from the means of its sine and its cosine.
+
+| Part | Meaning |
+|---|---|
+| `sine`, `cosine` | the two means, at the same cells and times |
+| units of the result | `degree`, from 0 to below 360 |
+| refuses | inputs whose units aren't `1`; two that differ in shape |
+
+It is missing where both are 0. A direction can't be averaged itself, so a model that writes monthly means of one writes these two. They are means of
+unit vectors: how high the waves were doesn't count in them.
+
+```yaml
+ocean.wdir.tavg-u-hxy-sea.mon.glb: regrid_direction(direction(mwd_sin, mwd_cos))
+```
+
 ### `wind_speed(u, v)`
 
 The speed of the wind from its two components.

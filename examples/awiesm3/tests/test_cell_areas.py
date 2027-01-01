@@ -143,16 +143,17 @@ def test_every_area_that_a_file_names_is_written():
     for output in recipes:
         need = needs(recipes, MODEL, found, output)
         spec = compile_spec(found, need)
-        written.add((mip.parse(output).variable, need.grid.label))
+        written.add((mip.parse(output).variable, need.file_grid.label))
         words = (spec.cell_measures or "").split()
         if "area:" in words and not spec.one_number:
-            named.add((words[words.index("area:") + 1], need.grid.label))
+            named.add((words[words.index("area:") + 1], need.file_grid.label))
     assert named == {
         ("areacella", "g235"),
         ("areacella", "g271"),
         ("areacellr", "g235"),
         ("areacello", "g236"),
         ("areacello", "g238"),
+        ("areacello", "g150"),
         *NOT_THERE,
     }
     assert named - NOT_THERE <= written

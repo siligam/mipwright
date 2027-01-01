@@ -128,7 +128,11 @@ def model_with_grids(
             f"no model {name!r}; registered: {', '.join(sorted(found.models)) or 'none'}",
         )
     model = model_description(found.models[name], name)
-    from_files = sorted(n for n, g in model.grids.items() if g.provider != IN_FILE.name)
+    from_files = sorted(
+        n
+        for n, g in model.grids.items()
+        if getattr(found.grids.get(g.provider), "takes_path", True) and g.provider != IN_FILE.name
+    )
     known = ", ".join(from_files) or "none"
     problems = tuple(
         f"{said[1]}.{grid}: {model.name} has no grid of that name built from files of its own "
@@ -154,7 +158,8 @@ class Needs:
     ``derived``: what each input that is made by a recipe of its own needs, by the input's name
     (ADR 0089). ``note``: what the model description adds to CMIP's text (ADR 0077). ``averages``:
     for inputs with different time steps, what each of the recipe's operations over time needs, by
-    its text, and ``rest`` the recipe that goes on with their results (ADR 0097)."""
+    its text, and ``rest`` the recipe that goes on with their results (ADR 0097). ``moved_to``: the
+    grid that the recipe moves the values to (``regrid_mean``, ADR 0098)."""
 
     branded: str
     recipe: Recipe
@@ -169,6 +174,13 @@ class Needs:
     derived: Mapping[str, Needs] = field(default_factory=dict)
     averages: Mapping[str, Needs] = field(default_factory=dict)
     rest: Recipe | None = None
+    moved_to: Grid | None = None
+
+    @property
+    def file_grid(self) -> Grid:
+        """The grid that the output is written on: that of its inputs, or the one they are moved
+        to."""
+        return self.moved_to or self.grid
 
     @property
     def taken(self) -> tuple[Needs, ...]:
@@ -272,21 +284,28 @@ def _frequencies(need: Needs) -> dict[str, str]:
 def _check_grid_name(
     recipes: Mapping[str, str], model: ModelDescription, found: Plugins, need: Needs
 ) -> None:
-    """The grid named behind the output's ``@`` is the one its inputs are on, and no other recipe
+    """The grid named behind the output's ``@`` is the one it is written on, and no other recipe
     writes the same output on a grid of the same label: the two files would have one name."""
     name, said = mip.split(need.branded)
-    grid = need.grid
+    grid = need.file_grid
     if said is not None and said != grid.name:
         raise MipwrightError(
             "recipe",
-            f"{need.branded}: its inputs are on grid {grid.name!r}, but its name says {said!r}",
+            f"{need.branded}: {'moved to' if need.moved_to else 'its inputs are on'} grid "
+            f"{grid.name!r}, but its name says {said!r}",
+        )
+    if not grid.label and not mip.active().output_label(name, ""):  # one number has its own
+        raise MipwrightError(
+            "recipe",
+            f"{need.branded}: grid {grid.name!r} has no registered label, so nothing can be "
+            f"written on it; move the values to {grid.moves_to!r}, with regrid_mean or one like it",
         )
     same = []
     for other in sorted(recipes):
         if other == need.branded or mip.split(other)[0] != name:
             continue
         try:
-            on = _own_needs(recipes, model, found, other).grid
+            on = _own_needs(recipes, model, found, other).file_grid
         except MipwrightError:  # its own needs say what is wrong with it
             continue
         label = mip.active().output_label
@@ -359,6 +378,7 @@ def _own_needs(
         {n: f"{s} ({why})" for n, (s, why) in chosen.items()},
         step_before=any(found.operations[op].step_before for op in recipe.operations),
         derived=derived,
+        moved_to=_moved_to(branded, recipe, model, found, grid),
     )
     if not _goes_apart(need, found):  # else each average has its own
         need = replace(need, masks=_mask_needs(branded, model, found, variables, grid))
@@ -387,6 +407,22 @@ def _own_needs(
     return need
 
 
+def _moved_to(
+    branded: str, recipe: Recipe, model: ModelDescription, found: Plugins, grid: Grid
+) -> Grid | None:
+    """The grid that ``recipe`` moves the values of ``grid`` to, None if it doesn't (ADR 0098)."""
+    movers = [op for op in recipe.operations if found.operations[op].moves_cells]
+    if not movers:
+        return None
+    if grid.moves_to is None:
+        raise MipwrightError(
+            "model",
+            f"{branded}: {movers[0]} moves the values to another grid, and grid {grid.name!r} "
+            "names none (moves_to)",
+        )
+    return model.grids[grid.moves_to]
+
+
 def _derived_needs(
     branded: str, recipe: Recipe, model: ModelDescription, found: Plugins, within: tuple[str, ...]
 ) -> dict[str, Needs]:
@@ -406,6 +442,12 @@ def _derived_needs(
                     "model",
                     f"{part.recipe.text}: a derived input is the same for every output, so it has "
                     "no region; add up the cells in the output's recipe",
+                )
+            if part.moved_to:
+                raise MipwrightError(
+                    "model",
+                    f"{part.recipe.text}: a derived input stays on the cells it is made from; move "
+                    "it to another grid in the output's recipe",
                 )
             over_time = _over_time(found, part)
             if over_time or part.step_before:
@@ -555,7 +597,8 @@ def _has_term_fields(need: Needs, found: Plugins) -> bool:
     """Whether CMIP asks for the output on levels whose formula has a field. True for an output that
     can't be described: the spec stage says why."""
     try:
-        return bool(spec_on(found, need.branded, need.grid.layout, need.grid.levels).term_fields)
+        spec = spec_on(found, need.branded, need.file_grid.layout, need.grid.levels)
+        return bool(spec.term_fields)
     except MipwrightError:
         return True
 
@@ -666,7 +709,8 @@ def read_inputs(
     the grid's cells or be one number (``check_layout``), have the categories that the description
     names (``check_categories``), and the grid must have as many cells as
     its label is registered with (``check_cells``). For a recipe
-    that follows the grid's paths, they come along (ADR 0086). Last, a variable with a ``mask`` is
+    that follows the grid's paths, they come along (ADR 0086), and for one that moves the values to
+    another grid, which cells go where (ADR 0098). Last, a variable with a ``mask`` is
     set to missing outside it, or to its value there (``masked``), and the derived inputs are put
     beside them (``with_derived_inputs``)."""
     geometry = found.grids[need.grid.provider].geometry(need.grid, None)
@@ -688,6 +732,7 @@ def read_inputs(
     else:  # a fixed field: the grid is all there is
         data = _grid_only(geometry, need.fields)
     data = _with_paths(found, data, geometry, need)
+    data = _with_moves(found, data, geometry, need)
     data = canonical.require(data, f"grid {need.grid.name!r} with fields")
     if problem := canonical.calendar_problem(data, model.calendar):
         raise MipwrightError("model", f"{need.branded}: {problem}")
@@ -730,6 +775,31 @@ def _with_paths(found: Plugins, data: xr.Dataset, geometry: Geometry, need: Need
     both = (canonical.PATH_LATITUDE, canonical.PATH_BASIN)
     names = {n: paths[n].variable for n in both if n in paths.coords}
     return data.assign(paths).assign_coords(names)
+
+
+def _with_moves(found: Plugins, data: xr.Dataset, geometry: Geometry, need: Needs) -> xr.Dataset:
+    """``data`` with the cells of the grid that its values are moved to, and which go where, for a
+    recipe that does it itself (ADR 0098); as it is for any other."""
+    if not any(found.operations[op].moves_cells for op in need.recipe.operations):
+        return data
+    to = need.moved_to
+    if to is None or geometry.moves is None:
+        raise MipwrightError(
+            "plugin",
+            f"{need.branded}: grid provider {need.grid.provider!r} doesn't say how the values of "
+            f"grid {need.grid.name!r} go to another",
+        )
+    if to.provider not in found.grids:
+        raise MipwrightError("plugin", f"no grid provider {to.provider!r} for grid {to.name!r}")
+    target = found.grids[to.provider].geometry(to, None).coords
+    sizes = [target.sizes.get(d, 0) for d in canonical.LAYOUT_DIMS[to.layout]]
+    _registered_cells(need.branded, to, sizes)
+    moves = geometry.moves(data, target)
+    centres = {
+        canonical.MOVE_LAT: (canonical.MOVE_LAT, target[canonical.LAT].values),
+        canonical.MOVE_LON: (canonical.MOVE_LON, target[canonical.LON].values),
+    }
+    return data.assign({n: moves[n].variable for n in moves.data_vars}).assign_coords(centres)
 
 
 def _without_floor(x: xr.DataArray, reason: str) -> xr.DataArray:
@@ -1003,15 +1073,22 @@ def check_cells(need: Needs, data: xr.Dataset) -> None:
     """The data has as many cells as CMIP7 has registered for the grid's label (ADR 0049), before
     a region is cut out. A label registered without a number passes, and so does one that isn't
     registered: the identity stage refuses that."""
-    registered = mip.active().cells(need.grid.label)
-    sizes = [data.sizes[d] for d in canonical.LAYOUT_DIMS[need.grid.layout]]
+    if not need.grid.label:  # only read: ``needs`` refuses an output on it
+        return
+    dims = canonical.LAYOUT_DIMS[need.grid.layout]
+    _registered_cells(need.branded, need.grid, [data.sizes[d] for d in dims])
+
+
+def _registered_cells(branded: str, grid: Grid, sizes: Sequence[int]) -> None:
+    """``grid`` has as many cells, the product of ``sizes``, as its label is registered with."""
+    registered = mip.active().cells(grid.label)
     if registered is None or registered == prod(sizes):
         return
     shape = f" ({' x '.join(map(str, sizes))})" if len(sizes) > 1 else ""
     raise MipwrightError(
         "model",
-        f"{need.branded}: grid {need.grid.name!r} has {prod(sizes)} cells{shape} in the data, but "
-        f"its label {need.grid.label} is registered with {registered}; to find the right label: "
+        f"{branded}: grid {grid.name!r} has {prod(sizes)} cells{shape} in the data, but "
+        f"its label {grid.label} is registered with {registered}; to find the right label: "
         f"mipwright grids --cells {prod(sizes)}",
     )
 
@@ -1284,9 +1361,11 @@ def take_time(found: Plugins, need: Needs, read: Sequence[xr.Dataset], spec: Var
         joined = joined.assign_coords({n: c for n, c in x.coords.items() if n not in joined.coords})
         joined = joined.assign({n: x[n].variable for n in new})
     assert joined is not None
-    if fields or _follows_paths(found, rest):  # a mesh is not read again for nothing
+    moves = any(found.operations[op].moves_cells for op in rest.recipe.operations)
+    if fields or moves or _follows_paths(found, rest):  # a mesh is not read again for nothing
         geometry = found.grids[need.grid.provider].geometry(need.grid, None)
         joined = _with_paths(found, _with_fields(joined, geometry, rest), geometry, rest)
+        joined = _with_moves(found, joined, geometry, rest)
     inputs = {n: data[n].attrs for data in (joined, *read) for n in need.recipe.inputs if n in data}
     timing = Timing(
         {n: m for t in timings for n, m in t.methods.items()},
@@ -1684,7 +1763,7 @@ def compile_spec(found: Plugins, need: Needs) -> VariableSpec:
     """Stage spec: what CMIP asks for the output, with the horizontal kind of the grid's layout
     (as the model description declares it, so no file is read), and the model description's note.
     If its levels have a formula with fields, the streams give these, and no others."""
-    spec = spec_on(found, need.branded, need.grid.layout, need.grid.levels)
+    spec = spec_on(found, need.branded, need.file_grid.layout, need.grid.levels)
     asked = {t.name for t in spec.term_fields}
     problems = [
         f"no recipe for {name}; it belongs on the stream: level_terms: {{{name}: ...}}"

@@ -109,6 +109,22 @@ grids:
     levels: {olevel: depth_coord}
     fields: [triangle_area, triangle_thickness]
     description: FESOM2 CORE3 unstructured mesh, on its triangles (426403 triangles)
+  waves:  # the wave model's own cells, those at sea. The grid has no label in CMIP.
+    provider: wave_cells
+    layout: unstructured
+    nominal_resolution: 100 km
+    moves_to: one_degree
+    description: ecWAM reduced latitude-longitude grid of 1 degree (29530 cells at sea)
+  one_degree:  # the grid that AWI publishes the waves on
+    provider: one_degree
+    layout: regular
+    label: g150
+    nominal_resolution: 100 km
+    fields: [one_degree_cell_area]
+    description: >-
+      Regular grid of 1 x 1 degree. The wave model (ecWAM) has a row of cells at each whole degree of latitude, with fewer
+      cells towards the poles. Each value here is the mean of the two rows that meet in the cell (for a maximum the
+      higher one, for a direction that of the mean vector), or the value of one where the other has none.
 streams:
   # OpenIFS monthly means remapped by XIOS, one file per variable and year.
   oifs_1m:
@@ -294,6 +310,14 @@ streams:
     files: oifs/atmos_6h_ml_{variable}_{year}-{year}.nc
     frequency: 6hr
     level_terms: {ps: "`sp@oifs_6h_pt`"}
+  waves_mon:  # the wave model, means of every hour, all variables in one file
+    grid: waves
+    files: oifs/wam_1mo.{year}.nc
+    frequency: mon
+  waves_3h_pt:  # 3-hourly snapshots
+    grid: waves
+    files: oifs/{variable}.wam_3h.{year}.nc
+    frequency: 3hr
   # FESOM2 + REcoM, one file per variable and year. Below-bottom and cavity cells are already
   # missing in the files (checked against the mesh, 2026-12-20).
   fesom_mon:  # monthly means
@@ -1431,6 +1455,27 @@ variables:
     units: kg m-2 s-1
 # Inputs that are made by a recipe of their own (ADR 0089): what flows through the openings between the basins, which
 # is the Bering Strait, in classes of density. The velocity is on the triangles, the overturning on the nodes.
+  # The waves, from OpenIFS's wave model (ecWAM). Missing where there is sea ice. Directions are those the
+  # waves come from, in degrees clockwise from north. Their monthly means are in the files as sine and cosine.
+  swh: {streams: [waves_mon, waves_3h_pt]}  # significant height of all waves
+  shts: {streams: [waves_mon, waves_3h_pt]}  # of the swell
+  shww: {streams: [waves_mon, waves_3h_pt]}  # of the waves that the wind is making
+  mwp: {streams: [waves_mon, waves_3h_pt]}  # mean period of all waves, from the energy and its first moment downwards (Tm-1,0)
+  mpts: {streams: [waves_mon, waves_3h_pt]}  # of the swell
+  mpww: {streams: [waves_mon, waves_3h_pt]}  # of the waves that the wind is making
+  pp1d: {streams: [waves_mon, waves_3h_pt]}  # period at the peak of the spectrum
+  ust: {streams: [waves_mon, waves_3h_pt]}  # Stokes drift at the surface, eastward
+  vst: {streams: [waves_mon, waves_3h_pt]}  # northward
+  swh_max: {streams: [waves_mon]}  # the highest hourly swh
+  mwd: {streams: [waves_3h_pt]}  # direction of all waves
+  mwd_sin: {streams: [waves_mon], units: "1"}
+  mwd_cos: {streams: [waves_mon], units: "1"}
+  mdts: {streams: [waves_3h_pt]}  # direction of the swell
+  mdts_sin: {streams: [waves_mon], units: "1"}
+  mdts_cos: {streams: [waves_mon], units: "1"}
+  mdww: {streams: [waves_3h_pt]}  # direction of the waves that the wind is making
+  mdww_sin: {streams: [waves_mon], units: "1"}
+  mdww_cos: {streams: [waves_mon], units: "1"}
 derived:
   prescribed_co2: {recipe: co2_given}
   column_u: {recipe: "depth_integral(u_sea, triangle_thickness)"}
@@ -1787,3 +1832,32 @@ notes:
     reason: >-
       The description comes from Notz et al. (2016), doi:10.5194/gmd-9-3427-2016, appendix E, where all terms that make
       the mass of the ice or its snow less are negative
+  ocean.swh.tavg-u-hxy-sea.mon.glb: &waves_without_ice
+    text: >-
+      The wave model has no waves where there is sea ice. The mean is over the hours without ice, also where there was
+      ice for most of the month.
+    reason: &ice_hours >-
+      Cells with values for only a part of a month's 3-hourly snapshots have a monthly mean in the files. XIOS leaves
+      missing values out of it
+  ocean.swhswell.tavg-u-hxy-sea.mon.glb: *waves_without_ice
+  ocean.swhwindsea.tavg-u-hxy-sea.mon.glb: *waves_without_ice
+  ocean.mpw.tavg-u-hxy-sea.mon.glb: *waves_without_ice
+  ocean.mpwswell.tavg-u-hxy-sea.mon.glb: *waves_without_ice
+  ocean.mpwwindsea.tavg-u-hxy-sea.mon.glb: *waves_without_ice
+  ocean.wpp.tavg-u-hxy-sea.mon.glb: *waves_without_ice
+  ocean.sduo.tavg-u-hxy-sea.mon.glb: *waves_without_ice
+  ocean.sdvo.tavg-u-hxy-sea.mon.glb: *waves_without_ice
+  ocean.swhmax.tmax-u-hxy-sea.mon.glb:
+    text: >-
+      The highest of the hourly values. The wave model has no waves where there is sea ice, so the hours with ice are left
+      out.
+    reason: *ice_hours
+  ocean.wdir.tavg-u-hxy-sea.mon.glb: &mean_direction
+    text: >-
+      The direction of the mean of the hourly unit vectors; the height of the waves doesn't count in it. The wave model has
+      no waves where there is sea ice, so the hours with ice are left out.
+    reason: >-
+      The files have the monthly means of the sine and the cosine of the direction (mwd_sin, mwd_cos). Cells with ice for a
+      part of the month have a value
+  ocean.wdirswell.tavg-u-hxy-sea.mon.glb: *mean_direction
+  ocean.wdirwindsea.tavg-u-hxy-sea.mon.glb: *mean_direction
