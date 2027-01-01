@@ -133,10 +133,14 @@ streams:
     grid: oifs_remapped
     files: oifs/atm_remapped_1m_pl_{variable}_{year}-{year}.nc
     frequency: mon
-  oifs_mon_pl:  # on pressure levels, native grid (ozone only)
+  oifs_mon_pl:  # on pressure levels, native grid (ozone and zg)
     grid: oifs_native
     files: oifs/atmos_mon_pl_{variable}_{year}-{year}.nc
     frequency: mon
+  oifs_day_pl:  # the same as daily means (zg only)
+    grid: oifs_native
+    files: oifs/atmos_day_pl_{variable}_{year}-{year}.nc
+    frequency: day
   # The same as daily means.
   oifs_1d:
     grid: oifs_remapped
@@ -433,7 +437,7 @@ variables:
     streams: [oifs_3h_pl6]
     level_kind: pressure
   zg:
-    streams: [oifs_6h_pl7h]
+    streams: [oifs_mon_pl, oifs_day_pl, oifs_6h_pl7h]
     level_kind: pressure
   # On model levels. The names end in _ml where a variable is on pressure levels too.
   cl:  # cloud cover, only daily

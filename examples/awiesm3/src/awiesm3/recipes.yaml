@@ -10,10 +10,8 @@ atmos.ua.tavg-p19-hxy-air.mon.glb: above_surface(u, sp)
 atmos.va.tavg-p19-hxy-air.mon.glb: above_surface(v, sp)
 atmos.wap.tavg-p19-hxy-air.mon.glb: above_surface(w, sp)
 atmos.hus.tavg-p19-hxy-u.mon.glb: q
-# zg from the geopotential, divided by g (9.80665 m s-2). AWI publishes it on the native grid, but
-# there the surface pressure is only hourly, and a recipe can't take a monthly input next to an
-# average of hourly ones.
-atmos.zg.tavg-p19-hxy-air.mon.glb: scale(above_surface(z, sp), factor=0.10197162129779283, units="s2 m-1")
+# zg is on the native grid, as AWI publishes it. The surface pressure is only hourly there.
+atmos.zg.tavg-p19-hxy-air.mon.glb: above_surface(time_mean(zg), time_mean(`sp@oifs_1h`))
 # Monthly means that OpenIFS writes, each on the grid AWI publishes it on: first the regular one.
 atmos.ps.tavg-u-hxy-u.mon.glb: sp
 atmos.psl.tavg-u-hxy-u.mon.glb: msl
@@ -75,19 +73,20 @@ atmos.vas.tavg-h10m-hxy-u.day.glb: "`10v`"
 atmos.ta.tavg-p19-hxy-air.day.glb: above_surface(t, sp)
 atmos.ua.tavg-p19-hxy-air.day.glb: above_surface(u, sp)
 atmos.va.tavg-p19-hxy-air.day.glb: above_surface(v, sp)
-atmos.zg.tavg-p19-hxy-air.day.glb: scale(above_surface(z, sp), factor=0.10197162129779283, units="s2 m-1")
 # CMIP7 asks for these two everywhere, daily wap too, unlike the monthly one.
 atmos.hus.tavg-p19-hxy-u.day.glb: q
 atmos.wap.tavg-p19-hxy-u.day.glb: w
 atmos.ta.tavg-700hPa-hxy-air.day.glb: at_pressure(above_surface(t, sp), pressure=70000)
 atmos.wap.tavg-500hPa-hxy-air.day.glb: at_pressure(above_surface(w, sp), pressure=50000)
 atmos.ta.tavg-850hPa-hxy-air.day.glb: at_pressure(above_surface(t, sp), pressure=85000)
+# zg from the geopotential, divided by g (9.80665 m s-2).
 atmos.zg.tavg-500hPa-hxy-air.day.glb: scale(at_pressure(above_surface(z, sp), pressure=50000), factor=0.10197162129779283, units="s2 m-1")
 atmos.zg.tavg-1000hPa-hxy-air.day.glb: scale(at_pressure(above_surface(z, sp), pressure=100000), factor=0.10197162129779283, units="s2 m-1")
 aerosol.zg.tavg-10hPa-hxy-air.day.glb: scale(at_pressure(above_surface(z, sp), pressure=1000), factor=0.10197162129779283, units="s2 m-1")
 aerosol.ua.tavg-10hPa-hxy-air.day.glb: at_pressure(above_surface(u, sp), pressure=1000)
 # The native grid.
 atmos.prw.tavg-u-hxy-u.day.glb: prw
+atmos.zg.tavg-p19-hxy-air.day.glb: above_surface(time_mean(zg), time_mean(`sp@oifs_1h`))  # as the monthly one
 atmos.clivi.tavg-u-hxy-u.day.glb: clivi
 atmos.clwvi.tavg-u-hxy-u.day.glb: tclw + clivi
 atmos.prc.tavg-u-hxy-u.day.glb: prc

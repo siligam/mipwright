@@ -118,6 +118,26 @@ def test_one_average_has_levels_and_the_other_has_none(tmp_path):
         np.testing.assert_allclose(column.sel(plev=92500.0), 0.603498e-6, rtol=1e-5)
 
 
+@pytest.mark.parametrize("frequency", ["mon", "day"])
+def test_the_height_of_a_pressure_is_left_out_below_the_ground(tmp_path, frequency):
+    """With the mean surface pressure of the same month or day, from the hourly one."""
+    days = {"monthly": True} if frequency == "mon" else {"days": 31}
+    levels = {"operation": "average", "levels": ("pressure_levels", PLEV19)}
+    stream = f"zg@oifs_{frequency}_pl"
+    heights = np.arange(12 if frequency == "mon" else 31) + 700.0
+    put(tmp_path, stream, heights, "m", **days, **levels)
+    pressure = np.where(np.arange(744) < 360, 94000.0, 98000.0)  # 96065 Pa in the mean
+    put(tmp_path, "sp@oifs_1h", pressure, "Pa", **subdaily("oifs_1h"))
+    [done] = run(loaded(tmp_path, f"atmos.zg.tavg-p19-hxy-air.{frequency}.glb"))
+    assert done.error is None and done.path is not None
+    assert "_g235_" in done.path.name
+    with xr.open_dataset(done.path) as ds:
+        column = ds["zg"][:, :, 0]
+        assert ds.sizes["time"] == (1 if frequency == "mon" else 31)
+        assert column.sel(plev=100000.0).isnull().all()
+        np.testing.assert_allclose(column.sel(plev=92500.0), heights[: ds.sizes["time"]], rtol=1e-5)
+
+
 def rivers(tmp_path, recipe):
     """The river water, every 3 hours, and the ice, daily, in ``recipe``."""
     out = tmp_path / "outdata"

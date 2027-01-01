@@ -95,6 +95,9 @@ def write_small(base: Path, select: list[str]) -> dict[str, Path]:
             write_native(base / "outdata", name, SUBDAILY_UNITS[v.in_file], value=value, **options)
     monthly = {"monthly": True, "operation": "average", "levels": ("pressure_levels", PLEV19)}
     write_native(base / "outdata", "o3_pl", "kg*kg-1", value=7.0, **monthly)
+    write_native(base / "outdata", "zg@oifs_mon_pl", "m", value=7.0, **monthly)
+    daily = {**monthly, "monthly": False, "days": 31}
+    write_native(base / "outdata", "zg@oifs_day_pl", "m", value=7.0, **daily)
     grids = {
         "core3": str(mesh_diag(base / "core3")),
         "core3_triangles": str(triangle_diag(base / "mesh")),

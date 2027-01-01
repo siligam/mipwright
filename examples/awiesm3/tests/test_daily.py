@@ -64,7 +64,6 @@ WANT = {
     "ta_tavg-p19-hxy-air": 250.0,
     "ua_tavg-p19-hxy-air": 11.0,
     "va_tavg-p19-hxy-air": 4.0,
-    "zg_tavg-p19-hxy-air": 1500.0,
     "ta_tavg-700hPa-hxy-air": 250.0,
     "wap_tavg-500hPa-hxy-air": 0.03,
     "ta_tavg-850hPa-hxy-air": 250.0,

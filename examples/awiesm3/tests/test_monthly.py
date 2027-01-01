@@ -38,7 +38,6 @@ REGULAR = {
     "ua_tavg-p19-hxy-air": ({"u": 11.0, "sp": 101325.0}, 11.0),
     "va_tavg-p19-hxy-air": ({"v": 4.0, "sp": 101325.0}, 4.0),
     "wap_tavg-p19-hxy-air": ({"w": 0.03, "sp": 101325.0}, 0.03),
-    "zg_tavg-p19-hxy-air": ({"z": 1500 * G, "sp": 101325.0}, 1500.0),
     "co2_tavg-p19-hxy-air": ({"co2": 6e-4, "sp": 101325.0}, 6e-4 * 28.9644 / 44.0095),
     "toz_tavg-u-hxy-u": ({"tco3": 0.0064245}, 0.003),  # 300 Dobson units of 2.1415e-5 kg m-2
 }
@@ -85,7 +84,7 @@ def files(tmp_path_factory) -> dict[str, Path]:
     """The outputs of 1850, at the real grid sizes."""
     base = tmp_path_factory.mktemp("monthly")
     for name, value in {n: x for given, _ in REGULAR.values() for n, x in given.items()}.items():
-        levels = {"levels": PLEV19} if name in ("q", "u", "v", "w", "z", "co2") else {}
+        levels = {"levels": PLEV19} if name in ("q", "u", "v", "w", "co2") else {}
         units = MONTHLY_REMAPPED[name]
         write(base / "outdata", name, units, value=value, grid=G271, **levels)
     for name, value in {n: x for given, _ in NATIVE.values() for n, x in given.items()}.items():
