@@ -196,7 +196,8 @@ def killed_run(tmp_path):
         "progress=lambda _: os.kill(os.getpid(), signal.SIGKILL))"
     )
     path = runfile(tmp_path, select=[TAS, RSUT])
-    done = subprocess.run([sys.executable, "-c", script, str(path)], check=False)
+    env = {**os.environ, "TMPDIR": str(tmp_path)}  # it can't delete its temporary files, pytest can
+    done = subprocess.run([sys.executable, "-c", script, str(path)], check=False, env=env)
     assert done.returncode == -signal.SIGKILL
     [history] = (tmp_path / "cmorized" / "records" / "runs").iterdir()
     return history

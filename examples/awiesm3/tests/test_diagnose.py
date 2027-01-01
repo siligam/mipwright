@@ -335,6 +335,7 @@ def test_several_at_a_time_give_the_same_report(tmp_path):
     assert not (tmp_path / "cmorized").exists()
 
 
+@pytest.mark.usefixtures("temporary_files_here")
 def test_a_killed_process_fails_its_output_and_no_other(tmp_path, monkeypatch):
     outdata(tmp_path)
     monkeypatch.setattr(diagnose_module, "_one_alone", diagnosis_killed_at_rsut)
@@ -345,6 +346,7 @@ def test_a_killed_process_fails_its_output_and_no_other(tmp_path, monkeypatch):
     assert "killed twice" in stage.problems[0] and ".tmp" not in stage.problems[0]
 
 
+@pytest.mark.usefixtures("temporary_files_here")
 def test_an_output_whose_process_was_killed_is_diagnosed_again(tmp_path, monkeypatch):
     outdata(tmp_path)
     monkeypatch.setattr(diagnose_module, "_one_alone", diagnosis_killed_at_rsut)
