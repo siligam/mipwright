@@ -665,19 +665,7 @@ def read_inputs(
         data = _with_fields(data, geometry, need)
     else:  # a fixed field: the grid is all there is
         data = _grid_only(geometry, need.fields)
-    if any(found.operations[op].follows_paths for op in need.recipe.operations):
-        if geometry.paths is None:
-            raise MipwrightError(
-                "plugin",
-                f"{need.branded}: grid provider {need.grid.provider!r} makes no paths across the "
-                f"latitudes for grid {need.grid.name!r}",
-            )
-        paths = geometry.paths()
-        # by name: assign leaves out a coordinate that no variable has as a dimension, and for the
-        # place of the cells that is the latitudes, which a derived input is compared with
-        both = (canonical.PATH_LATITUDE, canonical.PATH_BASIN)
-        names = {n: paths[n].variable for n in both if n in paths.coords}
-        data = data.assign(paths).assign_coords(names)
+    data = _with_paths(found, data, geometry, need)
     data = canonical.require(data, f"grid {need.grid.name!r} with fields")
     if problem := canonical.calendar_problem(data, model.calendar):
         raise MipwrightError("model", f"{need.branded}: {problem}")
@@ -697,6 +685,29 @@ def read_inputs(
         check_cells(need, data)
     data = masked(model, found, need, by_variable, data)
     return with_derived_inputs(model, found, need, by_variable, data)
+
+
+def _follows_paths(found: Plugins, need: Needs) -> bool:
+    return any(found.operations[op].follows_paths for op in need.recipe.operations)
+
+
+def _with_paths(found: Plugins, data: xr.Dataset, geometry: Geometry, need: Needs) -> xr.Dataset:
+    """``data`` with the grid's paths, for a recipe that follows them (ADR 0086); as it is for any
+    other."""
+    if not _follows_paths(found, need):
+        return data
+    if geometry.paths is None:
+        raise MipwrightError(
+            "plugin",
+            f"{need.branded}: grid provider {need.grid.provider!r} makes no paths across the "
+            f"latitudes for grid {need.grid.name!r}",
+        )
+    paths = geometry.paths()
+    # by name: assign leaves out a coordinate that no variable has as a dimension, and for the
+    # place of the cells that is the latitudes, which a derived input is compared with
+    both = (canonical.PATH_LATITUDE, canonical.PATH_BASIN)
+    names = {n: paths[n].variable for n in both if n in paths.coords}
+    return data.assign(paths).assign_coords(names)
 
 
 def _without_floor(x: xr.DataArray, reason: str) -> xr.DataArray:
@@ -1250,9 +1261,9 @@ def take_time(found: Plugins, need: Needs, read: Sequence[xr.Dataset], spec: Var
         joined = joined.assign_coords({n: c for n, c in x.coords.items() if n not in joined.coords})
         joined = joined.assign({n: x[n].variable for n in new})
     assert joined is not None
-    if fields:
+    if fields or _follows_paths(found, rest):  # a mesh is not read again for nothing
         geometry = found.grids[need.grid.provider].geometry(need.grid, None)
-        joined = _with_fields(joined, geometry, rest)
+        joined = _with_paths(found, _with_fields(joined, geometry, rest), geometry, rest)
     inputs = {n: data[n].attrs for data in (joined, *read) for n in need.recipe.inputs if n in data}
     timing = Timing(
         {n: m for t in timings for n, m in t.methods.items()},

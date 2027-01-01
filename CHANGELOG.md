@@ -10,6 +10,13 @@ After any update, `mipwright status` and `mipwright run --missing` call the file
 out of date, because another version made them. Finish a set of outputs with the version you started
 it with, or write a new `output.version`.
 
+## Unreleased
+
+What is fixed:
+
+- A transport across latitudes, or an overturning, can be made from averages of inputs with different time steps:
+  `across_latitudes(time_mean(a), time_mean(b))`. It was refused, and the message said that the grid has no paths.
+
 ## 0.14.0 (2027-01-01)
 
 What you may have to change:
