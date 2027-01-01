@@ -26,7 +26,7 @@ To see it work first, take the [quick start](quickstart.md): a few commands, no 
     ---
 
     Start with [why mipwright works the way it does](why.md) and
-    [the journey of one output](journey.md). Then [Using mipwright](using/index.md) covers the
+    [the journey of one output](journey.md), and [explore the others](explore.md). Then [Using mipwright](using/index.md) covers the
     run file, recipes, the diagnose report and what to do when mipwright says no.
 
 -   **I want to add my model**

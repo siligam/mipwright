@@ -12,6 +12,7 @@ version. So a pull request that changes what people see also changes every page 
 | a module | the tables in [Design](../design.md) and `AGENTS.md`, `tests/test_layers.py`, the picture in [Layers](../concepts/layers.md) |
 | a stage, or its order | [The journey of one output](../journey.md), [Reading a diagnose report](../using/diagnose.md), the stages picture (`i3`) |
 | AWI-ESM3's recipes | how many there are, on [Status](../status.md) and in [Recipes](../plugin/recipes.md), and the made-up files of the tests in `examples/awiesm3/tests/` |
+| an axis kind's module | its first sentence, which [Explore an output](../explore.md) shows |
 | a run file key | [Run file](../reference/run-file.md), [The run file](../using/run-file.md), every example run file |
 | a key of the model description | [Model description](../reference/model-description.md), [Describing the model](../plugin/model.md), the picture there (`i5`) |
 | an entry in the run record or the history | [The run record](../using/records.md), the record in [the journey](../journey.md) |
@@ -41,6 +42,11 @@ record is missing from [Decisions](decisions.md), is there twice or is out of or
 - an entry of the run record isn't explained in [The run record](../using/records.md);
 - a link in a picture goes nowhere;
 - a word in the glossary is on no page.
+
+[Explore an output](../explore.md) has no list to keep up to date. `scripts/docs_outputs.py` asks mipwright about every
+output each time the site is built, and the build fails if it can't. To see the page while writing, run
+`uv run python scripts/docs_outputs.py` once before `zensical serve`. Its tests are in
+`examples/awiesm3/tests/test_docs_outputs.py`.
 
 `examples/awiesm3/tests/test_quickstart.py` runs the [quick start](../quickstart.md) and compares what is
 printed with the page.

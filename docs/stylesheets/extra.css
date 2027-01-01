@@ -94,3 +94,39 @@ svg.mw a:hover rect, svg.mw a:focus rect { stroke-width: 3; }
   pointer-events: none;
   text-decoration: none;
 }
+
+/* The page "Explore an output" (docs/javascripts/explore.js). */
+.md-main__inner:has(.mw-explore) .md-sidebar--secondary { display: none; }
+.mw-explore [hidden] { display: none; }
+.mw-explore :is(button, input, select) {
+  font: inherit;
+  color: var(--mw-ink);
+  background: var(--mw-paper);
+  border: 1px solid var(--mw-line);
+  border-radius: 6px;
+  padding: 0.4em 0.7em;
+}
+.mw-explore :is(button, input, select):focus-visible { outline: 3px solid var(--mw-spec); outline-offset: 1px; }
+.mw-explore button { cursor: pointer; }
+.mw-explore button:hover { border-color: var(--mw-ink); }
+.mw-explore button[aria-pressed="true"] { color: var(--mw-paper); background: var(--mw-ink); }
+.mw-examples { display: flex; flex-wrap: wrap; gap: 0.5em; margin: 1.2em 0; }
+.mw-pick { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.5fr); gap: 1em; }
+.mw-pick :is(input, select) { display: block; width: 100%; }
+.md-typeset .mw-name { margin: 1.2em 0 0.6em; }
+.mw-cards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.8em; }
+.mw-card { grid-column: span 3; padding: 0.8em 1em; border: 1.6px solid; border-radius: 8px; }
+.mw-card[data-card="recipe"] { grid-column: 1 / -1; }
+.md-typeset .mw-card h3 { margin: 0 0 0.4em; font-size: 1em; font-weight: 700; color: inherit; }
+.md-typeset .mw-card p { margin: 0 0 0.6em; color: var(--mw-ink); overflow-wrap: anywhere; }
+.md-typeset .mw-card small { display: block; color: var(--mw-muted); opacity: 1; }
+.md-typeset .mw-card code { background: transparent; padding: 0; }
+.md-typeset .mw-card .mw-recipe { font-size: 1.05em; }
+.mw-c-model  { color: var(--mw-model);  background: var(--mw-model-bg); }
+.mw-c-recipe { color: var(--mw-recipe); background: var(--mw-recipe-bg); }
+.mw-c-spec   { color: var(--mw-spec);   background: var(--mw-spec-bg); }
+.mw-c-core   { color: var(--mw-core);   background: var(--mw-core-bg); }
+@media (max-width: 45em) {
+  .mw-pick { grid-template-columns: minmax(0, 1fr); }
+  .mw-card { grid-column: 1 / -1; }
+}

@@ -56,6 +56,7 @@ ADRs are kept as they were accepted: a later one can extend or replace part of a
 | Which layer may import which | `tests/test_layers.py` | |
 | Core names no model (awi, xios, time_counter...) | | `tests/test_no_model_code.py` |
 | Quick start: made-up model output, run file and recipes | `examples/quickstart/`, `docs/quickstart.md` | `examples/awiesm3/tests/test_quickstart.py` |
+| The page "Explore an output": what mipwright says about each output, made when the site is built | `scripts/docs_outputs.py`, `docs/explore.md`, `docs/javascripts/explore.js` | `examples/awiesm3/tests/test_docs_outputs.py` |
 | Example model package: AWI-ESM3 description, recipes, readers for XIOS and LPJ-GUESS | `examples/awiesm3/src/awiesm3/` | `examples/awiesm3/tests/` |
 
 ## Commands
@@ -66,6 +67,7 @@ uv run mipwright versions install  # once: the CMIP7 vocabulary and descriptions
 uv run pytest tests src            # while editing: the core and its docstring examples, seconds
 uv run pytest -n 8 --dist loadfile # everything, eight files at a time: before every commit
 uv run pre-commit run --all-files  # ruff check, ruff format --check, ty
+uv run python scripts/docs_outputs.py  # before the next one: the data of docs/explore.md
 uv run --group docs zensical build --strict  # after a change in docs/: a broken link fails it
 ```
 

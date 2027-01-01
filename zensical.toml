@@ -1,5 +1,6 @@
 # The documentation site. Build with: uv run --group docs zensical build
 # Preview while writing:             uv run --group docs zensical serve
+# Before either, for the page "Explore an output": uv run python scripts/docs_outputs.py
 [project]
 site_name = "mipwright"
 site_description = "CMORization where a model plugs in as data and every output is checked"
@@ -10,13 +11,14 @@ edit_uri = "edit/main/docs/"
 docs_dir = "docs"
 site_dir = "site"
 extra_css = ["stylesheets/extra.css"]
-extra_javascript = ["javascripts/version.js"]
+extra_javascript = ["javascripts/version.js", "javascripts/explore.js"]
 nav = [
   { "Home" = "index.md" },
   { "Getting started" = [
     { "Quick start" = "quickstart.md" },
     { "Why mipwright" = "why.md" },
     { "The journey of one output" = "journey.md" },
+    { "Explore an output" = "explore.md" },
   ] },
   { "Using mipwright" = [
     "using/index.md",

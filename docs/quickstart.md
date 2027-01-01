@@ -208,5 +208,6 @@ Once for each file. You have written CMIP7 files.
 ## Where to go next
 
 - [The journey of one output](journey.md) follows `tas` through every stage you just saw go by.
+- [Explore an output](explore.md) shows what any other output of AWI-ESM3 is made from.
 - [Using mipwright](using/index.md) is for when you have a real run.
 - [Adding your model](plugin/index.md) is for when mipwright doesn't know your model yet.
