@@ -40,6 +40,15 @@ def put(base, name, values, units="kg m-2 s-1", **how):
     ds.to_netcdf(path, engine="netcdf4")
 
 
+def change_snow(base, change):
+    """The file of the snow, as ``change`` makes it from what was written."""
+    path = base / "outdata" / FILE_OF_SNOW
+    with xr.open_dataset(path, decode_times=False) as ds:
+        changed = change(ds).load()
+    path.unlink()
+    changed.to_netcdf(path, engine="netcdf4")
+
+
 def loaded(base, branded, recipe=None, **given):
     file = runfile(base, select=[branded], input={**JANUARY, **given})
     if recipe:
@@ -140,9 +149,51 @@ def refused(tmp_path, recipe) -> MipwrightError:
 
 def test_different_steps_in_one_operation_are_refused(precipitation):
     err = refused(precipitation[0], "time_mean(pr - prsn) + time_mean(pr)")
-    assert err.layer == "recipe"
-    assert "take each over time by itself" in err.message
-    assert err.problems == ("time_mean(pr - prsn): pr is 1hr, prsn is 3hr",)
+    assert "don't have the same coordinates" in err.message
+    assert "time_mean(pr - prsn): pr is 1hr, prsn is 3hr" in err.problems[-1]
+    assert "take each over time by itself" in err.problems[-1]
+
+
+@pytest.mark.parametrize("more", ["", " + 0 * time_mean(pr)"])
+def test_an_input_without_time_goes_with_any_steps(precipitation, more):
+    """Its stream can have another frequency: this was refused before a file was read."""
+    base, _ = precipitation
+    times = ["time_counter_bounds", "time_centered_bounds", "time_centered"]
+    change_snow(base, lambda ds: ds.drop_vars(times).isel(time_counter=1, drop=True))
+    recipe = f'scale(time_mean(pr * prsn), factor=1, units="m2 s kg-1"){more}'
+    [done] = run(loaded(base, RAIN, recipe))
+    assert done.error is None and done.path is not None
+    want = (10.0 + np.arange(744) % 7).reshape(-1, 6).mean(1) * 1e-10  # the snow is 1e-5
+    with xr.open_dataset(done.path) as ds:
+        np.testing.assert_allclose(ds["prra"][:, 3], want, rtol=1e-5)
+
+
+def test_cells_in_another_order_are_refused(precipitation):
+    """They were subtracted by position: the snow of another place, without a word."""
+    base, _ = precipitation
+    change_snow(base, lambda ds: ds.isel(cell=slice(None, None, -1)))
+    err = refused(base, "time_mean(pr) - time_mean(prsn)")
+    assert "time_mean(prsn) doesn't fit the others" in err.message
+    assert any("degrees off the other inputs' cells" in p for p in err.problems)
+
+
+def test_a_sum_over_a_region_has_the_averages_inside(tmp_path):
+    """Each average was checked without the sum around it, and refused for the region."""
+    ice = "seaIce.siarea.tavg-u-hm-u.mon.nh"
+    river = 'scale(time_mean(`runoff@fesom_3h`), factor=1, units="m-1 s")'
+    out = tmp_path / "outdata"
+    write_fesom(out, "runoff@fesom_3h", FESOM_UNITS["runoff"], value=7.0, days=31)
+    write_fesom(out, "a_ice", "1", daily=True, days=31, value=0.5)
+    grids = {"core3": str(mesh_diag(tmp_path / "core3"))}
+    values = []
+    for recipe in (
+        "region_sum(time_mean(a_ice), cell_area)",
+        f"region_sum(time_mean(a_ice) * {river}, cell_area)",
+    ):
+        [found] = diagnose(loaded(tmp_path, ice, recipe, grids=grids)).outputs
+        values.append({s.name: s.status for s in found.stages})
+    assert values[0] == values[1]
+    assert set(values[1].values()) == {"ok"}
 
 
 def test_the_units_are_those_of_the_inputs_as_written(precipitation):

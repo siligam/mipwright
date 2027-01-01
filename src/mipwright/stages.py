@@ -221,26 +221,37 @@ def needs(
 
 def _with_averages(need: Needs, model: ModelDescription, found: Plugins) -> Needs:
     """``need``, with what each operation over time needs by itself, if its inputs have different
-    time steps (ADR 0097). Unchanged for any other recipe."""
+    time steps (ADR 0097). Unchanged for any other recipe, and for one with a single such
+    operation: its inputs go together, which works if those of another frequency have no time axis.
+    Only the files can tell (``_different_steps``)."""
     if len(set(_frequencies(need).values())) < 2 or not _over_time(found, need):
         return need
     rest, calls = apart(need.recipe, found.operations)
+    if len(calls) < 2:
+        return need
     averages = {
-        text: _own_needs({need.branded: text}, model, found, need.branded) for text in calls
+        text: _own_needs({need.branded: text}, model, found, need.branded, alone=False)
+        for text in calls
     }
-    mixed = [
-        f"{text}: {', '.join(f'{n} is {f}' for n, f in sorted(said.items()))}"
-        for text, part in averages.items()
-        if len(set((said := _frequencies(part)).values())) > 1
-    ]
-    if mixed:
-        raise MipwrightError(
-            "recipe",
-            f"{need.branded}: inputs with different time steps in one operation; take each over "
-            "time by itself, such as time_mean(a) - time_mean(b)",
-            tuple(mixed),
-        )
     return replace(need, averages=averages, rest=rest)
+
+
+def _different_steps(need: Needs, found: Plugins, err: MipwrightError) -> MipwrightError:
+    """``err`` from reading the inputs, with what to write instead if they have different
+    frequencies inside one operation over time."""
+    said = {v.name: v.frequency for v in need.variables if v.frequency}
+    if len(set(said.values())) < 2 or not _over_time(found, need):
+        return err
+    steps = ", ".join(f"{n} is {f}" for n, f in sorted(said.items()))
+    return MipwrightError(
+        err.layer,
+        err.message,
+        (
+            *err.problems,
+            f"{need.recipe.text}: {steps}; inputs with different time steps can't be in one "
+            "operation: take each over time by itself, such as time_mean(a) - time_mean(b)",
+        ),
+    )
 
 
 def _frequencies(need: Needs) -> dict[str, str]:
@@ -297,10 +308,13 @@ def _own_needs(
     branded: str,
     of_input: str | None = None,
     within: tuple[str, ...] = (),
+    *,
+    alone: bool = True,
 ) -> Needs:
     """What the output's own recipe needs, without the terms of its levels. ``of_input``: the
     frequency to choose streams by instead of the output's, for a mask that changes. ``within``: the
-    derived inputs that this one is for, so that none is made from itself."""
+    derived inputs that this one is for, so that none is made from itself. ``alone``:
+    False for a part of a recipe, whose region was checked with the whole one."""
     recipe = parse(recipes[branded], model.inputs(), found.operations, model.grid_fields())
     fields = tuple(n for n in recipe.inputs if model.field_grid(n))
     frequency, whose = _frequency(branded), "the output"
@@ -317,7 +331,8 @@ def _own_needs(
     if unchosen:
         raise MipwrightError("recipe", f"{branded}: no stream for an input", tuple(unchosen))
     variables = tuple(model.resolve(n, frequency) for n in chosen)
-    _check_region(branded, recipe, variables, found)
+    if alone:
+        _check_region(branded, recipe, variables, found)
     derived = _derived_needs(branded, recipe, model, found, within)
     on = {v.grid for v in variables} | {g.name for f in fields if (g := model.field_grid(f))}
     if derived and not on:
@@ -643,7 +658,10 @@ def read_inputs(
         [reader] = need.readers
         names = {v.name for v in need.variables}  # not those of the levels' terms
         own = _distinct({n: files for n, files in by_variable.items() if n in names})
-        data = found.readers[reader].read(own, need.variables, geometry)
+        try:
+            data = found.readers[reader].read(own, need.variables, geometry)
+        except MipwrightError as err:
+            raise _different_steps(need, found, err) from err
         data = _with_fields(data, geometry, need)
     else:  # a fixed field: the grid is all there is
         data = _grid_only(geometry, need.fields)
@@ -833,7 +851,9 @@ def _derived_input(found: Plugins, part: Needs, source: xr.Dataset, name: str) -
 
 
 def _unfit(need: Needs, part: Needs, x: xr.Dataset, data: xr.Dataset) -> list[str]:
-    """Why a derived input ``x`` can't stand beside ``data`` in a recipe."""
+    """Why ``x``, a derived input or the result of an operation over time, can't stand beside
+    ``data`` in a recipe. They are put together by position, so the cells have to be the same ones
+    in the same order."""
     over = [d for d in map(str, x.dims) if d in canonical.HORIZONTAL]
     if over and part.grid.name != need.grid.name:
         return [
@@ -857,6 +877,8 @@ def _unfit(need: Needs, part: Needs, x: xr.Dataset, data: xr.Dataset) -> list[st
             same = np.allclose(have, want, rtol=1e-6, atol=1e-6) if numbers else (have == want)
             if not np.all(same):
                 problems.append(f"its {dim} values are not those of the other inputs")
+    if canonical.CELL in x.dims and canonical.CELL in data.dims and not problems:
+        problems += _other_places(x, data, "the other inputs'")
     if canonical.LEVEL in x.dims and canonical.LEVEL in data.dims and not problems:
         for key in ("level_kind", canonical.LEVEL_AT, "units", "positive"):
             its, own = (d[canonical.LEVEL].attrs.get(key) for d in (x, data))
@@ -1851,14 +1873,23 @@ def _elsewhere(field: xr.DataArray, result: xr.Dataset) -> list[str]:
     for dim in map(str, field.dims):
         if result.sizes.get(dim) != field.sizes[dim]:
             problems.append(f"{dim}: {field.sizes[dim]}, the output has {result.sizes.get(dim, 0)}")
+    return problems or _other_places(field, result, "the output's")
+
+
+def _other_places(
+    field: xr.DataArray | xr.Dataset, result: xr.DataArray | xr.Dataset, whose: str
+) -> list[str]:
+    """How far the centres of the cells of ``field`` are from those of ``result`` (``whose``), one
+    by one, if both say where they are."""
+    problems = []
     for coord in (canonical.LAT, canonical.LON):
-        if problems or coord not in field.coords or coord not in result.coords:
+        if coord not in field.coords or coord not in result.coords:
             continue
         off = np.abs(field[coord].values.astype("f8") - result[coord].values.astype("f8"))
         if coord == canonical.LON:
             off = np.minimum(off % 360, 360 - off % 360)
         if off.max() > SAME_PLACE:
-            problems.append(f"{coord}: up to {off.max():.3g} degrees off the output's cells")
+            problems.append(f"{coord}: up to {off.max():.3g} degrees off {whose} cells")
     return problems
 
 
