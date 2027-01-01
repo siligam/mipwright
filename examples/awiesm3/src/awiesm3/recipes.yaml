@@ -618,6 +618,7 @@ land.raRoot.tavg-u-hxy-lnd.mon.glb: raRoot
 land.raStem.tavg-u-hxy-lnd.mon.glb: raStem
 land.raOther.tavg-u-hxy-lnd.mon.glb: raOther
 land.fFire.tavg-u-hxy-lnd.mon.glb: fFire
+land.fCLandToOcean.tavg-u-hxy-lnd.mon.glb: fCLandToOcean
 land.ra.tavg-u-hxy-lnd.mon.glb: ra
 land.npp.tavg-u-hxy-lnd.mon.glb: npp
 land.nep.tavg-u-hxy-lnd.mon.glb: nep
@@ -647,12 +648,15 @@ land.cProductLut.tpt-u-hxy-multi.yr.glb: cProductLut
 land.raLut.tavg-u-hxy-multi.mon.glb: raLut
 land.nppLut.tavg-u-hxy-multi.mon.glb: nppLut
 land.rhLut.tavg-u-hxy-multi.mon.glb: rhLut
+land.irrLut.tavg-u-hxy-multi.mon.glb: irrLut
 # Shares of the cell. They stay the same all year in the model, so each month's mean is that one value.
 land.cropFrac.tavg-u-hxy-u.mon.glb: cropFrac
 land.cropFrac.tavg-u-hxy-u.yr.glb: time_mean(cropFrac)
 land.cropFracC3.tavg-u-hxy-u.mon.glb: cropFracC3
 land.cropFracC4.tavg-u-hxy-u.mon.glb: cropFracC4
 land.wetlandFrac.tavg-u-hxy-u.mon.glb: wetlandFrac
+# This one changes from month to month.
+land.burntFractionAll.tavg-u-hxy-u.mon.glb: burntFractionAll
 # In each layer of LPJ-GUESS's soil.
 land.tsl.tavg-sl-hxy-lnd.mon.glb: tsl
 land.mrsll.tavg-sl-hxy-lnd.mon.glb: mrsll

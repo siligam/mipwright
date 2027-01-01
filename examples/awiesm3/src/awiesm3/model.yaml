@@ -1362,6 +1362,9 @@ variables:
   fFire:  # monthly with the fire model BLAZE; with GLOBFIRM the year's fires, spread over the months
     streams: [lpj_mon]
     units: kg m-2 s-1
+  fCLandToOcean:  # organic carbon leached from the soil; the model has no rivers, so it counts as on its way to the ocean
+    streams: [lpj_mon]
+    units: kg m-2 s-1
   # The model books some carbon once a year. The year's sum of these four is right, but not every month is:
   ra:  # December has the year's correction for carbon the plants didn't have; it can turn December negative
     streams: [lpj_mon]
@@ -1402,6 +1405,9 @@ variables:
   wetlandFrac:  # the model's land cover type for peatland, which stands for all wetlands. It is prescribed
     streams: [lpj_mon]
     units: "%"
+  burntFractionAll:  # what burnt during the month, added up. BLAZE burns no crops, wetlands or towns (Patch::has_fires)
+    streams: [lpj_mon]
+    units: "%"
   # For each land use type. Where a type has no area, the model writes 0, and so do we: it can't be told
   # from a real 0 without the areas (fracLut). Weighted with these, the four add up to gpp, ra, npp and rh.
   gppLut:
@@ -1414,6 +1420,9 @@ variables:
     streams: [lpj_mon_landuse]
     units: kg m-2 s-1
   rhLut:
+    streams: [lpj_mon_landuse]
+    units: kg m-2 s-1
+  irrLut:  # only irrigated crops have any; the model puts the water into the soil (irrigated_water_uptake)
     streams: [lpj_mon_landuse]
     units: kg m-2 s-1
 # Inputs that are made by a recipe of their own (ADR 0089): what flows through the openings between the basins, which
@@ -1459,6 +1468,14 @@ notes:
       It is not the CO2 that the model carries with the wind.
     reason: >-
       With prescribed CO2, OpenIFS's radiation takes CMIP's yearly numbers, interpolated to months (ece_cmip_ghg.F90)
+  land.burntFractionAll.tavg-u-hxy-u.mon.glb:
+    text: >-
+      The area that burnt during the month, added up, so the twelve months of a year add up to the area burnt in it.
+      Only the fires of the model's fire scheme are counted. They don't burn cropland, wetlands or towns, and fires
+      that clear land for another use are not among them.
+    reason: >-
+      LPJ-GUESS adds up the patches that burn in each month (blaze.cpp, monthly_burned_area), and CMIP7's cell_methods
+      say a mean over the month. Patch::has_fires leaves out cropland, peatland and urban land
   landIce.sftflf.ti-u-hxy-u.fx.glb:
     text: >-
       These are the ocean's cells. Their area is in areacello on the same grid, not in areacella.
