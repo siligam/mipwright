@@ -71,7 +71,7 @@ def test_reader_conforms_for_every_variable(tmp_path):
         write_native(tmp_path, "o3_pl", "kg*kg-1", year=year, **on_levels)
         write_native(tmp_path, "zg@oifs_mon_pl", "m", year=year, **on_levels)
         write_native(tmp_path, "zg@oifs_day_pl", "m", year=year, **{**on_levels, "monthly": False})
-        for stream in ("waves_mon", "waves_3h_pt"):
+        for stream in ("waves_mon", "waves_3h_pt", "waves_3h_max"):
             waves = [v.in_file for v in MODEL.readable().values() if v.stream == stream]
             write_waves(tmp_path, stream, dict.fromkeys(waves, 0.5), year=year)
         for name, variable in MODEL.readable().items():

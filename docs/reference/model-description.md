@@ -101,6 +101,7 @@ The key is the name recipes use.
 | `outside` | no | Its value outside a `mask` that `changes`: [below](#outside). Default: missing. |
 | `missing_means` | no | What a missing value stands for: [below](#missing_means). |
 | `missing_at_floor` | no | Why its value at the sea floor isn't one: [below](#missing_at_floor). |
+| `at_end_of_step` | no | Why each value over a step is given as one at its end: [below](#at_end_of_step). |
 | `level_kind` | if it has levels | `pressure`, `depth`, `height`, `model`, or `sigma2` for classes of potential density referenced to 2000 dbar. |
 | `one_number_for` | if it has no cells | The region the model took a mean or sum over: `glb`, `nh`, `sh`, `30S-90S`, `ata` or `grl`. Only an output for the same region can use it ([ADR 0052](../adr/0052-numbers-the-model-has-made.md)). |
 
@@ -131,6 +132,16 @@ For a variable at the edges of the ocean's layers, with `level_kind: depth`. The
 the last one that isn't missing, whatever its number is. So everything below the sea floor has to be missing in the files already; check
 that before you use it. It can't be combined with `missing_means`
 ([ADR 0079](../adr/0079-no-value-at-the-sea-floor.md)).
+
+### `at_end_of_step`
+
+| Key | Required | Value |
+|---|---|---|
+| `reason` | yes | Why the output takes it so. It goes into the run record. |
+
+For an output that CMIP7 has as a value at a point in time, when the model writes a maximum over each step. The run puts every value at the
+end of its step, without time bounds, and treats it as a snapshot. Only for streams of some hours, and for all inputs of a recipe or none. Give the output a
+[note](#notes) that says what the values are ([ADR 0099](../adr/0099-a-value-over-a-step-given-at-its-end.md)).
 
 ### `outside`
 

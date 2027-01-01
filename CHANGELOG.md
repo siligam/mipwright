@@ -16,10 +16,12 @@ What is new:
 
 - For AWI-ESM3, 3 more outputs of the land, monthly: the carbon that is leached from the soil on its way to the ocean, the water for
   irrigation in each land use type, and the area burnt. A note in the file says which fires the area burnt has.
-- For AWI-ESM3, the waves: 25 outputs, monthly and every 3 hours, and the area of their cells. They are on the regular grid of one degree (`g150`), as AWI publishes them.
+- For AWI-ESM3, the waves: 26 outputs, monthly and every 3 hours, and the area of their cells. They are on the regular grid of one degree (`g150`), as AWI publishes them.
 - A recipe can put values on the cells of another grid, if the model's own has no label in CMIP: `regrid_mean`, `regrid_maximum` and `regrid_direction`. In the model
   description, the grid names the other one (`moves_to`), and its provider says which cells go where (`Geometry.moves`)
   ([ADR 0098](docs/adr/0098-values-on-the-cells-of-another-grid.md)).
+- The model description can say that a value over some hours is given as a snapshot at their end (`at_end_of_step`). AWI-ESM3's highest waves every 3 hours need it, and a note in the
+  file says what the values are ([ADR 0099](docs/adr/0099-a-value-over-a-step-given-at-its-end.md)).
 - `direction(sine, cosine)` makes a direction in degrees from the means of its sine and cosine.
 - A grid provider of a plugin that reads no files of its own can say `takes_path = False`. A path for its grid in the run file is then refused.
 
