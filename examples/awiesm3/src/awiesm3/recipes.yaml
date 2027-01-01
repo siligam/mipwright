@@ -1,6 +1,7 @@
 # One recipe per CMIP7 output (branded name): only the science. Units, names, bounds and
 # attributes follow from the inputs and the CMOR tables.
 atmos.tas.tavg-h2m-hxy-u.mon.glb: "`2t`"
+atmos.tdps.tavg-h2m-hxy-u.mon.glb: "`2d`"
 # The monthly mean of t holds values extrapolated below the ground; the monthly mean surface
 # pressure takes out most of them, not all: approximate (ADR 0025).
 atmos.ta.tavg-p19-hxy-air.mon.glb: above_surface(t, sp)
@@ -25,6 +26,9 @@ atmos.prw.tavg-u-hxy-u.mon.glb: tcwv
 # them here: tciw + tcsw, tclw + tciw + tcsw, and cli + cswc.
 atmos.clivi.tavg-u-hxy-u.mon.glb: tciw
 atmos.clwvi.tavg-u-hxy-u.mon.glb: tclw + tciw
+aerosol.lwp.tavg-u-hxy-u.mon.glb: lwp
+# The depth of the ozone if all of it were at 0 degC and 1 atm: 1 m is 2.1415 kg m-2.
+aerosol.toz.tavg-u-hxy-u.mon.glb: scale(tco3, factor=0.46697, units="m3 kg-1")
 # The native grid.
 atmos.prc.tavg-u-hxy-u.mon.glb: prc
 atmos.evspsbl.tavg-u-hxy-u.mon.glb: evspsbl
@@ -52,8 +56,11 @@ atmos.rlds.tavg-u-hxy-u.mon.glb: time_mean(rlds)
 atmos.rlus.tavg-u-hxy-u.mon.glb: time_mean(rlus)
 atmos.rsds.tavg-u-hxy-u.mon.glb: time_mean(rsds)
 atmos.rsus.tavg-u-hxy-u.mon.glb: time_mean(rsus)
+atmos.bldep.tavg-u-hxy-u.mon.glb: "time_mean(`blh@oifs_1h`)"
+atmos.pr.tmax-u-hxy-u.mon.glb: time_max(pr)
 # Daily means, on the same grids. First the regular one; below the ground as for the monthly ones.
 atmos.tas.tavg-h2m-hxy-u.day.glb: "`2t`"
+atmos.tdps.tavg-h2m-hxy-u.day.glb: "`2d`"
 atmos.ps.tavg-u-hxy-u.day.glb: sp
 atmos.psl.tavg-u-hxy-u.day.glb: msl
 atmos.uas.tavg-h10m-hxy-u.day.glb: "`10u`"
@@ -94,6 +101,11 @@ atmos.prsn.tavg-u-hxy-u.day.glb: time_mean(prsn)
 # CMIP7 asks for the highest hourly mean of the day here, not of a single model step.
 atmos.pr.tmax-u-hxy-u.day.glb: time_max(pr)
 atmos.clt.tavg-u-hxy-u.day.glb: time_mean(clt)
+atmos.clt.tavg-u-hxy-lnd.day.glb: time_mean(clt_land)
+atmos.ts.tavg-u-hxy-u.day.glb: "time_mean(`ts@oifs_1h_own`)"
+# An hourly mean is a single step of the model, so these are the real extremes.
+atmos.bldep.tmax-u-hxy-u.day.glb: "time_max(`blh@oifs_1h`)"
+atmos.bldep.tmin-u-hxy-u.day.glb: "time_min(`blh@oifs_1h`)"
 atmos.hfls.tavg-u-hxy-u.day.glb: time_mean(hfls)
 atmos.hfss.tavg-u-hxy-u.day.glb: time_mean(hfss)
 atmos.rlds.tavg-u-hxy-u.day.glb: time_mean(rlds)
@@ -106,6 +118,12 @@ atmos.cli.tavg-al-hxy-u.mon.glb: cli
 atmos.clw.tavg-al-hxy-u.mon.glb: clw
 atmos.hus.tavg-al-hxy-u.mon.glb: hus_ml
 atmos.ta.tavg-al-hxy-u.mon.glb: ta_ml
+# Gases: from a share of the mass to one of the molecules, with OpenIFS's molar masses of dry air (28.9644), ozone
+# (47.9942) and CO2 (44.0095 g mol-1, yomcst.F90). CO2 is for runs driven by emissions. Where the concentration is
+# prescribed, OpenIFS still carries a CO2 of its own, so first check that it is the one you want to publish.
+atmosChem.o3.tavg-al-hxy-u.mon.glb: scale(o3_ml, factor=0.603498, units="mol mol-1")
+atmos.co2.tavg-al-hxy-u.mon.glb: scale(co2_ml, factor=0.658140, units="mol mol-1")
+atmos.co2.tavg-p19-hxy-air.mon.glb: scale(above_surface(co2, sp), factor=0.658140, units="mol mol-1")
 atmos.cl.tavg-al-hxy-u.day.glb: cl
 atmos.pfull.tavg-al-hxy-u.day.glb: pfull
 # Snapshots every 6 hours, with the surface pressure of the same instant.
@@ -197,6 +215,7 @@ atmos.ps.tavg-u-hxy-u.6hr.glb: "time_mean(`sp@oifs_1h`)"
 atmos.uas.tavg-h10m-hxy-u.6hr.glb: "time_mean(`10u@oifs_1h`)"
 atmos.vas.tavg-h10m-hxy-u.6hr.glb: "time_mean(`10v@oifs_1h`)"
 atmos.pr.tavg-u-hxy-u.6hr.glb: time_mean(pr)
+atmos.pr.tmax-u-hxy-u.6hr.glb: time_max(pr)
 atmos.prsn.tavg-u-hxy-u.6hr.glb: time_mean(prsn)
 atmos.rlds.tavg-u-hxy-u.6hr.glb: time_mean(rlds)
 atmos.rsds.tavg-u-hxy-u.6hr.glb: time_mean(rsds)
@@ -608,6 +627,7 @@ land.mrso.tavg-u-hxy-lnd.mon.glb: mrso
 landIce.snw.tavg-u-hxy-lnd.mon.glb: snw
 land.mrsol.tavg-d10cm-hxy-lnd.mon.glb: mrsol10
 land.rsds.tavg-u-hxy-lnd.mon.glb: time_mean(rsds_land)
+land.rsus.tavg-u-hxy-lnd.mon.glb: time_mean(rsus_land)
 landIce.snm.tavg-u-hxy-lnd.mon.glb: time_mean(snm)
 landIce.sbl.tavg-u-hxy-lnd.mon.glb: sbl  # missing where there is no snow
 # No tsn: CMIP asks for the mean over the depth of the snow, and OpenIFS writes only its top layer (tsns).
@@ -621,6 +641,7 @@ land.mrso.tavg-u-hxy-lnd.day.glb: mrso
 land.mrsol.tavg-d10cm-hxy-lnd.day.glb: mrsol10
 # All the water on land the model keeps: in the soil, in the snow, on leaves and bare ground
 land.mrtws.tavg-u-hxy-lnd.day.glb: mrso + snw + scale(src, factor=1000, units="kg m-3")
+land.mrtws.tavg-u-hxy-lnd.mon.glb: "time_mean(`mrso@oifs_day_land` + `snw@oifs_day` + scale(src, factor=1000, units='kg m-3'))"
 # Each day's mean less that of the day before
 land.dslw.tavg-u-hxy-lnd.day.glb: time_change(mrso)
 land.dsn.tavg-u-hxy-lnd.day.glb: time_change(snw)
