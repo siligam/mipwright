@@ -12,6 +12,11 @@ it with, or write a new `output.version`.
 
 ## Unreleased
 
+What is new:
+
+- For AWI-ESM3, 3 more outputs of the land, monthly: the carbon that is leached from the soil on its way to the ocean, the water for
+  irrigation in each land use type, and the area burnt. A note in the file says which fires the area burnt has.
+
 What is fixed:
 
 - A transport across latitudes, or an overturning, can be made from averages of inputs with different time steps:

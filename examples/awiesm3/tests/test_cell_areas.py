@@ -150,6 +150,7 @@ def test_every_area_that_a_file_names_is_written():
     assert named == {
         ("areacella", "g235"),
         ("areacella", "g271"),
+        ("areacellr", "g235"),
         ("areacello", "g236"),
         ("areacello", "g238"),
         *NOT_THERE,

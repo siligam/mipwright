@@ -444,8 +444,14 @@ def test_nitrogen_in_plants_and_on_land_is_the_sum_of_its_parts(tmp_path):
             assert ("Note: The sum of nLeaf" in ds[name].comment) == (name == "nVeg")
 
 
-def test_nitrogen_lost_is_gas_and_leaching_only(tmp_path):
-    amounts = {"fNgas": 1e-9, "fNleach": 4e-9, "fN2O": 2e-10, "fNnetmin": -3e-9}
+def test_what_is_lost_is_gas_and_leaching_only(tmp_path):
+    amounts = {
+        "fNgas": 1e-9,
+        "fNleach": 4e-9,
+        "fN2O": 2e-10,
+        "fNnetmin": -3e-9,
+        "fCLandToOcean": 7e-9,
+    }
     for name, amount in amounts.items():
         value = lambda y, m, c, amount=amount: amount * m  # noqa: E731
         write_lpj(tmp_path / "outdata", name, LAND, value, places=14)
@@ -454,7 +460,13 @@ def test_nitrogen_lost_is_gas_and_leaching_only(tmp_path):
         "years": [1851, 1851],
         "grids": {"lpj_guess": str(write_cells(tmp_path / "cells.nc"))},
     }
-    want = {"fNloss": 5e-9, "fNLandToOcean": 4e-9, "fN2O": 2e-10, "fNnetmin": -3e-9}
+    want = {
+        "fNloss": 5e-9,
+        "fNLandToOcean": 4e-9,
+        "fN2O": 2e-10,
+        "fNnetmin": -3e-9,
+        "fCLandToOcean": 7e-9,
+    }
     names = [f"land.{n}.tavg-u-hxy-lnd.mon.glb" for n in want]
     outcomes = {
         o.branded: o for o in run(RunFile.load(runfile(tmp_path, select=names, input=given)))
@@ -762,6 +774,48 @@ def test_a_run_writes_shares_of_the_cell_with_their_area_type(tmp_path):
             want = np.repeat([10 * i + 1.09, 10 * i + 2.09], 12)
             np.testing.assert_allclose(ds[name].values[:, 9], want, rtol=1e-6)
             assert np.isnan(ds[name].values[:, 0]).all()  # no land
+
+
+def test_the_area_burnt_says_which_fires_it_has(tmp_path):
+    write_lpj(tmp_path / "outdata", "burntFractionAll", LAND, lambda y, m, c: m + c / 100)
+    given = {
+        "directory": "outdata",
+        "years": [1851, 1851],
+        "grids": {"lpj_guess": str(write_cells(tmp_path / "cells.nc"))},
+    }
+    select = ["land.burntFractionAll.tavg-u-hxy-u.mon.glb"]
+    [outcome] = run(RunFile.load(runfile(tmp_path, select=select, input=given)))
+    assert outcome.error is None and outcome.path is not None
+    with xr.open_dataset(outcome.path) as ds:
+        burnt = ds["burntFractionAll"]
+        assert burnt.attrs["units"] == "%"
+        assert "added up" in burnt.comment and "don't burn cropland" in burnt.comment
+        [kind] = [c for c in ds.coords.values() if c.attrs.get("standard_name") == "area_type"]
+        text = kind.values.item()
+        assert (text.decode() if isinstance(text, bytes) else text) == "burnt_vegetation"
+        np.testing.assert_allclose(burnt.values[:, 9], np.arange(1, 13) + 0.09, rtol=1e-6)
+        assert np.isnan(np.delete(burnt.values, LAND, axis=1)).all()
+
+
+def test_irrigation_stays_with_the_crops(tmp_path):
+    def value(year, month, cell, name):
+        return month * 1e-8 if name == "crp" else 0.0
+
+    write_lpj(tmp_path / "outdata", "irrLut", LAND, value, places=14)
+    given = {
+        "directory": "outdata",
+        "years": [1851, 1851],
+        "grids": {"lpj_guess": str(write_cells(tmp_path / "cells.nc"))},
+    }
+    select = ["land.irrLut.tavg-u-hxy-multi.mon.glb"]
+    [outcome] = run(RunFile.load(runfile(tmp_path, select=select, input=given)))
+    assert outcome.error is None and outcome.path is not None
+    with xr.open_dataset(outcome.path) as ds:
+        names = [n.decode() if isinstance(n, bytes) else str(n) for n in ds["sector"].values]
+        water = ds["irrLut"].values[:, :, 9]
+    crops = names.index("crops")
+    np.testing.assert_allclose(water[:, crops], np.arange(1, 13) * 1e-8, rtol=1e-6)
+    assert (np.delete(water, crops, axis=1) == 0).all()
 
 
 def test_a_run_writes_the_soil_pools_with_the_model_s_names(tmp_path):
