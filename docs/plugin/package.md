@@ -34,7 +34,7 @@ mymodel = "mymodel.reader:READER"
 dev = ["pytest"]
 
 [tool.uv.sources]
-mipwright = { git = "https://github.com/siligam/mipwright", tag = "v0.13.0" }
+mipwright = { git = "https://github.com/siligam/mipwright", tag = "v0.14.0" }
 
 [build-system]
 requires = ["uv_build>=0.13.13,<0.14"]
@@ -124,8 +124,8 @@ registered. For AWI-ESM3:
 $ uv run mipwright plugins
 mipwright.mips: cmip7
 mipwright.models: awiesm3-lr
-mipwright.readers: lpj_guess, xios
-mipwright.grids: fesom_mesh, fesom_triangles, in_file, lpj_guess_soil, openifs_cells, openifs_edges, openifs_fixed, openifs_levels
+mipwright.readers: lpj_guess, openifs_co2, xios
+mipwright.grids: fesom_mesh, fesom_triangles, in_file, lpj_guess_soil, openifs_cells, openifs_co2, openifs_edges, openifs_fixed, openifs_levels
 mipwright.kinds: category, density, depth, formula_levels, latitude, pressure, regular_xy, scalar, time, unstructured_xy
 mipwright.operations: above_surface, across_latitudes, at_depth, at_least, at_pressure, deaccumulate, deepest_layer, depth_integral, depth_mean, global_mean, layer_mean, overturning, overturning_by_density, region_sum, relative_humidity, scale, specific_humidity, surface_layer, take_snapshots, through_openings, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed, zonal_mean
 ```

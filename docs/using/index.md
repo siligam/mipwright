@@ -8,8 +8,8 @@ known to mipwright: someone wrote its plugin ([Adding your model](../plugin/inde
 ```console
 $ mipwright plugins
 mipwright.models: awiesm3-lr
-mipwright.readers: lpj_guess, xios
-mipwright.grids: fesom_mesh, fesom_triangles, in_file, lpj_guess_soil, openifs_cells, openifs_edges, openifs_fixed, openifs_levels
+mipwright.readers: lpj_guess, openifs_co2, xios
+mipwright.grids: fesom_mesh, fesom_triangles, in_file, lpj_guess_soil, openifs_cells, openifs_co2, openifs_edges, openifs_fixed, openifs_levels
 ...
 ```
 
@@ -21,13 +21,13 @@ repository:
 
 ```sh
 uv venv --python 3.14
-uv pip install "mipwright @ git+https://github.com/siligam/mipwright@v0.13.0" \
-  "awiesm3 @ git+https://github.com/siligam/mipwright@v0.13.0#subdirectory=examples/awiesm3"
+uv pip install "mipwright @ git+https://github.com/siligam/mipwright@v0.14.0" \
+  "awiesm3 @ git+https://github.com/siligam/mipwright@v0.14.0#subdirectory=examples/awiesm3"
 source .venv/bin/activate
 mipwright --version
 ```
 
-`v0.13.0` is the version. Keep to one version for a set of outputs: files made by another one count as
+`v0.14.0` is the version. Keep to one version for a set of outputs: files made by another one count as
 [out of date](running.md#after-a-failure).
 
 The CMOR tables mipwright is tested with are part of the package. Two things are not: the CMIP7
@@ -59,7 +59,7 @@ uv sync
 ```
 
 The plugin is in `examples/awiesm3`, and what you change there counts at once. The clone is the newest state, and so is
-this website. For the state of a release, run `git checkout v0.13.0` before `uv sync`.
+this website. For the state of a release, run `git checkout v0.14.0` before `uv sync`.
 
 ## The two files
 

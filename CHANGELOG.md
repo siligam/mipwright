@@ -10,7 +10,14 @@ After any update, `mipwright status` and `mipwright run --missing` call the file
 out of date, because another version made them. Finish a set of outputs with the version you started
 it with, or write a new `output.version`.
 
-## Unreleased
+## 0.14.0 (2027-01-01)
+
+What you may have to change:
+
+- A yearly snapshot is the state at the end of a year now, stamped at 00:00 on January 1 of the next year, as the official checker wants it.
+  The file name has the year of the stamp ([ADR 0096](docs/adr/0096-the-state-at-the-end-of-a-year.md)). Before, mipwright counted that
+  instant to the year it starts. If your plugin reads yearly snapshots, its reader has to stamp them there: another stamp is refused, and so is
+  input without the state at the end of the last year. AWI-ESM3 had no such outputs before.
 
 What is new:
 
@@ -25,15 +32,13 @@ What is new:
 - For AWI-ESM3, the melt water of icebergs, monthly.
 - For AWI-ESM3, the mass of the CO2 in the atmosphere, monthly, for a run with prescribed CO2. The run file says which of CMIP's files with
   the CO2 of each year the run was given (`input.grids: {oifs_co2: ...}`).
-- A recipe can have inputs with different time steps, if each is taken over time by itself: `time_mean(pr) - time_mean(prsn)`.
+- A recipe can have inputs with different time steps, if each is taken over time by itself: `time_mean(pr) - time_mean(prsn)`
+  ([ADR 0097](docs/adr/0097-inputs-with-different-time-steps.md)).
 - For AWI-ESM3, rain, monthly, every 6 hours and daily over land, and ozone on pressure levels, monthly.
 - For AWI-ESM3, ozone near the surface, hourly and as the highest hourly mean of each day. It is that of the lowest model level, at about
   10 m, and the files say so.
 - For AWI-ESM3, 4 more outputs of the land at the end of each year, for each land use type: its area, and the carbon in its plants, soil and
   products.
-- A yearly snapshot is the state at the end of a year. It is stamped at 00:00 on January 1 of the next year, as the official checker wants it,
-  and the file name has the year of the stamp ([ADR 0096](docs/adr/0096-the-state-at-the-end-of-a-year.md)). Another stamp is refused, and so is
-  input without the state at the end of the last year.
 
 What is fixed:
 
