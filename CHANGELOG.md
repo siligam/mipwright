@@ -35,6 +35,11 @@ What is new:
   and the file name has the year of the stamp ([ADR 0096](docs/adr/0096-the-state-at-the-end-of-a-year.md)). Another stamp is refused, and so is
   input without the state at the end of the last year.
 
+What is fixed:
+
+- A derived input whose cells are in another order than those of the recipe's other inputs is refused. Before, the values of different
+  places were put together, without an error, if the files had the same number of cells.
+
 ## 0.13.0 (2027-01-01)
 
 What you may have to change:
