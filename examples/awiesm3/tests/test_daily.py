@@ -27,6 +27,7 @@ JANUARY = {"directory": "outdata", "years": [1850, 1850], "months": [1, 1]}
 
 INPUTS = {
     "2t@oifs_1d": 287.0,
+    "2d@oifs_1d": 281.0,
     "sp@oifs_1d": 101325.0,  # 1000 hPa is above the ground, so nothing is left out
     "msl@oifs_1d": 101000.0,
     "10u@oifs_1d": 3.0,
@@ -55,6 +56,7 @@ INPUTS = {
 }
 WANT = {
     "tas_tavg-h2m-hxy-u": 287.0,
+    "tdps_tavg-h2m-hxy-u": 281.0,
     "ps_tavg-u-hxy-u": 101325.0,
     "psl_tavg-u-hxy-u": 101000.0,
     "uas_tavg-h10m-hxy-u": 3.0,

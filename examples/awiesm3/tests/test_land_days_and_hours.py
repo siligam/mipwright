@@ -44,6 +44,8 @@ INPUTS = {
     "mrsol100": 240.0,
     "mrsol10@oifs_3h_mrsol10_pt": 26.0,
     "rsds_land": 180.0,
+    "rsus_land": 30.0,
+    "clt_land": 60.0,
 }
 CHANGES = [f"land.{name}.tavg-u-hxy-lnd.day.glb" for name in ("dcw", "dslw", "dsn")]
 """Always 0 here, where every day has the same number. ``test_change_since_the_day_before.py`` has
@@ -52,6 +54,7 @@ STEPS = {"mon": 1, "day": 31, "3hr": 248}
 WANT = {
     "atmos.evspsbl.tavg-u-hxy-lnd.day.glb": 1e-5,
     "atmos.ts.tavg-u-hxy-lnd.day.glb": 265.0,
+    "atmos.clt.tavg-u-hxy-lnd.day.glb": 60.0,
     **dict.fromkeys(CHANGES, 0.0),
     "land.mrro.tavg-u-hxy-lnd.day.glb": 5e-5,
     "land.mrro.tavg-u-hxy-lnd.3hr.glb": 5e-5,
@@ -63,7 +66,9 @@ WANT = {
     "land.mrsol.tpt-d10cm-hxy-lnd.3hr.glb": 26.0,
     "land.mrsol.tavg-d100cm-hxy-lnd.3hr.glb": 240.0,
     "land.mrtws.tavg-u-hxy-lnd.day.glb": 740.2,  # 0.2 mm of water on the leaves is 0.2 kg m-2
+    "land.mrtws.tavg-u-hxy-lnd.mon.glb": 740.2,
     "land.rsds.tavg-u-hxy-lnd.mon.glb": 180.0,
+    "land.rsus.tavg-u-hxy-lnd.mon.glb": 30.0,
     "landIce.snm.tavg-u-hxy-lnd.day.glb": 3e-5,
     "landIce.snm.tavg-u-hxy-lnd.mon.glb": 3e-5,
     "landIce.snw.tavg-u-hxy-lnd.day.glb": 40.0,

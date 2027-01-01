@@ -10,6 +10,15 @@ After any update, `mipwright status` and `mipwright run --missing` call the file
 out of date, because another version made them. Finish a set of outputs with the version you started
 it with, or write a new `output.version`.
 
+## Unreleased
+
+What is new:
+
+- For AWI-ESM3, 16 more outputs of the atmosphere and the land. Daily and monthly: the dew point near the surface. Daily: the surface
+  temperature, the extremes of the depth of the boundary layer, and cloud cover over land. Monthly: the depth of the boundary layer,
+  the liquid water in clouds, ozone on model levels and in the column, CO2 on model and pressure levels, and over land the reflected
+  sunlight and all the water. Every 6 hours and monthly: the highest hourly precipitation.
+
 ## 0.13.0 (2027-01-01)
 
 What you may have to change:

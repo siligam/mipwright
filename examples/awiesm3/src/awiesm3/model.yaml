@@ -343,7 +343,7 @@ variables:
     streams: [oifs_1m, oifs_1d]
     units: "1"  # a plain fraction: values 0 to 1.0 in 1990
   2d:  # 2 m dew point, over water at every temperature (IFS documentation Cy48r1, part IV, 3.9.2):
-    streams: [oifs_1h, oifs_1h_pt, oifs_3h_pt]  # no value above 2t in January, July 1850
+    streams: [oifs_1m, oifs_1d, oifs_1h, oifs_1h_pt, oifs_3h_pt]  # no value above 2t in January, July 1850
   tisr:
     streams: [oifs_1m_accumulated]
   tsr:
@@ -456,6 +456,10 @@ variables:
     streams: [oifs_3h_own]
   clt:
     streams: [oifs_1h]
+  clt_land:
+    streams: [oifs_1h_land]
+    variable: clt
+    mask: land
   # Fluxes with CMIP's names and signs: hfls, hfss, rlus, rsus are positive up, rlds, rsds
   # positive down (global means of 1850 checked, 2026-12-22).
   hfls:
@@ -514,6 +518,10 @@ variables:
     streams: [oifs_1h_land]
     variable: rsds
     mask: land
+  rsus_land:
+    streams: [oifs_1h_land]
+    variable: rsus
+    mask: land
   # For land only, and 0 over the sea. XIOS made CMIP's units of OpenIFS's (field_def.xml).
   mrro:  # at the surface and below
     streams: [oifs_mon_land, oifs_3h_land]
@@ -556,6 +564,25 @@ variables:
     streams: [oifs_1m]
   tclw:  # cloud water in the column, liquid only
     streams: [oifs_1m, oifs_day]
+  lwp:  # the same on the native grid, only monthly
+    streams: [oifs_mon_netrad]
+  # Gases, as kg in a kg of moist air.
+  o3_ml:
+    streams: [oifs_mon_ml]
+    variable: o3
+    units: "1"
+    level_kind: model
+  co2:
+    streams: [oifs_1m_pl]
+    units: "1"
+    level_kind: pressure
+  co2_ml:
+    streams: [oifs_mon_ml]
+    variable: co2
+    units: "1"
+    level_kind: model
+  tco3:  # ozone in the column, as a mass
+    streams: [oifs_1m]
   tcwv:  # water vapour in the column
     streams: [oifs_1m]
   clivi:  # cloud ice in the column, the daily one of tciw

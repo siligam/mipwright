@@ -28,6 +28,7 @@ REGULAR = {
     "ps_tavg-u-hxy-u": ({"sp": 101325.0}, 101325.0),
     "psl_tavg-u-hxy-u": ({"msl": 101000.0}, 101000.0),
     "ts_tavg-u-hxy-u": ({"skt": 288.0}, 288.0),
+    "tdps_tavg-h2m-hxy-u": ({"2d": 281.0}, 281.0),
     "uas_tavg-h10m-hxy-u": ({"10u": 3.0}, 3.0),
     "vas_tavg-h10m-hxy-u": ({"10v": -2.0}, -2.0),
     "prw_tavg-u-hxy-u": ({"tcwv": 25.0}, 25.0),
@@ -38,10 +39,13 @@ REGULAR = {
     "va_tavg-p19-hxy-air": ({"v": 4.0, "sp": 101325.0}, 4.0),
     "wap_tavg-p19-hxy-air": ({"w": 0.03, "sp": 101325.0}, 0.03),
     "zg_tavg-p19-hxy-air": ({"z": 1500 * G, "sp": 101325.0}, 1500.0),
+    "co2_tavg-p19-hxy-air": ({"co2": 6e-4, "sp": 101325.0}, 6e-4 * 28.9644 / 44.0095),
+    "toz_tavg-u-hxy-u": ({"tco3": 0.0064245}, 0.003),  # 300 Dobson units of 2.1415e-5 kg m-2
 }
 # On the native grid, from monthly files
 NATIVE = {
     "prc_tavg-u-hxy-u": ({"prc": 1e-5}, 1e-5),
+    "lwp_tavg-u-hxy-u": ({"lwp": 0.05}, 0.05),
     "evspsbl_tavg-u-hxy-u": ({"evspsbl": 3e-5}, 3e-5),
     "tauu_tavg-u-hxy-u": ({"tauu": 0.1}, 0.1),
     "tauv_tavg-u-hxy-u": ({"tauv": 0.06}, 0.06),
@@ -62,7 +66,8 @@ WANT = {k: want for k, (_, want) in {**REGULAR, **NATIVE}.items()}
 
 
 def branded(entry: str) -> str:
-    return f"atmos.{entry.replace('_', '.')}.mon.glb"
+    realm = "aerosol" if entry.startswith(("lwp", "toz")) else "atmos"  # where CMIP7 has them
+    return f"{realm}.{entry.replace('_', '.')}.mon.glb"
 
 
 def results(base: Path, entries) -> dict[str, Path]:
@@ -80,7 +85,7 @@ def files(tmp_path_factory) -> dict[str, Path]:
     """The outputs of 1850, at the real grid sizes."""
     base = tmp_path_factory.mktemp("monthly")
     for name, value in {n: x for given, _ in REGULAR.values() for n, x in given.items()}.items():
-        levels = {"levels": PLEV19} if name in ("q", "u", "v", "w", "z") else {}
+        levels = {"levels": PLEV19} if name in ("q", "u", "v", "w", "z", "co2") else {}
         units = MONTHLY_REMAPPED[name]
         write(base / "outdata", name, units, value=value, grid=G271, **levels)
     for name, value in {n: x for given, _ in NATIVE.values() for n, x in given.items()}.items():

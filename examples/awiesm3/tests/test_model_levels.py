@@ -28,7 +28,11 @@ from mipwright.run import run
 from mipwright.runfile import RunFile
 
 A, B = [0.0, 2000.0, 1000.0, 0.0], [0.0, 0.1, 0.6, 1.0]  # three levels, top first
-OUTPUTS = {name: f"atmos.{name[:3].strip('_')}.tavg-al-hxy-u.mon.glb" for name in MODEL_LEVELS}
+OUTPUTS = {
+    name: f"atmos{'Chem' * (name == 'o3_ml')}.{name.removesuffix('_ml')}.tavg-al-hxy-u.mon.glb"
+    for name in MODEL_LEVELS
+}
+MOLES = {"o3": 28.9644 / 47.9942, "co2": 28.9644 / 44.0095}  # from a share of the mass
 MODEL = awiesm3.model()
 
 
@@ -73,11 +77,12 @@ def written(tmp_path_factory):
     return {o.branded.split(".")[1]: o for o in outcomes}
 
 
-@pytest.mark.parametrize("name", ["cl", "cli", "clw", "hus", "ta"])
+@pytest.mark.parametrize("name", ["cl", "cli", "clw", "hus", "ta", "o3", "co2"])
 def test_the_levels_are_written_from_the_surface_upwards(written, name):
     with xr.open_dataset(written[name].path) as ds:
         assert ds[name].dims == ("time", "lev", "i")
-        np.testing.assert_array_equal(ds[name][0, :, 0], [3.0, 2.0, 1.0])
+        want = np.array([3.0, 2.0, 1.0]) * MOLES.get(name, 1)
+        np.testing.assert_allclose(ds[name][0, :, 0], want, rtol=1e-5)
         np.testing.assert_allclose(ds["ap"], [500.0, 1500.0, 1000.0])
         np.testing.assert_allclose(ds["b"], [0.8, 0.35, 0.05])
         np.testing.assert_allclose(ds["lev"], ds["ap"] / 1e5 + ds["b"])

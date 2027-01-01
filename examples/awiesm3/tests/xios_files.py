@@ -271,9 +271,10 @@ def subdaily(stream: str | None) -> dict:
 MONTHLY_REMAPPED = {  # in the monthly files on the regular grid (read on Levante, 2026-12-27)
     "ci": "1",
     **dict.fromkeys(("sp", "msl"), "Pa"),
-    **dict.fromkeys(("2t", "skt", "t"), "K"),
+    "co2": "kg*kg-1",  # read 2027-01-01, as 2d and tco3
+    **dict.fromkeys(("2t", "2d", "skt", "t"), "K"),
     **dict.fromkeys(("10u", "10v", "u", "v"), "m s-1"),
-    **dict.fromkeys(("tciw", "tclw", "tcwv"), "kg m-2"),
+    **dict.fromkeys(("tciw", "tclw", "tcwv", "tco3"), "kg m-2"),
     **dict.fromkeys(("tisr", "tsr"), "J m-2"),
     "q": "kg*kg-1",
     "w": "Pa s-1",
@@ -284,14 +285,14 @@ MONTHLY_NATIVE = {  # and on the native grid
     **dict.fromkeys(("rsdt", "rsut", "rsutcs", "rlut", "rlutcs"), "W m-2"),
     **dict.fromkeys(("tauu", "tauv"), "Pa"),
     **dict.fromkeys(("prc", "evspsbl", "mrro", "mrros", "sbl"), "kg m-2 s-1"),
-    **dict.fromkeys(("mrso", "mrsol10", "snw"), "kg m-2"),
+    **dict.fromkeys(("mrso", "mrsol10", "snw", "lwp"), "kg m-2"),
     "slt": "1",
 }
 
 
 DAILY_REMAPPED = {  # the daily files have the same units as the monthly ones (read 2026-12-27)
     f"{name}@oifs_1d{'_pl' * (name in 'tuvqwz')}": MONTHLY_REMAPPED[name]
-    for name in ("ci", "2t", "sp", "msl", "10u", "10v", "t", "u", "v", "q", "w", "z")
+    for name in ("ci", "2t", "2d", "sp", "msl", "10u", "10v", "t", "u", "v", "q", "w", "z")
 } | {"ssrd": "J m-2"}  # header read on Levante, 2026-12-29
 DAILY_NATIVE = {
     **{f"{name}@oifs_day_rad": "W m-2" for name in ("rls", "rss")},
@@ -317,6 +318,8 @@ MODEL_LEVELS = {  # in the files on model levels (read on Levante, 2026-12-27)
     "clw": "kg kg-1",
     "hus_ml": "kg*kg-1",
     "ta_ml": "K",
+    "o3_ml": "kg*kg-1",  # read 2027-01-01, as co2_ml
+    "co2_ml": "kg*kg-1",
 }
 MODEL_LEVELS_DAILY_OR_6H = {  # read on Levante, 2026-12-31
     "pfull": "Pa",
