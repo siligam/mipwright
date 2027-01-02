@@ -10,7 +10,7 @@ After any update, `mipwright status` and `mipwright run --missing` call the file
 out of date, because another version made them. Finish a set of outputs with the version you started
 it with, or write a new `output.version`.
 
-## Unreleased
+## 0.15.1 (2027-01-02)
 
 What is new:
 
@@ -22,7 +22,7 @@ What is new:
 What is fixed:
 
 - For AWI-ESM3, the fresh water into the ocean (`wfo`) was 2.5 % too high under the ice shelves. What melts there is in m of fresh water,
-  and the recipe took the density of sea water. Elsewhere nothing changes.
+  and the recipe took the density of sea water. Elsewhere nothing changes. This is in every file of `wfo` from 0.15.0 or earlier, monthly and every 3 hours: write them again.
 
 ## 0.15.0 (2027-01-02)
 
