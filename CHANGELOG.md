@@ -18,6 +18,12 @@ What is new:
   OpenIFS's input is, `input.grids: {oifs_gas_levels: <path>}`, the folder `oifs-48r1` with the table of the levels and the
   climatology of the gases. CMIP's files are the same as for the means over all the air.
 
+- A grid provider can say which files it reads, with a method `files(grid)`.
+
+What is fixed:
+
+- For AWI-ESM3, `status` and `run --missing` didn't notice when a file for the thickness of LPJ-GUESS's soil layers was replaced.
+
 ## 0.16.0 (2027-01-02)
 
 What you may have to change:

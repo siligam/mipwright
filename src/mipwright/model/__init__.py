@@ -764,11 +764,21 @@ class Geometry:
 class GridProvider(Protocol):
     """Builds a grid's geometry, e.g. from mesh files. Registered under ``mipwright.grids``. One
     that reads no files of its own can say ``takes_path = False``: a run file that gives such a grid
-    a path is refused, as it would change nothing."""
+    a path is refused, as it would change nothing. One that takes a folder can say which files in it
+    it reads (``GridFiles``)."""
 
     name: str
 
     def geometry(self, grid: Grid, sample: xr.Dataset | None) -> Geometry: ...
+
+
+@runtime_checkable
+class GridFiles(Protocol):
+    """A grid provider that says which files it reads, for the run record (ADR 0101): those at the
+    grid's ``path``, without opening one. Without it, they are the file there, or every file
+    directly in the folder."""
+
+    def files(self, grid: Grid) -> Sequence[Path]: ...
 
 
 class InFile:

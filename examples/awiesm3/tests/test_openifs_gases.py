@@ -1,6 +1,7 @@
 """The gases that the radiation was given: the mass of the CO2, three means over all the air, and
 two gases on the model's levels."""
 
+import os
 from dataclasses import replace
 
 import awiesm3
@@ -228,6 +229,37 @@ def test_a_gas_in_each_layer_is_what_lies_between_its_edges(tmp_path, gas):
         assert "less of the gas higher up" in " ".join(ds[gas].attrs["comment"].split())
     # the small grid has fewer cells than its label says
     assert {k for k in findings(done.path, gas) if "cell count" not in k} == set()
+
+
+def test_a_replaced_climatology_makes_the_file_out_of_date(tmp_path):
+    """The folder's files are in folders of their own; the provider names them (ADR 0101)."""
+    out = tmp_path / "outdata"
+    write(out, "sp", "Pa", value=PRESSURE)
+    put(out, "sp@oifs_1h", "Pa", lambda t: 90000.0 + 0 * t, **HOURLY)
+    folder = write_oifs_input(tmp_path / "oifs-48r1", A, B)
+    (folder / "unrelated.nc").touch()
+    grids = {"oifs_ch4": str(write_gas(tmp_path / "gas.nc", "ch4", units="ppb"))}
+    grids |= {"oifs_gas_levels": str(folder)}
+    given = {"directory": "outdata", "years": [1850, 1850], "grids": grids}
+    output = "atmosChem.ch4.tavg-al-hxy-u.mon.glb"
+    file = RunFile.load(runfile(tmp_path, select=[output], input=given))
+    [done] = run(file)
+    assert done.error is None
+    grid = replace(MODEL.grids["oifs_gas_levels"], path=str(folder))
+    table, climatology = LEVELS_GRID.files(grid)
+    record = find_record(str(done.path), tmp_path / "cmorized" / "records").record
+    assert record["grid_files"] == {"oifs_gas_levels": [str(table), str(climatology)]}
+    assert {str(table), str(climatology)} <= record["input_files"].keys()
+    assert str(folder / "unrelated.nc") not in record["input_files"]
+    (folder / "unrelated.nc").unlink()  # not read, so it doesn't matter
+    [again] = run(file, missing=True)
+    assert again.error is None
+    date = climatology.stat().st_mtime - 60
+    os.utime(climatology, (date, date))
+    [again] = run(file, missing=True)
+    assert again.error is not None
+    [problem] = again.error.problems
+    assert problem.startswith(f"{climatology}: was ")
 
 
 def levels_geometry(path):

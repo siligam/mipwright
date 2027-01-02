@@ -202,6 +202,14 @@ def test_the_soil_layers_are_those_of_the_soil_temperature(tmp_path):
     assert "another soil" in thick["slthick"].attrs["comment"]
 
 
+def test_the_record_has_the_two_files_of_the_soil_layers(tmp_path):
+    outdata = soil(tmp_path)
+    table, cells = LPJ_GUESS_SOIL.files(on("lpj_guess_soil", outdata))
+    assert table.name == "tsl_monthly.out"
+    assert "static_slt" in cells.name
+    assert LPJ_GUESS_SOIL.files(on("lpj_guess_soil", tmp_path / "nothing")) == []
+
+
 def test_the_soil_layers_need_both_files(tmp_path):
     with pytest.raises(MipwrightError, match=r"add input\.grids: \{lpj_guess_soil: <the run's"):
         LPJ_GUESS_SOIL.geometry(MODEL.grids["lpj_guess_soil"], None)

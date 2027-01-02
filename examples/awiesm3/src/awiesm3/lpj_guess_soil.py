@@ -31,6 +31,11 @@ class LpjGuessSoil:
 
     name = "lpj_guess_soil"
 
+    def files(self, grid: Grid) -> list[Path]:
+        """The two files, those of them that are there, for the run record."""
+        found = (sorted(Path(str(grid.path)).glob(pattern))[:1] for pattern in (TABLE, CELLS))
+        return [file for files in found for file in files]
+
     def geometry(self, grid: Grid, sample: xr.Dataset | None) -> Geometry:
         """The cells, the soil layers, and the thickness of each layer where there is land."""
         if not grid.path:

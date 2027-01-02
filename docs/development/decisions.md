@@ -144,3 +144,4 @@ They are sorted by what they are about, and by number within a topic.
 | [46](../adr/0046-a-killed-run-is-told-from-one-that-goes-on.md) | A run says where it is, so a killed one can be told from one that goes on |
 | [48](../adr/0048-the-record-has-size-and-date-of-each-input.md) | The record has the size and date of each input file |
 | [51](../adr/0051-step-by-step-in-python.md) | An output can be made step by step in Python, and only a run writes files |
+| [101](../adr/0101-the-files-a-grid-is-read-from.md) | A grid provider can say which files it reads |
