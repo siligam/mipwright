@@ -358,12 +358,26 @@ def write_soil_types(tmp_path, sea, **grid):
     return path
 
 
-def write_co2(path, years=range(1849, 1853), units="ppm"):
-    """CMIP's file with the CO2 of each year: 300 ppm in 1850, 12 more each year."""
+def write_gas(path, gas="co2", years=range(1849, 1853), units="ppm"):
+    """CMIP's file with one gas in each year: 300 in 1850, 12 more each year."""
     days = [(pd.Timestamp(y, 7, 2) - pd.Timestamp(1850, 1, 1)).days for y in years]
     time = ("time", days, {"units": "days since 1850-01-01", "calendar": "proleptic_gregorian"})
-    co2 = ("time", [300.0 + 12 * (y - 1850) for y in years], {"units": units})
-    xr.Dataset({"co2": co2}, {"time": time}).to_netcdf(path)
+    values = ("time", [300.0 + 12 * (y - 1850) for y in years], {"units": units})
+    xr.Dataset({gas: values}, {"time": time}).to_netcdf(path)
+    return path
+
+
+def write_gas_climatology(path, values=None):
+    """OpenIFS's climatology of the gases, with layers from 0 to 20000, 60000 and 110000 Pa and four
+    rows. ``values`` (month, level, latitude) are for every gas: if not given, half as much in the
+    uppermost layer as in the two below."""
+    if values is None:
+        values = np.broadcast_to(np.array([2e-4, 4e-4, 4e-4])[:, None], (12, 3, 4))
+    dims = ("month", "level", "latitude")
+    gases = {f"{g}_vmr": (dims, values, {"units": "1"}) for g in ("co2", "ch4", "n2o", "cfc12")}
+    pressure = ("level", [10000.0, 30000.0, 90000.0], {"units": "Pa"})
+    ds = xr.Dataset(gases | {"pressure": pressure}, {"latitude": [-67.5, -22.5, 22.5, 67.5]})
+    ds.to_netcdf(path)
     return path
 
 

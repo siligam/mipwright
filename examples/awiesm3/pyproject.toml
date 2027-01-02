@@ -15,15 +15,17 @@ fesom_triangles = "awiesm3.fesom_triangles:FESOM_TRIANGLES"
 lpj_guess_soil = "awiesm3.lpj_guess_soil:LPJ_GUESS_SOIL"
 one_degree = "awiesm3.waves:ONE_DEGREE"
 openifs_cells = "awiesm3.openifs_cells:OPENIFS_CELLS"
-openifs_co2 = "awiesm3.openifs_co2:GRID"
 openifs_fixed = "awiesm3.openifs_fixed:OPENIFS_FIXED"
+openifs_gas_climatology = "awiesm3.openifs_gases:CLIMATOLOGY_GRID"
+openifs_gases = "awiesm3.openifs_gases:GRID"
 openifs_edges = "awiesm3.openifs_levels:OPENIFS_EDGES"
 openifs_levels = "awiesm3.openifs_levels:OPENIFS_LEVELS"
 wave_cells = "awiesm3.waves:WAVE_CELLS"
 
 [project.entry-points."mipwright.readers"]
 lpj_guess = "awiesm3.lpj_guess:READER"
-openifs_co2 = "awiesm3.openifs_co2:READER"
+openifs_gas_climatology = "awiesm3.openifs_gases:CLIMATOLOGY_READER"
+openifs_gases = "awiesm3.openifs_gases:READER"
 xios = "awiesm3.reader:READER"
 
 [tool.uv.sources]

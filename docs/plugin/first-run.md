@@ -31,7 +31,11 @@ input:
     lpj_guess: outdata/oifs/atmos_day_minmax_tasmax_1850-1850.nc   # any OpenIFS file on the native grid
     lpj_guess_soil: outdata   # the run's outdata, for LPJ-GUESS's soil layers
     oifs_regular_cells: outdata/oifs/atm_remapped_1m_2t_1850-1850.nc   # any OpenIFS file on the regular grid
-    oifs_co2: /path/to/co2_input4MIPs_..._gm_1750-2022.nc   # CMIP's CO2 of each year, only for a run that was given it
+    oifs_co2: /path/to/co2_input4MIPs_..._gm_1750-2022.nc   # CMIP's CO2 of each year, only for a run that follows it
+    oifs_ch4: /path/to/ch4_input4MIPs_..._gm_1750-2022.nc   # the same for CH4
+    oifs_n2o: /path/to/n2o_input4MIPs_..._gm_1750-2022.nc   # the same for N2O
+    oifs_cfc12: /path/to/cfc12_input4MIPs_..._gm_1750-2022.nc   # the same for CFC-12
+    oifs_gas_climatology: /path/to/oifs-48r1/ifsdata/greenhouse_gas_climatology_48r1.nc   # how much less of them there is higher up
     oifs_height: outdata/oifs/atmos_mon_land_orog_1850-1850.nc   # the height of the surface, of any year
     oifs_land_share: outdata/oifs/atm_remapped_1m_lsm_1850-1850.nc   # the share of land, of any year
     oifs_levels: /path/to/oifs-48r1/vtables/vtable_L91   # OpenIFS's table of model levels, in the run's input

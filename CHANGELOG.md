@@ -10,6 +10,23 @@ After any update, `mipwright status` and `mipwright run --missing` call the file
 out of date, because another version made them. Finish a set of outputs with the version you started
 it with, or write a new `output.version`.
 
+## Unreleased
+
+What you may have to change:
+
+- For AWI-ESM3, `co2mass` needs one more file in the run file: `input.grids: {oifs_gas_climatology: <path>}`, with the
+  `greenhouse_gas_climatology_48r1.nc` from the `ifsdata` of the run. Without it the output is refused, and the message says so.
+
+What is new:
+
+- For AWI-ESM3, the means of CH4, N2O and CFC-12 over all the air, monthly, as the model's radiation was given them. The run file says where CMIP's
+  files are (`oifs_ch4`, `oifs_n2o`, `oifs_cfc12`), only for a run that follows them year by year.
+
+What is fixed:
+
+- For AWI-ESM3, `co2mass` was about 0.9 % too high, in single months 0.7 to 1.2 %. It took the CO2 at the surface for all of the air. The model's radiation
+  has less of it higher up, from a climatology by latitude, height and month, and `co2mass` has that now too. This is in every file of `co2mass` from 0.14.0 to 0.15.1: write them again.
+
 ## 0.15.1 (2027-01-02)
 
 What is new:
