@@ -24,6 +24,7 @@ from mipwright.write import (
     chunks,
     file_problems,
     split,
+    steps_per_chunk,
     time_range,
     write,
 )
@@ -381,6 +382,48 @@ def test_never_more_than_64_chunks_so_the_index_stays_before_the_data():
     # 165 years of monthly tas: 14 steps would make 142 chunks (FILE004a fails past 64)
     assert chunks((1980, 192, 400), 4) == (31, 192, 400)
     assert chunks((365, 220509), 4) == (6, 220509)  # CORE3 siconc, a year of days: 61 chunks
+
+
+def files(*lengths, cells):
+    return [
+        xr.Dataset({"x": (("time", "i"), np.broadcast_to(np.float32(0), (n, cells)))})
+        for n in lengths
+    ]
+
+
+@pytest.mark.parametrize(
+    ("lengths", "cells", "expected"),
+    [
+        ((12,), 220509, 6),  # a year of months on CORE3: 5 steps have 4 MiB
+        ((120, 120, 60), 192 * 400, 15),  # not 14
+        ((120, 120, 60), 47 * 220509, 2),  # the last file alone would have 1
+        ((60, 120, 120), 47 * 220509, 2),
+        ((120,), 131072, 8),
+        ((120, 60), 131072, 8),  # a longer run, whose first file is kept (ADR 0042)
+        ((360, 360), 192 * 400, 15),  # a year of 360 days
+        ((365, 366, 365), 192 * 400, 14),  # nothing divides both
+        ((365,), 192 * 400, 14),  # 73 would be far more than is needed
+        ((3, 3), 2, 3),  # small: one chunk
+    ],
+)
+def test_files_have_the_same_chunks_and_end_with_a_whole_one(lengths, cells, expected):
+    """Else they can't be joined into one virtual Zarr array (ADR 0102)."""
+    made = files(*lengths, cells=cells)
+    steps = steps_per_chunk(made, "x")
+    assert steps == expected
+    for ds in made:
+        shape = chunks(ds["x"].shape, 4, steps)
+        assert shape == (min(ds.sizes["time"], expected), cells)
+        assert ds.sizes["time"] <= shape[0] * write_module.MAX_CHUNKS
+
+
+def test_even_chunks_are_not_larger_than_netcdf_stores(monkeypatch):
+    monkeypatch.setattr(write_module, "MAX_CHUNK_BYTES", 14 * 192 * 400 * 4)
+    assert steps_per_chunk(files(120, cells=192 * 400), "x") == 14
+
+
+def test_a_fixed_field_has_no_steps():
+    assert steps_per_chunk([xr.Dataset({"x": ("i", np.zeros(3))})], "x") is None
 
 
 def test_a_run_too_long_for_one_file_is_refused_before_computing():

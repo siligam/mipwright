@@ -148,9 +148,36 @@ def cut_as_one_run(files: Sequence[Path], name: str, frequency: str) -> bool:
     return _cuts(np.concatenate(years), step) == ends
 
 
-def chunks(shape: tuple[int, ...], itemsize: int) -> tuple[int, ...]:
+def steps_per_chunk(pieces: Sequence[xr.Dataset], name: str) -> int | None:
+    """The time steps per chunk of variable ``name``, the same in all ``pieces`` of an output. None
+    without a time axis.
+
+    Files are joined into one virtual Zarr array without copying only if all their chunks have the
+    same size, and only the last file may end inside a chunk (ADR 0102). So the steps of ``chunks``
+    are rounded up until they divide every file but the last, to twice as many at most. Where
+    nothing does, as with 365 and 366 days, they stay as they are.
+
+    >>> def months(*files):
+    ...     return [xr.Dataset({"x": (("time", "i"), np.empty((n, 76800), "f4"))}) for n in files]
+    >>> steps_per_chunk(months(120), "x")  # 14 steps have 4 MiB, 15 divide ten years
+    15
+    >>> steps_per_chunk(months(365, 366), "x")
+    14
+    """
+    var = pieces[0][name]
+    if var.dims[:1] != ("time",):
+        return None
+    lengths = [piece.sizes["time"] for piece in pieces]
+    least = chunks((max(lengths), *var.shape[1:]), var.dtype.itemsize)[0]
+    step = math.prod(var.shape[1:]) * var.dtype.itemsize
+    most = min(2 * least, MAX_CHUNK_BYTES // step)
+    common = math.gcd(*(lengths[:-1] or lengths))
+    return next((n for n in range(least, most + 1) if common % n == 0), least)
+
+
+def chunks(shape: tuple[int, ...], itemsize: int, steps: int | None = None) -> tuple[int, ...]:
     """Whole time steps per chunk, at least ``MIN_CHUNK_BYTES`` uncompressed (or all of them),
-    and at most ``MAX_CHUNKS`` chunks.
+    and at most ``MAX_CHUNKS`` chunks. With ``steps`` (``steps_per_chunk``), that many.
 
     CMIP7's internal packing rules (official checker): a chunk of at least 4 MiB (FILE004d), and
     the chunk index before the data (FILE004a). netCDF-4's index node holds 64 chunks; the 65th
@@ -172,6 +199,8 @@ def chunks(shape: tuple[int, ...], itemsize: int) -> tuple[int, ...]:
     ...
     mipwright.errors.MipwrightError: [edge] 8760 time steps are too many for one file: ...
     """
+    if steps is not None:
+        return (min(shape[0], steps), *shape[1:])
     step = math.prod(shape[1:]) * itemsize
     if step > MAX_CHUNK_BYTES:
         raise MipwrightError(
@@ -210,11 +239,13 @@ def write(
     overwrite: bool = False,
     now: datetime | None = None,
     tracking_id: str | None = None,
+    steps: int | None = None,
     watch: Callable[[xr.DataArray], xr.DataArray] | None = None,
     refuse: Callable[[], list[str]] | None = None,
 ) -> Path:
     """Write finished ``ds`` under ``root``; returns the file's path. Checked after writing.
     ``tracking_id``: the file's ID, for a caller that keeps it (default: a new one).
+    ``steps``: the time steps per chunk, for one of several files (default: ``steps_per_chunk``).
     ``watch`` gets the variable as it goes into the file and gives it back unchanged
     (``mipwright.summary``). ``refuse`` is asked once all values are in the file: what it says is
     a problem like those of the checks, and the file doesn't get its name."""
@@ -235,11 +266,12 @@ def write(
         creation_date=now or datetime.now(UTC),
     )
     var = out[spec.out_name]
+    steps = steps or steps_per_chunk([out], spec.out_name)
     var.encoding |= {
         "zlib": True,
         "complevel": COMPLEVEL,
         "shuffle": True,
-        "chunksizes": chunks(var.shape, var.dtype.itemsize),
+        "chunksizes": chunks(var.shape, var.dtype.itemsize, steps),
     }
     if var.chunks is not None:  # dask: write each file chunk once, in one piece
         out[spec.out_name] = var.chunk(dict(zip(var.dims, var.encoding["chunksizes"], strict=True)))
