@@ -54,7 +54,7 @@ To see it work first, take the [quick start](quickstart.md): a few commands, no 
     This site describes the newest state of mipwright, which can be a little ahead of the latest
     release. What isn't released yet is in the changelog under "Unreleased".
 
-    The example model is AWI-ESM3 (OpenIFS through XIOS, FESOM2 with REcoM, LPJ-GUESS), and
+    The example model is AWI-ESM3 (OpenIFS and its wave model through XIOS, FESOM2 with REcoM, LPJ-GUESS), and
     the core has not a single line of code about it. On output written from its real model data, the
     official CMIP7 checker has nothing to report, apart from two
     known findings on outputs for a latitude band ([ADR 0021](adr/0021-regions.md) explains

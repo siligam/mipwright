@@ -13,9 +13,9 @@ says what you can build on, and how to move to a new version.
 Everything else in the package is internal. If your plugin needs something that isn't on those pages,
 [open an issue](https://github.com/siligam/mipwright/issues) instead of importing it.
 
-While the version starts with 0, these can change too, but only in a new minor version (0.14 to 0.15), and
+While the version starts with 0, these can change too, but only in a new minor version (0.15 to 0.16), and
 the [changelog](https://github.com/siligam/mipwright/blob/main/CHANGELOG.md) says what you have to do. A
-patch version (0.14.0 to 0.14.1) never asks you to change anything.
+patch version (0.15.0 to 0.15.1) never asks you to change anything.
 
 ## Your plugin's own version
 
@@ -32,7 +32,7 @@ A plugin asks for one version of mipwright, so nothing changes until you decide 
 
 ```toml title="pyproject.toml"
 [tool.uv.sources]
-mipwright = { git = "https://github.com/siligam/mipwright", tag = "v0.14.0" }
+mipwright = { git = "https://github.com/siligam/mipwright", tag = "v0.15.0" }
 ```
 
 1. Finish the outputs you are writing. Files made by another version count as

@@ -3,7 +3,7 @@
 CMORization where a model plugs in as data and every output is checked against what CMIP asks for.
 
 Status: an early version. Names and file formats can still change, and the [changelog](CHANGELOG.md)
-says when they do. The example model is AWI-ESM3 (OpenIFS through XIOS, FESOM2/REcoM, LPJ-GUESS). In the CMIP7 files
+says when they do. The example model is AWI-ESM3 (OpenIFS and its wave model through XIOS, FESOM2/REcoM, LPJ-GUESS). In the CMIP7 files
 mipwright has written from its real output, the official CMIP7 checker finds nothing, except two known
 findings on outputs for a latitude band. The [status page] says what works and what is missing.
 
