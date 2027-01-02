@@ -330,6 +330,10 @@ class OpenifsGasLevels:
 
     name = "openifs_gas_levels"
 
+    def files(self, grid: Grid) -> list[Path]:
+        """The table of the levels and the climatology, for the run record too."""
+        return [Path(str(grid.path)) / part for part in (TABLE, CLIMATOLOGY)]
+
     def geometry(self, grid: Grid, sample: xr.Dataset | None) -> Geometry:
         """Both from the folder at the grid's ``path``. The cells are in the model's files."""
         if not grid.path:
@@ -339,13 +343,13 @@ class OpenifsGasLevels:
                 f"input.grids: {{{grid.name}: <the oifs-48r1 folder of the run's input, with "
                 f"{TABLE} and {CLIMATOLOGY}>}}",
             )
-        table = Path(grid.path) / TABLE
+        table, climatology = self.files(grid)
         try:
             text = table.read_text(encoding="utf-8")
             coords = levels_between(listed(text, "DVALH"), listed(text, "DVBH"))
         except (OSError, ValueError) as err:
             raise MipwrightError("model", f"grid {grid.name!r}: can't read {table}: {err}") from err
-        above = gas_above(grid, Path(grid.path) / CLIMATOLOGY)
+        above = gas_above(grid, climatology)
         return Geometry(layout=grid.layout, coords=coords, fields=above)
 
 

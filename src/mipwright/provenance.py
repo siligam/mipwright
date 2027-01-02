@@ -17,7 +17,7 @@ from mipwright import __version__, fingerprint, mip, plugins
 from mipwright.errors import MipwrightError
 from mipwright.model import ModelDescription
 from mipwright.runfile import RunFile
-from mipwright.stages import Needs, Plugins, files_read
+from mipwright.stages import Needs, Plugins, files_read, grid_files
 
 
 def cmip_versions() -> dict[str, str | bool]:
@@ -268,7 +268,7 @@ def _as_shorter_run(then: Mapping[str, Any], now: Mapping[str, Any]) -> dict[str
 _PLANNED = (
     *("mipwright", "cmip", "code", "model_facts", "model", "branded", "grid", "recipe"),
     "moved_to",
-    *("level_terms", "derived_inputs", "note", "grid_path", "input_files"),
+    *("level_terms", "derived_inputs", "note", "grid_path", "grid_files", "input_files"),
 )
 
 _PLANNED_INPUT = ("stream", "files", "grid", "path")
@@ -298,6 +298,7 @@ def planned_record(
     follows from it and from what is in the files (ADR 0036)."""
     grid = need.grid
     terms = {name: part.recipe.text for name, part in need.terms.items()}
+    of_grids = {name: [str(f) for f in files] for name, files in grid_files(found, need).items()}
     derived = {name: part.recipe.text for p in need.written for name, part in p.derived.items()}
     return {
         "mipwright": __version__,
@@ -331,5 +332,6 @@ def planned_record(
             },
         },
         **({"grid_path": str(grid.path)} if grid.path else {}),
-        "input_files": input_state(files_read(need, by_variable)),
+        **({"grid_files": of_grids} if of_grids else {}),
+        "input_files": input_state(files_read(found, need, by_variable)),
     }
