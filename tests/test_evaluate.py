@@ -599,6 +599,32 @@ def test_the_sums_in_layers_are_missing_where_there_is_no_water():
     )
 
 
+def test_the_sums_in_layers_of_a_thickness_in_other_units():
+    ds = water(h=(1000, 1000, 2000))
+    ds["h"].attrs["units"] = "cm"
+    assert in_layers('layer_integrals(x, h, edges="5 25")', ds) == [500, 9000, 13500]
+    out = run('layer_integrals(x, h, edges="5 25")', ds)["out"]
+    assert out.attrs == {"units": "degC cm"}
+
+
+def test_the_sums_in_layers_from_values_at_the_edges():
+    ds = water().drop_vars("level_bounds")
+    ds["level"].attrs["level_at"] = "edges"  # three edges, at 5, 15 and 30 m: two layers
+    for edges, sums in {"5": [12.5, 12.5 + 97.5], "5 10 12": [12.5, 12.5, 13.0, 84.5]}.items():
+        text = f'layer_integrals(layer_mean(x), layer_mean(h), edges="{edges}")'
+        assert in_layers(text, ds) == sums
+        assert "level_bounds" not in run(text, ds)
+
+
+def test_the_sums_in_layers_dont_go_with_the_models_own_layers():
+    for text in (
+        'x * layer_integrals(x, h, edges="20")',
+        'layer_integrals(x, h, edges="20") - x * h',
+    ):
+        with pytest.raises(MipwrightError, match="different levels: depth and water_column"):
+            run(text, water())
+
+
 @pytest.mark.parametrize("edges", ['"20 10"', '"10 10"', '"0 10"', '""', '"10 m"', "10", '"nan"'])
 def test_the_sums_in_layers_refuse_edges_that_are_none(edges):
     with pytest.raises(MipwrightError, match="edges are the depths in metres"):

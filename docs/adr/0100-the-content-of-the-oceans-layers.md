@@ -18,6 +18,7 @@ Decision: an operation and an axis kind.
 - **A layer of the model that an edge cuts** counts in both by its parts, as in ADR 85. So the sums of the layers add up to `depth_integral`.
 - **A layer without any water is missing**, not 0. A field that is missing where there is a thickness makes only the layers missing that it is in. A missing thickness makes the
   column missing, because nobody knows where the water below it is.
+- **In the table of values after a run, the layers count equally.** Each value is a sum over its layer already, and by the bounds of the axis the lowest one would count almost alone.
 
 Which of the five outputs a model gives follows from its equation of state. The paper lets a model publish only the variables that fit it. FESOM calculates with potential
 temperature and practical salinity, so AWI-ESM3 gives `phcint` and `scint`. The others need conservative temperature, absolute salinity or preformed salinity. Another program could convert

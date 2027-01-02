@@ -490,6 +490,8 @@ def layer_integrals(x: xr.DataArray, thickness: xr.DataArray, *, edges: str) -> 
     order = {canonical.LEVEL: np.argsort(down)}
     x, size, water = (part.isel(order) for part in (x, size, water))
     size = size.where(water, 0.0)
+    to_metres = conversion(str(thickness.attrs["units"]), "m", layer="recipe", what=what).scale
+    size = size * to_metres
     below = size.cumsum(canonical.LEVEL, skipna=False)
     above = below - size
     sums = []
@@ -497,7 +499,7 @@ def layer_integrals(x: xr.DataArray, thickness: xr.DataArray, *, edges: str) -> 
         part = below.clip(max=end) - above.clip(min=begin)
         part = part.where(~(part < _SLIVER), 0.0)  # a missing one stays missing
         inside = part != 0
-        total = (x * part).where(inside, 0.0).sum(canonical.LEVEL, skipna=False)
+        total = (x * (part / to_metres)).where(inside, 0.0).sum(canonical.LEVEL, skipna=False)
         sums.append(total.where(inside.any(canonical.LEVEL)))
     attrs = {"units": "m", "positive": "down", "level_kind": canonical.WATER_COLUMN}
     levels = xr.Variable(canonical.LEVEL, np.array(begins), attrs)
