@@ -336,3 +336,61 @@ def test_a_number_goes_only_into_an_output_for_its_region(region, output, proble
     with pytest.raises(MipwrightError) as err:
         needs({output: "x"}, description, found, output)
     assert err.value.layer == "recipe" and err.value.problems == (problem,)
+
+
+def every_three_hours(bounds=True, hours=3, **variables):
+    """Two steps of three hours, read with what ``variables`` says of each. The files have the
+    highest value of each step, or of its last ``hours``, stamped in the middle of the step."""
+
+    class Highest:
+        name = "gaps"
+
+        def read(self, files, variables, geometry):
+            ds = canonical_data().isel(time=[0, 1])
+            edges = np.array(["1850-01-01T00", "1850-01-01T03", "1850-01-01T06"], "datetime64[ns]")
+            ds = ds.assign_coords(time=edges[:-1] + np.timedelta64(90, "m"))
+            ds["time_bounds"] = (
+                ("time", "bound"),
+                np.stack([edges[1:] - np.timedelta64(hours, "h"), edges[1:]], axis=1),
+            )
+            x = ds["x"].assign_attrs(time_method="maximum")
+            ds = ds.drop_vars("x").assign({v.name: x.rename(v.name) for v in variables})
+            return ds if bounds else ds.drop_vars("time_bounds")
+
+    described = model()
+    stream = replace(described.streams["s"], frequency="3hr")
+    quantities = {n: replace(described.variables["x"], name=n, **v) for n, v in variables.items()}
+    described = replace(described, streams={"s": stream}, variables=quantities)
+    found = replace(Plugins.installed(), readers={"gaps": Highest()})
+    name = "ocean.swhmax.tpt-u-hxy-sea.3hr.glb"
+    need = needs({name: " + ".join(variables)}, described, found, name)
+    return read_inputs(described, found, need, {n: [] for n in variables})
+
+
+AT_END = {"at_end_of_step": "CMIP7 wants it so"}
+
+
+def test_a_value_over_a_step_is_put_at_its_end_where_the_description_says_so():
+    data = every_three_hours(x=AT_END)
+    assert "time_bounds" not in data
+    want = np.array(["1850-01-01T03", "1850-01-01T06"], "datetime64[ns]")
+    assert (data["time"].values == want).all()
+    assert data["x"].attrs["time_method"] == "point"
+    assert data["x"].attrs["at_end_of_step"] == "CMIP7 wants it so"
+    as_written = every_three_hours(x={})
+    assert "time_bounds" in as_written and as_written["x"].attrs["time_method"] == "maximum"
+    np.testing.assert_array_equal(data["x"].values, as_written["x"].values)
+
+
+def test_the_end_of_a_step_is_for_all_inputs_and_needs_bounds():
+    with pytest.raises(
+        MipwrightError, match=r"x is given at the end of each step .*, and y is not"
+    ):
+        every_three_hours(x=AT_END, y={})
+    with pytest.raises(MipwrightError, match="the files have no time bounds"):
+        every_three_hours(bounds=False, x=AT_END)
+
+
+def test_a_value_at_the_end_of_a_step_has_to_cover_the_step():
+    with pytest.raises(MipwrightError, match=r"stream s is 3hr .*2 of 2 steps are not"):
+        every_three_hours(hours=1, x=AT_END)

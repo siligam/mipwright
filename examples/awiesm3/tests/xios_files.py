@@ -411,7 +411,8 @@ def write_waves(
     after = first + pd.DateOffset(months=1 if month else 12)
     edges = pd.date_range(first, after, freq="MS" if monthly else "3h")
     edges = np.array([(t - ORIGIN).total_seconds() for t in edges])
-    bounds = np.stack([edges[:-1], edges[1:]] if monthly else [edges[1:]] * 2, axis=1)
+    over = [edges[:-1], edges[1:]] if stream != "waves_3h_pt" else [edges[1:]] * 2
+    bounds = np.stack(over, axis=1)
     grid = wave_grid(rows, per_row)
     ds = xr.Dataset(
         {
@@ -442,7 +443,8 @@ def write_waves(
         ds[name].encoding = {"_FillValue": np.float32(-999), "missing_value": np.float32(-999)}
     paths = []
     for group in [list(values)] if monthly else [[v] for v in values]:
-        path = directory / variable(f"{group[0]}@{stream}").files.format(year=year)
+        path = variable(f"{group[0]}{'_3h' * (stream == 'waves_3h_max')}@{stream}")
+        path = directory / path.files.format(year=year)
         path.parent.mkdir(parents=True, exist_ok=True)
         ds.drop_vars([v for v in values if v not in group]).to_netcdf(path, engine="netcdf4")
         paths.append(path)

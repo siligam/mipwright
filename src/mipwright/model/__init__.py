@@ -71,6 +71,7 @@ VARIABLE_FACTS = (
     "mask",
     "missing_means",
     "missing_at_floor",
+    "at_end_of_step",
     "outside",
     "level_kind",
     "one_number_for",
@@ -202,6 +203,7 @@ class Quantity:
     mask: str | None = None
     missing_means: Fill | None = None
     missing_at_floor: str | None = None
+    at_end_of_step: str | None = None
     outside: Fill | None = None
     level_kind: str | None = None
     one_number_for: str | None = None
@@ -266,6 +268,8 @@ class ModelVariable:
     (``Fill``); the run fills it in after reading, for this variable only (ADR 0016).
     ``missing_at_floor``: why the model's value at the sea floor is not one, for a variable at the
     edges of the layers; the run sets the deepest value of each column to missing (ADR 0079).
+    ``at_end_of_step``: why each value over a step of some hours is given as one at the end of that
+    step; the run puts it there, without time bounds (ADR 0099).
     ``outside``: its value outside a ``mask`` that changes, with its reason; without it, those cells
     are missing (ADR 0075).
     ``one_number_for``: the CMIP7 region (``glb``, ``nh``) this is the model's own mean or sum over:
@@ -299,6 +303,7 @@ class ModelVariable:
     time_step: str | None = None
     outside: Fill | None = None
     missing_at_floor: str | None = None
+    at_end_of_step: str | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "categories", _Names(self.categories))
@@ -489,6 +494,7 @@ class ModelDescription:
             time_step=stream.time_step,
             outside=q.outside,
             missing_at_floor=q.missing_at_floor,
+            at_end_of_step=q.at_end_of_step,
         )
 
     @classmethod
@@ -635,6 +641,10 @@ class ModelDescription:
                     problems.append(
                         f"{where}missing_at_floor: missing_means would fill the floor in again"
                     )
+            if "at_end_of_step" in got:
+                got["at_end_of_step"] = _reason(
+                    got["at_end_of_step"], f"{where}at_end_of_step", problems
+                )
             if "outside" in got:
                 got["outside"] = _fill(got["outside"], f"{where}outside", problems)
                 if "mask" not in got:
@@ -661,6 +671,14 @@ class ModelDescription:
                 variables[vname] = Quantity(name=vname, **got)
         problems += _mask_problems(grids, streams, variables)
         problems += _move_problems(grids, grids_declared)
+        problems += [
+            f"variables.{v.name}.at_end_of_step: only for steps of some hours, and stream {name} "
+            f"is {streams[name].frequency or 'without a frequency'}"
+            for v in variables.values()
+            if v.at_end_of_step is not None
+            for name in v.streams
+            if name in streams and not str(streams[name].frequency).endswith("hr")
+        ]
         in_stream: dict[tuple[str, str], list[str]] = {}
         for q in variables.values():
             if q.outside is not None:  # something made from the field, not the field again

@@ -225,8 +225,8 @@ def test_every_problem_at_once():
         "variables.no3: expected a mapping",
         "variables.chl.streams: missing",
         "variables.chl.stream: unknown key"
-        " (known: level_kind, mask, missing_at_floor, missing_means, one_number_for, outside,"
-        " streams, units, units_correction, variable)",
+        " (known: at_end_of_step, level_kind, mask, missing_at_floor, missing_means,"
+        " one_number_for, outside, streams, units, units_correction, variable)",
     ]
 
 
@@ -335,6 +335,20 @@ def test_missing_at_floor_needs_a_reason_and_depth_levels():
     both = {**good, "missing_means": {"value": 0, "reason": "none"}}
     assert problems({**FESOM, "variables": {"expC": both}}) == (
         "variables.expC.missing_at_floor: missing_means would fill the floor in again",
+    )
+
+
+def test_at_end_of_step_needs_a_reason_and_steps_of_hours():
+    stream = {**FESOM["streams"]["mon"], "frequency": "3hr"}
+    hours = {**FESOM, "streams": {**FESOM["streams"], "hours": stream}}
+    fact = {"streams": ["hours"], "at_end_of_step": {"reason": "CMIP7 wants it so"}}
+    model = ModelDescription.from_mapping({**hours, "variables": {"high": fact}})
+    assert model.resolve("high", "3hr").at_end_of_step == "CMIP7 wants it so"
+    assert problems({**hours, "variables": {"high": {**fact, "streams": ["mon"]}}}) == (
+        "variables.high.at_end_of_step: only for steps of some hours, and stream mon is mon",
+    )
+    assert problems({**hours, "variables": {"high": {**fact, "at_end_of_step": {}}}}) == (
+        "variables.high.at_end_of_step.reason: missing",
     )
 
 

@@ -723,3 +723,4 @@ ocean.sdvo.tpt-u-hxy-sea.3hr.glb: regrid_mean(vst)
 ocean.wdir.tpt-u-hxy-sea.3hr.glb: regrid_direction(mwd)
 ocean.wdirswell.tpt-u-hxy-sea.3hr.glb: regrid_direction(mdts)
 ocean.wdirwindsea.tpt-u-hxy-sea.3hr.glb: regrid_direction(mdww)
+ocean.swhmax.tpt-u-hxy-sea.3hr.glb: regrid_maximum(swh_max_3h)  # over the 3 hours before

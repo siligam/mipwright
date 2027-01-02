@@ -420,7 +420,15 @@ def _moved_to(
             f"{branded}: {movers[0]} moves the values to another grid, and grid {grid.name!r} "
             "names none (moves_to)",
         )
-    return model.grids[grid.moves_to]
+    to = model.grids[grid.moves_to]
+    provider = found.grids.get(to.provider)
+    if provider is not None and getattr(provider, "takes_path", True):  # its file is in no record
+        raise MipwrightError(
+            "plugin",
+            f"{branded}: grid {to.name!r} can't be moved to: its provider {to.provider!r} may read "
+            "its cells from a file, and has to know them without one (takes_path = False)",
+        )
+    return to
 
 
 def _derived_needs(
@@ -704,7 +712,8 @@ def read_inputs(
     model description says what a missing value means (``missing_means``), it is filled in,
     lazily, and the variable says so (``missing_means``, ``missing_note``; ADR 0016). Where it says
     that the value at the sea floor is not one, that is set to missing (``missing_at_floor``,
-    ADR 0079). The files'
+    ADR 0079). Values over a step that are given as those at its end get that time
+    (``at_end_of_step``, ADR 0099). The files'
     calendar must be the description's (``canonical.calendar_problem``), the variables must be on
     the grid's cells or be one number (``check_layout``), have the categories that the description
     names (``check_categories``), and the grid must have as many cells as
@@ -746,6 +755,7 @@ def read_inputs(
                 "missing_note": v.missing_means.reason,
             }
             data[v.name] = data[v.name].fillna(v.missing_means.value).assign_attrs(attrs)
+    data = _at_end_of_step(need, data)
     check_layout(need, data)
     check_categories(need, data)
     if canonical.layout(data) is not None:
@@ -775,6 +785,37 @@ def _with_paths(found: Plugins, data: xr.Dataset, geometry: Geometry, need: Need
     both = (canonical.PATH_LATITUDE, canonical.PATH_BASIN)
     names = {n: paths[n].variable for n in both if n in paths.coords}
     return data.assign(paths).assign_coords(names)
+
+
+def _at_end_of_step(need: Needs, data: xr.Dataset) -> xr.Dataset:
+    """``data`` with each step at its end and without bounds, where the model description says so
+    (``at_end_of_step``, ADR 0099); as it is without it. All variables share the time axis, so it
+    has to be all or none of them."""
+    timed = [v for v in need.variables if canonical.TIME in data[v.name].dims]
+    moved = [v for v in timed if v.at_end_of_step is not None]
+    if not moved:
+        return data
+    if others := sorted(v.name for v in timed if v.at_end_of_step is None):
+        raise MipwrightError(
+            "model",
+            f"{need.branded}: {', '.join(sorted(v.name for v in moved))} is given at the end of "
+            f"each step (at_end_of_step), and {', '.join(others)} is not",
+        )
+    if canonical.TIME_BOUNDS not in data:
+        raise MipwrightError(
+            "model",
+            f"{need.branded}: at_end_of_step is for values over a step, and the files have no time "
+            "bounds",
+        )
+    check_steps(need, data)  # by the bounds: later there is only the time between the stamps
+    time = data[canonical.TIME]
+    ends = time.copy(data=data[canonical.TIME_BOUNDS].values[:, 1])
+    ends.encoding = dict(time.encoding)
+    data = data.drop_vars(canonical.TIME_BOUNDS).assign_coords({canonical.TIME: ends})
+    for v in moved:
+        said = {timemethod.ATTR: "point", "at_end_of_step": v.at_end_of_step}
+        data[v.name] = data[v.name].assign_attrs(said)
+    return data
 
 
 def _with_moves(found: Plugins, data: xr.Dataset, geometry: Geometry, need: Needs) -> xr.Dataset:

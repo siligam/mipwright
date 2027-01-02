@@ -134,6 +134,7 @@ def written(tmp_path_factory) -> dict[str, Path]:
     highest = {"swh_max": values["swh"] + 20}
     write_waves(base / "outdata", "waves_mon", {**values, **highest, **parts}, rows=ROWS)
     write_waves(base / "outdata", "waves_3h_pt", {**values, **angles}, month=1, rows=ROWS)
+    write_waves(base / "outdata", "waves_3h_max", highest, month=1, rows=ROWS)
     january = {"directory": "outdata", "years": [1850, 1850], "months": [1, 1]}
     outcomes = run(RunFile.load(runfile(base, input=january, select=OUTPUTS)))
     assert {o.branded: o.error for o in outcomes} == dict.fromkeys(OUTPUTS)
@@ -198,6 +199,23 @@ def test_every_output(written, branded):
 def test_a_direction_is_written_from_0_to_below_360(written):
     with xr.open_dataset(written["ocean.wdir.tpt-u-hxy-sea.3hr.glb"]) as ds:
         assert float(ds["wdir"].min()) >= 0 and float(ds["wdir"].max()) < 360
+
+
+def test_the_highest_of_three_hours_is_at_their_end(written):
+    with xr.open_dataset(written["ocean.swhmax.tpt-u-hxy-sea.3hr.glb"]) as ds:
+        assert "time_bnds" not in ds
+        assert str(ds["time"].values[0]).startswith("1850-01-01T03:00")
+        assert "time: point" in ds["swhmax"].attrs["cell_methods"]
+        assert "the 3 hours that end at its time" in ds["swhmax"].attrs["comment"]
+
+
+def test_the_maximum_up_to_new_year_comes_from_the_file_before(tmp_path):
+    variable = MODEL.readable()["swh_max_3h"]
+    [own] = write_waves(tmp_path, "waves_3h_max", {"swh_max": 1.0}, year=1851, month=1)
+    [before] = write_waves(tmp_path, "waves_3h_max", {"swh_max": 12.0}, month=12)
+    assert READER.files(variable, tmp_path, 1851) == [before, own]
+    write_waves(tmp_path, "waves_3h_max", {"swh_max": 12.0}, month=11)
+    assert READER.files(variable, tmp_path, 1851) == [own]
 
 
 def test_the_snapshot_at_new_year_comes_from_the_file_before(tmp_path):

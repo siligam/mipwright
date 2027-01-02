@@ -318,6 +318,10 @@ streams:
     grid: waves
     files: oifs/{variable}.wam_3h.{year}.nc
     frequency: 3hr
+  waves_3h_max:  # the highest hourly value of every 3 hours
+    grid: waves
+    files: oifs/{variable}.wam_3h.{year}.nc
+    frequency: 3hr
   # FESOM2 + REcoM, one file per variable and year. Below-bottom and cavity cells are already
   # missing in the files (checked against the mesh, 2026-12-20).
   fesom_mon:  # monthly means
@@ -1467,6 +1471,13 @@ variables:
   ust: {streams: [waves_mon, waves_3h_pt]}  # Stokes drift at the surface, eastward
   vst: {streams: [waves_mon, waves_3h_pt]}  # northward
   swh_max: {streams: [waves_mon]}  # the highest hourly swh
+  swh_max_3h:
+    variable: swh_max
+    streams: [waves_3h_max]
+    at_end_of_step:
+      reason: >-
+        CMIP7 has the 3-hourly maximum of the waves as a value at a point in time, and the model writes the highest of each
+        3 hours
   mwd: {streams: [waves_3h_pt]}  # direction of all waves
   mwd_sin: {streams: [waves_mon], units: "1"}
   mwd_cos: {streams: [waves_mon], units: "1"}
@@ -1852,6 +1863,13 @@ notes:
       The highest of the hourly values. The wave model has no waves where there is sea ice, so the hours with ice are left
       out.
     reason: *ice_hours
+  ocean.swhmax.tpt-u-hxy-sea.3hr.glb:
+    text: >-
+      Each value is the highest of the hourly values in the 3 hours that end at its time, not the value at that time. CMIP7
+      has no cell method for that in this output.
+    reason: >-
+      The model writes the maximum over 3 hours (online_operation maximum, with the 3 hours as time bounds). The table says
+      time: point, so the file has no bounds
   ocean.wdir.tavg-u-hxy-sea.mon.glb: &mean_direction
     text: >-
       The direction of the mean of the hourly unit vectors; the height of the waves doesn't count in it. The wave model has

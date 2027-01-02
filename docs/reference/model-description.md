@@ -50,7 +50,7 @@ wrong place, or a name that is there twice. Explained in [Describing the model](
 | `description` | no | A sentence for the files' `grid` attribute. |
 | `levels` | no | What a generic CMIP7 level is on this grid, like `{olevel: depth_coord}` in the ocean or `{alevel: alternate_hybrid_sigma}` for the atmosphere's model levels. The edges between those are `alevhalf`, like `{alevhalf: alternate_hybrid_sigma_half}`. The names are those of the CMIP7 coordinate table. |
 | `fields` | no | A list of what the provider gives besides coordinates, like `cell_area`. Recipes use them like variables, alone or together with some. One at the edges between the layers, like `edge_area`, goes with data that is at the edges too. |
-| `moves_to` | no | The name of another grid, which [`regrid_mean`](recipes.md#regrid_meanx) and the others like it put the values on. From `unstructured` to `regular` only, and the provider of the other grid has to know its cells without a file, so not `in_file`. A grid with `moves_to` and no `label` can be read, but no output can stay on it. |
+| `moves_to` | no | The name of another grid, which [`regrid_mean`](recipes.md#regrid_meanx) and the others like it put the values on. From `unstructured` to `regular` only, and the provider of the other grid has to know its cells without a file (`takes_path = False`), so not `in_file`. A grid with `moves_to` and no `label` can be read, but no output can stay on it. |
 | `masks` | no | The parts of the grid that a variable's `mask` can name, like `land`: [below](#masks). |
 
 A field's name must be unique: not on two grids, and not also a variable.
@@ -101,6 +101,7 @@ The key is the name recipes use.
 | `outside` | no | Its value outside a `mask` that `changes`: [below](#outside). Default: missing. |
 | `missing_means` | no | What a missing value stands for: [below](#missing_means). |
 | `missing_at_floor` | no | Why its value at the sea floor isn't one: [below](#missing_at_floor). |
+| `at_end_of_step` | no | Why each value over a step is given as one at its end: [below](#at_end_of_step). |
 | `level_kind` | if it has levels | `pressure`, `depth`, `height`, `model`, or `sigma2` for classes of potential density referenced to 2000 dbar. |
 | `one_number_for` | if it has no cells | The region the model took a mean or sum over: `glb`, `nh`, `sh`, `30S-90S`, `ata` or `grl`. Only an output for the same region can use it ([ADR 0052](../adr/0052-numbers-the-model-has-made.md)). |
 
@@ -131,6 +132,16 @@ For a variable at the edges of the ocean's layers, with `level_kind: depth`. The
 the last one that isn't missing, whatever its number is. So everything below the sea floor has to be missing in the files already; check
 that before you use it. It can't be combined with `missing_means`
 ([ADR 0079](../adr/0079-no-value-at-the-sea-floor.md)).
+
+### `at_end_of_step`
+
+| Key | Required | Value |
+|---|---|---|
+| `reason` | yes | Why the output takes it so. It goes into the run record. |
+
+For an output that CMIP7 has as a value at a point in time, when the model writes a maximum over each step. The run puts every value at the
+end of its step, without time bounds, and treats it as a snapshot. Only for streams of some hours, and for all inputs of a recipe or none. Give the output a
+[note](#notes) that says what the values are ([ADR 0099](../adr/0099-a-value-over-a-step-given-at-its-end.md)).
 
 ### `outside`
 
