@@ -10,6 +10,14 @@ After any update, `mipwright status` and `mipwright run --missing` call the file
 out of date, because another version made them. Finish a set of outputs with the version you started
 it with, or write a new `output.version`.
 
+## Unreleased
+
+What is new:
+
+- The files of a monthly output can be joined into one virtual Zarr array, for example with VirtualiZarr. They all have
+  the same chunk size now, and it divides the months in a file. Some chunks are a little larger for it, such as 15 months
+  instead of 14. The values don't change. Daily files in the standard calendar still can't be joined this way.
+
 ## 0.17.0 (2027-01-02)
 
 What is new:

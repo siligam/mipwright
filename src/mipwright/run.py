@@ -65,6 +65,7 @@ from mipwright.write import (
     chunks,
     new_tracking_id,
     require_free,
+    steps_per_chunk,
     write,
     years_covered,
 )
@@ -411,13 +412,15 @@ def _file_alone(
 @dataclass(frozen=True)
 class Prepared:
     """An output that is ready to be written: its files with their part of the time, those that can
-    stay (``kept``), and the record they share. ``read``: the bytes of the inputs each file needs,
+    stay (``kept``), and the record they share. ``steps``: the time steps per chunk, the same in all
+    files, None without a time axis. ``read``: the bytes of the inputs each file needs,
     as its share of the output."""
 
     spec: VariableSpec
     grid: GridIdentity
     pieces: Mapping[Path, xr.Dataset]
     kept: Mapping[Path, OutputFile]
+    steps: int | None
     record: Mapping[str, Any]
     read: Mapping[Path, int]
     warnings: tuple[str, ...]
@@ -430,7 +433,7 @@ class Prepared:
     def chunk(self, target: Path) -> int:
         """The bytes of one chunk of it, which is what is in memory at a time."""
         var = self.pieces[target][self.spec.out_name]
-        return math.prod(chunks(var.shape, var.dtype.itemsize)) * var.dtype.itemsize
+        return math.prod(chunks(var.shape, var.dtype.itemsize, self.steps)) * var.dtype.itemsize
 
 
 def _one(
@@ -554,6 +557,7 @@ def _prepare(
         grid=grid_said,
         pieces=pieces,
         kept=kept,
+        steps=steps_per_chunk(list(pieces.values()), spec.out_name),
         record=record,
         read={target: size_read * size // whole for target, size in sizes.items()},
         warnings=(*warned, *([no_before] if no_before else [])),
@@ -577,6 +581,7 @@ def _write_one(runfile: RunFile, found: Plugins, ready: Prepared, target: Path) 
         root=runfile.output_root,
         version=runfile.version,
         tracking_id=tracking_id,
+        steps=ready.steps,
         watch=watch,
         refuse=watch.problems,
     )

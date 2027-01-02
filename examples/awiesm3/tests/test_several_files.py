@@ -73,6 +73,20 @@ def test_the_files_together_are_the_one_file(tmp_path, two_years, monkeypatch):
     assert [r["values"] for r in said] == [f.summary and f.summary.as_dict() for f in several.files]
 
 
+def test_the_files_have_the_same_chunks(tmp_path, two_years, monkeypatch):
+    """Two years in one file and one in the others, which alone would have a chunk of 1 step."""
+    two_years(tmp_path)
+    monkeypatch.setattr(write_module, "MIN_CHUNK_BYTES", 1)
+    monkeypatch.setattr(write_module, "MAX_CHUNKS", 12)
+    [outcome] = run(load(tmp_path))
+    assert outcome.error is None
+    sizes = []
+    for file in outcome.files:
+        with xr.open_dataset(file.path) as ds:
+            sizes.append((ds.sizes["time"], ds["tas"].encoding["chunksizes"][0]))
+    assert sizes == [(12, 2), (24, 2), (12, 2)]
+
+
 def test_a_single_year_is_not_split(tmp_path, monkeypatch):
     outdata(tmp_path)
     monkeypatch.setattr(write_module, "MAX_FILE_BYTES", 1)

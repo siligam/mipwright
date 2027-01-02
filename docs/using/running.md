@@ -101,6 +101,11 @@ all levels into blocks of 10, and daily data on all levels into single years.
 The list then says how many files there are, with the first and the last, and the table has a line for
 each file. There is nothing to set.
 
+All files of an output have chunks of the same size, and for monthly data every file but the last ends with a
+whole chunk. So tools such as VirtualiZarr can join them into one Zarr array without copying the data. Daily data in the
+standard calendar can't be joined that way yet, because no useful chunk size divides both 365 and 366 days
+([ADR 0102](../adr/0102-chunks-that-can-be-joined.md)).
+
 ## Several at a time
 
 Writing a file uses one core. `--jobs` writes several files side by side:
