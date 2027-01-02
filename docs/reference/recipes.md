@@ -287,6 +287,26 @@ One value for each column: the sum over its layers of `x` times the thickness.
 
 Missing where a layer has a value in only one of the two. Explained in [ADR 0085](../adr/0085-over-the-depth-of-the-ocean.md).
 
+### `layer_integrals(x, thickness, edges)`
+
+A value for each of a few thick layers: the sum over the model's layers in it of `x` times the thickness.
+
+| Part | Meaning |
+|---|---|
+| `x`, `thickness` | as in `depth_mean` |
+| `edges` | the depths in metres between the thick layers, from the top down, as text: `"300 700 2000"` gives four. The last one goes down to the sea floor |
+| units of the result | the product of the two |
+| refuses | what `depth_integral` refuses; edges that aren't depths, or not in order; edges that aren't those of the output's axis |
+
+```yaml
+ocean.phcint.tavg-op4-hxy-sea.mon.glb: scale(layer_integrals(temp, hnode, edges="300 700 2000"), factor=4.2e6, units="J m-3 degC-1")
+```
+
+Depths are counted from the top of the water, by the thicknesses. A layer of the model that an edge cuts counts in both by its parts, so the results add
+up to `depth_integral`. A thick layer without water is missing, and so is one where `x` is missing in the water. A missing thickness makes the whole column missing.
+CMIP7 names these layers by the pressure in bar that goes with the depth (`oplayer4`).
+Explained in [ADR 0100](../adr/0100-the-content-of-the-oceans-layers.md).
+
 ### `weighted_depth_mean(x, weight, thickness, depth)`
 
 One value for the upper ocean: the mean from the surface down to a depth. Each layer counts by `weight` times its thickness.

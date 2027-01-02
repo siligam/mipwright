@@ -129,8 +129,8 @@ mipwright.mips: cmip7
 mipwright.models: awiesm3-lr
 mipwright.readers: lpj_guess, openifs_co2, xios
 mipwright.grids: fesom_mesh, fesom_triangles, in_file, lpj_guess_soil, one_degree, openifs_cells, openifs_co2, openifs_edges, openifs_fixed, openifs_levels, wave_cells
-mipwright.kinds: category, density, depth, formula_levels, latitude, pressure, regular_xy, scalar, time, unstructured_xy
-mipwright.operations: above_surface, across_latitudes, at_depth, at_least, at_pressure, deaccumulate, deepest_layer, depth_integral, depth_mean, direction, global_mean, layer_mean, overturning, overturning_by_density, region_sum, regrid_direction, regrid_maximum, regrid_mean, relative_humidity, scale, specific_humidity, surface_layer, take_snapshots, through_openings, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed, zonal_mean
+mipwright.kinds: category, density, depth, formula_levels, latitude, pressure, regular_xy, scalar, sea_pressure, time, unstructured_xy
+mipwright.operations: above_surface, across_latitudes, at_depth, at_least, at_pressure, deaccumulate, deepest_layer, depth_integral, depth_mean, direction, global_mean, layer_integrals, layer_mean, overturning, overturning_by_density, region_sum, regrid_direction, regrid_maximum, regrid_mean, relative_humidity, scale, specific_humidity, surface_layer, take_snapshots, through_openings, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed, zonal_mean
 ```
 
 The first group and the last two are mipwright's own: the MIP era it writes, the axis kinds it knows and

@@ -47,6 +47,7 @@ def test_the_builtins_are_registered():
         "depth_mean",
         "direction",
         "global_mean",
+        "layer_integrals",
         "layer_mean",
         "overturning",
         "overturning_by_density",
@@ -546,6 +547,62 @@ def test_over_the_depth_reads_float32_bounds_in_other_units_and_stays_lazy():
     ds["h"] = ds["h"].isel(time=0, lat=0, lon=0, drop=True)  # one thickness for all
     for text in ("depth_mean(x, h, depth=20)", "depth_integral(x, h)"):
         assert run(text, ds.chunk(time=1))["out"].chunks is not None
+
+
+def in_layers(text, ds):
+    """The value of each layer that ``text`` gives in every cell and step."""
+    out = run(text, ds)["out"]
+    assert out.dims == ds["x"].dims
+    assert bool(((out == out[0, :, 0, 0]) | out.isnull()).all())
+    return out[0, :, 0, 0].values.tolist()
+
+
+def test_the_sums_in_layers_cut_the_models_layers():
+    got = in_layers('layer_integrals(x, h, edges="5 25")', water())
+    assert got == [1 * 5, 1 * 5 + 4 * 10 + 9 * 5, 9 * 15]
+    assert sum(got) == one("depth_integral(x, h)", water())
+    out = run('layer_integrals(x, h, edges="5 25")', water())
+    assert out["out"].attrs == {"units": "degC m"}
+    assert out["level"].values.tolist() == [0, 5, 25]
+    assert out["level"].attrs == {"units": "m", "positive": "down", "level_kind": "water_column"}
+    assert "level_bounds" not in out
+
+
+def test_the_sums_in_layers_count_from_the_top_of_the_water():
+    """A higher surface makes the first layer thicker; under an ice shelf the water begins below."""
+    high = water(h=(12, 10, 20))
+    assert in_layers('layer_integrals(x, h, edges="20")', high) == [12 + 4 * 8, 4 * 2 + 9 * 20]
+    shelf = water((np.nan, 4, 9), (np.nan, 10, 20))
+    assert in_layers('layer_integrals(x, h, edges="20")', shelf) == [4 * 10 + 9 * 10, 9 * 10]
+
+
+def test_the_sums_in_layers_whichever_way_the_levels_are_stored_and_lazily():
+    for ds in (water().isel(level=slice(None, None, -1)), upside_down(water())):
+        assert in_layers('layer_integrals(x, h, edges="5 25")', ds) == [5, 90, 135]
+    lazy = run('layer_integrals(x, h, edges="5 25")', water().chunk(time=1))["out"]
+    assert lazy.chunks is not None
+
+
+def test_the_sums_in_layers_are_missing_where_there_is_no_water():
+    shallow = water((1, 4, np.nan), (10, 10.000001, np.nan))  # rounding makes no layer
+    np.testing.assert_allclose(
+        in_layers('layer_integrals(x, h, edges="10 20")', shallow), [10, 40, np.nan], rtol=1e-6
+    )
+    hole = water()
+    hole["x"] = hole["x"].where(hole["level"] != 15)  # a thickness and no value
+    np.testing.assert_array_equal(
+        in_layers('layer_integrals(x, h, edges="10 20")', hole), [10, np.nan, 180]
+    )
+    unknown = water(h=(10, np.nan, 20))  # nobody knows where the water below it is
+    np.testing.assert_array_equal(
+        in_layers('layer_integrals(x, h, edges="10 20")', unknown), [np.nan] * 3
+    )
+
+
+@pytest.mark.parametrize("edges", ['"20 10"', '"10 10"', '"0 10"', '""', '"10 m"', "10", '"nan"'])
+def test_the_sums_in_layers_refuse_edges_that_are_none(edges):
+    with pytest.raises(MipwrightError, match="edges are the depths in metres"):
+        run(f"layer_integrals(x, h, edges={edges})", water())
 
 
 def test_over_the_depth_refuses_what_it_cannot_do():

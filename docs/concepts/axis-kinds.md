@@ -42,6 +42,10 @@ The overturning is also wanted for classes of density in place of depths (`rho`)
 model's own classes, with the bounds that come with the data. The table wants the potential density referenced to 2000 dbar, and models
 write it as sigma-2, which is 1000 kg m-3 less.
 
+The heat and the salt in the ocean are wanted in four layers, which the table names by the pressure of the water (`oplayer4`). The kind
+`sea_pressure` takes them: the recipe adds up the water between 300, 700 and 2000 m, and the kind checks that these are the depths of the
+table's pressures, and writes the pressures.
+
 ## Two outputs, side by side
 
 | | `tas`, monthly | `phyc`, monthly |

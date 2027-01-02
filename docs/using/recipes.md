@@ -43,7 +43,7 @@ when there is one:
 [recipe] 'NPPn + NNPd': 1 problem
   - no input 'NNPd'; did you mean 'NPPd'?
 [recipe] 'max(`2t`)': 1 problem
-  - no operation 'max'; operations: above_surface, across_latitudes, at_depth, at_least, at_pressure, deaccumulate, deepest_layer, depth_integral, depth_mean, direction, global_mean, layer_mean, overturning, overturning_by_density, region_sum, regrid_direction, regrid_maximum, regrid_mean, relative_humidity, scale, specific_humidity, surface_layer, take_snapshots, through_openings, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed, zonal_mean
+  - no operation 'max'; operations: above_surface, across_latitudes, at_depth, at_least, at_pressure, deaccumulate, deepest_layer, depth_integral, depth_mean, direction, global_mean, layer_integrals, layer_mean, overturning, overturning_by_density, region_sum, regrid_direction, regrid_maximum, regrid_mean, relative_humidity, scale, specific_humidity, surface_layer, take_snapshots, through_openings, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed, zonal_mean
 [recipe] 'NPPn ** 2': 1 problem
   - not allowed in a recipe: 'NPPn ** 2'
 ```
@@ -125,6 +125,10 @@ interpolated. The temperature at 700 hPa is `at_pressure(above_surface(t, sp), p
 upper 300 m. Thick layers count more. If 300 m is inside a layer, only the part of it above 300 m counts.
 **`depth_integral(x, thickness)`** is the sum instead of the mean, such as the heat in the column before it is multiplied by the density
 ([ADR 0085](../adr/0085-over-the-depth-of-the-ocean.md)).
+
+**`layer_integrals(x, thickness, edges="300 700 2000")`** is the same sum in layers: down to 300 m, from there to 700 m, to 2000 m, and to
+the sea floor. The depths are counted from the top of the water. The heat in the ocean (`phcint`) needs it
+([ADR 0100](../adr/0100-the-content-of-the-oceans-layers.md)).
 
 **`weighted_depth_mean(x, weight, thickness, depth=100)`** is for outputs that are one value for the upper ocean, where some layers
 count more than others. `weighted_depth_mean(limNd, DiaC, hnode, depth=100)` is how much nitrogen limits the growth of diatoms in the

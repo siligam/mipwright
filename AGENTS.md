@@ -24,7 +24,7 @@ ADRs are kept as they were accepted: a later one can extend or replace part of a
 | One output on several grids: the grid's name after `@` (ADR 0063) | `src/mipwright/mip.py`, `src/mipwright/stages.py` | `tests/test_output_grids.py` |
 | Notes: what the model description adds to CMIP's description in the file's `comment` (ADR 0077) | `src/mipwright/model/`, `src/mipwright/finish.py` | `tests/test_model.py`, `examples/awiesm3/tests/test_sea_ice.py` |
 | Regions: the cut to a latitude band (ADR 0021) | `src/mipwright/region.py` | `tests/test_region.py` |
-| Axis kinds (claims, finishing and checks per kind; built-ins registered in pyproject) | `src/mipwright/kinds/` | `tests/test_kinds.py`, `tests/test_formula_levels.py` |
+| Axis kinds (claims, finishing and checks per kind; built-ins registered in pyproject) | `src/mipwright/kinds/` | `tests/test_kinds.py`, `tests/test_formula_levels.py`, `examples/awiesm3/tests/test_over_the_depth.py` |
 | Transports across latitudes: a grid's paths, openings and place of cells, and the operations that follow them (ADR 0086, 0090) | `src/mipwright/canonical.py`, `src/mipwright/recipe/operations.py`, `examples/awiesm3/src/awiesm3/fesom_paths.py` | `tests/test_across_latitudes.py`, `tests/test_overturning_by_density.py`, `examples/awiesm3/tests/test_transports.py` |
 | Plugins (entry point groups) | `src/mipwright/plugins.py` | `tests/test_plugins.py` |
 | Conformance kit: what every model plugin must do (guide: `docs/plugin/`) | `src/mipwright/conformance.py` | `tests/test_conformance.py`, `examples/*/tests/test_conformance.py` |

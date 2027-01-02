@@ -149,6 +149,8 @@ def evaluate(
         if set(data[v].dims) - canonical.HELPER_DIMS <= set(value.dims)
         # with new time steps, what has the input's (its bounds, a surface pressure) doesn't fit
         and not (found and canonical.TIME in data[v].dims)
+        # nor does what has the input's levels, if an operation made others (layer_integrals)
+        and not (canonical.LEVEL in data[v].dims and _other_levels(value, data))
     ]
     support = {v: data[v] for v in keep}
     if found and canonical.TIME_BOUNDS in data:  # snapshots have none
@@ -390,6 +392,15 @@ def _same_accumulation(a: xr.DataArray | float, b: xr.DataArray | float, text: s
             raise MipwrightError(
                 "recipe", f"{text}: accumulated over {pa or 'nothing'} and {pb or 'nothing'}"
             )
+
+
+def _other_levels(value: xr.DataArray, data: xr.Dataset) -> bool:
+    """Whether the levels of ``value`` are of another kind than those of ``data``."""
+    if canonical.LEVEL not in value.coords or canonical.LEVEL not in data.coords:
+        return False
+    return value[canonical.LEVEL].attrs.get("level_kind") != data[canonical.LEVEL].attrs.get(
+        "level_kind"
+    )
 
 
 def _same_levels(a: xr.DataArray | float, b: xr.DataArray | float, text: str) -> None:
