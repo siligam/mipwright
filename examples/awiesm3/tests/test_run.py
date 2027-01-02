@@ -817,6 +817,19 @@ def test_missing_refuses_a_file_whose_input_changed_while_it_was_made(tmp_path, 
     assert again.error.problems == (f"{file}: was {was}, now {said(file)}",)
 
 
+def test_a_file_that_a_grid_provider_names_can_come_later(tmp_path):
+    """One that isn't there can be in the provider's list, such as a mask (ADR 0101)."""
+    mask = tmp_path / "masks" / "mask.nc"
+
+    def record():
+        return {"grid_files": {"mesh": [str(mask)]}, "input_files": provenance.input_state([mask])}
+
+    before = record()
+    mask.parent.mkdir()
+    mask.touch()
+    assert provenance.changed_since(before, record()) == [f"{mask}: new among the grid's files"]
+
+
 def test_a_record_without_the_input_files_state_is_refused(tmp_path):
     again = written_once(tmp_path)
     [record] = (tmp_path / "cmorized" / "records").glob("v*/*.json")
@@ -830,7 +843,7 @@ def test_a_changed_file_in_a_mesh_folder_is_noticed(tmp_path):
     mesh = mesh_diag(tmp_path / "core3")
 
     def record():
-        return {"grid_path": str(mesh), "input_files": provenance.input_state([mesh])}
+        return {"grid_files": {"mesh": [str(mesh)]}, "input_files": provenance.input_state([mesh])}
 
     before = record()
     file = min(p for p in mesh.iterdir() if p.is_file())
@@ -841,7 +854,7 @@ def test_a_changed_file_in_a_mesh_folder_is_noticed(tmp_path):
     assert provenance.changed_since(before, record()) == sorted(
         [
             f"{file}: was {was}, now {said(file)}",
-            f"{mesh / 'another.nc'}: new in the grid's folder",
+            f"{mesh / 'another.nc'}: new among the grid's files",
         ]
     )
     file.unlink()

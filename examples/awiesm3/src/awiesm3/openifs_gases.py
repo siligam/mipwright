@@ -330,7 +330,7 @@ class OpenifsGasLevels:
 
     name = "openifs_gas_levels"
 
-    def files(self, grid: Grid) -> list[Path]:
+    def grid_files(self, grid: Grid) -> list[Path]:
         """The table of the levels and the climatology, for the run record too."""
         return [Path(str(grid.path)) / part for part in (TABLE, CLIMATOLOGY)]
 
@@ -343,7 +343,7 @@ class OpenifsGasLevels:
                 f"input.grids: {{{grid.name}: <the oifs-48r1 folder of the run's input, with "
                 f"{TABLE} and {CLIMATOLOGY}>}}",
             )
-        table, climatology = self.files(grid)
+        table, climatology = self.grid_files(grid)
         try:
             text = table.read_text(encoding="utf-8")
             coords = levels_between(listed(text, "DVALH"), listed(text, "DVBH"))

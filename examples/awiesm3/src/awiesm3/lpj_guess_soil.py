@@ -31,7 +31,7 @@ class LpjGuessSoil:
 
     name = "lpj_guess_soil"
 
-    def files(self, grid: Grid) -> list[Path]:
+    def grid_files(self, grid: Grid) -> list[Path]:
         """The two files, those of them that are there, for the run record."""
         found = (sorted(Path(str(grid.path)).glob(pattern))[:1] for pattern in (TABLE, CELLS))
         return [file for files in found for file in files]
