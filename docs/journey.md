@@ -224,11 +224,11 @@ Shortened, for a run at the model's real grid size:
 
 ```json
 {
-  "mipwright": "0.15.1",
+  "mipwright": "0.16.0",
   "cmip": {"era": "cmip7", "tables": "DR-1.2.2.6-v1.0.1", "vocabulary": "2.5.13", "universe": "3.4.16", "tested": true},
   "code": {
-    "awiesm3": {"version": "0.15.1", "source": "sha256:0e21d8737cdccf70"},
-    "mipwright": {"version": "0.15.1", "source": "sha256:41f28475dde5b8ff"}
+    "awiesm3": {"version": "0.16.0", "source": "sha256:0e21d8737cdccf70"},
+    "mipwright": {"version": "0.16.0", "source": "sha256:41f28475dde5b8ff"}
   },
   "tracking_id": "hdl:21.14107/f6635404-8a1a-4aa9-918d-3792e8321f04",
   "branded": "atmos.tas.tavg-h2m-hxy-u.mon.glb",

@@ -21,13 +21,13 @@ repository:
 
 ```sh
 uv venv --python 3.14
-uv pip install "mipwright @ git+https://github.com/siligam/mipwright@v0.15.1" \
-  "awiesm3 @ git+https://github.com/siligam/mipwright@v0.15.1#subdirectory=examples/awiesm3"
+uv pip install "mipwright @ git+https://github.com/siligam/mipwright@v0.16.0" \
+  "awiesm3 @ git+https://github.com/siligam/mipwright@v0.16.0#subdirectory=examples/awiesm3"
 source .venv/bin/activate
 mipwright --version
 ```
 
-`v0.15.1` is the version. Keep to one version for a set of outputs: files made by another one count as
+`v0.16.0` is the version. Keep to one version for a set of outputs: files made by another one count as
 [out of date](running.md#after-a-failure).
 
 These pages can be a little ahead of that version. What isn't released yet is in the
@@ -62,7 +62,7 @@ uv sync
 ```
 
 The plugin is in `examples/awiesm3`, and what you change there counts at once. The clone is the newest state, and so is
-this website. For the state of a release, run `git checkout v0.15.1` before `uv sync`.
+this website. For the state of a release, run `git checkout v0.16.0` before `uv sync`.
 
 ## The two files
 
