@@ -69,8 +69,11 @@ SEA_LEVEL = 101325.0  # Pa
 
 # No level is below the ground; saturated air at 20 degC. Every other input is 7.0.
 # o3 is a share of the mass in the files and of the molecules in the output.
-# hfds and wfo are out of the ocean in the files; 1025 kg m-3 in wfo and 1000 in friver
-OCEAN = {"hfds": -7.0, "wfo": -7175.0, "friver": 7000.0}
+# hfds and wfo are out of the ocean in the files; 1025 kg m-3 in wfo and 1000 in friver.
+# The second of the six nodes is under an ice shelf: 1000 kg m-3 in wfo too, all from the shelf
+WFO = [-7175.0, -7000.0, -7175.0, -7175.0, -7175.0, -7175.0]
+FLANDICE = [0.0, -7000.0, 0.0, 0.0, 0.0, 0.0]
+OCEAN = {"hfds": -7.0, "wfo": WFO, "flandice": FLANDICE, "friver": 7000.0}
 SMALL = {"sp": SEA_LEVEL, "2t": 293.15, "2d": 293.15, "prsn": 2.0}
 WANT = {
     "ps": SEA_LEVEL,
@@ -119,7 +122,8 @@ def check_small(file: Path, branded: str) -> None:
         assert ds.sizes["time"] == 744 // hours - point  # the snapshot of February 1st is cut
         assert ("time_bnds" in ds) != point
         # every input is in CMIP7's units
-        np.testing.assert_allclose(ds[name].values, WANT.get(name, 7.0), rtol=1e-3)
+        want = np.broadcast_to(WANT.get(name, 7.0), ds[name].shape)
+        np.testing.assert_allclose(ds[name].values, want, rtol=1e-3)
 
 
 @pytest.fixture(scope="module")

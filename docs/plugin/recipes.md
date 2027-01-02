@@ -77,7 +77,7 @@ with its recipe. Four of them for AWI-ESM3:
 ```
 atmos.rtmt.tavg-u-hxy-u.mon.glb: positive down: rsdt - rsut - rlut
 ocean.mlotst.tavg-u-hxy-sea.mon.glb: ocean_mixed_layer_thickness_defined_by_sigma_t: time_mean(-MLD4)
-ocean.wfo.tavg-u-hxy-sea.mon.glb: water_flux_into_sea_water: scale(-fw, factor=1025, units="kg m-3")
+ocean.wfo.tavg-u-hxy-sea.mon.glb: water_flux_into_sea_water: scale(-fw, factor=1025, units="kg m-3") + scale(fw * ice_shelf_share, factor=25, units="kg m-3")
 ocnBgchem.fgco2.tavg-u-hxy-sea.mon.glb: positive down: scale(CO2f, factor=12.011, units="g mol-1")
 ```
 
