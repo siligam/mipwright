@@ -45,6 +45,14 @@ grids:
     levels: {alevhalf: alternate_hybrid_sigma_half}  # p = ap + b*ps
     fields: [edge_ap, edge_b]  # the coefficients: OpenIFS writes no pressure at the edges
     description: OpenIFS TCO95 native reduced Gaussian grid (40320 cells)
+  oifs_gas_levels:  # the same cells and levels, with OpenIFS's climatology of the gases. The run file says where the
+    # run's folder oifs-48r1 is, which has the table of the levels and the climatology (input.grids).
+    provider: openifs_gas_levels
+    layout: unstructured
+    label: g235
+    nominal_resolution: 100 km
+    levels: {alevel: alternate_hybrid_sigma}  # p = ap + b*ps
+    description: OpenIFS TCO95 native reduced Gaussian grid (40320 cells)
   lpj_guess:  # the same cells, for LPJ-GUESS's text files, which have only the centres of those with
     # land. The run file says which OpenIFS file to take the cells from (input.grids).
     provider: openifs_cells
@@ -363,6 +371,20 @@ streams:
     files: oifs/atmos_mon_ml_{variable}_{year}-{year}.nc
     frequency: mon
     level_terms: {ps: time_mean(`sp@oifs_1h`)}
+  # The gases that the radiation was given, in the model's layers. The files are the hourly pressure at the surface,
+  # and the reader makes months of it. One stream for each gas, as above.
+  oifs_mon_ch4_in_layers:
+    grid: oifs_gas_levels
+    files: oifs/atmos_1h_sfc_{variable}_{year}-{year}.nc
+    frequency: mon
+    reader: openifs_gas_levels
+    level_terms: {ps: time_mean(`sp@oifs_1h`)}
+  oifs_mon_n2o_in_layers:
+    grid: oifs_gas_levels
+    files: oifs/atmos_1h_sfc_{variable}_{year}-{year}.nc
+    frequency: mon
+    reader: openifs_gas_levels
+    level_terms: {ps: time_mean(`sp@oifs_1h`)}
   oifs_day_ml:
     grid: oifs_levels
     files: oifs/atmos_day_ml_{variable}_{year}-{year}.nc
@@ -621,6 +643,16 @@ variables:
     variable: sp
     units: "1"
     one_number_for: glb
+  ch4_in_layers:  # as a share of the gas at the surface, as ch4_in_air
+    streams: [oifs_mon_ch4_in_layers]
+    variable: sp
+    units: "1"
+    level_kind: model
+  n2o_in_layers:  # as a share of the gas at the surface, as n2o_in_air
+    streams: [oifs_mon_n2o_in_layers]
+    variable: sp
+    units: "1"
+    level_kind: model
   msl:  # mean sea level pressure
     streams: [oifs_1m, oifs_1d, oifs_1h_pt, oifs_6h_pt]
   skt:  # skin temperature, the monthly one of ts
@@ -1644,6 +1676,8 @@ notes:
     reason: >-
       OpenIFS's radiation takes CMIP's yearly numbers (ece_cmip_ghg.F90) and scales its climatology of each gas to them
       (upd_ghgclim.F90, NGHGRAD = 16)
+  atmosChem.ch4.tavg-al-hxy-u.mon.glb: *radiation_gas
+  atmosChem.n2o.tavg-al-hxy-u.mon.glb: *radiation_gas
   atmosChem.n2o.tavg-u-hm-air.mon.glb: *radiation_gas
   atmosChem.cfc12.tavg-u-hm-air.mon.glb: *radiation_gas
   land.burntFractionAll.tavg-u-hxy-u.mon.glb:

@@ -10,6 +10,14 @@ After any update, `mipwright status` and `mipwright run --missing` call the file
 out of date, because another version made them. Finish a set of outputs with the version you started
 it with, or write a new `output.version`.
 
+## Unreleased
+
+What is new:
+
+- For AWI-ESM3, CH4 and N2O on the model's levels, monthly, as the model's radiation was given them. The run file says where
+  OpenIFS's input is, `input.grids: {oifs_gas_levels: <path>}`, the folder `oifs-48r1` with the table of the levels and the
+  climatology of the gases. CMIP's files are the same as for the means over all the air.
+
 ## 0.16.0 (2027-01-02)
 
 What you may have to change:

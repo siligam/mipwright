@@ -1,4 +1,5 @@
-"""The gases that the radiation was given: the mass of the CO2 and three means over all the air."""
+"""The gases that the radiation was given: the mass of the CO2, three means over all the air, and
+two gases on the model's levels."""
 
 from dataclasses import replace
 
@@ -7,10 +8,27 @@ import netCDF4
 import numpy as np
 import pytest
 import xarray as xr
-from awiesm3.openifs_gases import CLIMATOLOGY_GRID, CLIMATOLOGY_READER, GRID, READER
+from awiesm3.openifs_gases import (
+    CLIMATOLOGY_GRID,
+    CLIMATOLOGY_READER,
+    GRID,
+    LEVELS_GRID,
+    LEVELS_READER,
+    READER,
+    in_columns,
+    in_layers,
+)
+from test_model_levels import put
 from test_official_checker import findings
 from test_run import runfile
-from xios_files import variable, write, write_gas, write_gas_climatology
+from xios_files import (
+    variable,
+    write,
+    write_gas,
+    write_gas_climatology,
+    write_native,
+    write_oifs_input,
+)
 
 from mipwright.errors import MipwrightError
 from mipwright.record import find_record
@@ -179,3 +197,84 @@ def test_a_pressure_in_other_units_is_refused(tmp_path):
     given = geometry(write_gas_climatology(tmp_path / "c.nc"), "oifs_gas_climatology")
     with pytest.raises(MipwrightError, match="in 'hPa', not in Pa"):
         CLIMATOLOGY_READER.read([write(tmp_path, "sp", "hPa")], [variable("co2_in_air")], given)
+
+
+A, B = [0.0, 2000.0, 1000.0, 0.0], [0.0, 0.1, 0.6, 1.0]  # three levels, top first
+HOURLY = {"hours": 1, "month": None, "operation": "average"}
+
+
+@pytest.mark.parametrize("gas", ["ch4", "n2o"])
+def test_a_gas_in_each_layer_is_what_lies_between_its_edges(tmp_path, gas):
+    """The climatology has half as much above 20000 Pa as below."""
+    out = tmp_path / "outdata"
+    write(out, "sp", "Pa", value=PRESSURE)  # the months of CMIP's number
+    put(out, "sp@oifs_1h", "Pa", lambda t: 90000.0 + 0 * t, **HOURLY)
+    folder = write_oifs_input(tmp_path / "oifs-48r1", A, B)
+    grids = {f"oifs_{gas}": str(write_gas(tmp_path / "gas.nc", gas, units="ppb"))}
+    grids |= {"oifs_gas_levels": str(folder)}
+    given = {"directory": "outdata", "years": [1850, 1850], "grids": grids}
+    output = f"atmosChem.{gas}.tavg-al-hxy-u.mon.glb"
+    [done] = run(RunFile.load(runfile(tmp_path, select=[output], input=given)))
+    assert done.error is None
+    # the edges are at 0, 11000, 55000 and 90000 Pa; the file begins at the ground
+    share = np.array([1.0, (9000 * 0.5 + 35000) / 44000, 0.5])
+    with xr.open_dataset(done.path) as ds:
+        assert ds[gas].dims == ("time", "lev", "i")
+        assert ds[gas].attrs["units"] == "mol mol-1"
+        want = (300.0 + np.arange(12) - 5)[:, None] * share * 1e-9
+        np.testing.assert_allclose(ds[gas][:, :, 0], want, rtol=1e-5)
+        np.testing.assert_allclose(ds["ps"], 90000.0)
+        np.testing.assert_allclose(ds["b"], [0.8, 0.35, 0.05])
+        assert "less of the gas higher up" in " ".join(ds[gas].attrs["comment"].split())
+    # the small grid has fewer cells than its label says
+    assert {k for k in findings(done.path, gas) if "cell count" not in k} == set()
+
+
+def levels_geometry(path):
+    grid = replace(MODEL.grids["oifs_gas_levels"], path=str(path) if path else None)
+    return LEVELS_GRID.geometry(grid, None)
+
+
+def test_the_layers_add_up_to_the_column(tmp_path):
+    """Whatever the gas and the pressure are, no gas is lost between the edges."""
+    random = np.random.default_rng(1)
+    folder = write_oifs_input(tmp_path / "oifs", A, B, random.uniform(1, 2, (12, 3, 4)))
+    above = levels_geometry(folder).fields["ch4"].sel(month=3)
+    lat = np.array([-80.0, 10.0, 10.0, 55.0])
+    pressure = np.array([68000.0, 101000.0, 99000.0, 85000.0])
+    a, b = np.array(A), np.array(B)
+    got = in_layers(above, lat, pressure, a, b)
+    thickness = np.diff(a[:, None] + b[:, None] * pressure, axis=0)
+    column = in_columns(above, lat, pressure[:, None])[:, 0]
+    np.testing.assert_allclose((got * thickness).sum(0), column, rtol=1e-12)
+
+
+def test_the_edges_are_those_of_the_mean_pressure_of_the_month(tmp_path):
+    put(tmp_path, "sp@oifs_1h", "Pa", lambda t: 90000.0 + t, **HOURLY)
+    given = levels_geometry(write_oifs_input(tmp_path / "oifs", A, B))
+    files = sorted(tmp_path.rglob("atmos_1h_sfc_sp_*.nc"))
+    ds = LEVELS_READER.read(files, [variable("ch4_in_layers")], given)
+    assert ds["ch4_in_layers"].dims == ("time", "level", "cell")
+    assert ds["ch4_in_layers"].chunksizes["time"] == (1,) * 12
+    january = 90000 + (31 * 24 - 1) / 2
+    upper, lower = 2000 + 0.1 * january, 1000 + 0.6 * january
+    want = ((20000 - upper) * 0.5 + lower - 20000) / (lower - upper)
+    np.testing.assert_allclose(ds["ch4_in_layers"][0, 1], want, rtol=1e-7)
+
+
+def test_the_input_folder_has_to_be_given_and_have_both_files(tmp_path):
+    with pytest.raises(MipwrightError, match=r"input.grids: \{oifs_gas_levels:"):
+        levels_geometry(None)
+    with pytest.raises(MipwrightError, match=r"can't read .*vtable_L91"):
+        levels_geometry(tmp_path)
+    folder = write_oifs_input(tmp_path / "oifs", A, B)
+    next(folder.rglob("*.nc")).unlink()
+    with pytest.raises(MipwrightError, match=r"can't read .*climatology_48r1\.nc"):
+        levels_geometry(folder)
+
+
+def test_hourly_pressure_in_other_units_is_refused(tmp_path):
+    given = levels_geometry(write_oifs_input(tmp_path / "oifs", A, B))
+    file = write_native(tmp_path, "sp@oifs_1h", "hPa", **HOURLY)
+    with pytest.raises(MipwrightError, match="in 'hPa', not in Pa"):
+        LEVELS_READER.read([file], [variable("ch4_in_layers")], given)
