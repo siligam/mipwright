@@ -207,6 +207,12 @@ class OpenifsGasClimatology:
                         f"grid {grid.name!r}: {grid.path} isn't OpenIFS's climatology of the gases "
                         f"by month, level and latitude ({', '.join(wrong) or 'not 12 months'})",
                     )
+                if (units := getattr(raw["pressure"], "units", None)) != "Pa":
+                    raise MipwrightError(
+                        "model",
+                        f"grid {grid.name!r}: the pressure in {grid.path} is in {units!r}, "
+                        "not in Pa",
+                    )
                 pressure, latitude = (
                     np.ma.filled(np.ma.asarray(raw[n][:], "float64"), np.nan)
                     for n in ("pressure", "latitude")

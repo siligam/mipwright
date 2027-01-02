@@ -166,6 +166,15 @@ def test_files_that_are_not_the_climatology_are_refused(tmp_path):
         geometry(upside_down, "oifs_gas_climatology")
 
 
+def test_a_climatology_with_its_pressure_in_other_units_is_refused(tmp_path):
+    path = write_gas_climatology(tmp_path / "c.nc")
+    with netCDF4.Dataset(path, "a") as raw:
+        raw["pressure"][:] = raw["pressure"][:] / 100
+        raw["pressure"].units = "hPa"
+    with pytest.raises(MipwrightError, match="is in 'hPa', not in Pa"):
+        geometry(path, "oifs_gas_climatology")
+
+
 def test_a_pressure_in_other_units_is_refused(tmp_path):
     given = geometry(write_gas_climatology(tmp_path / "c.nc"), "oifs_gas_climatology")
     with pytest.raises(MipwrightError, match="in 'hPa', not in Pa"):
