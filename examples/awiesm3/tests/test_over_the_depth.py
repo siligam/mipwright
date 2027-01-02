@@ -3,6 +3,8 @@
 Six nodes on CORE3's levels. Node 1 begins at 10 m (an ice shelf), node 2 ends at 50 m, node 3 at
 the first edge. Each layer's temperature and salinity are its number, plus a month's."""
 
+from itertools import pairwise
+
 import numpy as np
 import pytest
 import xarray as xr
@@ -99,3 +101,61 @@ def test_the_mixing_in_each_layer(outdata, tmp_path, name):
     got, _ = values(outdata, tmp_path, f"ocean.{name}.tavg-ol-hxy-sea.yr.glb")
     want = (np.arange(47) + 0.5 + np.average(MONTH, weights=DAYS)) * 1e-5
     np.testing.assert_allclose(got[0], np.tile(want[:, None], 6), rtol=1e-6)
+
+
+LAYER_EDGES = (0, 300, 700, 2000, np.inf)
+
+
+@pytest.mark.parametrize(
+    ("name", "factor", "units"), [("phcint", 4.2e6, "J m-2"), ("scint", 1030e-3, "kg m-2")]
+)
+def test_heat_and_salt_in_four_layers(outdata, tmp_path, name, factor, units):
+    """Counted from the top of the water: node 1 begins at 10 m, so its layers are 10 m deeper."""
+    got, found = values(outdata, tmp_path, f"ocean.{name}.tavg-op4-hxy-sea.mon.glb")
+    assert found == units and got.shape == (12, 4, 6)
+    thick = np.nan_to_num(THICK)
+    below = np.cumsum(thick, axis=-1)
+    for n, (begin, end) in enumerate(pairwise(LAYER_EDGES)):
+        part = np.clip(np.minimum(below, end) - np.maximum(below - thick, begin), 0, None)
+        want = factor * (np.nan_to_num(LAYERS) * part).sum(-1)
+        np.testing.assert_allclose(got[:, n], np.where(part.any(-1), want, np.nan), rtol=1e-6)
+    assert np.isnan(got[:, 1:, 2:4]).all() and np.isfinite(got[:, 0]).all()
+
+
+def test_the_layers_are_written_as_the_pressures_of_cmip7(outdata, tmp_path):
+    given = {
+        "directory": str(outdata / "outdata"),
+        "years": [1850, 1850],
+        "grids": {"core3": str(outdata / "core3")},
+    }
+    branded = "ocean.phcint.tavg-op4-hxy-sea.mon.glb"
+    [outcome] = run(RunFile.load(runfile(tmp_path, input=given, select=[branded])))
+    with xr.open_dataset(outcome.path) as ds:
+        assert ds["pdepth"].values.tolist() == [15, 50, 136, 1000]
+        bounds = [[0, 30.3], [30.3, 70.7], [70.7, 202.5], [202.5, 10000]]
+        assert ds["pdepth_bnds"].values.tolist() == bounds
+        assert ds["pdepth"].attrs["units"] == "bar" and ds["pdepth"].attrs["positive"] == "down"
+        assert "4.2e6 J m-3 K-1" in ds["phcint"].attrs["comment"]
+
+
+@pytest.mark.parametrize(
+    ("recipe", "message"),
+    [
+        ("depth_integral(temp, hnode)", "needs dimension 'level' and the data has none"),
+        ("temp * hnode", "use layer_integrals in the recipe"),
+        ('layer_integrals(temp, hnode, edges="300 700")', "the layers begin at 0, 300, 700 m"),
+        ('layer_integrals(temp, hnode, edges="300 800 2000")', "about 0, 299.9, 699.7, 2004 m"),
+    ],
+)
+def test_other_layers_are_refused(outdata, tmp_path, recipe, message):
+    branded = "ocean.phcint.tavg-op4-hxy-sea.mon.glb"
+    given = {
+        "directory": str(outdata / "outdata"),
+        "years": [1850, 1850],
+        "grids": {"core3": str(outdata / "core3")},
+    }
+    path = runfile(tmp_path, input=given, select=[branded])
+    text = f'{branded}: scale({recipe}, factor=4.2e6, units="J m-3 degC-1")\n'
+    (tmp_path / "recipes.yaml").write_text(text)
+    [outcome] = run(RunFile.load(path))
+    assert message in str(outcome.error)

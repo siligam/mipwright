@@ -29,6 +29,9 @@
   depth in metres, each layer weighted by ``weight`` times its thickness; a weight below 0 counts
   as 0 (ADR 0080). The depth is an edge between two layers. The level dimension goes. Units
   unchanged.
+- ``layer_integrals(x, thickness, edges="300 700 2000")``: the sum over the layers, each times its
+  thickness, in each of the thicker layers between these depths in metres (ADR 0100). The levels
+  become the depths where those begin. Units gain those of the thickness.
 - ``above_surface(x, surface_pressure)``: pressure-level data where there is air; missing where
   the level's pressure is higher than the surface pressure, so below the ground (ADR 0025).
   Units unchanged.
@@ -101,6 +104,7 @@
 import ast
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 
 import numpy as np
 import xarray as xr
@@ -464,6 +468,69 @@ def depth_integral(x: xr.DataArray, thickness: xr.DataArray) -> xr.DataArray:
 def _depth_integral_units(x: Unit, thickness: Unit) -> Unit:
     _length(thickness)
     return x * thickness
+
+
+_SLIVER = 1e-4  # metres: less of a layer comes from rounding the thicknesses, and is no water
+
+
+def layer_integrals(x: xr.DataArray, thickness: xr.DataArray, *, edges: str) -> xr.DataArray:
+    """The sum of ``x`` times ``thickness`` in each of the layers that ``edges`` cut the water of a
+    column into: ``"300 700 2000"`` are the depths in metres between them. The first layer begins at
+    the top of the water, and the last ends at the sea floor (ADR 0100).
+
+    Depths are counted from the top of the water, by the thicknesses. One of the input's layers that
+    an edge cuts counts in both by its parts, so together the sums are ``depth_integral``. A
+    missing value makes the layers missing that it is in, and a missing thickness the column. A
+    layer without any water is missing."""
+    what = f"layer_integrals({x.name or 'expression'}, {thickness.name or 'expression'})"
+    begins = (0.0, *_cuts(edges))
+    size, water = _water(x, thickness, what)
+    level = x[canonical.LEVEL]
+    down = level.values if level.attrs.get("positive") == "down" else -level.values
+    order = {canonical.LEVEL: np.argsort(down)}
+    x, size, water = (part.isel(order) for part in (x, size, water))
+    size = size.where(water, 0.0)
+    to_metres = conversion(str(thickness.attrs["units"]), "m", layer="recipe", what=what).scale
+    size = size * to_metres
+    below = size.cumsum(canonical.LEVEL, skipna=False)
+    above = below - size
+    sums = []
+    for begin, end in zip(begins, (*begins[1:], np.inf), strict=True):
+        part = below.clip(max=end) - above.clip(min=begin)
+        part = part.where(~(part < _SLIVER), 0.0)  # a missing one stays missing
+        inside = part != 0
+        total = (x * (part / to_metres)).where(inside, 0.0).sum(canonical.LEVEL, skipna=False)
+        sums.append(total.where(inside.any(canonical.LEVEL)))
+    attrs = {"units": "m", "positive": "down", "level_kind": canonical.WATER_COLUMN}
+    levels = xr.Variable(canonical.LEVEL, np.array(begins), attrs)
+    out = xr.concat(sums, dim=canonical.LEVEL, coords="minimal", compat="override")
+    out = out.assign_coords({canonical.LEVEL: levels}).transpose(*x.dims)
+    out.attrs = dict(x.attrs)
+    return out.rename(x.name)
+
+
+def _cuts(edges: object) -> tuple[float, ...]:
+    """The depths in ``edges``, which is text: a recipe's keywords have no lists.
+
+    >>> _cuts("300 700 2000")
+    (300.0, 700.0, 2000.0)
+    """
+    try:
+        found = tuple(float(word) for word in edges.split()) if isinstance(edges, str) else ()
+    except ValueError:
+        found = ()
+    if not found or not all(0 < a < b for a, b in pairwise((*found, np.inf))):
+        raise MipwrightError(
+            "recipe",
+            "edges are the depths in metres between the layers, from the top down, such as "
+            f'"300 700 2000", not {edges!r}',
+        )
+    return found
+
+
+def _layer_integrals_units(x: Unit, thickness: Unit, *, edges: object) -> Unit:
+    _cuts(edges)
+    return _depth_integral_units(x, thickness)
 
 
 def _water(x: xr.DataArray, thickness: xr.DataArray, what: str) -> tuple[xr.DataArray, ...]:
@@ -1363,6 +1430,13 @@ DEPTH_INTEGRAL = Operation(
     "sum over the ocean's layers, each times its thickness",
 )
 
+LAYER_INTEGRALS = Operation(
+    "layer_integrals",
+    layer_integrals,
+    _layer_integrals_units,
+    "sum over the ocean's layers in each of the thicker ones between depths in metres",
+)
+
 WEIGHTED_DEPTH_MEAN = Operation(
     "weighted_depth_mean",
     weighted_depth_mean,
@@ -1500,6 +1574,7 @@ BUILTIN = {
         AT_DEPTH,
         DEPTH_MEAN,
         DEPTH_INTEGRAL,
+        LAYER_INTEGRALS,
         WEIGHTED_DEPTH_MEAN,
         AT_PRESSURE,
         ABOVE_SURFACE,

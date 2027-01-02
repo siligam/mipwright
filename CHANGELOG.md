@@ -10,6 +10,14 @@ After any update, `mipwright status` and `mipwright run --missing` call the file
 out of date, because another version made them. Finish a set of outputs with the version you started
 it with, or write a new `output.version`.
 
+## Unreleased
+
+What is new:
+
+- `layer_integrals(x, thickness, edges="300 700 2000")` adds up a field in the ocean in a few thick layers, and a new axis kind writes CMIP7's layers between
+  two pressures of the sea water (`oplayer4`) ([ADR 0100](docs/adr/0100-the-content-of-the-oceans-layers.md)). mipwright can describe 5 outputs more.
+- For AWI-ESM3, the heat and the salt in the ocean in four layers, monthly (`phcint`, `scint`).
+
 ## 0.15.0 (2027-01-02)
 
 What you may have to change:

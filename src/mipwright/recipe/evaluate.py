@@ -149,6 +149,8 @@ def evaluate(
         if set(data[v].dims) - canonical.HELPER_DIMS <= set(value.dims)
         # with new time steps, what has the input's (its bounds, a surface pressure) doesn't fit
         and not (found and canonical.TIME in data[v].dims)
+        # nor does what has the input's levels, if an operation made others (layer_integrals)
+        and not (canonical.LEVEL in data[v].dims and _other_levels(value, data))
     ]
     support = {v: data[v] for v in keep}
     if found and canonical.TIME_BOUNDS in data:  # snapshots have none
@@ -157,7 +159,8 @@ def evaluate(
             dims=(canonical.TIME, canonical.BOUND),
             coords={canonical.TIME: value[canonical.TIME]},
         )
-    if canonical.on_edges(data) and canonical.LEVEL in value.dims and not canonical.on_edges(value):
+    in_layers = canonical.LEVEL in value.dims and not canonical.on_edges(value)
+    if canonical.on_edges(data) and in_layers and not _other_levels(value, data):
         edges = canonical.as_float64(data[canonical.LEVEL].values)
         support[canonical.LEVEL_BOUNDS] = xr.DataArray(
             np.stack([edges[:-1], edges[1:]], axis=1),
@@ -392,15 +395,30 @@ def _same_accumulation(a: xr.DataArray | float, b: xr.DataArray | float, text: s
             )
 
 
+def _other_levels(value: xr.DataArray, data: xr.Dataset) -> bool:
+    """Whether the levels of ``value`` are of another kind than those of ``data``."""
+    if canonical.LEVEL not in value.coords or canonical.LEVEL not in data.coords:
+        return False
+    return value[canonical.LEVEL].attrs.get("level_kind") != data[canonical.LEVEL].attrs.get(
+        "level_kind"
+    )
+
+
 def _same_levels(a: xr.DataArray | float, b: xr.DataArray | float, text: str) -> None:
-    """Values at the edges of the layers don't go with values in them. xarray would keep the depths
-    that both have, which are none, and the result would be empty."""
+    """Values at the edges of the layers don't go with values in them, nor the sums in thick layers
+    (``layer_integrals``) with the model's own. xarray would keep the depths that both have, which
+    are none, and the result would be empty."""
     both = [x for x in (a, b) if isinstance(x, xr.DataArray) and canonical.LEVEL in x.dims]
     if len({canonical.on_edges(x) for x in both}) == 2:
         raise MipwrightError(
             "recipe",
             f"{text}: one side is at the edges of the layers, the other in them; layer_mean brings "
             "the first into the layers",
+        )
+    kinds = {str(k) for x in both if (k := x[canonical.LEVEL].attrs.get("level_kind"))}
+    if len(kinds) == 2:
+        raise MipwrightError(
+            "recipe", f"{text}: the two sides have different levels: {' and '.join(sorted(kinds))}"
         )
 
 

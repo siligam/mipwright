@@ -260,13 +260,20 @@ def weights(
     if area is not None:
         size, by = size * area, [*by, "area"]
     for dim in var.dims:
-        if dim in ds.coords and ds[dim].attrs.get("axis") == "Z":
+        if dim in ds.coords and ds[dim].attrs.get("axis") == "Z" and not _holds_sums(ds[dim]):
             edges = _bounds(ds, ds[dim])
             if edges is not None and edges.shape == (ds.sizes[dim], 2):
                 size = size * xr.DataArray(np.abs(edges[:, 1] - edges[:, 0]), dims=dim)
                 by.append("thickness")
     missing = [d for d in var.dims if d not in size.dims]
     return size.expand_dims(missing).transpose(*var.dims).values, tuple(by)
+
+
+def _holds_sums(level: xr.DataArray) -> bool:
+    """Whether the values on these levels are sums over each layer, as on CMIP7's layers of sea
+    water between two pressures (ADR 0100). They count equally: the thickness is in them, and the
+    lowest layer's bounds go down to 10000 bar, deeper than any sea."""
+    return level.attrs.get("standard_name") == "sea_water_pressure_due_to_sea_water"
 
 
 def cell_area(ds: xr.Dataset, var: xr.DataArray) -> xr.DataArray | None:

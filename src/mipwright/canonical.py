@@ -113,6 +113,10 @@ HORIZONTAL = frozenset(d for dims in LAYOUT_DIMS.values() for d in dims)
 TIME_BOUNDS = "time_bounds"
 LEVEL_BOUNDS = "level_bounds"
 VERTICES = ("lat_vertices", "lon_vertices")
+WATER_COLUMN = "water_column"
+"""The ``level_kind`` of layers cut out of the water of each column: each level is the depth where
+one begins, counted from the top of the water, and the last one goes down to the sea floor. Only an
+operation makes them (``layer_integrals``), so a model's data can't have it (``LEVEL_KINDS``)."""
 LEVEL_KINDS = ("pressure", "depth", "height", "model", "sigma2")
 LEVEL_AT = "level_at"
 EDGES = "edges"
@@ -371,7 +375,7 @@ def _vertical(ds: xr.Dataset) -> list[str]:
         found.append(f"{LEVEL} has no units")
     if attrs.get("positive") not in ("up", "down"):
         found.append(f"{LEVEL} needs positive 'up' or 'down', has {attrs.get('positive')!r}")
-    if attrs.get("level_kind") not in LEVEL_KINDS:
+    if attrs.get("level_kind") not in (*LEVEL_KINDS, WATER_COLUMN):
         found.append(
             f"{LEVEL} needs level_kind, one of {', '.join(LEVEL_KINDS)}; "
             f"has {attrs.get('level_kind')!r}"

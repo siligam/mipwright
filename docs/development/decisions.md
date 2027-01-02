@@ -94,6 +94,7 @@ They are sorted by what they are about, and by number within a topic.
 | [88](../adr/0088-a-grid-field-between-the-layers.md) | A grid can give a field at the edges between the layers, for data that is there too |
 | [92](../adr/0092-one-pressure-level.md) | A recipe can take one pressure level, which has to be there |
 | [95](../adr/0095-surface-fields-beside-model-levels.md) | A stream on model levels can hold surface fields too, and give outputs without levels |
+| [100](../adr/0100-the-content-of-the-oceans-layers.md) | The heat or salt in the ocean's layers is an operation that counts depths from the top of the water, and CMIP's pressures stand for depths |
 
 ## Regions and transports
 

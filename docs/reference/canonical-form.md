@@ -47,7 +47,7 @@ has the names and the order that the reader gives.
 |---|---|
 | `units` | like `Pa` or `m` |
 | `positive` | `up` or `down` |
-| `level_kind` | `pressure`, `depth`, `height`, `model`, or `sigma2`: classes of potential density referenced to 2000 dbar, less 1000 kg m-3 |
+| `level_kind` | `pressure`, `depth`, `height`, `model`, or `sigma2`: classes of potential density referenced to 2000 dbar, less 1000 kg m-3. `water_column` is only for the result of [`layer_integrals`](recipes.md#layer_integralsx-thickness-edges) |
 | `level_at` | `edges` if the values are at the edges of the layers, not in them. There is one more than there are layers, and no `level_bounds`. Left out otherwise. |
 
 ### Levels with a formula

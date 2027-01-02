@@ -217,7 +217,10 @@ def test_levels_count_by_their_thickness():
         coords={"lev": ("lev", [5.0, 25.0], {"axis": "Z", "bounds": "lev_bnds"})},
     )
     assert seen(ds) == Summary(4.0, 1.0, 5.0, ("thickness",))
-    del ds["lev"].attrs["bounds"]
+    # sums over each layer already, and the lowest one's bounds are deeper than any sea (ADR 0100)
+    ds["lev"].attrs["standard_name"] = "sea_water_pressure_due_to_sea_water"
+    assert seen(ds) == Summary(3.0, 1.0, 5.0)
+    del ds["lev"].attrs["bounds"], ds["lev"].attrs["standard_name"]
     assert seen(ds) == Summary(3.0, 1.0, 5.0)
 
 

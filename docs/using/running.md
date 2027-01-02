@@ -37,7 +37,7 @@ This is the one check mipwright can't do for you. A flux with the wrong sign has
 right axes and the right attributes. But if `rsut` were -112.6, you would see it here.
 
 The mean is over all time steps and cells, each cell weighted by its area. On levels with bounds, as in
-the ocean, layers count by their thickness; on pressure levels, each level counts the same. Missing
+the ocean, layers count by their thickness; on pressure levels, and where the values are sums over a layer (`phcint`), each level counts the same. Missing
 values are left out. A cell that is partly land counts in full and every month counts the same, so take
 the mean as a number to look at, not for a budget. If the output has no cell areas to weight by, its line
 says so.

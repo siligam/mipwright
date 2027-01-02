@@ -435,6 +435,9 @@ ocean.thetao.tavg-d2000m-hxy-sea.mon.glb: depth_mean(temp, hnode, depth=2000)
 ocean.thetaot.tavg-u-hxy-sea.mon.glb: depth_mean(temp, hnode)
 ocean.opottempmint.tavg-u-hxy-sea.yr.glb: scale(time_mean(depth_integral(`temp@fesom_mon`, hnode)), factor=1030, units="kg m-3")
 ocean.somint.tavg-u-hxy-sea.yr.glb: scale(time_mean(depth_integral(`salt@fesom_mon`, hnode)), factor=1030, units="kg m-3")
+# In four layers, which CMIP7 names by their pressure: 30.3, 70.7 and 202.5 bar are 300, 700 and 2000 m
+ocean.phcint.tavg-op4-hxy-sea.mon.glb: scale(layer_integrals(temp, hnode, edges="300 700 2000"), factor=4.2e6, units="J m-3 degC-1")
+ocean.scint.tavg-op4-hxy-sea.mon.glb: scale(layer_integrals(salt, hnode, edges="300 700 2000"), factor=1030, units="kg m-3")
 ocean.volcello.tavg-ol-hxy-sea.mon.glb: level_area * hnode
 ocean.volcello.tavg-ol-hxy-sea.yr.glb: level_area * time_mean(hnode)
 ocean.rsdoabsorb.tavg-ol-hxy-sea.yr.glb: time_mean(rsdoabsorb)

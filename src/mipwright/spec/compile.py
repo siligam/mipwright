@@ -165,6 +165,7 @@ def _axis(tables: TableSet, name: str, entry: Mapping[str, Any], *, kind: str) -
         value=_value(entry),
         bounds=entry["must_have_bounds"] == "yes",
         bounds_values=_bounds_values(entry),
+        layer_bounds=_layer_bounds(entry),
         attrs=MappingProxyType({k: entry[k] for k in _AXIS_ATTRS if entry.get(k)}),
         table_axis=name,
         terms=_terms(tables, entry),
@@ -218,6 +219,14 @@ def _requested(entry: Mapping[str, Any]) -> tuple[float, ...] | tuple[str, ...] 
     if entry.get("type") == "character":
         return tuple(str(v) for v in requested)
     return tuple(float(v) for v in requested)
+
+
+def _layer_bounds(entry: Mapping[str, Any]) -> tuple[float, ...] | None:
+    """Where each requested value of a numeric axis begins and ends, if the table says so."""
+    bounds = entry.get("requested_bounds")
+    if not isinstance(bounds, list) or entry.get("type") == "character":
+        return None
+    return tuple(float(v) for v in bounds)
 
 
 def _value(entry: Mapping[str, Any]) -> float | str | None:

@@ -55,6 +55,7 @@ def test_the_kinds_are_registered_and_fit_the_protocol():
         "pressure",
         "regular_xy",
         "scalar",
+        "sea_pressure",
         "time",
         "unstructured_xy",
     ]

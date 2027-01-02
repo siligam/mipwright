@@ -1542,6 +1542,18 @@ notes:
     reason: >-
       CMIP's vocabulary gives this output the cell measure areacella. The ice shelves are in the ocean's mesh
       (g236), and the atmosphere's cells are on another grid
+  ocean.phcint.tavg-op4-hxy-sea.mon.glb:
+    text: >-
+      The temperature in degC times 4.2e6 J m-3 K-1, the model's own constant for the heat capacity of a volume of sea water. The
+      layers are between 300, 700 and 2000 m below the top of the water; the lowest goes down to the sea floor.
+    reason: &layers_by_depth >-
+      FESOM has constants for the density (density_0) and the heat capacity (vcpw) of sea water (oce_modules.F90), and CMIP7 names
+      the layers by pressures that stand for these depths
+  ocean.scint.tavg-op4-hxy-sea.mon.glb:
+    text: >-
+      The practical salinity as grams of salt in a kilogram of water, times 1030 kg m-3, the model's own constant for the density of
+      sea water. The layers are between 300, 700 and 2000 m below the top of the water; the lowest goes down to the sea floor.
+    reason: *layers_by_depth
   ocean.hfbasin.tavg-u-hyb-sea.mon.glb: &along_density
     text: >-
       What the resolved and the eddy-induced velocity carry. The diffusion along layers of equal density is not

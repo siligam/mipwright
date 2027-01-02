@@ -87,7 +87,8 @@ class AxisSpec:
     ``value``: the value of a scalar axis (2 m for ``height2m``, or text for a character axis:
     ``"ocean_surface_layer"`` for ``osurf``); a scalar has no dimension. ``bounds_values``: the
     bounds of a scalar that stands for a layer (0 and 300 m for ``olayer300m``), as the table
-    writes them (ADR 0028).
+    writes them (ADR 0028). ``layer_bounds``: where each of the ``values`` begins and ends, one
+    after the other, if the table requests that too (``oplayer4``, ADR 0100).
     ``table_axis``: the coordinate table's name for it (``plev19``). ``parts``: for the
     horizontal plane, the latitude and longitude axes it is made of. ``terms``: for levels with a
     formula, its terms, without one that is the coordinate itself.
@@ -101,6 +102,7 @@ class AxisSpec:
     value: float | str | None = None
     bounds: bool = False
     bounds_values: tuple[float, float] | None = None
+    layer_bounds: tuple[float, ...] | None = None
     attrs: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
     table_axis: str | None = None
     parts: tuple[AxisSpec, ...] = ()
