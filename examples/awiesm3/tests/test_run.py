@@ -1307,8 +1307,8 @@ def test_a_path_for_a_grid_that_takes_none_is_refused(tmp_path, command):
     ]
     assert err.value.problems[0].endswith(
         "(such grids: core3, core3_triangles, lpj_guess, lpj_guess_soil, oifs_cfc12, oifs_ch4, "
-        "oifs_co2, oifs_edges, oifs_gas_climatology, oifs_height, oifs_land_share, oifs_levels, "
-        "oifs_n2o, oifs_regular_cells)"
+        "oifs_co2, oifs_edges, oifs_gas_climatology, oifs_gas_levels, oifs_height, "
+        "oifs_land_share, oifs_levels, oifs_n2o, oifs_regular_cells)"
     )
 
 

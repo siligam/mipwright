@@ -127,8 +127,8 @@ registered. For AWI-ESM3:
 $ uv run mipwright plugins
 mipwright.mips: cmip7
 mipwright.models: awiesm3-lr
-mipwright.readers: lpj_guess, openifs_gas_climatology, openifs_gases, xios
-mipwright.grids: fesom_mesh, fesom_triangles, in_file, lpj_guess_soil, one_degree, openifs_cells, openifs_edges, openifs_fixed, openifs_gas_climatology, openifs_gases, openifs_levels, wave_cells
+mipwright.readers: lpj_guess, openifs_gas_climatology, openifs_gas_levels, openifs_gases, xios
+mipwright.grids: fesom_mesh, fesom_triangles, in_file, lpj_guess_soil, one_degree, openifs_cells, openifs_edges, openifs_fixed, openifs_gas_climatology, openifs_gas_levels, openifs_gases, openifs_levels, wave_cells
 mipwright.kinds: category, density, depth, formula_levels, latitude, pressure, regular_xy, scalar, sea_pressure, time, unstructured_xy
 mipwright.operations: above_surface, across_latitudes, at_depth, at_least, at_pressure, deaccumulate, deepest_layer, depth_integral, depth_mean, direction, global_mean, layer_integrals, layer_mean, overturning, overturning_by_density, region_sum, regrid_direction, regrid_maximum, regrid_mean, relative_humidity, scale, specific_humidity, surface_layer, take_snapshots, through_openings, time_change, time_max, time_mean, time_min, weighted_depth_mean, weighted_time_mean, wind_speed, zonal_mean
 ```

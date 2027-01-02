@@ -144,6 +144,13 @@ From `mipwright.units`:
 | `resolve(name, found, declared, correction)` | the units of a variable, from what the file says, the description's `units` and its `units_correction`. The result has `units`, `source` (`file`, or what goes into `units_source`) and `note`. |
 | `conversion(source, target, layer=..., what=...)` | how to get from one unit to another. `apply(data)` does it. `layer` and `what` are for the error message. |
 
+From `mipwright.recipe.timemean`, for a reader that has to work with means over longer periods than the files have:
+
+| Name | What it is for |
+|---|---|
+| `periods(bounds, frequency, what)` | which time steps make each day, month or year, from their bounds; refuses gaps. The result has the new `bounds` and `stamps`. |
+| `mean(x, periods)` | the mean of `x` over each of them, lazily |
+
 From `mipwright.canonical`:
 
 | Name | What it is for |

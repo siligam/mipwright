@@ -25,6 +25,7 @@ from xios_files import (
     write_gas,
     write_gas_climatology,
     write_native,
+    write_oifs_input,
     write_vtable,
     write_waves,
 )
@@ -108,6 +109,9 @@ def test_reader_conforms_for_every_variable(tmp_path):
         "oifs_n2o": write_gas(tmp_path / "n2o.nc", "n2o", units="ppb"),
         "oifs_cfc12": write_gas(tmp_path / "cfc12.nc", "cfc12", units="ppt"),
         "oifs_gas_climatology": write_gas_climatology(tmp_path / "climatology.nc"),
+        "oifs_gas_levels": write_oifs_input(
+            tmp_path / "oifs-48r1", [0.0, 2000.0, 0.0], [0.0, 0.5, 1.0]
+        ),
         "oifs_edges": levels,
         "oifs_levels": levels,
         "oifs_regular_cells": write(tmp_path / "regular", "2t", "K"),

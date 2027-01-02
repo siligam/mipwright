@@ -381,6 +381,15 @@ def write_gas_climatology(path, values=None):
     return path
 
 
+def write_oifs_input(path, a, b, values=None):
+    """OpenIFS's input folder with the table of the levels and the climatology of the gases."""
+    for part in ("vtables", "ifsdata"):
+        (path / part).mkdir(parents=True)
+    write_vtable(path / "vtables" / "vtable_L91", a, b)
+    write_gas_climatology(path / "ifsdata" / "greenhouse_gas_climatology_48r1.nc", values)
+    return path
+
+
 def write_native(tmp_path, name, units="K", **kwargs):
     year = kwargs.get("year", 1850)
     path = tmp_path / variable(name).files.format(year=year)

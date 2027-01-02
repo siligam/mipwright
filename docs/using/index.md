@@ -8,8 +8,8 @@ known to mipwright: someone wrote its plugin ([Adding your model](../plugin/inde
 ```console
 $ mipwright plugins
 mipwright.models: awiesm3-lr
-mipwright.readers: lpj_guess, openifs_gas_climatology, openifs_gases, xios
-mipwright.grids: fesom_mesh, fesom_triangles, in_file, lpj_guess_soil, one_degree, openifs_cells, openifs_edges, openifs_fixed, openifs_gas_climatology, openifs_gases, openifs_levels, wave_cells
+mipwright.readers: lpj_guess, openifs_gas_climatology, openifs_gas_levels, openifs_gases, xios
+mipwright.grids: fesom_mesh, fesom_triangles, in_file, lpj_guess_soil, one_degree, openifs_cells, openifs_edges, openifs_fixed, openifs_gas_climatology, openifs_gas_levels, openifs_gases, openifs_levels, wave_cells
 ...
 ```
 
