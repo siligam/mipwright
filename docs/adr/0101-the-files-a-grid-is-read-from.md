@@ -1,6 +1,6 @@
 # 101. The files a grid is read from
 
-Status: proposed, 2027-01-02. Extends ADR 48.
+Status: accepted, 2027-01-02. Extends ADR 48.
 
 Context: the run record has the size and date of each file an output is made from, so that `status` and `run --missing` notice when one was
 replaced. Of a grid in a folder, these are the files directly in the folder, because only the grid's provider knows which of them it
