@@ -159,7 +159,8 @@ def input_state(paths: Iterable[Path]) -> dict[str, dict[str, Any]]:
 
 def _files_changed(then: Mapping[str, Any], now: Mapping[str, Any]) -> list[str]:
     """The input files of two records that aren't the same any more, by ``input_state``. A file
-    that only one of them has counts if it is in the grid's folder: ``inputs`` lists the others.
+    that only one of them has counts if a grid is read from it or from its folder, in both records
+    (``grid_files``): ``inputs`` lists the others, and another path is a difference by itself.
 
     >>> old = {"input_files": {"a.nc": {"size": 5, "modified": "2026-12-20T10:15:00Z"}}}
     >>> new = {"input_files": {"a.nc": {"size": 5, "modified": "2026-12-01T08:00:00Z"}}}
@@ -167,8 +168,9 @@ def _files_changed(then: Mapping[str, Any], now: Mapping[str, Any]) -> list[str]
     ['a.nc: was 5 bytes of 2026-12-20T10:15:00Z, now 5 bytes of 2026-12-01T08:00:00Z']
     """
     old, new = then["input_files"], now["input_files"]
-    folder = now.get("grid_path")
-    same_grid = folder is not None and folder == then.get("grid_path")
+    was_read, is_read = (dict(record.get("grid_files", {})) for record in (then, now))
+    of_grids = {Path(p) for g in was_read.keys() & is_read.keys() for p in was_read[g]}
+    of_grids &= {Path(p) for paths in is_read.values() for p in paths}
     problems = []
     for file in sorted(old.keys() | new.keys()):
         if file in old and file in new:
@@ -177,8 +179,8 @@ def _files_changed(then: Mapping[str, Any], now: Mapping[str, Any]) -> list[str]
                     f"{s['size']} bytes of {s['modified']}" for s in (old[file], new[file])
                 )
                 problems.append(f"{file}: was {was}, now {is_now}")
-        elif same_grid and Path(folder) in (Path(file), Path(file).parent):
-            how = "new in the grid's folder" if file in new else "no longer there"
+        elif of_grids & {Path(file), Path(file).parent}:
+            how = "new among the grid's files" if file in new else "no longer there"
             problems.append(f"{file}: {how}")
     return problems
 

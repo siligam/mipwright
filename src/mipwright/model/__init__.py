@@ -778,7 +778,7 @@ class GridFiles(Protocol):
     grid's ``path``, without opening one. Without it, they are the file there, or every file
     directly in the folder."""
 
-    def files(self, grid: Grid) -> Sequence[Path]: ...
+    def grid_files(self, grid: Grid) -> Sequence[Path]: ...
 
 
 class InFile:

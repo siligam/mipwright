@@ -2071,26 +2071,20 @@ def _with_term(result: xr.Dataset, name: str, term: xr.Dataset, branded: str) ->
 
 
 def grid_files(found: Plugins, need: Needs) -> dict[str, list[Path]]:
-    """The files that the providers of the output's grids say they read, for those that say it
-    (``GridFiles``, ADR 0101)."""
+    """What each of the output's grids is read from: the files its provider names (``GridFiles``,
+    ADR 0101), or else the file or the folder at its path."""
     grids = {p.grid.name: p.grid for p in need.parts if p.grid.path}
     return {
-        name: list(provider.files(grid))
+        name: list(provider.grid_files(grid))
+        if isinstance(provider := found.grids.get(grid.provider), GridFiles)
+        else [Path(str(grid.path))]
         for name, grid in sorted(grids.items())
-        if isinstance(provider := found.grids[grid.provider], GridFiles)
     }
 
 
 def files_read(found: Plugins, need: Needs, by_variable: Mapping[str, list[Path]]) -> list[Path]:
-    """Every file an output is made from. Of a grid whose provider doesn't say which it reads, the
-    file or the folder at its path."""
-    said = grid_files(found, need)
-    grids = [
-        path
-        for p in need.parts
-        if p.grid.path
-        for path in said.get(p.grid.name, [Path(p.grid.path)])
-    ]
+    """Every file an output is made from, and the folders of its grids (``grid_files``)."""
+    grids = [path for paths in grid_files(found, need).values() for path in paths]
     return list(dict.fromkeys([*_distinct(by_variable), *grids]))
 
 

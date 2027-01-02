@@ -35,6 +35,7 @@ from mipwright.errors import MipwrightError
 from mipwright.record import find_record
 from mipwright.run import run
 from mipwright.runfile import RunFile
+from mipwright.status import status
 
 CO2_MASS = "atmos.co2mass.tavg-u-hm-u.mon.glb"
 MODEL = awiesm3.model()
@@ -246,9 +247,10 @@ def test_a_replaced_climatology_makes_the_file_out_of_date(tmp_path):
     [done] = run(file)
     assert done.error is None
     grid = replace(MODEL.grids["oifs_gas_levels"], path=str(folder))
-    table, climatology = LEVELS_GRID.files(grid)
+    table, climatology = LEVELS_GRID.grid_files(grid)
     record = find_record(str(done.path), tmp_path / "cmorized" / "records").record
-    assert record["grid_files"] == {"oifs_gas_levels": [str(table), str(climatology)]}
+    assert record["grid_files"]["oifs_gas_levels"] == [str(table), str(climatology)]
+    assert record["grid_files"]["oifs_ch4"] == [grids["oifs_ch4"]]
     assert {str(table), str(climatology)} <= record["input_files"].keys()
     assert str(folder / "unrelated.nc") not in record["input_files"]
     (folder / "unrelated.nc").unlink()  # not read, so it doesn't matter
@@ -260,6 +262,41 @@ def test_a_replaced_climatology_makes_the_file_out_of_date(tmp_path):
     assert again.error is not None
     [problem] = again.error.problems
     assert problem.startswith(f"{climatology}: was ")
+    climatology.unlink()
+    [now] = status(file).outputs  # opens no file, so the record has to show it
+    assert (now.state, now.why) == ("out of date", (f"{climatology}: no longer there",))
+
+
+def test_another_file_for_a_second_grid_makes_the_file_out_of_date(tmp_path):
+    """The gas isn't on the output's own grid, so ``grid_path`` doesn't name its file."""
+    out = tmp_path / "outdata"
+    write(out, "sp", "Pa", value=PRESSURE)
+    put(out, "sp@oifs_1h", "Pa", lambda t: 90000.0 + 0 * t, **HOURLY)
+    folder = write_oifs_input(tmp_path / "oifs-48r1", A, B)
+    first, second = (write_gas(tmp_path / f"{n}.nc", "ch4", units="ppb") for n in ("one", "two"))
+
+    def given(gas):
+        grids = {"oifs_ch4": str(gas), "oifs_gas_levels": str(folder)}
+        data = {"directory": "outdata", "years": [1850, 1850], "grids": grids}
+        select = ["atmosChem.ch4.tavg-al-hxy-u.mon.glb"]
+        return RunFile.load(runfile(tmp_path, select=select, input=data))
+
+    [done] = run(given(first))
+    assert done.error is None
+    [now] = status(given(first)).outputs
+    assert now.state == "done"
+    file = given(second)
+    [now] = status(file).outputs
+    assert (now.state, now.why) == (
+        "out of date",
+        (f"grid_files.oifs_ch4: another list, 1 no longer there and 1 new, such as {second}",),
+    )
+    [again] = run(file, missing=True)
+    assert again.error is not None
+    file = given(first)
+    first.unlink()
+    [now] = status(file).outputs
+    assert (now.state, now.why) == ("out of date", (f"{first}: no longer there",))
 
 
 def levels_geometry(path):

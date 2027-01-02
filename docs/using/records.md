@@ -88,7 +88,7 @@ What each part answers:
 | `note` | only if the model description has a [note](../plugin/model.md#a-note-for-users-of-the-file) for the output: its text, which is also in the file's `comment`, and the reason |
 | `input_files` | the size and the date of each input file and each file of the grid, before the first was opened. `status` and `run --missing` see by it that a file was replaced. mipwright fills it in; there is nothing to set |
 | `grid_path` | where the grid's files were, for a grid built from files of its own |
-| `grid_files` | which files a grid is read from, for each grid whose provider says it |
+| `grid_files` | for each grid with a path: the files its provider says it reads, or else the file or the folder at the path |
 | `derived_units`, `output_units`, `conversion` | what the recipe gave, what the table asks for, and the factor between them |
 | `time_method` | how each input was sampled, and who said so: `file`, `declared` (the model description), `assumed`, or `derived` from what the input is made from |
 | `time_mean`, `weighted_time_mean`, `time_max`, `time_min`, `take_snapshots` | for a recipe with one of these operations, under its name: how many periods (or snapshots), from how many input steps, from when until when. If the inputs have different time steps, there is one entry for each call, under its text, such as `time_mean(pr)` |

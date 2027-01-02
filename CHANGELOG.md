@@ -17,11 +17,16 @@ What is new:
 - For AWI-ESM3, CH4 and N2O on the model's levels, monthly, as the model's radiation was given them. The run file says where
   OpenIFS's input is, `input.grids: {oifs_gas_levels: <path>}`, the folder `oifs-48r1` with the table of the levels and the
   climatology of the gases. CMIP's files are the same as for the means over all the air.
-
-- A grid provider can say which files it reads, with a method `files(grid)`.
+- A grid provider can say which files it reads, with a method `grid_files(grid)`. They go into the run record. This is for a grid whose path is a folder
+  with its files in folders of their own.
 
 What is fixed:
 
+- `status` and `run --missing` didn't notice when the run file named another file for a grid that isn't the output's own, and kept the file made from
+  the old one. For AWI-ESM3 this can happen with the files of the gases (`oifs_co2`, `oifs_ch4`, `oifs_n2o`, `oifs_cfc12`, `oifs_gas_climatology`), such as for
+  `co2mass`. If you changed one of these paths and then ran with `--missing`, write these outputs again. Files with the same path that were replaced were
+  always noticed.
+- `status` still said `done` when a file of such a grid was gone.
 - For AWI-ESM3, `status` and `run --missing` didn't notice when a file for the thickness of LPJ-GUESS's soil layers was replaced.
 
 ## 0.16.0 (2027-01-02)
