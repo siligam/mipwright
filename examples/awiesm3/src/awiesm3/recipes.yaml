@@ -444,8 +444,11 @@ ocean.rsdoabsorb.tavg-ol-hxy-sea.yr.glb: time_mean(rsdoabsorb)
 # Fluxes into the ocean. Each factor is the density FESOM divided by (model.yaml).
 ocean.hfds.tavg-u-hxy-sea.mon.glb: -fh
 ocean.hfds.tavg-u-hxy-sea.3hr.glb: -fh
-ocean.wfo.tavg-u-hxy-sea.mon.glb: scale(-fw, factor=1025, units="kg m-3")
-ocean.wfo.tavg-u-hxy-sea.3hr.glb: scale(-fw, factor=1025, units="kg m-3")
+# Under an ice shelf, fw is only what melts there, in m of fresh water: 1000 kg m-3, so 25 less than elsewhere
+ocean.wfo.tavg-u-hxy-sea.mon.glb: scale(-fw, factor=1025, units="kg m-3") + scale(fw * ice_shelf_share, factor=25, units="kg m-3")
+ocean.wfo.tavg-u-hxy-sea.3hr.glb: scale(-fw, factor=1025, units="kg m-3") + scale(fw * ice_shelf_share, factor=25, units="kg m-3")
+ocean.flandice.tavg-u-hxy-sea.mon.glb: scale(-fw * ice_shelf_share, factor=1000, units="kg m-3")
+ocean.flandice.tavg-u-hxy-sea.3hr.glb: scale(-fw * ice_shelf_share, factor=1000, units="kg m-3")
 ocean.friver.tavg-u-hxy-sea.mon.glb: scale(runoff, factor=1000, units="kg m-3")
 ocean.friver.tavg-u-hxy-sea.3hr.glb: scale(runoff, factor=1000, units="kg m-3")
 ocean.ficeberg.tavg-u-hxy-sea.mon.glb: scale(ibfwb + ibfwbv + ibfwl + ibfwe, factor=1027.5, units="kg m-3")

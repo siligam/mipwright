@@ -17,6 +17,12 @@ What is new:
 - `layer_integrals(x, thickness, edges="300 700 2000")` adds up a field in the ocean in a few thick layers, and a new axis kind writes CMIP7's layers between
   two pressures of the sea water (`oplayer4`) ([ADR 0100](docs/adr/0100-the-content-of-the-oceans-layers.md)). mipwright can describe 5 outputs more.
 - For AWI-ESM3, the heat and the salt in the ocean in four layers, monthly (`phcint`, `scint`).
+- For AWI-ESM3, the melt water of the floating ice shelves, monthly and every 3 hours (`flandice`).
+
+What is fixed:
+
+- For AWI-ESM3, the fresh water into the ocean (`wfo`) was 2.5 % too high under the ice shelves. What melts there is in m of fresh water,
+  and the recipe took the density of sea water. Elsewhere nothing changes.
 
 ## 0.15.0 (2027-01-02)
 

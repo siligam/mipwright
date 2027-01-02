@@ -28,7 +28,7 @@ UNITS = {"tisr": "J m-2", "tsr": "J m-2", "cell_thickness": "m"} | FESOM_UNITS
 UNITS |= dict.fromkeys(("rsdt", "rsut", "rlut"), "W m-2") | dict.fromkeys(
     ("tclw", "tciw", "clivi"), "kg m-2"
 )
-UNITS |= {"level_area": "m2", "level_thickness": "m"}
+UNITS |= {"level_area": "m2", "level_thickness": "m", "ice_shelf_share": "%"}
 
 CASES = [
     # (1 224 000 - 864 000) J m-2 in 3600 s
@@ -90,7 +90,13 @@ CASES = [
     ("ocean.volcello.tavg-ol-hxy-sea.mon.glb", {"level_area": 2e8, "hnode": 5}, 1e9),
     # out of the ocean in the files, into it in CMIP
     ("ocean.hfds.tavg-u-hxy-sea.mon.glb", {"fh": -150}, 150.0),
-    ("ocean.wfo.tavg-u-hxy-sea.mon.glb", {"fw": -4e-8}, 4.1e-5),  # 1025 kg m-3
+    # 1025 kg m-3
+    ("ocean.wfo.tavg-u-hxy-sea.mon.glb", {"fw": -4e-8, "ice_shelf_share": 0}, 4.1e-5),
+    # under an ice shelf: 1000 kg m-3, and all of it melts from the shelf
+    ("ocean.wfo.tavg-u-hxy-sea.mon.glb", {"fw": -4e-8, "ice_shelf_share": 100}, 4e-5),
+    ("ocean.flandice.tavg-u-hxy-sea.mon.glb", {"fw": -4e-8, "ice_shelf_share": 100}, 4e-5),
+    ("ocean.flandice.tavg-u-hxy-sea.3hr.glb", {"fw": 1e-8, "ice_shelf_share": 100}, -1e-5),
+    ("ocean.flandice.tavg-u-hxy-sea.3hr.glb", {"fw": -4e-8, "ice_shelf_share": 0}, 0.0),
     ("ocean.friver.tavg-u-hxy-sea.mon.glb", {"runoff": 4e-8}, 4e-5),  # 1000 kg m-3
     ("ocean.friver.tavg-u-hxy-sea.3hr.glb", {"runoff": 4e-8}, 4e-5),
     (  # 4e-8 m/s of water of 1027.5 kg m-3; the base can also freeze a little

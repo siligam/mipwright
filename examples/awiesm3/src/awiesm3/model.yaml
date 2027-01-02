@@ -1013,7 +1013,9 @@ variables:
   fh:  # heat
     streams: [fesom_mon, fesom_3h]
   fw:  # fresh water in all: rain, snow, evaporation, rivers, ice, icebergs. A mass divided by the
-    streams: [fesom_mon, fesom_3h]  # ice model's density of water, 1025 kg m-3 (rhowat), the rivers' too
+    streams: [fesom_mon, fesom_3h]  # ice model's density of water, 1025 kg m-3 (rhowat), the rivers' too. Under
+  # an ice shelf it is only the melting and freezing at the base of the shelf, in m of fresh water (1000 kg m-3, rhofw in
+  # cavity_param.F90); rivers and icebergs leave the cavities out.
   runoff:  # rivers, positive into the ocean, in m of fresh water (1000 kg m-3); missing in cavities
     streams: [fesom_mon, fesom_3h]
   # Melt water of the icebergs, positive into the ocean: from the base in two parts, from the sides and by the waves. The
@@ -1637,6 +1639,14 @@ notes:
       as Atlantic Ocean, the Red Sea as Indian Ocean.
     reason: >-
       The mesh's basin_mask.nc has no other basins; the seas were looked up in it on 2026-12-30
+  ocean.flandice.tavg-u-hxy-sea.3hr.glb: &shelf_base
+    text: >-
+      What melts at the base of the floating ice shelves, and below 0 where water freezes onto it. Elsewhere it is 0. The ice that
+      glaciers lose directly to the ocean is in friver, and the melt water of icebergs in ficeberg.
+    reason: >-
+      FESOM calculates the melting in the cavities under the shelves (cavity_heat_water_fluxes_3eq). What OpenIFS's glaciers lose
+      comes in one field with the rivers, and the icebergs are a model of their own
+  ocean.flandice.tavg-u-hxy-sea.mon.glb: *shelf_base
   ocean.friver.tavg-u-hxy-sea.3hr.glb: &with_glacier_ice
     text: >-
       Also with the ice that glaciers lose to the ocean, as the amount of water in it. The model output has only the
