@@ -338,9 +338,9 @@ def test_a_number_goes_only_into_an_output_for_its_region(region, output, proble
     assert err.value.layer == "recipe" and err.value.problems == (problem,)
 
 
-def every_three_hours(bounds=True, **variables):
+def every_three_hours(bounds=True, hours=3, **variables):
     """Two steps of three hours, read with what ``variables`` says of each. The files have the
-    highest value of each step, stamped in its middle."""
+    highest value of each step, or of its last ``hours``, stamped in the middle of the step."""
 
     class Highest:
         name = "gaps"
@@ -349,7 +349,10 @@ def every_three_hours(bounds=True, **variables):
             ds = canonical_data().isel(time=[0, 1])
             edges = np.array(["1850-01-01T00", "1850-01-01T03", "1850-01-01T06"], "datetime64[ns]")
             ds = ds.assign_coords(time=edges[:-1] + np.timedelta64(90, "m"))
-            ds["time_bounds"] = (("time", "bound"), np.stack([edges[:-1], edges[1:]], axis=1))
+            ds["time_bounds"] = (
+                ("time", "bound"),
+                np.stack([edges[1:] - np.timedelta64(hours, "h"), edges[1:]], axis=1),
+            )
             x = ds["x"].assign_attrs(time_method="maximum")
             ds = ds.drop_vars("x").assign({v.name: x.rename(v.name) for v in variables})
             return ds if bounds else ds.drop_vars("time_bounds")
@@ -386,3 +389,8 @@ def test_the_end_of_a_step_is_for_all_inputs_and_needs_bounds():
         every_three_hours(x=AT_END, y={})
     with pytest.raises(MipwrightError, match="the files have no time bounds"):
         every_three_hours(bounds=False, x=AT_END)
+
+
+def test_a_value_at_the_end_of_a_step_has_to_cover_the_step():
+    with pytest.raises(MipwrightError, match=r"stream s is 3hr .*2 of 2 steps are not"):
+        every_three_hours(hours=1, x=AT_END)

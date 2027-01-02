@@ -268,8 +268,8 @@ OUTPUT = "ocean.swh.tavg-u-hxy-sea.mon.glb"
 class Cells:
     name = "cells"
 
-    def __init__(self, size=(180, 360), moves=True):
-        self.size, self.with_moves = size, moves
+    def __init__(self, size=(180, 360), moves=True, takes_path=False):
+        self.size, self.with_moves, self.takes_path = size, moves, takes_path
 
     def geometry(self, grid, sample):
         nlat, nlon = self.size
@@ -321,6 +321,7 @@ def test_the_stages_put_the_other_grid_beside_the_data():
     [
         ({"recipe": "x"}, "has no registered label, so nothing can be written on it; move the"),
         ({"provider": Cells(size=(90, 180))}, "has 16200 cells (90 x 180) in the data"),
+        ({"provider": Cells(takes_path=True)}, "has to know them without one (takes_path = False)"),
         ({"provider": Cells(moves=False)}, "doesn't say how the values of grid 'waves' go to"),
         (
             {"waves": {"label": "g235", "moves_to": None}},

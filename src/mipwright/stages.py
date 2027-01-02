@@ -420,7 +420,15 @@ def _moved_to(
             f"{branded}: {movers[0]} moves the values to another grid, and grid {grid.name!r} "
             "names none (moves_to)",
         )
-    return model.grids[grid.moves_to]
+    to = model.grids[grid.moves_to]
+    provider = found.grids.get(to.provider)
+    if provider is not None and getattr(provider, "takes_path", True):  # its file is in no record
+        raise MipwrightError(
+            "plugin",
+            f"{branded}: grid {to.name!r} can't be moved to: its provider {to.provider!r} may read "
+            "its cells from a file, and has to know them without one (takes_path = False)",
+        )
+    return to
 
 
 def _derived_needs(
@@ -799,6 +807,7 @@ def _at_end_of_step(need: Needs, data: xr.Dataset) -> xr.Dataset:
             f"{need.branded}: at_end_of_step is for values over a step, and the files have no time "
             "bounds",
         )
+    check_steps(need, data)  # by the bounds: later there is only the time between the stamps
     time = data[canonical.TIME]
     ends = time.copy(data=data[canonical.TIME_BOUNDS].values[:, 1])
     ends.encoding = dict(time.encoding)

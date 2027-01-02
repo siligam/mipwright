@@ -61,7 +61,7 @@ From `mipwright.model`. Builds a grid from its own files.
 |---|---|
 | `name` | the name it is registered under |
 | `geometry(grid, sample)` | returns a `Geometry`. `grid` is the [grid's entry](model-description.md#grids), with `path` and `fields`. `sample` is `None` today. |
-| `takes_path` | optional: false if the provider reads no files of its own. A path for its grid in the run file is then refused. Default true. |
+| `takes_path` | optional: false if the provider reads no files of its own. A path for its grid in the run file is then refused, and other grids can [move their values](model-description.md#grids) to it. Default true. |
 
 `Geometry` has:
 
