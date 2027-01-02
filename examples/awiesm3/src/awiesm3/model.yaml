@@ -67,8 +67,34 @@ grids:
     nominal_resolution: 100 km
     fields: [regular_cell_area]
     description: OpenIFS TCO95 interpolated by XIOS to 400 longitude x 192 latitude points
-  oifs_co2:  # the CO2 that the radiation was given. The run file says which file it is from, and only for a run with
-    provider: openifs_co2  # prescribed CO2. It has no cells; the layout is that of the monthly file beside it.
+  # The gases that the radiation was given. The run file says which files they are from, and only for a run that
+  # follows CMIP's files year by year. They have no cells; the layout is that of the monthly file beside them.
+  oifs_co2:  # CO2 at the surface, CMIP's file
+    provider: openifs_gases
+    layout: regular
+    label: g271
+    nominal_resolution: 100 km
+    description: one number for the globe
+  oifs_ch4:  # CH4 at the surface, CMIP's file
+    provider: openifs_gases
+    layout: regular
+    label: g271
+    nominal_resolution: 100 km
+    description: one number for the globe
+  oifs_n2o:  # N2O at the surface, CMIP's file
+    provider: openifs_gases
+    layout: regular
+    label: g271
+    nominal_resolution: 100 km
+    description: one number for the globe
+  oifs_cfc12:  # CFC-12 at the surface, CMIP's file
+    provider: openifs_gases
+    layout: regular
+    label: g271
+    nominal_resolution: 100 km
+    description: one number for the globe
+  oifs_gas_climatology:  # how much less of them there is higher up, OpenIFS's own file
+    provider: openifs_gas_climatology
     layout: regular
     label: g271
     nominal_resolution: 100 km
@@ -140,11 +166,48 @@ streams:
     grid: oifs_regular_cells
     files: oifs/atm_remapped_1m_{variable}_{year}-{year}.nc
     frequency: mon
-  oifs_1m_co2:  # the months of the run, for the CO2 that the radiation was given in them
+  oifs_1m_co2:  # the months of the run, for the gases that the radiation was given in them
     grid: oifs_co2
     files: oifs/atm_remapped_1m_{variable}_{year}-{year}.nc
     frequency: mon
-    reader: openifs_co2
+    reader: openifs_gases
+  oifs_1m_ch4:
+    grid: oifs_ch4
+    files: oifs/atm_remapped_1m_{variable}_{year}-{year}.nc
+    frequency: mon
+    reader: openifs_gases
+  oifs_1m_n2o:
+    grid: oifs_n2o
+    files: oifs/atm_remapped_1m_{variable}_{year}-{year}.nc
+    frequency: mon
+    reader: openifs_gases
+  oifs_1m_cfc12:
+    grid: oifs_cfc12
+    files: oifs/atm_remapped_1m_{variable}_{year}-{year}.nc
+    frequency: mon
+    reader: openifs_gases
+  # The same gases over all the air; the files are the pressure at the surface. One stream for each gas, as a stream
+  # has each field of its files once.
+  oifs_1m_co2_in_air:
+    grid: oifs_gas_climatology
+    files: oifs/atm_remapped_1m_{variable}_{year}-{year}.nc
+    frequency: mon
+    reader: openifs_gas_climatology
+  oifs_1m_ch4_in_air:
+    grid: oifs_gas_climatology
+    files: oifs/atm_remapped_1m_{variable}_{year}-{year}.nc
+    frequency: mon
+    reader: openifs_gas_climatology
+  oifs_1m_n2o_in_air:
+    grid: oifs_gas_climatology
+    files: oifs/atm_remapped_1m_{variable}_{year}-{year}.nc
+    frequency: mon
+    reader: openifs_gas_climatology
+  oifs_1m_cfc12_in_air:
+    grid: oifs_gas_climatology
+    files: oifs/atm_remapped_1m_{variable}_{year}-{year}.nc
+    frequency: mon
+    reader: openifs_gas_climatology
   oifs_1m_pl:  # on pressure levels
     grid: oifs_remapped
     files: oifs/atm_remapped_1m_pl_{variable}_{year}-{year}.nc
@@ -516,9 +579,47 @@ variables:
   sp_cells:
     streams: [oifs_1m_cells]
     variable: sp
-  co2_given:  # the number itself is from CMIP's forcing file, in ppm
+  # What the radiation was given of a gas: its number at the surface, from CMIP's file, and the mean over all the
+  # air as a share of it.
+  co2_given:
     streams: [oifs_1m_co2]
     variable: sp
+    one_number_for: glb
+  co2_in_air:
+    streams: [oifs_1m_co2_in_air]
+    variable: sp
+    units: "1"
+    one_number_for: glb
+  ch4_given:
+    streams: [oifs_1m_ch4]
+    variable: sp
+    one_number_for: glb
+  ch4_in_air:
+    streams: [oifs_1m_ch4_in_air]
+    variable: sp
+    units: "1"
+    one_number_for: glb
+  n2o_given:
+    streams: [oifs_1m_n2o]
+    variable: sp
+    one_number_for: glb
+  n2o_in_air:
+    streams: [oifs_1m_n2o_in_air]
+    variable: sp
+    units: "1"
+    one_number_for: glb
+  cfc12_given:
+    streams: [oifs_1m_cfc12]
+    variable: sp
+    one_number_for: glb
+    units_correction:
+      found: ppt
+      units: "1E-12"
+      reason: parts per trillion in CMIP's forcing files; mipwright asks, as ppt is also parts per thousand
+  cfc12_in_air:
+    streams: [oifs_1m_cfc12_in_air]
+    variable: sp
+    units: "1"
     one_number_for: glb
   msl:  # mean sea level pressure
     streams: [oifs_1m, oifs_1d, oifs_1h_pt, oifs_6h_pt]
@@ -1491,6 +1592,10 @@ variables:
   mdww_cos: {streams: [waves_mon], units: "1"}
 derived:
   prescribed_co2: {recipe: co2_given}
+  prescribed_ch4: {recipe: ch4_given}
+  prescribed_n2o: {recipe: n2o_given}
+  prescribed_cfc12: {recipe: cfc12_given}
+  co2_share: {recipe: co2_in_air}
   column_u: {recipe: "depth_integral(u_sea, triangle_thickness)"}
   column_v: {recipe: "depth_integral(v_sea, triangle_thickness)"}
   strait_flow: {recipe: "through_openings(column_u, column_v, std_dens_H)"}
@@ -1526,10 +1631,21 @@ notes:
   aerosol.o3.tmax-h2m-hxy-u.day.glb: *lowest_level
   atmos.co2mass.tavg-u-hm-u.mon.glb:
     text: >-
-      The CO2 that the model's radiation was given, one number for the globe in each month, times the mass of the air.
-      It is not the CO2 that the model carries with the wind.
+      The CO2 that the model's radiation was given: CMIP's yearly number at the surface, interpolated to months, and
+      less of it higher up, as in a climatology by latitude, height and month. It is not the CO2 that the model carries
+      with the wind.
     reason: >-
-      With prescribed CO2, OpenIFS's radiation takes CMIP's yearly numbers, interpolated to months (ece_cmip_ghg.F90)
+      With prescribed gases, OpenIFS's radiation takes CMIP's yearly numbers (ece_cmip_ghg.F90) and scales its climatology
+      of each gas to them (upd_ghgclim.F90, NGHGRAD = 16)
+  atmosChem.ch4.tavg-u-hm-air.mon.glb: &radiation_gas
+    text: >-
+      What the model's radiation was given: CMIP's yearly number at the surface, interpolated to months, and less of the
+      gas higher up, as in a climatology by latitude, height and month. The model has no chemistry that changes it.
+    reason: >-
+      OpenIFS's radiation takes CMIP's yearly numbers (ece_cmip_ghg.F90) and scales its climatology of each gas to them
+      (upd_ghgclim.F90, NGHGRAD = 16)
+  atmosChem.n2o.tavg-u-hm-air.mon.glb: *radiation_gas
+  atmosChem.cfc12.tavg-u-hm-air.mon.glb: *radiation_gas
   land.burntFractionAll.tavg-u-hxy-u.mon.glb:
     text: >-
       The area that burnt during the month, added up, so the twelve months of a year add up to the area burnt in it.
