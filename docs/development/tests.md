@@ -31,6 +31,8 @@ where it hung (`timeout` in `pyproject.toml`). To look around in a debugger for 
 `--timeout 0`.
 
 CI runs all of this on every push to `main` and on every pull request (`.github/workflows/ci.yml`).
+It shares the test files between three machines, because one takes seven to eleven minutes: `--part 2/3` runs every third file by name, beginning with
+the second. Together the parts are all tests, and a new test file needs no entry anywhere.
 
 To see which lines of the core no test reaches, add `--cov` to the command for everything. CI does
 this too and puts the table in the summary of each run. No percentage is required: use the table to

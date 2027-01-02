@@ -9,10 +9,14 @@ permissions:
   contents: read
 
 jobs:
-  checks:
-    name: Lint, types and tests
+  tests:
+    name: Tests, part ${{ matrix.part }} of 3
     runs-on: ubuntu-latest
-    timeout-minutes: 30  # it takes about 7
+    timeout-minutes: 30  # the longest part takes about 6
+    strategy:
+      fail-fast: false  # a failure in one part says nothing about the others
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
@@ -26,14 +30,33 @@ jobs:
           path: ~/.local/share/esgvoc
           key: esgvoc-cmip7-2.5.13-universe-3.4.16-DR-1.2.2.6-v1.0.1
       - run: uv run mipwright versions install
+      - run: uv run pytest -n 4 --dist loadfile --part ${{ matrix.part }}/3 --cov --cov-report=
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-${{ matrix.part }}
+          path: .coverage
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  packages:
+    name: Lint, types and packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - uses: actions/cache@v6
+        with:
+          path: ~/.local/share/esgvoc
+          key: esgvoc-cmip7-2.5.13-universe-3.4.16-DR-1.2.2.6-v1.0.1
+      - run: uv run mipwright versions install
       - run: uv run ruff check
       - run: uv run ruff format --check
       - run: uv run ty check
-      - run: uv run pytest -n 4 --dist loadfile --cov --cov-report=
-      - name: Show which lines no test reaches
-        run: |
-          echo "## Test coverage" >> "$GITHUB_STEP_SUMMARY"
-          uv run coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
       # The tests use the source tree. This finds what is missing from the packages themselves.
       - name: Run the quick start with the built packages
         run: |
@@ -43,3 +66,28 @@ jobs:
           cd examples/quickstart
           "$RUNNER_TEMP/clean/bin/python" make_sample.py
           "$RUNNER_TEMP/clean/bin/mipwright" run run.yaml
+
+  # The check that main requires, under the name it has in the repository's rules.
+  checks:
+    name: Lint, types and tests
+    needs: [tests, packages]
+    if: always()  # skipped would count as passed
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Everything else has passed
+        run: test '${{ join(needs.*.result, ' ') }}' = 'success success'
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: coverage-*
+          path: parts
+      - name: Show which lines no test reaches
+        run: |
+          uv run coverage combine parts/*/.coverage  # by name: in a folder it only looks for .coverage.*
+          echo "## Test coverage" >> "$GITHUB_STEP_SUMMARY"
+          uv run coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
