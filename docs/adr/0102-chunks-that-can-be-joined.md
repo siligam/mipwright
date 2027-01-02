@@ -1,6 +1,6 @@
 # 102. Chunks that can be joined
 
-Status: proposed, 2027-01-02. Extends ADR 40.
+Status: accepted, 2027-01-02. Extends ADR 40.
 
 Context: many people read CMIP data as one virtual Zarr array: a small index says where each chunk is in the netCDF files,
 and nothing is copied. Zarr's usual grid has chunks of one size, and only the very last may be cut off. Our files passed
