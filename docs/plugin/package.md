@@ -34,7 +34,7 @@ mymodel = "mymodel.reader:READER"
 dev = ["pytest"]
 
 [tool.uv.sources]
-mipwright = { git = "https://github.com/siligam/mipwright", tag = "v0.16.0" }
+mipwright = { git = "https://github.com/siligam/mipwright", tag = "v0.17.0" }
 
 [build-system]
 requires = ["uv_build>=0.13.13,<0.14"]
